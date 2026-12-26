@@ -48,6 +48,7 @@ impl World {
         n.talk_proxies.clear();
         n.talk_proxy_faces.clear();
         n.talk_proxy_gates.clear();
+        n.talk_proxy_ops.clear();
         n.positions.clear();
         n.entry_positions.clear();
         n.glide_y.clear();

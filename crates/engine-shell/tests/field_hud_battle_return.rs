@@ -35,8 +35,10 @@ fn drawn(w: &HeadlessPlayWindow) -> bool {
     )
 }
 
-/// Ticks from the frame the hold reads `0` to the first drawn readout, with
-/// the pad neutral.
+/// Ticks from the game frame that drains the hold to the first drawn readout,
+/// with the pad neutral. Retail takes the whole frame step off the hold at the
+/// head of the player's tick (`0x801D1618..0x801D1630`), ahead of the readout's
+/// call (`0x801D1660`), so that game frame already draws.
 fn ticks_from_hold_to_draw(w: &mut HeadlessPlayWindow, label: &str) -> u32 {
     let mut released = None;
     for t in 0..400u32 {
@@ -84,7 +86,7 @@ fn the_readout_waits_out_the_load_hold_and_skips_its_idle_after_a_fight() {
         !w.field_party_hud().short_idle(),
         "no fight has raised the marker"
     );
-    eprintln!("[hud] scene entry: readout {entry} ticks after the hold drained");
+    eprintln!("[hud] scene entry: readout {entry} ticks after the draining frame");
     assert!(
         (i64::from(entry) - i64::from(HUD_IDLE_FRAMES_NEAR)).abs() <= 1,
         "scene entry: the readout came up {entry} ticks after the hold, not 0x28"
@@ -147,14 +149,8 @@ fn the_readout_waits_out_the_load_hold_and_skips_its_idle_after_a_fight() {
         "the marker survives the battle to the field-back load"
     );
     let back = ticks_from_hold_to_draw(&mut w, "battle return");
-    eprintln!("[hud] battle return: readout {back} ticks after the hold drained");
-    // The readout's routine runs once a game frame (`jal 0x801D0D38` in the
-    // player's tick), so its first pass is up to a frame step away.
-    let step = u32::from(w.session().host.world.clock.frame_step.max(1));
-    assert!(
-        back <= step,
-        "battle return: the readout waited {back} ticks after the hold"
-    );
+    eprintln!("[hud] battle return: readout {back} ticks after the draining frame");
+    assert_eq!(back, 0, "battle return: the readout waited after the hold");
     assert!(
         !w.field_party_hud().short_idle(),
         "the first pass past the entry arm clears the marker"

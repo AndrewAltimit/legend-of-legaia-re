@@ -61,7 +61,8 @@ impl World {
                         .get(target as usize)
                         .map(|a| a.battle.hp > 0)
                         .unwrap_or(false);
-                    self.queue_battle_reaction(target as usize, survives);
+                    let flinches = survives && !self.casting.module_fold_knocks_down;
+                    self.queue_battle_reaction(target as usize, flinches);
                 }
             }
             O::Heal { target, amount } => {

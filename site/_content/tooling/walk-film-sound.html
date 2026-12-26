@@ -18,6 +18,7 @@ scripts/ci/field-sound-films.py --iso &lt;scratch disc&gt; --out captures/films/
       <tr><td>Retail</td><td><code>mv</code>, <code>cv</code></td><td>the sounding voice records (<code>0x801CDB50 + i * 0x36</code>, <code>+0x6</code> non-zero) as two 24-bit masks, the score's and the cue slot's (owner <code>+0x10 == 0x21</code>)</td></tr>
       <tr><td>Retail</td><td><code>side_req</code>, <code>side_ack</code>, <code>side_stage</code></td><td>the side-band pair <code>0x8007BABC</code> / <code>0x8007BAA0</code> and its stage <code>gp+0x748</code></td></tr>
       <tr><td>Retail</td><td><code>pager</code></td><td>the field pager's state word <code>_DAT_801F2734</code></td></tr>
+      <tr><td>Both</td><td><code>b_flow</code>, <code>b_state</code>, <code>b_side</code></td><td>a fight's command flow <code>ctx[+0x6]</code>, action state <code>+0x7</code> and side-band stage <code>+0x276</code>; <code>-1</code> outside a fight</td></tr>
       <tr><td>Engine</td><td><code>word</code>, <code>track</code>, <code>playing</code>, <code>swap</code>, <code>vol</code></td><td>the host's track word, the director's attached track and its sequence's volume, the swap walk in flight</td></tr>
       <tr><td>Engine</td><td><code>mk</code>, <code>ck</code>, <code>mv</code>, <code>cv</code>, <code>fired</code></td><td>the tick's key-ons and the sounding voices by bus, and the cue ids the scheduler keyed</td></tr>
       <tr><td>Engine</td><td><code>side_req</code>, <code>side_ack</code></td><td><code>World::side_band_pair</code></td></tr>
@@ -51,6 +52,7 @@ scripts/ci/field-sound-films.py --iso &lt;scratch disc&gt; --out captures/films/
     <li>Retail's <code>attach</code> is the play flag and not the open word, because the poller opens the source on its install pass and plays it on the next (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/audio/bgm-swap.md#the-swap-takes-a-settle-and-a-read" target="_blank" rel="noopener">audio</a>). Pairing the open with the engine's attach would hide a frame.</li>
     <li>A cue-slot record drops for a vsync and returns inside one cue, so a bit that was up within the last three rows counts as the same key.</li>
     <li>A retail cue with no ring push on the engine's side pairs with the scheduler's key of that id.</li>
+    <li>Retail's <code>cuekey</code> cannot show a cue that keys voices still ringing from the last one: their records never drop, so there is no edge, and the engine's key-ons read as extra.</li>
     <li>The cue column is read sixteen vsyncs past the field's end, where the battle-start cue lands.</li>
   </ul>
   <p>Two stretches are left out of the pairing:</p>

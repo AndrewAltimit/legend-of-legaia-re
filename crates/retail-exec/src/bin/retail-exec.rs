@@ -245,6 +245,10 @@ struct StateArg {
     /// model) instead of PCSX-Redux's.
     #[arg(long)]
     console_clock: bool,
+    /// Price what PCSX-Redux's recompiler charges (`recompiler_clock`), the
+    /// core the films are recorded on, instead of its interpreter's scale.
+    #[arg(long)]
+    recompiler_clock: bool,
 }
 
 impl StateArg {
@@ -279,6 +283,7 @@ impl StateArg {
             s.seat_frame_image(&b)?;
         }
         s.console_clock = self.console_clock;
+        s.recompiler_clock = self.recompiler_clock;
         Ok(s)
     }
 }
@@ -1344,6 +1349,7 @@ fn census(
             manifest: manifest.to_path_buf(),
             frame_image: None,
             console_clock: false,
+            recompiler_clock: false,
         };
         let path = match arg.path() {
             Ok(p) if p.exists() => p,

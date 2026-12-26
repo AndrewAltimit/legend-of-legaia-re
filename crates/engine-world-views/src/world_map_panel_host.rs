@@ -119,6 +119,9 @@ pub fn field_hud_resident(world: &legaia_engine_core::world::World) -> bool {
 /// comes up `0x28` frames after the pad comes back, and after a fight - with
 /// the short-idle marker up - on the frame it does.
 ///
+/// The world drains the hold as retail does, the whole step on the vsync that
+/// opens a game frame and ahead of this read (`World::drain_player_holds`).
+///
 /// PORT: FUN_801d0d38 (`0x801D0DEC..0x801D0E0C`, the warp-word rearm terms)
 pub fn field_hud_warp_rearm(world: &legaia_engine_core::world::World) -> bool {
     let (timer, hold) = world.field_warp_words();

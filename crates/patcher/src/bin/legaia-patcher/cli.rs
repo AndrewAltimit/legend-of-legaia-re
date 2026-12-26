@@ -344,15 +344,15 @@ pub(crate) enum Cmd {
         #[arg(long)]
         input: PathBuf,
     },
-    /// Apply a PPF patch to a copy of a disc and confirm it applies cleanly
-    /// (records applied, the result still parses). Use this to check that a
+    /// Apply a PPF or xdelta patch to a copy of a disc and confirm it applies cleanly
+    /// (it fits the disc, the result still parses). Use this to check that a
     /// shared patch + seed match your own disc before playing.
     Verify {
         /// Path to the user's retail disc image the patch targets (`.bin`,
         /// Mode 2/2352; a `.cue` is accepted and resolved to its `.bin`).
         #[arg(long)]
         input: PathBuf,
-        /// The PPF 3.0 patch to apply.
+        /// The patch to apply: `.ppf` or `.xdelta`.
         #[arg(long)]
         patch: PathBuf,
         /// Optionally write the patched image here (for local play only).

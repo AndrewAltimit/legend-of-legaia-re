@@ -298,7 +298,7 @@ impl<S: AudioSink> BootSession<S> {
     /// The battle tick's **audio routing**: everything the fight queued for a
     /// host's sound this tick, handed to the director in one place.
     ///
-    /// * the duck - a `DuckAudioLevel` among `events` (the summon / capture
+    /// * the duck - a `RampAudioLevel` among `events` (the summon / capture
     ///   arms lower the BGM to 75% of its reference, the Done band's `0x51`
     ///   arm raises it back) sets the director's target, which the audio
     ///   frame ramps one retail unit per tick;
@@ -361,8 +361,22 @@ impl<S: AudioSink> BootSession<S> {
         };
         for ev in events {
             match ev {
-                BattleEvent::DuckAudioLevel { target_pct } => bgm.set_duck_pct(*target_pct),
-                BattleEvent::RestAudioLevel => bgm.rest_audio_level(),
+                BattleEvent::RampAudioLevel { pct, by, up } => {
+                    use legaia_engine_audio::duck::LevelRamp;
+                    let (pct, by) = (*pct, *by);
+                    bgm.queue_level_ramp(if *up {
+                        LevelRamp::Raise { pct, by }
+                    } else {
+                        LevelRamp::Lower { pct, by }
+                    });
+                }
+                // A store like the arms', so the next frame applies it too.
+                BattleEvent::RestAudioLevel => {
+                    bgm.queue_level_ramp(legaia_engine_audio::duck::LevelRamp::Raise {
+                        pct: 100,
+                        by: u8::MAX,
+                    })
+                }
                 _ => {}
             }
         }
@@ -567,9 +581,10 @@ impl<S: AudioSink> BootSession<S> {
     /// `None` with no director attached.
     pub fn step_audio_frame(&mut self) -> Option<SfxFrameReport> {
         let configured = self.host.world.audio.levels.configured_level;
-        // A field script's duck (op `4C 4D`) re-targets the same ramp the
-        // battle's summon / capture arms drive.
-        let duck = self.host.world.take_field_audio_duck();
+        // A field script's level (op `4C 4D`) is stored in the same cell the
+        // battle's summon / capture arms move.
+        let levels = self.host.world.take_field_audio_levels();
+        let frame = self.host.world.audio_level_frame();
         let cd_reverb = self.host.world.cd_input_reverb();
         let Some(bgm) = self.bgm.as_mut() else {
             // No audio: the pack's raised sounds are dropped, as every cue is.
@@ -580,8 +595,17 @@ impl<S: AudioSink> BootSession<S> {
         // one).
         bgm.drive_pack_audio(&mut self.host.world);
         bgm.set_cd_reverb(cd_reverb);
-        if let Some(pct) = duck {
-            bgm.set_duck_pct(pct);
+        // Stored behind the frame's apply, which this tick has yet to run.
+        let mut late = Vec::new();
+        for level in levels {
+            use legaia_engine_core::world::FieldAudioLevel;
+            match level {
+                FieldAudioLevel::Script { share, ticks } => late.push((share, ticks)),
+                FieldAudioLevel::Rest => {
+                    late.clear();
+                    bgm.rest_audio_level();
+                }
+            }
         }
         // A summon module's seek arm blocks the game loop inside its
         // `CdlSetloc` while the drive finishes the seek before it: the frame
@@ -602,7 +626,10 @@ impl<S: AudioSink> BootSession<S> {
                 bgm.end_launch_hold();
             }
         }
-        let report = bgm.tick_audio_frame(configured);
+        let report = bgm.tick_audio_frame(configured, frame);
+        for (share, ticks) in late {
+            bgm.script_level(share, ticks);
+        }
         if let Some(ramp) = launch
             && bgm.launch_holding()
         {

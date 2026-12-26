@@ -265,7 +265,22 @@ impl VenuePlace {
     /// The placement of `vd` (`VenueDraw::placement`, the kernel the browser
     /// play page draws its hall records under too).
     pub(super) fn of(vd: &legaia_engine_minigame_scenes::dance_venue::VenueDraw) -> Self {
-        let p = vd.placement();
+        Self::placed(vd, vd.placement())
+    }
+
+    /// The placement of `vd` this frame, turned to `camera` if its record
+    /// asks for it (`VenueDraw::placement_from`).
+    pub(super) fn facing(
+        vd: &legaia_engine_minigame_scenes::dance_venue::VenueDraw,
+        camera: &legaia_engine_camera::psx_camera::FieldCameraView,
+    ) -> Self {
+        Self::placed(vd, vd.placement_from(camera))
+    }
+
+    fn placed(
+        vd: &legaia_engine_minigame_scenes::dance_venue::VenueDraw,
+        p: legaia_engine_minigame_scenes::dance_venue::VenuePlacement,
+    ) -> Self {
         Self {
             psx: Mat4::from_cols_array(&p.psx),
             clean: Mat4::from_cols_array(&p.clean),
@@ -273,6 +288,16 @@ impl VenuePlace {
                 + u8::from(p.cell) * legaia_engine_render::DRAW_ORDER_CELL,
             draw: Some(*vd),
         }
+    }
+
+    /// Whether retail drops this record whole at the eye
+    /// (`VenuePlacement::near_culled`).
+    pub(super) fn near_culled(
+        &self,
+        camera: &legaia_engine_camera::psx_camera::FieldCameraView,
+    ) -> bool {
+        self.draw
+            .is_some_and(|vd| vd.placement().near_culled(camera))
     }
 
     /// The model matrix the frame draws this record with.

@@ -38,7 +38,7 @@ pub(super) struct WalkFilm {
     steps: Vec<u32>,
     /// The game frames of the same recording, by its pacer columns
     /// ([`recorded_frames`]): a frame that outlasts its step keeps its length.
-    /// A talk recording has no such columns and keeps the step alone.
+    /// A talk recorded without the columns keeps the step alone.
     frames: Vec<Option<SeatedFrame>>,
     /// The vsyncs on which the same recording's movies hand over
     /// ([`movie_ends`]). No movie plays in a film, so the engine's trigger is
@@ -52,6 +52,10 @@ pub(super) struct WalkFilm {
     opens: Vec<u32>,
     /// The game mode each of those passes ran in.
     open_modes: Vec<u32>,
+    /// The recording's frame time (`frame_cost`), one a vsync: the pad a
+    /// frame reads is the one its work ended behind, and a frame that ends
+    /// a few hblanks either side of a vblank reads one vsync's or the next's.
+    costs: Vec<u32>,
     pub(super) ticks: u64,
     out: std::path::PathBuf,
 }
@@ -361,6 +365,7 @@ impl WalkFilm {
             },
             movie_ends: movie_ends(&retail_column("LEGAIA_SEAT_WALK_STEP", "mode", 10)),
             opens: retail_column("LEGAIA_SEAT_WALK_OPENS", "vsync", 10),
+            costs: retail_column("LEGAIA_SEAT_WALK_STEP", "frame_cost", 10),
             open_modes: retail_column("LEGAIA_SEAT_WALK_OPENS", "mode", 10),
             ticks,
             out,
@@ -560,6 +565,19 @@ impl WalkFilm {
         }
         // The floor ladder's oscillators where the state holds them: a rung's
         // phase is time since the scene's install (`bubu1`'s sea and jetties).
+        if let Some(w) = retail.view_window {
+            let view = session.host.world.npcs.cull_view.as_mut();
+            session.camera.seat_unset_view_window(view, w);
+        }
+        if let Some(ladder) = retail.floor_ladder {
+            session.host.world.seed_floor_rungs(ladder);
+        }
+        session.host.world.seed_window_spawn_ladder(
+            retail
+                .window_actors
+                .iter()
+                .map(|a| (a.descriptor, (a.x, a.y, a.z))),
+        );
         if !retail.floor_bobs.is_empty() {
             let bobs: Vec<_> = retail
                 .floor_bobs
@@ -608,6 +626,9 @@ impl WalkFilm {
         // Where the sea's palette walkers stand in their cycles.
         // The seed's settle banked steps the state's words already count.
         session.host.world.take_clut_walk_steps();
+        for w in &mut session.host.world.terrain.clut_walk_clocks {
+            w.seat(&retail.clut_walk);
+        }
         session.host.world.terrain.clut_walk_seat =
             (!retail.clut_walk.walkers.is_empty()).then(|| retail.clut_walk.clone());
         // The fog pool as the state left it: its live count gates the next
@@ -709,7 +730,14 @@ impl WalkFilm {
                 );
             }
         }
-        let hold_first = seat_frame_phase(&mut session.host.world, retail.vsync_phase);
+        // A state saved in the frame's prologue still owes that frame's
+        // passes: that frame opens one vsync into the film.
+        let phase = if retail.frame_owed {
+            u32::from(session.host.world.clock.game_frame_wait()).saturating_sub(1)
+        } else {
+            retail.vsync_phase
+        };
+        let hold_first = seat_frame_phase(&mut session.host.world, phase);
         let g = &mut session.camera.globals.0;
         let c = &retail.camera;
         g[0] = i32::from(c.pitch);
@@ -756,7 +784,7 @@ impl WalkFilm {
         // The anchor prices the seat with the fog sheets the state's pool
         // draws, which the seat itself has not emitted (an installed
         // snapshot carries no quads): a walk over a copy of the pool counts
-        // them, and only the count is kept. Anchored on an empty sheet list,
+        // them, and only its counts are kept. Anchored on an empty sheet list,
         // `retona_field_card_boot`'s `45` sheets had read as a cost rise the
         // moment the first walk drew them.
         // The HUD panel the state's frame builds is part of the measured
@@ -773,9 +801,11 @@ impl WalkFilm {
             let saved = session.host.world.fog.clone();
             session.host.world.fog.pending_dt = 1;
             session.fog_render_tick();
-            let quads = std::mem::take(&mut session.host.world.fog.quads);
-            session.host.world.fog = saved;
-            session.host.world.fog.quads = quads;
+            let drawn = std::mem::replace(&mut session.host.world.fog, saved);
+            let pool = &mut session.host.world.fog;
+            pool.quads = drawn.quads;
+            // The walk's price reads its records and its kept halves.
+            (pool.walked, pool.kept_halves) = (drawn.walked, drawn.kept_halves);
             session.host.world.anchor_field_frame_cost(cost);
         }
         hold_first
@@ -793,7 +823,7 @@ impl WalkFilm {
         let mut f = std::io::BufWriter::new(std::fs::File::create(&self.out)?);
         writeln!(
             f,
-            "tick,x,y,z,heading,clip,pitch,yaw,h,eye_x,eye_y,eye_z,focus_x,focus_z,offset_ease,cursor,rate,record,scene,held,engaged,tint,rng,talk,enc,menu,cues,word,track,playing,swap,mk,ck,mv,cv,fired,side_req,side_ack,vol,pager,av,s_off"
+            "tick,x,y,z,heading,clip,pitch,yaw,h,eye_x,eye_y,eye_z,focus_x,focus_z,offset_ease,cursor,rate,record,scene,held,engaged,tint,rng,talk,enc,menu,cues,word,track,playing,swap,mk,ck,mv,cv,fired,side_req,side_ack,vol,pager,av,s_off,b_flow,b_state,b_side"
         )?;
         // A placement's flat MAN index is its channel slot past the scene's
         // partition-0 count, which is the scene's own: a film that crosses a
@@ -962,6 +992,14 @@ impl WalkFilm {
                     .as_deref()
                     .is_some_and(|ram| crate::audio_sweep::seat_sounding_score(session, ram));
                 eprintln!("walk wav: score seated on the state's position: {seated}");
+                // The voice clips and jingles are read off the disc as the
+                // window reads them: without a source every one is silent.
+                let files = std::env::var_os("LEGAIA_DISC_BIN")
+                    .zip(session.bgm.as_mut())
+                    .map_or(0, |(disc, bgm)| {
+                        bgm.set_xa_lazy_source(std::path::Path::new(&disc))
+                    });
+                eprintln!("walk wav: {files} XA files on the disc");
                 let mut f = std::io::BufWriter::new(std::fs::File::create(path)?);
                 let bytes = self.ticks as u32 * (44_100 / 60) * 4;
                 f.write_all(b"RIFF")?;
@@ -1402,8 +1440,21 @@ impl WalkFilm {
                 Some(offsets.get(event)? - offsets.first()?)
             });
             let at = at.map_or(-1, |o| o as i64);
-            let music = format!("{music},{pager},{levels},{at}");
             let world = &session.host.world;
+            // A fight's command flow, action state and side-band stage
+            // (retail's `ctx[+0x6]`, `+0x7`, `+0x276`), `-1` outside one.
+            let fight = if world.mode == SceneMode::Battle {
+                let ctx = &world.battle_ctx;
+                format!(
+                    "{},{},{}",
+                    world.battle.flow.raw(),
+                    ctx.action_state,
+                    ctx.menu_open
+                )
+            } else {
+                "-1,-1,-1".to_string()
+            };
+            let music = format!("{music},{pager},{levels},{at},{fight}");
             let Some(ms) = world
                 .player_actor_slot
                 .and_then(|s| world.actors.get(usize::from(s)))
@@ -1962,9 +2013,20 @@ impl FilmDrive {
             world.seated_frame = Some(SeatedFrame {
                 opens: run + 1 >= wait,
                 step: step.clamp(1, 4) as u8,
-                cost: None,
+                // The sample the pass left as it was drawn; the ring's
+                // clamp (`700`) dates nothing.
+                cost: (end as usize)
+                    .checked_sub(1)
+                    .and_then(|i| self.costs_at(i))
+                    .filter(|&c| c < 700)
+                    .map(|c| c as i32),
             });
         }
+    }
+
+    /// The recording's frame time on row `i`.
+    fn costs_at(&self, i: usize) -> Option<u32> {
+        self.film.costs.get(i).copied()
     }
 
     /// The seats behind film tick `t`'s step.

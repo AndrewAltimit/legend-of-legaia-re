@@ -55,25 +55,16 @@ arm. That arm writes `_DAT_8007B83C = 8` (the game-mode hand-off that launches t
 (`_DAT_8007C364[+0x10]`, raised by state 1).
 
 State 0 reaches state 1 in one of two ways: the random roll `FUN_801D9E1C`, which sets `+0x88` /
-`+0x8A` / `+0x94` from the rolled formation, or, in a town with a 0% rate like `town01`, a
-scripted advance from the scene's interaction bytecode.
+`+0x8A` / `+0x94` from the rolled formation, or, in a town with a 0% rate like `town01`, op
+`3E FF <row>` (`0x801E0740`).
 
-The entity is a **dedicated field entity**, one of the scene's MAN-placed entities, and not the
-player context. The routine reads `param_1[+0x8A]` / `param_1[+0x94]` but writes the `0x80000`
-flag onto `_DAT_8007C364` separately, and the player object (`0x80083794`) carries no `+0x8A` /
-`+0x94` state.
+The entity is the scene's **system context** (id `0xFB`), which the scene load binds to the
+descriptor `0x80073EA0` (`FUN_8003AB2C`, `0x8003ACC0`). It is not the player: the routine writes the
+`0x80000` flag onto `_DAT_8007C364` separately.
 
-Field-VM op handlers in the dispatcher `FUN_801DE840` set `entity[+0x94]`
-([`script-vm.md`](../script-vm.md)): the family at `0x801DEEDC` / `0x801DEF08` / `0x801DEFA0` /
-`0x801DF038` / `0x801DF3FC` / `0x801E1C38` / `0x801E1F44` / `0x801E21C0`. Each is a different
-"trigger encounter on actor X" op, and all share the clause:
-
-```mips
-sw   <record_ptr>, 0x94(<actor>)
-sh   $zero,         0x54(<actor>)
-ori  $tmp, $tmp, 0x400      ; raise "encounter armed" flag in actor[+0x10]
-sw   $tmp,         0x10(<actor>)
-```
+The field VM's halt opcodes also store to `+0x94`, but what they store is their own opcode
+pointer, for the walk and wait code. They do not start a fight
+([the halts](../../formats/encounter.md#writer-record-pointer-install)).
 
 The record format is in [`formats/encounter.md`](../../formats/encounter.md). The formation cell
 at `0x8007BD0C` is the input to the battle-scene loader `FUN_800520F0`. The adjacent byte

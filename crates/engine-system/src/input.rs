@@ -32,9 +32,29 @@ use serde::{Deserialize, Serialize};
 /// `held | latched` and the latch clears, so a tap lands as exactly one
 /// held tick (one press edge, then a release edge) however many ticks the
 /// frame runs, and a key still held is unaffected.
+///
+/// A button the last tick saw held, let go **and** pressed again since, is a
+/// new press, but the levels the ticks compare never show it up. That frame's
+/// ticks see it released and the press goes to the next frame's, as on the
+/// page (`play-view-frame.js` `_frameTicks`). The host reports a release
+/// through [`Self::release`], so a second key or controller pressing a button
+/// that is already held stays one press.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PadTapLatch {
     pulse: u16,
+    /// Buttons whose combined level fell since the last tick.
+    dropped: u16,
+    /// The word the last tick saw.
+    seen: u16,
+}
+
+/// The pad words of one display frame's ticks ([`PadTapLatch::take_frame`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FramePad {
+    /// The first tick's word: held plus tapped.
+    pub first: u16,
+    /// Every later tick's word: held.
+    pub rest: u16,
 }
 
 impl PadTapLatch {
@@ -43,15 +63,50 @@ impl PadTapLatch {
         self.pulse |= mask;
     }
 
-    /// The word the frame's **first** tick sees - `held` plus every press
-    /// latched since the last call - and clear the latch.
-    pub fn take_frame_word(&mut self, held: u16) -> u16 {
-        held | std::mem::take(&mut self.pulse)
+    /// `mask` is no longer held by any key or controller.
+    pub fn release(&mut self, mask: u16) {
+        self.dropped |= mask;
+    }
+
+    /// The words the frame's ticks see for the `held` level, and spend the
+    /// latch. A press again of a button the last tick saw held stays latched
+    /// for the next frame.
+    pub fn take_frame(&mut self, held: u16) -> FramePad {
+        let again = self.pulse & self.dropped & self.seen;
+        let frame = FramePad {
+            first: (held | self.pulse) & !again,
+            rest: held & !again,
+        };
+        *self = Self {
+            pulse: again,
+            dropped: 0,
+            seen: frame.first | frame.rest,
+        };
+        frame
+    }
+
+    /// Put back a [`Self::take_frame`] no tick ran for: `before` is the latch
+    /// ahead of it, less the taps outside `offered`, which are not for the
+    /// screen now up. A press again was never offered and stays.
+    pub fn untake(&mut self, before: Self, offered: u16) {
+        let again = self.pulse;
+        *self = Self {
+            pulse: (before.pulse & offered) | again,
+            ..before
+        };
+    }
+
+    /// Whether anything is held or was pressed since the last frame, and
+    /// spend the latch: a screen any button leaves.
+    pub fn take_any(&mut self, held: u16) -> bool {
+        let any = held | self.pulse != 0;
+        self.clear();
+        any
     }
 
     /// Drop anything latched (a scripted harness that owns the pad word).
     pub fn clear(&mut self) {
-        self.pulse = 0;
+        *self = Self::default();
     }
 }
 
@@ -95,6 +150,11 @@ pub struct InputState {
     /// The cursor auto-repeat the last screen tick raised, for the next
     /// ([`Self::retail_screen_edge`]).
     screen_repeat_prev: u16,
+    /// The window kernel's repeat count over the held word a retail screen
+    /// reads (`screen_held[2]`), and what it raised on the last pump: the
+    /// count is behind the press by the same pipeline as the press.
+    screen_repeat: crate::retail_pad::MenuRepeat,
+    screen_repeat_now: u16,
     /// A harness whose screen presses are one-tick edges authored for a
     /// screen that reads them on their tick: host screens take the pad
     /// immediately even in the retail-faithful mode, while the field keeps
@@ -200,6 +260,8 @@ impl InputState {
     pub fn reset_menu_repeat(&mut self) {
         self.retail.reset_menu_repeat();
         self.screen_repeat_prev = 0;
+        self.screen_repeat.last = 0;
+        self.screen_repeat_now = 0;
     }
 
     /// [`Self::screen_immediate`]: whether a harness has the host screens
@@ -230,6 +292,18 @@ impl InputState {
     pub fn record_screen_held(&mut self, held: u16) {
         self.screen_held.rotate_right(1);
         self.screen_held[0] = held;
+        // One pump a vsync, on the word the screens' frame latched.
+        self.screen_repeat_now = crate::pad::retail_packed(self.screen_repeat.step(
+            crate::pad::retail_packed(self.screen_held[2]),
+            crate::retail_pad::MENU_REPEAT_MASK,
+            1,
+        ));
+    }
+
+    /// The host's held word `vsyncs` pumps ago (`0` this one), as far back as
+    /// the history goes: what a screen on frames longer than a vsync samples.
+    pub fn screen_held_back(&self, vsyncs: usize) -> u16 {
+        self.screen_held[vsyncs.min(self.screen_held.len() - 1)]
     }
 
     /// The edge word a menu-overlay screen reads on this tick under the
@@ -249,19 +323,42 @@ impl InputState {
     ///
     /// `cursor_lags = false` is a screen whose step reads the frame's own
     /// edge word: its cursor bits come with the confirm's, two vsyncs on.
+    ///
+    /// L1 confirms and L2 cancels ([`crate::pad::fold_mask_buttons`]) on the
+    /// edge word alone: with the face buttons, never a frame late with the
+    /// cursor and never on the repeat. `own` names the shoulder buttons the
+    /// screen keeps for itself.
     // REF: FUN_801D688C, FUN_80031D00
-    pub fn retail_screen_edge(&mut self, cursor_lags: bool) -> u16 {
+    pub fn retail_screen_edge(&mut self, cursor_lags: bool, own: u16) -> u16 {
         let h = self.screen_held;
         let now = h[2] & !h[3];
-        let repeat = self.take_menu_repeat();
+        let repeat = std::mem::take(&mut self.screen_repeat_now);
+        self.retail.take_menu_repeat();
         if !cursor_lags {
             self.screen_repeat_prev = 0;
-            return now | repeat;
+            return crate::pad::mask_word(now, now | repeat, own);
         }
-        let face = now & !SCREEN_CURSOR_BITS;
+        let face = crate::pad::mask_word(now, 0, own);
         let cursor = ((h[3] & !h[4]) | self.screen_repeat_prev) & SCREEN_CURSOR_BITS;
         self.screen_repeat_prev = repeat;
-        face | cursor
+        face | crate::pad::mask_word(0, cursor, own)
+    }
+
+    /// The memory-card screen's edge word: the frame's own edge with the pad
+    /// pump's repeat pulse ([`crate::retail_pad::RetailPadState::repeat_pulse`])
+    /// folded in, so a direction held 32 vsyncs walks the pills and the block
+    /// grid every 8th (`0x801DD3F8..0x801DD40C`). `immediate` reads `edge`,
+    /// the host's just-pressed word; otherwise the pad pipeline's, as
+    /// [`Self::retail_screen_edge`] does.
+    // REF: FUN_801DD35C
+    pub fn card_screen_edge(&mut self, edge: u16, immediate: bool) -> u16 {
+        // The lists' own repeat is dropped, not kept for the next screen.
+        self.screen_repeat_now = 0;
+        self.retail.take_menu_repeat();
+        let h = self.screen_held;
+        let edge = if immediate { edge } else { h[2] & !h[3] };
+        let pulse = self.retail.repeat_pulse as u16 & 0x00F0;
+        crate::pad::mask_word(edge, edge | pulse, 0)
     }
 
     /// Run the retail pump for a tick no [`Self::set_pad`] is made on: a
@@ -378,6 +475,18 @@ impl InputState {
     pub fn just_pressed(&self, button: PadButton) -> bool {
         let m = button.mask();
         self.pad & m != 0 && self.pad_prev & m == 0
+    }
+
+    /// A new press of a button in retail's confirm mask
+    /// ([`crate::pad::CONFIRM_MASK`]: Cross or L1).
+    pub fn confirm_pressed(&self) -> bool {
+        self.pad & !self.pad_prev & crate::pad::CONFIRM_MASK != 0
+    }
+
+    /// A new press of a button in retail's cancel mask
+    /// ([`crate::pad::CANCEL_MASK`]: Circle or L2).
+    pub fn cancel_pressed(&self) -> bool {
+        self.pad & !self.pad_prev & crate::pad::CANCEL_MASK != 0
     }
 
     /// Was the button down last frame and up this frame?
@@ -851,6 +960,24 @@ mod tests {
     /// The controller table rides in the same file as the keys: a rebind
     /// round-trips, and a file written before it existed loads the default
     /// controller layout under its own keys.
+    /// A direction held on the card screen steps on the press, then on the
+    /// pump's pulse: nothing for 32 vsyncs, every 8th after.
+    #[test]
+    fn the_card_screen_repeats_on_the_pumps_pulse() {
+        let down = PadButton::Down.mask();
+        let mut input = InputState::new();
+        let mut fired = Vec::new();
+        for f in 0..64 {
+            input.pump_held(down);
+            if input.card_screen_edge(if f == 0 { down } else { 0 }, true) != 0 {
+                fired.push(f);
+            }
+        }
+        assert_eq!(fired[0], 0);
+        assert!((31..40).contains(&fired[1]), "{fired:?}");
+        assert!(fired[1..].windows(2).all(|w| w[1] - w[0] == 8), "{fired:?}");
+    }
+
     #[test]
     fn the_controller_table_is_saved_with_the_keys() {
         use crate::gamepad::{ButtonSpace, GamepadMapping};
@@ -937,12 +1064,73 @@ mod tests {
         latch.press(cross);
         // Released before the frame: `held` no longer carries it.
         let mut st = InputState::default();
-        st.set_pad(latch.take_frame_word(0));
+        st.set_pad(latch.take_frame(0).first);
         assert!(st.just_pressed(PadButton::Cross), "the tap is an edge");
-        st.set_pad(latch.take_frame_word(0));
+        st.set_pad(latch.take_frame(0).first);
         assert!(!st.pressed(PadButton::Cross), "and only for one tick");
         // A held key passes through untouched.
-        assert_eq!(latch.take_frame_word(cross), cross);
+        assert_eq!(latch.take_frame(cross).first, cross);
+    }
+
+    /// A button let go and pressed again between two frames is up for one
+    /// frame and pressed on the next, whichever way it ends; a release or a
+    /// press alone reaches the frame it was made in. The page's own rows
+    /// (`crates/web-play/tests/page_pad_taps.rs`).
+    #[test]
+    fn a_release_and_press_between_two_frames_is_a_press_of_its_own() {
+        let cross = PadButton::Cross.mask();
+        let words = |l: &mut PadTapLatch, held| {
+            let f = l.take_frame(held);
+            (f.first, f.rest)
+        };
+        let mut l = PadTapLatch::default();
+        l.press(cross);
+        assert_eq!(words(&mut l, cross), (cross, cross), "pressed and held");
+        l.release(cross);
+        l.press(cross);
+        assert_eq!(words(&mut l, cross), (0, 0), "up for a frame");
+        assert_eq!(words(&mut l, cross), (cross, cross), "then pressed");
+        assert_eq!(words(&mut l, cross), (cross, cross), "and held");
+        l.release(cross);
+        assert_eq!(words(&mut l, 0), (0, 0), "let go");
+        // Tapped twice, a frame apart: two presses with a frame up between.
+        l.press(cross);
+        l.release(cross);
+        assert_eq!(words(&mut l, 0), (cross, 0));
+        l.press(cross);
+        l.release(cross);
+        assert_eq!(words(&mut l, 0), (0, 0));
+        assert_eq!(words(&mut l, 0), (cross, 0));
+        assert_eq!(words(&mut l, 0), (0, 0));
+        // A second key of the button joins the one held: no new press.
+        l.press(cross);
+        l.take_frame(cross);
+        l.press(cross);
+        assert_eq!(words(&mut l, cross), (cross, cross));
+    }
+
+    /// A redraw that runs no tick gives its words back for the one that does.
+    #[test]
+    fn a_frame_without_a_tick_keeps_its_presses() {
+        let (cross, up) = (PadButton::Cross.mask(), PadButton::Up.mask());
+        let mut l = PadTapLatch::default();
+        l.press(cross);
+        l.take_frame(cross);
+        l.release(cross);
+        l.press(cross | up);
+        let before = l;
+        let f = l.take_frame(cross);
+        assert_eq!(f.first, up);
+        l.untake(before, f.first);
+        assert_eq!(l, before, "nothing was spent");
+        l.take_frame(cross);
+        assert_eq!(l.take_frame(cross).first, cross, "the press again");
+        // A tap the screen now up does not take is dropped.
+        l.press(up);
+        let before = l;
+        l.take_frame(cross);
+        l.untake(before, 0);
+        assert_eq!(l.take_frame(cross).first, cross);
     }
 
     use super::*;
@@ -1258,7 +1446,7 @@ mod tests {
         for t in 0..8u16 {
             let held = if t == 1 { cross | down } else { 0 };
             s.pump_held(held);
-            seen.push(s.retail_screen_edge(true));
+            seen.push(s.retail_screen_edge(true, 0));
         }
         assert_eq!(
             seen[3], cross,
@@ -1269,6 +1457,67 @@ mod tests {
             seen.iter()
                 .enumerate()
                 .all(|(t, &e)| e == 0 || t == 3 || t == 4)
+        );
+    }
+
+    /// A direction held under the retail pipeline steps again `0x14` vsyncs
+    /// after its first step and then every third.
+    #[test]
+    fn a_held_direction_repeats_twenty_vsyncs_after_the_step_a_retail_screen_took() {
+        for (lags, first) in [(true, 4), (false, 3)] {
+            let mut s = InputState::default();
+            let down = PadButton::Down.mask();
+            let mut seen = Vec::new();
+            for t in 0..40 {
+                s.pump_held(if t >= 1 { down } else { 0 });
+                if s.retail_screen_edge(lags, 0) & down != 0 {
+                    seen.push(t);
+                }
+            }
+            assert_eq!(seen[..4], [first, first + 20, first + 23, first + 26]);
+        }
+    }
+
+    /// A held L1 confirms once, on the tick Cross does, whatever the cursor
+    /// reads; a screen that keeps L1 for itself gets the button instead.
+    #[test]
+    fn a_held_l1_confirms_a_retail_screen_once() {
+        let (l1, cross) = (PadButton::L1.mask(), PadButton::Cross.mask());
+        for lags in [true, false] {
+            for (own, want) in [(0, cross), (l1, l1)] {
+                let mut s = InputState::default();
+                let mut first = None;
+                let mut crosses = 0;
+                for t in 0..60 {
+                    s.pump_held(if t >= 1 { l1 } else { 0 });
+                    let e = s.retail_screen_edge(lags, own);
+                    if e != 0 && first.is_none() {
+                        first = Some((t, e));
+                    }
+                    crosses += u32::from(e & cross != 0);
+                }
+                let late = u16::from(lags && own != 0);
+                assert_eq!(first, Some((3 + late, want)), "lags {lags} own {own:#x}");
+                assert_eq!(crosses, u32::from(own == 0));
+            }
+        }
+    }
+
+    /// L1 is in the confirm mask and L2 in the cancel mask.
+    #[test]
+    fn the_shoulder_buttons_of_the_masks_confirm_and_cancel() {
+        let mut s = InputState::new();
+        s.set_pad(PadButton::L1.mask());
+        assert!(s.confirm_pressed() && !s.cancel_pressed());
+        s.set_pad(PadButton::L1.mask() | PadButton::L2.mask());
+        assert!(!s.confirm_pressed() && s.cancel_pressed());
+        assert_eq!(
+            crate::pad::fold_mask_buttons(PadButton::L1.mask()),
+            PadButton::L1.mask() | PadButton::Cross.mask()
+        );
+        assert_eq!(
+            crate::pad::fold_mask_buttons(PadButton::R1.mask()),
+            PadButton::R1.mask()
         );
     }
 

@@ -244,6 +244,25 @@
         b.node.classList.toggle('is-word', !!text);
       }
     };
+    /* Turning the device lays the page out again under the same scroll offset,
+     * which leaves the game above or below the screen. A game that was on the
+     * screen before the turn is brought back to the middle of it. `seen` is
+     * still the answer from before the turn when the query changes: the
+     * observer reports after layout. */
+    let seen = false;
+    if (typeof IntersectionObserver === 'function') {
+      new IntersectionObserver((es) => { seen = es[es.length - 1].intersectionRatio >= 0.5; },
+        { threshold: [0, 0.5, 1] }).observe(wrap);
+    }
+    const turned = matchMedia('(orientation: portrait)');
+    turned.addEventListener('change', () => {
+      if (!shown || !seen || document.fullscreenElement) return;
+      /* The picture's own scroll margins hold the room the top bar and the
+       * pad's band take. */
+      const picture = wrap.querySelector('canvas') || wrap;
+      const centre = () => picture.scrollIntoView({ block: 'center', behavior: 'instant' });
+      requestAnimationFrame(() => requestAnimationFrame(centre));
+    });
     return { setShown, shown: () => shown, setCastOffer, setLook };
   }
 

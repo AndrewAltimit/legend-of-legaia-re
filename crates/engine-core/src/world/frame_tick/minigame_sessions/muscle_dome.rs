@@ -596,6 +596,18 @@ impl World {
         }
     }
 
+    /// Decide the open leg as `report` says and re-enter the hub: the two
+    /// steps a played leg ends on, for an oracle whose capture stands behind
+    /// a fight the seed does not replay.
+    #[doc(hidden)]
+    pub fn seat_decided_muscle_leg(
+        &mut self,
+        report: legaia_engine_minigames::muscle_dome::LegReport,
+    ) {
+        self.end_muscle_leg();
+        self.close_muscle_leg(report);
+    }
+
     /// Whether the resolved turn is still playing out: while it is the leg
     /// sits at `TurnOver` and the hosts show the turn's plays rather than the
     /// next command cluster. Retail's round driver reaches its command phase

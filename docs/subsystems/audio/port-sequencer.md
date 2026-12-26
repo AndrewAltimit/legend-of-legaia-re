@@ -197,7 +197,11 @@ A PCSX-Redux write watch over a summon
 ([`autorun_audio_level_watch.lua`](../../../scripts/pcsx-redux/autorun_audio_level_watch.lua))
 logs that one store once per vsync of the ramp, with `+0x58` following the applied word halved.
 The mednafen summon states, captured where a frame spans more than one vsync, read the target two
-or three units ahead. Port: `AudioDirector::tick_duck` applies the level before it steps it.
+or three units ahead.
+
+Port: `AudioDirector::level_frame`. The vsync that opens a game frame applies the level it finds,
+and the passes of that frame store into it afterwards. A battle on step `4` therefore steps the
+music once every four vsyncs, by four units down or eight up, as retail's recordings do.
 
 <a id="monaural"></a>
 
@@ -261,5 +265,24 @@ accumulator** in units of `sample × ppqn × 1_000_000`: an event of delta `d` f
 accumulator reaches `d × tempo_us × 44100`. It uses no per-tick float, so a long track does not
 drift and the replay oracle is bit-deterministic. The header tempo is a 240 BPM placeholder that
 the first body `0xFF 0x51` overrides ([`formats/seq.md`](../../formats/seq.md)).
+
+### Keeping step with the game
+
+Retail clocks the score and the game off one vsync. A host has two clocks, the output device's
+and the display's, and they part: a display that is not quite 60 Hz runs the game at its own pace
+([ticks per display frame](../engine/runtime.md)), and a frame that blocks costs the game the time
+and the device none. A dance lesson counts its beats in game ticks, so it would leave its own song.
+
+Both hosts report the ticks of every display frame (`AudioSink::follow_game`), and
+[`score_clock`](../../../crates/engine-audio/src/score_clock.rs) keeps how far the score stands
+from them since it started. Past 0.03 s the sequencer's clock slows or quickens by at most 3 %
+until the distance closes. Only the score's tempo moves; pitch, voices and CD clips run at the
+device's rate. On a steady 60 Hz display every sample ticks the sequencer once, so the mix is
+sample for sample the one of a host that reports nothing. At 59 and 61 Hz the score stays within
+0.07 s of the game over ten minutes, where an uncorrected one ends 8 to 9 s away.
+
+When the window's frames stop for half a second, its whole mix fades out and waits for the next
+frame, movie sound included. The page mixes on the thread that stalls, so its sound stops there by
+itself. `crates/engine-shell/tests/frame_pacing_disc.rs` measures both hosts on a scripted clock.
 
 Implementation: [`crates/engine-audio/src/sequencer.rs`](../../../crates/engine-audio/src/sequencer.rs) and its `sequencer/` submodules; the unit tests use synthetic SEQs and a stubbed `VabBank`, and the disc-gated tests named above run it over real scores.

@@ -331,9 +331,8 @@ The beats are hit frames only in attack entries. Over the archive, the idle, wal
 get-up and approach/victory entries are almost all zero, while
 every light-flinch (tags `2`/`3`) and every block (`0x0B`) entry carries
 exactly one early frame, and the castable/attack band (`0x0C..0x15`) carries
-one to four ascending ones. The field therefore marks the main moment of a clip. For an attack that is the contact; for a reaction it is the turning point of its own motion (Confidence: the layout, the ordering
-invariant and the two consumers are **Confirmed**; "contact" for the offensive
-band is **Inferred**).
+one to four ascending ones. The field therefore marks the main moment of a clip. For an attack that is the contact; for a reaction it is the turning point of its own motion (Confirmed: the damage kernel
+`FUN_801EC3E4` fires one hit per beat, at `0x801EC45C..0x801EC484`).
 
 The same field sits at the same offset on the player battle files' record[0]
 entries, their equipment swing records and the art-bank records' embedded

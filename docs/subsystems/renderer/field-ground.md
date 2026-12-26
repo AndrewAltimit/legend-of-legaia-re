@@ -42,7 +42,14 @@ The window bytes are relative tile offsets, so the double loop runs
 - **gates on `cell & 0x1000`** (`0x801F6E10`). A cell without that bit
   branches straight to the loop increment; there is no second arm;
 - takes the four corner tiers from the collision grid at `+0x4000` (`& 0xf`,
-  through the height ladder), `RTPT`s them, and near-clips on `OTZ < 0x40`;
+  through the height ladder), projects them, and drops the cell when its
+  `(x0, z1)` corner sits nearer than `SZ = 0x40` (`SZ3` of the `RTPT`,
+  `0x801F6F60..0x801F6F6C`);
+- runs no `NCLIP`: past the near clip every cell links, whichever way it faces
+  (`0x801F6F6C..0x801F7020`), where the mesh handlers drop back faces. The port's
+  ground draw states both sides (`field_ground::GROUND_NCLIP`) under the field's
+  facing cull; a slope falling away from the camera is part of the picture on
+  `rikuroa2`'s cliff tops and `conc2`'s rubble;
 - indexes the object-record table at the block's base by `cell & 0x1FF`
   (`* 0x20`), taking the tile from record `+0x14`, its tpage from `+0x15`, its
   CLUT from `+0x16`, and OR-ing the semi-transparency bit and ABR `+0x1A - 1` when
@@ -192,6 +199,12 @@ frame included. Under a drop:
   paints over it;
 - a **sloped** sorted cell keeps its own per-pixel depth.
 
+The near and the far side of a rise often share their lowest level, so one ray
+through both meets one plane and their depths would tie. Each dropped cell
+therefore keeps `1/512` of its inverse depth as its own
+(`FREE_VANTAGE_FLOOR_OWN`): the nearer side wins, and the plane moves by a small
+fraction of the `8` units.
+
 No far-bucket cell keeps the far slice under a drop. A sloped one left there
 while the flat cells around it take real depth loses to every flat cell and
 mesh behind it: `town01`'s plateau cell `(32, 23)`, a 32-unit ramp, showed
@@ -272,6 +285,25 @@ are a solid `6 x 6` block at tiles `(40..45, 46..51)`, a ten-cell run along
 (`edteien` has the same shape and the same 400 / 45 split). The port's
 `build_walk_heightfield` gate matches retail's.
 
+<a id="a-decoration-cell-draws-its-meshs-first-object"></a>
+
+## A decoration cell draws its mesh's first object
+
+The decoration pass `FUN_801F7088` makes one draw call per cell. It hands
+`FUN_80043390` the object entry at the model's `+0xC` (`addiu s4, v0, 0xC` at
+`0x801F7818`, `jal` at `0x801F78CC`) and has no loop over the model's object
+count, so any later object of the mesh is never drawn from a cell. A placed
+object is an actor, and its draw walks every object.
+
+Few maps have such a cell. `conc3`'s broken fence at cell `(87, 109)` is a mesh
+of two halves of which retail shows one.
+
+The port keeps the scene's models whole, since a placed object can share a
+mesh with a cell (`conc2`, `retock`). `field_env::lay_cell_meshes` adds a copy cut
+to the first object for each mesh a cell needs one for, and
+`field_env::draw_first_objects` points the cells at the copies. Overworld maps
+and expansion maps are left as they are.
+
 <a id="a-decoration-cell-with-record-flag-0x800-sorts-at-its-farthest-corner"></a>
 
 ## Decoration record flag `0x800`
@@ -285,6 +317,15 @@ set every primitive handler links the prim at the largest of its corner
 `SZ`s instead of the average (`FUN_80045584`: `lbu v1,-0x2D1(t2)` /
 `andi s3,v1,0x10` / `mfc2` of `SZ0..SZ3` and the max at
 `0x80045670..0x800456E8`, then `srlv` by the OT shift).
+
+The light-source Gouraud rows are the exception. `FUN_80044434` and
+`FUN_800445B0` (group flags `0x14..=0x17`) run `AVSZ` and never read
+`0x1F800043`, so their primitives link at the mean in a draw whose other
+primitives link at the farthest corner. The flat light-source rows
+(`FUN_8004409C`, `FUN_8004423C`) do read it. `urudre3`'s floor grates show the
+difference: the bars are such a row, and they paint over the barrels stored
+under them. The port marks these packets by their page word
+(`psx_blend::tsb_links_at_mean`) on both hosts.
 
 The flagged cells are mostly large slabs: `koin1`'s overhead boards over the
 Sol Tower lobby (meshes `96` and `106`, records `0x813` / `0x817`),

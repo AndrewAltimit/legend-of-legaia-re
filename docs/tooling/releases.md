@@ -73,8 +73,8 @@ the script fails if an expected binary is missing from the build output.
 ## Archive layout
 
 The top folder of an archive holds only what a user should open: the game and
-Legaia Explorer, `README-PLAY.txt`, the license files and the bundled
-`packs/`. Every command-line
+Legaia Explorer, `README-PLAY.txt`, the license files, the bundled `packs/`
+and `languages/`. Every command-line
 program is in `command-line-tools/` below it:
 
 ```
@@ -85,6 +85,8 @@ legaia-tools-<version>-<target>/
     LICENSE  LICENSE-MIT  THIRD-PARTY-LICENSES.txt
     packs/
         sample.lxpack          the Sample Expansion Pack
+    languages/
+        de.yaml  es.yaml  ...   the community language packs
     command-line-tools/
         README.txt              every tool, one line each
         legaia-engine           the engine: launcher, play-window, every subcommand
@@ -132,6 +134,15 @@ launcher's *Mods* page lists the packs it finds there
 and in the per-user packs folder (an installed copy of a pack id hides the
 bundled one), `legaia-engine packs` lists both folders, and
 `play-window --expansion sample` resolves the id in the same order.
+
+### The language packs
+
+`languages/` holds the community language packs of `site/lang/`, copied
+unchanged. They contain translations and disc coordinates, no text of the
+game's own. `legaia_app_theme::release_layout::find_bundled_languages` finds
+the folder with the same walk, and the launcher's *Mods* page lists one row per
+pack ([Playing in another
+language](../guides/installing-mods.md#playing-in-another-language)).
 
 ### Updating in place
 

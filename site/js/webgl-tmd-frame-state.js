@@ -28,17 +28,6 @@ function memoGteDrawMatrix(drawMatrix) {
   };
 }
 
-/* The eye of a view-projection (column-major): the one point its x, y and w
- * rows all send to zero. The origin where the rows do not settle one. */
-function eyeOfViewProj(m) {
-  const r = [0, 1, 3].map((k) => [m[k], m[4 + k], m[8 + k], -m[12 + k]]);
-  const det = (a, b, c) => r[0][a] * (r[1][b] * r[2][c] - r[1][c] * r[2][b])
-    - r[0][b] * (r[1][a] * r[2][c] - r[1][c] * r[2][a])
-    + r[0][c] * (r[1][a] * r[2][b] - r[1][b] * r[2][a]);
-  const d = det(0, 1, 2);
-  return Math.abs(d) > 1e-12 ? [det(3, 1, 2) / d, det(0, 3, 2) / d, det(0, 1, 3) / d] : [0, 0, 0];
-}
-
 window.LegaiaUtil.installMethods(TmdRenderer, class {
   /* World-overview distance haze: retail's overworld walk-view depth cue
    * stood in from a virtual walk camera (see the u_haze_* uniforms in
@@ -109,7 +98,8 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
 
   /* Retail GTE NCLIP winding rejection for the assembled scene pass: `mode`
    * is the native renderer's `set_backface_cull` word (0 = both sides,
-   * 2 = reject the retail back faces). The play page stages it from the
+   * 1 = reject the retail front faces, for a mirrored draw, 2 = reject the
+   * retail back faces). The play page stages it from the
    * shared `camera_view::nclip_cull_mode` kernel; every other page leaves
    * it at 0. */
   /* Stage one renderAssembled placement's NCLIP word (`p.nclip`, the frame's
@@ -145,6 +135,19 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
   setPrimNear(params) {
     this.primNear = (params && params.length === 4)
       ? [+params[0], +params[1], +params[2], +params[3]] : [0, 0, 0, 0];
+  }
+
+  /* The stage's width in stage pixels for a `w` x `h` view (`u_gte_sat.w`,
+   * the kernel's `prim_near_reject::psx_stage_width`): the 240-line display at
+   * the view's ratio when that is wider than 4:3, `0` for the screen's own 320.
+   * PSX mode has it on the native target alone (`psxWideStage`). A clean frame
+   * draws no corner on it, but measures the polygon-size limit's spans with it:
+   * against 320 a sheet of mist beside the lens read half as wide as it is and
+   * was drawn over the picture. `viewStage` is false in VR, whose eyes are not
+   * the stage. */
+  _stageWidth(w, h) {
+    if (this.psxMode || !this.viewStage) return this.psxWideStage || 0;
+    return h > 0 && w * 3 > h * 4 ? (240 * w) / h : 0;
   }
 
   /* The GTE's register limits for the assembled scene pass under PSX mode:
@@ -389,7 +392,6 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         gl.uniform1i(this.locLightCount, f.count);
         if (f.count > 0) {
           gl.uniform4fv(this.locLightPr, f.pr);
-          if (this.locLightEye) gl.uniform3fv(this.locLightEye, f.eye);
           gl.uniform4fv(this.locLightCol, f.col);
         }
         const sh = this.shadowCount > 0 && this.shadowDim > 0;
@@ -438,7 +440,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     }
     o = MOOD_WORDS + 2 + n * 7;
     const glow = nv > 0 ? Float32Array.from(pkt.slice(o, o + nv * 9)) : null;
-    this.lightFrame = { mood, count: Math.min(n, 8), pr, col, glow, glowCount: nv, eye: eyeOfViewProj(vp), vp };
+    this.lightFrame = { mood, count: Math.min(n, 8), pr, col, glow, glowCount: nv, vp };
   }
 
   /* Render one shadow-map layer per staged point light over this frame's
@@ -513,9 +515,8 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       /* Where the body stands, its coplanar lift out of it: the lift settles
        * which of two sheets on one plane is seen, and a decal cast from its
        * lifted place shaded the floor tile under it (a room's window light on
-       * the carpet, dark on some frames and lit on others). The lifted sheet
-       * itself is shaded off its surface (`u_light_eye`), so it stays clear of
-       * its own depth. */
+       * the carpet, dark on some frames and lit on others). The lamps see
+       * the sheet there too: its varying is the unlifted model's. */
       const pm = this._placementModel(p, mesh);
       const mm = p.lift && !p.psxPlaced ? new Float32Array(this._liftedModel(p, pm)) : pm;
       const b = mesh.aabb;

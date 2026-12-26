@@ -27,7 +27,9 @@
 //!
 //! - a body that moved on a vsync between two game frames (the player under
 //!   the smooth walk, which already moves every vsync), for the frame it
-//!   moved in and the one after;
+//!   moved in and the one after. Precise movement walks whole steps out of a
+//!   remainder, so a slow slide along a wall skips some vsyncs; the player
+//!   counts as moving on those too;
 //! - a body placed rather than moved: a step of [`SNAP_MOVE`] or more, a
 //!   turn of [`SNAP_TURN`] or more, a body that appeared or left the hide
 //!   box, and every body on a scene change;
@@ -348,9 +350,13 @@ impl World {
             let shown = std::mem::replace(&mut fp.prev.player_hidden, fp.cur.player_hidden)
                 && !fp.cur.player_hidden;
             let shown = self.player_actor_slot.filter(|_| shown).map(usize::from);
+            let walking = self
+                .player_actor_slot
+                .filter(|_| self.locomotion.precise_walk_at == Some(now))
+                .map(usize::from);
             for i in 0..n_actors {
                 let (p, c) = (fp.prev.actors[i], fp.cur.actors[i]);
-                if !fired && fp.last.actors[i] != c {
+                if !fired && fp.last.actors[i] != c || walking == Some(i) {
                     fp.actor_live[i] = live_through;
                 }
                 let place = placed(p, c) || shown == Some(i);

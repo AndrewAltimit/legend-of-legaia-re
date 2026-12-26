@@ -1043,7 +1043,9 @@ impl World {
     /// `0x801F6978`), plus `0x40 + rand() % 0x40`, its popup pushed, the HP write
     /// clamped to `HP - 1`, the flinch `+0x1EF` (else `+0x1F0`) staged with
     /// the restage bits `5`, and per monster a fade over `0x10` frames. The
-    /// fourth hit, at threshold `0`, is the band's fold on the arm's pass.
+    /// fourth hit, at threshold `0`, is the band's fold on the arm's pass; it
+    /// stages the knockdown `+0x1F1` whatever the monster's get-up entry
+    /// (`0x801F9024..0x801F9044`).
     /// Each ladder roll trains the spell and fills the victim's spirit gauge
     /// as the fold's does ([`Self::summon_module_roll`]).
     ///

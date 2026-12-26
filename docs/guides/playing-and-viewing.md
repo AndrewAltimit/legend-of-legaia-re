@@ -247,8 +247,9 @@ contains the scene and the time, such as `legaia-town01-1762750000.png`.
 ### Quit
 
 On the field, in a battle or on the title, press `Esc` twice within three
-seconds. The first press shows *Press Esc again to quit*. The window's close
-button and `Alt`+`F4` also ask first.
+seconds. The first press shows *Press Esc again to quit*, and whether the game
+is [kept for the next time](launcher.md#going-on-where-you-quit). The window's
+close button and `Alt`+`F4` also ask first.
 
 To return to the launcher instead, press `Esc` and then `Backspace`, or use
 *Back to launcher* on the `F12` Tools page. Inside a menu, `Esc` goes back, as
@@ -425,7 +426,8 @@ starts on *Begin*, so press confirm to play the original rules.
 - Up / Down choose a rule and Left / Right change it. Hold to go faster.
 - Square resets the tab to the original game.
 - Start begins the game. If you changed any rule, the game lists the changes
-  and asks first.
+  and asks first. If you were pressing a button quickly on the title, pause
+  for a moment first: such presses do not begin the game.
 - Circle returns to the title.
 
 The screen shows these on your own keys or controller, and describes the

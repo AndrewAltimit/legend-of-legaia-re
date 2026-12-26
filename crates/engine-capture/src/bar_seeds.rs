@@ -197,9 +197,11 @@ pub fn reseat_party_bars(world: &mut legaia_engine_core::world::World, seeds: &[
 /// tick, so a lead-in that takes a round of its own can bring a member to the
 /// film's gate at zero, or kill a monster the state still fights
 /// (`battle_taiku_approach_m112_06`'s second one). A seat alive on both sides
-/// keeps the replay's bars. The clip seat then releases a member's kneel
-/// (`World::seat_battle_clip_cursor`); a monster's knockdown and defeat fade
-/// go here (`World::stand_felled_monster`). A harness seat.
+/// keeps the replay's bars. A member stands up as a revived one does, off its
+/// kneel and with the root latch down (`World::stand_revived_party_member`):
+/// the latch holds the effect-script walk (`0x801DECD0..0x801DECDC`), and the
+/// summon band's `0x33` waits on that walk's cursor. A monster's knockdown and
+/// defeat fade go through `World::stand_felled_monster`. A harness seat.
 pub fn revive_felled_seats(world: &mut legaia_engine_core::world::World, seeds: &[BarSeed]) {
     let party = usize::from(world.party.party_count);
     let felled: Vec<&BarSeed> = seeds
@@ -218,6 +220,8 @@ pub fn revive_felled_seats(world: &mut legaia_engine_core::world::World, seeds: 
         land_bars(&mut world.actors[slot], s);
         if slot >= party {
             world.stand_felled_monster(slot);
+        } else {
+            world.stand_revived_party_member(slot);
         }
     }
 }

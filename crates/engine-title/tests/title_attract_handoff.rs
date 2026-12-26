@@ -21,18 +21,14 @@ use legaia_engine_title::title_overlay::{ATTRACT_FMV_ID, COUNTDOWN_RESET_VALUE};
 fn armed() -> TitleSession {
     let mut s = TitleSession::new();
     s.attract_enabled = true;
-    s.skip_fade_in();
-    s.tick(TitleInput {
-        start: true,
-        ..Default::default()
-    });
     assert!(matches!(s.phase(), TitlePhase::MainMenu { .. }));
     s
 }
 
-/// Spend the countdown with no input at all.
+/// Spend the countdown with no input at all, and the wash a title entered
+/// from the movie opens under.
 fn idle_until_attract(s: &mut TitleSession) -> bool {
-    for _ in 0..(COUNTDOWN_RESET_VALUE as i32 + 4) {
+    for _ in 0..(COUNTDOWN_RESET_VALUE as i32 + 40) {
         for ev in s.tick(TitleInput::default()) {
             if ev == TitleEvent::AttractTimeout {
                 return true;
@@ -77,6 +73,10 @@ fn finishing_the_movie_returns_to_the_menu_with_the_countdown_re_armed() {
         TitlePhase::MainMenu { cursor } => assert_eq!(cursor, 0),
         other => panic!("expected the menu, got {other:?}"),
     }
+    // It comes up out of white, as every entry does.
+    while s.entry_wash_level().is_some() {
+        assert!(s.tick(TitleInput::default()).is_empty());
+    }
     assert_eq!(s.attract_countdown(), COUNTDOWN_RESET_VALUE as i32);
     // And the menu still works afterwards.
     let ev = s.tick(TitleInput {
@@ -100,6 +100,7 @@ fn the_browser_shape_finishes_on_the_same_frame_and_loops() {
         s.mark_attract_started();
         s.finish_attract();
         assert!(matches!(s.phase(), TitlePhase::MainMenu { .. }));
+        assert_eq!(s.entry_wash_level(), Some(0xFF));
     }
 }
 
@@ -108,11 +109,6 @@ fn a_disarmed_session_never_enters_the_attract_state() {
     // The flag is the whole guard: with it off the countdown still runs and
     // re-arms, but nothing is handed anywhere.
     let mut s = TitleSession::new();
-    s.skip_fade_in();
-    s.tick(TitleInput {
-        start: true,
-        ..Default::default()
-    });
     assert!(!s.attract_enabled);
     for _ in 0..(COUNTDOWN_RESET_VALUE as i32 + 4) {
         for ev in s.tick(TitleInput::default()) {
@@ -127,8 +123,7 @@ fn a_disarmed_session_never_enters_the_attract_state() {
 fn a_held_pad_bit_keeps_the_attract_away() {
     // Retail re-arms the countdown from the held word every frame
     // (`_DAT_8007B850` at `0x801DDC78`), so a player resting on a button
-    // never sees the movie. `circle` is the port's own cancel arm and would
-    // leave the menu, so hold a d-pad bit instead.
+    // never sees the movie.
     let mut s = armed();
     for _ in 0..(COUNTDOWN_RESET_VALUE as i32 + 4) {
         for ev in s.tick(TitleInput {

@@ -27,7 +27,7 @@
 //! REF: FUN_8003AEB0 (floor-LUT install)
 //! REF: FUN_801F69D8, FUN_801F7088 (per-cell terrain emitters: corner-average Y)
 
-use crate::scene::Scene;
+use crate::scene::{ProtIndex, Scene};
 use crate::scene_resources::SceneResources;
 use legaia_engine_field::field_regions::{self, TileTrigger};
 use legaia_scene_formats::field_objects::Placement;

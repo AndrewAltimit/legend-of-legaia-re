@@ -21,6 +21,9 @@ use std::io::Write;
 #[derive(Clone)]
 pub(super) struct MinigameFilm {
     spans: Vec<(u64, u64, u16)>,
+    /// `LEGAIA_SEAT_MINIGAME_FIELD_PAD=<A-B:BTN,..>`: the schedule as the
+    /// recorder held it, for the field behind the minigame ([`Self::pad_for`]).
+    field_spans: Vec<(u64, u64, u16)>,
     /// The schedule's button names, span for span (the image child's
     /// `--pad-script` takes names).
     names: Vec<String>,
@@ -80,6 +83,14 @@ fn button(name: &str) -> Option<u16> {
     })
 }
 
+/// The buttons `spans` holds on `t`.
+fn held(spans: &[(u64, u64, u16)], t: u64) -> u16 {
+    spans
+        .iter()
+        .filter(|&&(a, b, _)| (a..b).contains(&t))
+        .fold(0, |p, s| p | s.2)
+}
+
 impl MinigameFilm {
     pub(super) fn from_env() -> Option<Self> {
         let out = std::env::var_os("LEGAIA_RC_MINIGAME_FILM_OUT")?.into();
@@ -102,6 +113,15 @@ impl MinigameFilm {
                 ))
             })
             .unzip();
+        let field_spans = std::env::var("LEGAIA_SEAT_MINIGAME_FIELD_PAD")
+            .unwrap_or_default()
+            .split(',')
+            .filter_map(|item| {
+                let (range, name) = item.trim().split_once(':')?;
+                let (a, b) = range.split_once('-')?;
+                Some((a.parse().ok()?, b.parse().ok()?, button(name.trim())?))
+            })
+            .collect();
         let shots = std::env::var("LEGAIA_RC_MINIGAME_FILM_SHOTS")
             .unwrap_or_default()
             .split(',')
@@ -116,6 +136,7 @@ impl MinigameFilm {
             .unwrap_or(600);
         Some(Self {
             spans,
+            field_spans,
             names,
             ticks,
             out,
@@ -301,10 +322,21 @@ impl MinigameFilm {
     }
 
     pub(super) fn pad_at(&self, t: u64) -> u16 {
-        self.spans
-            .iter()
-            .filter(|&&(a, b, _)| (a..b).contains(&t))
-            .fold(0, |p, s| p | s.2)
+        held(&self.spans, t)
+    }
+
+    /// The pad of film tick `t`. A minigame's tick holds the row it writes,
+    /// `t + 1`, moved by the driver's `--shift`. The field a contest goes back
+    /// to runs on its own frames, whose pad build is modelled
+    /// (`World::retail_frame_pad`): it takes the recorder's schedule on the
+    /// tick itself, as a walk film does. On the minigame's row a press that
+    /// falls on a frame's first vsync is read a frame early there.
+    pub(super) fn pad_for(&self, world: &legaia_engine_core::world::World, t: u64) -> u16 {
+        if world.mode == legaia_engine_mode::mode::SceneMode::Field && !self.field_spans.is_empty()
+        {
+            return held(&self.field_spans, t);
+        }
+        self.pad_at(t + 1)
     }
 
     /// `LEGAIA_RC_MINIGAME_FILM_AUDIO=1`: the film's session carries the
@@ -333,8 +365,11 @@ impl MinigameFilm {
             s.seat_lcg(mg.slot_lcg, mg.slot_anim);
             s.skip_entry_fade();
         }
-        // The same for the entry fade of the scene under the minigame.
-        session.host.world.lead_screen_fades(0xFF);
+        // The same for the entry fade of the scene under the minigame; a
+        // contest already settled is back in that scene, under the return's.
+        if mg.dome_end.is_none() {
+            session.host.world.lead_screen_fades(0xFF);
+        }
         if let Some(seed) = rand_seed {
             let m = &mut session.host.world.minigames;
             match sub {
@@ -400,7 +435,7 @@ impl MinigameFilm {
         for t in 1..self.ticks {
             // The tick that writes row `t + 1` holds that row's pad, as
             // retail's row `v` is the vsync the probe held the pad on.
-            let mut pad = self.pad_at(t + 1);
+            let mut pad = self.pad_for(&session.host.world, t);
             pad |= policy.answer(&session.host.world);
             session.host.world.input.set_pad(pad);
             session.tick()?;
@@ -577,13 +612,18 @@ fn cue_ids(session: &mut NativeSession) -> (Vec<i64>, usize) {
 ///   of the clip starter `FUN_8003D53C`.
 /// * `keyed`: the cue ids that started a voice.
 /// * `silent`: ring cues that came due and started none, by count.
-/// * `word`, `play`, `vol`, `mv`: the track word, whether the director's
-///   sequence plays, its volume, and the score's sounding voices.
+/// * `word`, `play`, `vol`, `mv`: the track word, whether the field source's
+///   sequence plays, the sounding sequence's volume, and the score's sounding
+///   voices. The director has one sequence for retail's two sources, so a
+///   minigame's own track, on `0x8007056C`, reads as no field-source play.
 struct FilmSound {
     commands: u64,
     silent: u64,
     /// Each voice's key-on count at the last row (`audio_sweep::film_frame`).
     keys: Vec<u32>,
+    /// The minigame's own track while the director still sounds it: through
+    /// the session, and through its fade under the load behind it.
+    own_track: Option<u16>,
 }
 
 impl FilmSound {
@@ -593,6 +633,7 @@ impl FilmSound {
             commands: d.map_or(0, |d| d.commands().count()),
             silent: d.map_or(0, |d| d.silent_ring().count()),
             keys: Vec::new(),
+            own_track: None,
         }
     }
 
@@ -628,6 +669,11 @@ impl FilmSound {
         let silent = d.silent_ring().count() - self.silent;
         self.silent = d.silent_ring().count();
         let heard = heard.unwrap_or_default();
+        if session.host.world.minigame_owns_bgm() {
+            self.own_track = d.last_started;
+        } else if !heard.playing || d.last_started != self.own_track {
+            self.own_track = None;
+        }
         format!(
             "{},{},{},{},{},{},{}",
             join(&clips),
@@ -638,7 +684,7 @@ impl FilmSound {
                 silent.to_string()
             },
             session.host.bgm_track_word.map_or(-1, i32::from),
-            u8::from(heard.playing),
+            u8::from(heard.playing && self.own_track.is_none()),
             heard.vol,
             heard.bgm_mask
         )
@@ -809,6 +855,20 @@ fn hub_values(w: &legaia_engine_core::world::World) -> Vec<i64> {
     // The engine's own scene mode, for the hand-over to the fight (no
     // retail column: retail's mode word is `0x19` / `0x14` / `0x15`).
     let emode = w.mode as i64;
+    if let Some(h) = w.minigames.muscle_hub.reentry.as_ref() {
+        use legaia_engine_minigames::muscle_ringside::ReentryArm as R;
+        let arm = match h.arm() {
+            R::HeadingIn => 0xA,
+            R::Roll => 0xB,
+            R::HeadingOut => 0xC,
+            R::Return => 0x14,
+            R::RoundIn => 0x15,
+            R::RoundOut => 0x16,
+            R::Done => 0x17,
+        };
+        let [backdrop, card, card_hold] = h.words().map(i64::from);
+        return vec![arm, backdrop, 0, card, 0, 0, card_hold, emode];
+    }
     let Some(h) = w.minigames.muscle_hub.first_visit.as_ref() else {
         let mut v = vec![-1; columns(MinigameSubId::MuscleDome).len() - 1];
         v.push(emode);

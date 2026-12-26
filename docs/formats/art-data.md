@@ -51,7 +51,7 @@ flowchart TD
 | Power bytes at `+0x24` | Confirmed | disassembly-traced read chain + all three player files |
 | Impact-effect class `+0x7A` | Confirmed | `FUN_801ec3e4` bound check + two readers |
 | Arts-name table `DAT_80075EC4` | Confirmed | reader-traced, byte-exact against curated gamedata |
-| Remaining variable fields (timing, cues, identifier, speed, status, repeat, background) | Inferred | external RE work cross-referenced with Meth962's observations; exact per-art offsets not pinned |
+| Entry fields (timing, cues, clip key, rate, repeat, solo) | Confirmed | the per-action entry's readers, with all three player files agreeing |
 
 <a id="the-combo-has-two-copies"></a>
 
@@ -126,7 +126,7 @@ See [battle-data-pack.md § Battle animations](battle-data-pack.md#battle-animat
 | `+0x10` | 0x14 | name | fixed slot `+0x10..+0x24`. Filled in every record but Gala's two starters and his Miracle; for many arts a working name (`Typhoon Kick` for Cyclone). Menus use the SCUS name table | Confirmed |
 | `+0x24` | u8[1..=4] | power | one damage-power byte per strike ([encoding](#power-encoding)) | Confirmed |
 | entry `+0x7A` | u8 | impact-effect class | `0` = none, `1..=5` ([below](#impact-effect-class-entry-0x7a)). Record offset `+0x9E` | Confirmed |
-| rest of `0xD0` | - | variable fields | see next table | Inferred |
+| rest of `0xD0` | - | action entry | see [Entry fields](#entry-fields) | Confirmed |
 
 The record embeds a battle action entry at `+0x24`, and the runtime hands that
 entry to its readers (`actor[+0x4C]` points at record `+0x24`), so they address
@@ -135,35 +135,40 @@ fields by *entry* offset: entry `+0` is the power run, entry `+0x7A` is record
 
 <a id="fixed-prefix"></a>
 
-The schema from the external RE work describes the bytes after the combo
-terminator as `action constant (0x1B..=0x32)`, `anim_index`, then five
-`anim_extra` bytes (usually 0; some Hyper Arts chain multiple records).
-[`legaia_art::parse_record`] decodes that prefix - combo, action constant,
-`anim_index` - and returns the rest as an unparsed tail. Its position for the
-action constant and `anim_index` is not pinned against disc records: its
-test feeds it synthesised bytes, and the confirmed layout above places the name
-field at a fixed `+0x10`.
+The action constant is not in the record: a record's constant is its index in
+the bank plus `0x10` ([Record index](#record-index)). The external RE work's
+schema puts `action constant`, `anim_index` and five `anim_extra` bytes after
+the combo terminator; on the disc those are the zero fill up to `+0x0A` and the
+stream sources there. [`legaia_art::parse_record`] decodes that schema's order,
+so it fits the synthesised bytes of its tests and not a bank record; the bank
+is read by `legaia_art::BankRow` and the player-file parser.
 
 <a id="variable-fields-positions-documented-exact-byte-offsets-per-art-specific"></a>
+<a id="variable-fields"></a>
 
-### Variable fields
+### Entry fields
 
-Positions are documented by the schema; exact byte offsets are not pinned.
-Three match pinned fields of the action entry embedded at `+0x24`: Damage Timing
-is entry `+0x10..+0x13` (record `+0x34`), Anim Speed is entry `+0x78`, Repeat
-Frames is entry `+0x84..+0x86`.
+The embedded entry is the per-action entry of every battle animation, so its
+offsets are fixed and are the same for each art
+([monster-animation.md](monster-animation.md)). The names in the first column
+are the external schema's.
 
-| Field | Encoding |
-|---|---|
-| Damage Timing (×4) | one byte per power byte: the animation frame at which that hit fires |
-| Special Effect Cues (×2) | 2 words each: half-word effect id, then 3 half-words XYZ. Active iff any field is non-zero |
-| Hit Effect Cues (×4) | schema shape: a 32-bit word, high half = timing in frames, low half = constant (`0x1A`, `0x4C`, …). The runtime carrier is the 8-byte hit run in [Runtime cue playout](#runtime-cue-playout) |
-| Identifier | byte. Some values trigger special animations (`0x67` in Heaven's Drop = Thunderbolt) |
-| Anim Speed | byte. Lower = slower playback |
-| Effect on Enemy | status byte, the entry `+0x7A` selector: `1` / `2` tint only, `3` sets status bit `0x1`, `4` bit `0x2`, `5` one of bits `0x08` / `0x10` / `0x20` on a party target, `6` bit `0x1000`; `7` and up write nothing (`FUN_801EC3E4`, `0x801EE448..0x801EE6D0`). No party art carries a value above `2`; Tough Love and Love You carry `0` and get their status from the clip-key arm of `FUN_8004CE2C` instead |
-| Repeat Frames | 3 bytes: count, start frame, end frame. Replays a frame range; for some arts also repeats the damage of power bytes in the range (Super Tempest's 4 power bytes → 8 hits) |
-| Background | byte. `0` = regular, `2` = black (Super Arts and the Tornado Flame Hyper Art) |
-| Runtime Address | word, written by the runtime after the art is first used in battle; empty in static data |
+| Field | Entry offset | Encoding |
+|---|---|---|
+| Damage Timing (×4) | `+0x10..+0x13` | one byte per power byte: the animation frame at which that hit fires |
+| Special Effect Cues | `+0x14..+0x53` | eight 8-byte effect records: frame, effect code, XYZ halfwords ([Runtime cue playout](#runtime-cue-playout)) |
+| Hit Effect Cues | `+0x54..+0x73` | the [sound-cue track](monster-animation.md#sound-cue-track-entry-0x540x73): eight `[u16 frame][u16 cue]` pairs. Most arts carry `0x1A` a few frames ahead of `0x4C`, a pair per strike |
+| Identifier | `+0x77` | [clip key](battle-data-pack.md#action-entries), which also picks the equipment's clip morph and the weapon trail (`0x67` on Heaven's Drop) |
+| Anim Speed | `+0x78` | playback rate; `1` on four of the Super Arts, `2` to `7` elsewhere |
+| Effect on Enemy | `+0x7A` | `1` / `2` tint only, `3` sets status bit `0x1`, `4` bit `0x2`, `5` one of bits `0x08` / `0x10` / `0x20` on a party target, `6` bit `0x1000`; `7` and up write nothing (`FUN_801EC3E4`, `0x801EE448..0x801EE6D0`). No party art carries a value above `2`; Tough Love and Love You carry `0` and get their status from the clip-key arm of `FUN_8004CE2C` instead |
+| Repeat Frames | `+0x84..+0x86` | count, start frame, end frame. Replays a frame range; for some arts also repeats the damage of power bytes in the range (Super Tempest's 4 power bytes → 8 hits) |
+| Background | `+0x87` | solo byte: `0` = regular, `1` on the Special Art Starter, `2` = black (the Super Arts; Tornado Flame's record holds `0`). A non-zero byte dims the bystanders through `FUN_8004E13C` (`0x8004BE18..0x8004BE28`) |
+| Runtime Address | `+0x88` | keyframe-stream pointer, written when the art is committed; zero on the disc |
+
+`+0x76` is the event gate, `1` on every art but Noa's `0x1C`, whose two chained
+clips each have a record of their own, and Gala's Miracle. The bytes
+`+0x74`, `+0x75`, `+0x79` and `+0x7B..+0x83` are zero in every party record. `+0x8C..+0xAB` are the face and equipment tracks
+([battle-data-pack.md](battle-data-pack.md#action-entries)).
 
 ### Power encoding
 
@@ -317,9 +322,11 @@ each paired with its `0x801F6324` spawn, and no SPU-cue call
 (`FUN_8004FCC8` / `FUN_8004FE5C` / `FUN_80035B50` / `FUN_8003D53C` /
 `FUN_800250D4`) appears inside `FUN_801DEA50` or `FUN_801E22C8`.
 
-A party Tactical Art's audio is therefore entirely the **CD-XA** layer: the
-per-swing cue, the shout pool, and for a Hyper the per-`(character, action
-constant)` fanfare fired by `FUN_8004AD80`.
+A party Tactical Art's audio has two sources. The strike sounds are the
+entry's sound-cue track, which `FUN_800508DC` walks beside the effect script
+(`0x800478E4`) into the cue ring `FUN_8004FE5C`. The voice is the **CD-XA**
+layer: the shout pool, and for a Hyper the per-`(character, action constant)`
+fanfare fired by `FUN_8004AD80`.
 
 Other rules of the dispatch:
 
@@ -327,12 +334,10 @@ Other rules of the dispatch:
   select the glyph.
 - `FUN_801dea50` gates its `0x801F6418` read on `code < 0x32` (`sltiu` at
   `0x801df0d8`); `FUN_801e22c8` consults it for any plain code.
-- Neither bounds the `0x801F6324` read against its 61 entries. A plain code
-  past `0x3C` reads into the next table as a "pointer": the schema's `0x4C`
-  "hit effect" constant lands on the zero word at `0x801F6454` and stages a
-  part from a NULL record. So `0x4C` names no sound and no authored effect;
-  the visible hit comes from the in-range codes, the digit spawns and the
-  impact freeze / tint.
+- Neither bounds the `0x801F6324` read against its 61 entries, and no party
+  record holds a plain code past `0x3C` in its effect run. The schema's
+  `0x1A` / `0x4C` "hit effect" constants are not effect codes: they are cue ids
+  in the sound-cue track at entry `+0x54`.
 - Per-code specials (scale variants, the code-`0` → `9` substitution, the
   homing handle, the `0x81..=0x83` shockwave) are tabulated in
   [`battle-action.md` § the per-action effect script](../subsystems/battle-action.md#the-per-action-effect-script-fun_801dea50).

@@ -10,8 +10,8 @@ pub const ABSORB_BANNER_ELEMENT: u8 = 0x59;
 /// Screen element of the magic-level-increased banner.
 pub const MAGIC_LEVEL_BANNER_ELEMENT: u8 = 0x65;
 
-/// Screen element of the timed message (the counterattack line, "No
-/// effect.").
+/// Screen element of the timed message (the counterattack line, a Seru
+/// cast's side effect, "No effect.").
 pub const TIMED_MESSAGE_ELEMENT: u8 = 0x66;
 
 /// The counterattack line, `s_Counterattack_successful_801CED18`.
@@ -20,6 +20,10 @@ pub const COUNTER_MESSAGE_VA: u32 = 0x801C_ED18;
 /// The hold the counterattack swap seeds (`li v0,0x78` / `sw v0,0x6964` at
 /// `0x801E3650` / `0x801E3658`).
 pub const COUNTER_MESSAGE_HOLD: i32 = 0x78;
+
+/// The hold the side-effect stager seeds (`0x801F6964 = 0xB4`,
+/// `FUN_801F3D3C`).
+pub const SIDE_EFFECT_MESSAGE_HOLD: i32 = 0xB4;
 
 /// One raised message banner.
 #[derive(Debug, Clone, PartialEq, Eq)]

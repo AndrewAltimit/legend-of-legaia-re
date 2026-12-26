@@ -2,47 +2,28 @@
 //!
 //! PORT: FUN_801DA51C
 //!
-//! On retail hardware the field VM installs a pointer to one of these records
-//! at `actor[+0x94]` when an "encounter armed" op fires; the world-map /
-//! field entity tick (`FUN_801DA51C`, body at `0x801DA620..0x801DA678`)
-//! reads it back, copies up to four monster ids into the global formation
-//! cell at `0x8007BD0C..0x8007BD0F`, and then yields control to the battle
-//! scene loader (`FUN_800520F0`).
+//! The random roll (`FUN_801D9E1C`) and field-VM op `3E FF <row>` point the
+//! scene's system context at a formation row of the MAN (`+0x94`) and raise
+//! its state (`+0x8A`) to `1`. The entity tick (`FUN_801DA51C`, body at
+//! `0x801DA620..0x801DA678`) then copies up to four monster ids into the
+//! formation cell at `0x8007BD0C..0x8007BD0F` and yields control to the
+//! battle scene loader (`FUN_800520F0`).
 //!
-//! This module mirrors that on-disc record shape so engines that already
-//! know which byte slice carries an encounter record can decode the four
-//! monster ids without re-reading the disassembly.
-//!
-//! ## Where the bytes come from
-//!
-//! The dispatcher install handlers all assign `s0 = param_1 + param_2`
-//! (== `bytecode_buffer + pc_offset` == current opcode pointer in the
-//! field-VM script). So the bytes the reader consumes at `+0x3..+0x4+N`
-//! are the **trailing operand bytes of the install opcode itself**, inline
-//! in the per-scene field-VM script bytecode. There is no separate on-disc
-//! encounter-record table; each scripted encounter is its own opcode site
-//! in a `legaia_scene_formats::scene_v12_table`
-//! sister pair (or its `scene_event_scripts` sibling). See
-//! `docs/formats/encounter.md` for the install-opcode catalogue
-//! (0x37/0x41, 0x38, 0x43, 0x47, 0x4C). Random-encounter triggers
-//! (rate-roll on `_DAT_8007B5F8`) may populate the formation cell via a
-//! different path that bypasses `actor[+0x94]` - that's an open thread.
-//! The `EncounterRegistry` (`legaia_engine_battle::encounter_registry`) abstraction is a
-//! port-side composition layer that lets engines synthesize per-scene
-//! tables until disc-side decoding catches up.
+//! The field VM's halt opcodes also store to `+0x94`, but what they store is
+//! the pointer to the parked opcode, for the walk and wait code. No record is
+//! ever read out of an opcode's operands.
 //!
 //! ## Layout (4-byte minimum, monster-count-dependent total)
 //!
 //! ```text
-//! +0x00  u8[3]  opcode header        ; install-opcode + selector + flag,
-//!                                    ; consumed by the script-VM dispatcher
-//!                                    ; before the encounter reader runs
+//! +0x00  u8     scripted predicate   ; non-zero raises per-battle flag 0x80
+//! +0x01  u8[2]  reserved             ; not read
 //! +0x03  u8     monster_count        ; 0..=4
 //! +0x04  u8[N]  monster_ids          ; N == monster_count
 //! ```
 //!
 //! Bytes after `0x04 + monster_count` are not consumed by the formation
-//! copy; they're whatever script-VM bytecode follows the install opcode.
+//! copy; they pad the row to its stride.
 //!
 //! See [`docs/formats/encounter.md`](../../../docs/formats/encounter.md) for
 //! the full provenance.

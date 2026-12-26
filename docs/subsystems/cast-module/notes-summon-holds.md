@@ -350,7 +350,7 @@ The leaving pass halts handles `0..=26`. Ports: `puera_body_shatter`, `puera_rim
 
 ### Not carried
 
-- Kemaro's arm-`0x12` quiver (`0x801F86E4..0x801F8758`), its arm-12 absolute pose store, and the heights its arms 13..17 walk the arm-9 parts through.
+- Kemaro's arm-12 absolute pose store, and the heights its arms 13..17 walk the arm-9 parts through. Its arm-`0x12` quiver of the victim (`0x801F86E4..0x801F8758`) is carried (`cast_module_camera::kemaro_quiver`).
 - 0927's second, kill-capable hit at arm 26: the band folds the cast once.
 
 ## Gilium's portal bolts

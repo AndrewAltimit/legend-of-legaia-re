@@ -70,7 +70,7 @@
     <dt>Miracle trigger entries</dt><dd>RAM <code>801F</code> segment <code>0x64F4</code> / <code>0x6504</code> / <code>0x6514</code>; record-file offsets <code>0x0CDC</code> / <code>0x0CEC</code> / <code>0x0CFC</code>.</dd>
     <dt>Super Art tables</dt><dd>Find <code>0x801F6524</code>, replace <code>0x801F65E8</code>, 15 entries.</dd>
     <dt>Parser</dt><dd><code>crates/art</code> (<code>parse_record</code>, <code>arts_table</code>, <code>tokenize</code>, Miracle / Super matchers); editors <code>legaia_arts_patch::arts_power</code> / <code>super_art_power</code>.</dd>
-    <dt>Confidence</dt><dd>Command prefix, stride, power byte at <code>+0x24</code>, the impact-effect class and the name table are <strong>Confirmed</strong>; the variable-field tail offsets are <strong>Inferred</strong> from external RE work (<a href="#how-we-know">per part</a>).</dd>
+    <dt>Confidence</dt><dd>Command prefix, stride, power byte at <code>+0x24</code>, the action entry, the impact-effect class and the name table are <strong>Confirmed</strong> (<a href="#how-we-know">per part</a>).</dd>
     <dt>Used by</dt><dd><a href="../subsystems/battle-action.html">Battle action SM</a>, <a href="../subsystems/arts-command-gauge.html">Arts gauge</a>, <a href="../arts.html">Arts page</a>, <a href="../tooling/randomizer.html">Randomizer (arts shuffle)</a>.</dd>
   </dl>
   <aside class="callout callout-trap">
@@ -89,8 +89,8 @@
     <div class="bm-cell" style="--w:14"><span class="bm-off">+0x10</span><span class="bm-name">name</span><span class="bm-size">0x14 bytes</span></div>
     <div class="bm-cell bm-accent bm-var" style="--w:5"><span class="bm-off">+0x24</span><span class="bm-name">power</span><span class="bm-size">u8[1..=4]</span></div>
   </div>
-  <div class="byte-map" role="img" aria-label="Art record, the embedded action entry after the power run: variable fields from 0x28, impact-effect class at record 0x9E which is entry 0x7A, entry tail to 0xD0">
-    <div class="bm-cell bm-pad bm-var" style="--w:10"><span class="bm-off">+0x28</span><span class="bm-name">timing, cues, status, repeat, background (Inferred)</span><span class="bm-size">offsets vary per art</span></div>
+  <div class="byte-map" role="img" aria-label="Art record, the embedded action entry after the power run: timing at 0x34, effect records from 0x38, sound cues from 0x78, impact-effect class at record 0x9E which is entry 0x7A, entry tail to 0xD0">
+    <div class="bm-cell bm-pad bm-var" style="--w:10"><span class="bm-off">+0x28</span><span class="bm-name">timing, effect records, sound cues, rate, repeat, solo byte</span><span class="bm-size">fixed offsets</span></div>
     <div class="bm-cell bm-accent" style="--w:3"><span class="bm-off">+0x9E</span><span class="bm-name">impact class</span><span class="bm-size">u8 (entry +0x7A)</span></div>
     <div class="bm-cell bm-dim bm-var" style="--w:5"><span class="bm-off">+0x9F</span><span class="bm-name">entry tail</span><span class="bm-size">to +0xD0</span></div>
   </div>
@@ -102,7 +102,7 @@
       <tr><td><code>+0x10</code></td><td>0x14</td><td>name</td><td>Fixed slot <code>+0x10..+0x24</code>.</td><td>Confirmed</td></tr>
       <tr><td><code>+0x24</code></td><td>u8[1..=4]</td><td>power</td><td>One damage-power byte per strike (<a href="#power-encoding">encoding</a>).</td><td>Confirmed</td></tr>
       <tr><td>entry <code>+0x7A</code></td><td>u8</td><td>impact-effect class</td><td><code>0</code> = none, <code>1..=5</code> (<a href="art-data-cues.html#impact-effect-class">the page on hit effects</a>). Record offset <code>+0x9E</code>.</td><td>Confirmed</td></tr>
-      <tr><td>rest of <code>0xD0</code></td><td>-</td><td>variable fields</td><td>See <a href="#record-variable-fields">variable fields</a>.</td><td>Inferred</td></tr>
+      <tr><td>rest of <code>0xD0</code></td><td>-</td><td>action entry</td><td>See <a href="#record-variable-fields">entry fields</a>.</td><td>Confirmed</td></tr>
     </tbody>
   </table></div>
   <p>Two of the head fields need more than a row:</p>
@@ -112,25 +112,25 @@
   </ul>
 
   <h3 id="fixed-prefix">Status of the record prefix</h3>
-  <p>The schema from the external RE work describes the bytes after the combo terminator as <code>action constant (0x1B..=0x32)</code>, <code>anim_index</code>, then five <code>anim_extra</code> bytes (usually 0; some Hyper Arts chain multiple records). <code>legaia_art::parse_record</code> decodes that prefix - combo, action constant, <code>anim_index</code> - and returns the rest as an unparsed tail.</p>
-  <p>Its position for the action constant and <code>anim_index</code> is not pinned against disc records: its test feeds it synthesised bytes, and the confirmed layout above places the name field at a fixed <code>+0x10</code>.</p>
+  <p>The action constant is not in the record: a record's constant is its index in the bank plus <code>0x10</code>. The external RE work's schema puts <code>action constant</code>, <code>anim_index</code> and five <code>anim_extra</code> bytes after the combo terminator; on the disc those are the zero fill up to <code>+0x0A</code> and the stream sources there. <code>legaia_art::parse_record</code> decodes that schema's order, so it fits the synthesised bytes of its tests and not a bank record; the bank is read by <code>legaia_art::BankRow</code> and the player-file parser.</p>
 
-  <h3 id="record-variable-fields">Variable fields (Inferred)</h3>
-  <p>The schema documents these fields and their order; their exact byte offsets are not pinned and vary per art. Three of them match fields of the <a href="battle-data-pack-animations.html#actions-action-entries">action entry</a> embedded at <code>+0x24</code>, which are pinned: Damage Timing is entry <code>+0x10..+0x13</code> (record <code>+0x34</code>), Anim Speed is entry <code>+0x78</code>, and Repeat Frames is entry <code>+0x84..+0x86</code>.</p>
+  <h3 id="record-variable-fields">Entry fields</h3>
+  <p>The embedded entry is the per-action entry of every battle animation (<a href="monster-animation.html">monster animation</a>), so its offsets are fixed and are the same for each art. The names in the first column are the external schema's.</p>
   <div class="table-wrap"><table>
-    <thead><tr><th>Field</th><th>Encoding</th></tr></thead>
+    <thead><tr><th>Field</th><th>Entry offset</th><th>Encoding</th></tr></thead>
     <tbody>
-      <tr><td>Damage Timing (&times;4)</td><td>One byte per power byte: the animation frame at which that hit fires.</td></tr>
-      <tr><td>Special Effect Cues (&times;2)</td><td>2 words each: half-word effect id, then 3 half-words XYZ. Active iff any field is non-zero.</td></tr>
-      <tr><td>Hit Effect Cues (&times;4)</td><td>Schema shape: a 32-bit word, high half = timing in frames, low half = constant (<code>0x1A</code>, <code>0x4C</code>, &hellip;). The runtime carrier is the 8-byte <a href="art-data-cues.html#hit-run">hit run</a>.</td></tr>
-      <tr><td>Identifier</td><td>Byte. Some values trigger special animations (<code>0x67</code> in Heaven's Drop = Thunderbolt).</td></tr>
-      <tr><td>Anim Speed</td><td>Byte. Lower = slower playback.</td></tr>
-      <tr><td>Effect on Enemy</td><td>Status byte, the entry <code>+0x7A</code> selector (values below).</td></tr>
-      <tr><td>Repeat Frames</td><td>3 bytes: count, start frame, end frame. Replays a frame range; for some arts also repeats the damage of power bytes in the range (Super Tempest's 4 power bytes &rarr; 8 hits).</td></tr>
-      <tr><td>Background</td><td>Byte. <code>0</code> = regular, <code>2</code> = black (Super Arts and the Tornado Flame Hyper Art).</td></tr>
-      <tr><td>Runtime Address</td><td>Word, written by the runtime after the art is first used in battle; empty in static data.</td></tr>
+      <tr><td>Damage Timing (&times;4)</td><td><code>+0x10..+0x13</code></td><td>One byte per power byte: the animation frame at which that hit fires.</td></tr>
+      <tr><td>Special Effect Cues</td><td><code>+0x14..+0x53</code></td><td>Eight 8-byte effect records: frame, effect code, XYZ halfwords (<a href="art-data-cues.html#hit-run">hit run</a>).</td></tr>
+      <tr><td>Hit Effect Cues</td><td><code>+0x54..+0x73</code></td><td>The sound-cue track: eight <code>[u16 frame][u16 cue]</code> pairs. Most arts carry <code>0x1A</code> a few frames ahead of <code>0x4C</code>, a pair per strike.</td></tr>
+      <tr><td>Identifier</td><td><code>+0x77</code></td><td>Clip key, which also picks the equipment's clip morph and the weapon trail (<code>0x67</code> on Heaven's Drop).</td></tr>
+      <tr><td>Anim Speed</td><td><code>+0x78</code></td><td>Playback rate; <code>1</code> on four of the Super Arts, <code>2</code> to <code>7</code> elsewhere.</td></tr>
+      <tr><td>Effect on Enemy</td><td><code>+0x7A</code></td><td>Status selector (values below).</td></tr>
+      <tr><td>Repeat Frames</td><td><code>+0x84..+0x86</code></td><td>Count, start frame, end frame. Replays a frame range; for some arts also repeats the damage of power bytes in the range (Super Tempest's 4 power bytes &rarr; 8 hits).</td></tr>
+      <tr><td>Background</td><td><code>+0x87</code></td><td>Solo byte: <code>0</code> = regular, <code>1</code> on the Special Art Starter, <code>2</code> = black (the Super Arts; Tornado Flame's record holds <code>0</code>). A non-zero byte dims the bystanders.</td></tr>
+      <tr><td>Runtime Address</td><td><code>+0x88</code></td><td>Keyframe-stream pointer, written when the art is committed; zero on the disc.</td></tr>
     </tbody>
   </table></div>
+  <p><code>+0x76</code> is the event gate, <code>1</code> on every art but Noa's <code>0x1C</code> and Gala's Miracle. The bytes <code>+0x74</code>, <code>+0x75</code>, <code>+0x79</code> and <code>+0x7B..+0x83</code> are zero in every party record.</p>
   <p>The "Effect on Enemy" selector is applied by <code>FUN_801EC3E4</code> at <code>0x801EE448..0x801EE6D0</code>:</p>
   <div class="table-wrap"><table class="narrow">
     <thead><tr><th>Value</th><th>Effect</th></tr></thead>
@@ -469,7 +469,7 @@
       <tr><td>Power bytes at <code>+0x24</code></td><td>Confirmed</td><td>disassembly-traced read chain + all three player files</td></tr>
       <tr><td>Impact-effect class, entry <code>+0x7A</code></td><td>Confirmed</td><td><code>FUN_801ec3e4</code> bound check + two readers</td></tr>
       <tr><td>Arts-name table <code>DAT_80075EC4</code></td><td>Confirmed</td><td>reader-traced, byte-exact against curated gamedata</td></tr>
-      <tr><td>Remaining variable fields (timing, cues, identifier, speed, status, repeat, background)</td><td>Inferred</td><td>external RE work cross-referenced with Meth962's observations; exact per-art offsets not pinned</td></tr>
+      <tr><td>Entry fields (timing, cues, clip key, rate, repeat, solo)</td><td>Confirmed</td><td>the per-action entry's readers, with all three player files agreeing</td></tr>
     </tbody>
   </table></div>
   <details class="disclosure">

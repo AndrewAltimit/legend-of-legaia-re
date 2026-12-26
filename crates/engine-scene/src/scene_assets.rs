@@ -24,9 +24,8 @@
 
 use legaia_container_formats::{tim_scan, tmd_scan};
 use legaia_disc_audit::categorize::Class;
-use legaia_mes::{Format as MesFormat, RECORD_MARKER};
 
-use crate::scene::{Scene, SceneEntry};
+use crate::scene::Scene;
 use crate::scene_bundle;
 
 /// One TIM image the scene exposes for VRAM upload. Mirrors the runtime
@@ -59,7 +58,6 @@ pub struct SceneTmd {
 }
 
 // The scene MES container, from the dialog module that pages it.
-use legaia_engine_dialog::dialog::SceneMes;
 
 /// Typed snapshot of every asset the engine cares about after entering a
 /// scene. Built once per scene transition by
@@ -85,11 +83,6 @@ pub struct SceneAssets {
     pub tims: Vec<SceneTim>,
     /// Every TMD in the scene's entries.
     pub tmds: Vec<SceneTmd>,
-    /// Best-fit MES container - the first `Compact`-magic hit wins; if none
-    /// is found, the largest `Records`-format candidate is kept (Records
-    /// detection has no fixed magic, so it can false-positive on entropy
-    /// data - preferring Compact avoids that).
-    pub mes: Option<SceneMes>,
     /// PROT entries the scene block tags as `Class::SeqContainer` - BGM
     /// source bytes, addressable by id via the scene's [`block_range`].
     pub seq_entries: Vec<u32>,
@@ -157,8 +150,6 @@ impl SceneAssets {
             }
         }
 
-        let mes = pick_best_mes(scene);
-
         let tim_list_decoded = scene_bundle::find_bundle(scene)
             .and_then(|b| scene_bundle::extract_descriptor_0_lzs(&b).ok())
             .map(|(bytes, _)| bytes);
@@ -178,19 +169,11 @@ impl SceneAssets {
             tim_list_decoded,
             tims,
             tmds,
-            mes,
             seq_entries,
             seq_in_stream_entries,
             vab_entries,
             event_records,
         }
-    }
-
-    /// Resolve `text_id` to the bytecode slice an MES interpreter can step
-    /// through. `None` when the scene has no MES container or the id is
-    /// out of range.
-    pub fn mes_message_bytes(&self, text_id: u16) -> Option<&[u8]> {
-        self.mes.as_ref()?.message_bytes(text_id)
     }
 
     /// Resolve a BGM id to a SEQ-bearing PROT entry's index. Mirrors the
@@ -274,100 +257,11 @@ fn validate_seq_header(buf: &[u8]) -> bool {
     v16 == 1 && ppqn16 > 0 && tempo16_nz
 }
 
-fn pick_best_mes(scene: &Scene) -> Option<SceneMes> {
-    let mut compact_hit: Option<SceneMes> = None;
-    let mut best_records: Option<SceneMes> = None;
-    for entry in &scene.entries {
-        if let Some(mes) = try_extract_mes(entry) {
-            match mes.format {
-                MesFormat::Compact => {
-                    if compact_hit.is_none() {
-                        compact_hit = Some(mes);
-                    }
-                }
-                MesFormat::Records => {
-                    if best_records
-                        .as_ref()
-                        .is_none_or(|b| b.record_offsets.len() < mes.record_offsets.len())
-                    {
-                        best_records = Some(mes);
-                    }
-                }
-            }
-        }
-    }
-    compact_hit.or(best_records)
-}
-
-fn try_extract_mes(entry: &SceneEntry) -> Option<SceneMes> {
-    let bytes = entry.bytes.as_ref();
-    let blob = legaia_mes::parse(bytes).ok()?;
-    let format = blob.format;
-    // Records detector matches any 2-byte 0x44 0x78 in the buffer - too
-    // permissive for the scene-sweep use case unless we apply a minimum.
-    // Require at least 4 marker hits before considering a Records-format
-    // candidate (most real MES containers carry dozens).
-    if format == MesFormat::Records {
-        let count = blob.records.as_ref().map_or(0, Vec::len);
-        if count < 4 {
-            return None;
-        }
-    }
-    let offset_table = blob.offset_table;
-    let record_offsets = blob
-        .records
-        .map(|recs| recs.iter().map(|r| r.offset).collect())
-        .unwrap_or_default();
-    Some(SceneMes {
-        entry_idx: entry.idx,
-        offset: 0,
-        bytes: bytes.to_vec(),
-        format,
-        offset_table,
-        record_offsets,
-    })
-}
-
-/// Detect format-only - bypasses [`legaia_mes::parse`] for the cheaper
-/// pre-check used by [`pick_best_mes`].
-#[allow(dead_code)]
-fn looks_like_records(buf: &[u8]) -> bool {
-    let mut count = 0usize;
-    let mut i = 0usize;
-    while i + 2 <= buf.len() {
-        if buf[i..i + 2] == RECORD_MARKER {
-            count += 1;
-            if count >= 4 {
-                return true;
-            }
-        }
-        i += 1;
-    }
-    false
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::scene::{Scene, SceneEntry};
     use std::sync::Arc;
-
-    /// Build a synthetic Compact-MES blob: header + minimal 16-bit body
-    /// region, plus a 1-entry offset table pointing at byte 0xC8.
-    fn synth_compact_mes() -> Vec<u8> {
-        let mut buf = vec![0u8; 0x100];
-        // Magic: 0x00 0x00 0x04 0x04 (LE = 0x04040000) - but the format
-        // detector wants u32_le == 0x404 i.e. bytes `0x04 0x04 0x00 0x00`.
-        buf[0..4].copy_from_slice(&0x404u32.to_le_bytes());
-        // Three-byte LE offset at 0x62: 0xC8 0x00 0x00 → entry 0 = 0xC8.
-        buf[0x62] = 0xC8;
-        buf[0x63] = 0x00;
-        buf[0x64] = 0x00;
-        // Bytecode: a single glyph then EndOfMessage.
-        buf[0xC8] = 0x40; // glyph
-        buf[0xC9] = 0x00; // end-of-message
-        buf
-    }
 
     fn make_scene(entries: Vec<SceneEntry>) -> Scene {
         Scene {
@@ -380,24 +274,6 @@ mod tests {
     }
 
     #[test]
-    fn build_indexes_compact_mes() {
-        let mes_bytes = synth_compact_mes();
-        let scene = make_scene(vec![SceneEntry {
-            idx: 105,
-            class: Class::UnknownOther,
-            bytes: Arc::new(mes_bytes),
-        }]);
-        let assets = SceneAssets::build(&scene);
-        let mes = assets.mes.as_ref().expect("MES should be detected");
-        assert_eq!(mes.format, MesFormat::Compact);
-        assert_eq!(mes.entry_idx, 105);
-        let table = mes.offset_table.as_ref().unwrap();
-        assert_eq!(table[0], 0xC8);
-        let bytes = assets.mes_message_bytes(0).unwrap();
-        assert_eq!(bytes[0], 0x40);
-    }
-
-    #[test]
     fn build_collects_block_range() {
         let scene = make_scene(vec![SceneEntry {
             idx: 100,
@@ -407,39 +283,6 @@ mod tests {
         let assets = SceneAssets::build(&scene);
         assert_eq!(assets.block_range, (100, 101));
         assert_eq!(assets.scene_name, "test");
-    }
-
-    #[test]
-    fn mes_message_bytes_returns_none_past_offset_table() {
-        let mes_bytes = synth_compact_mes();
-        let scene = make_scene(vec![SceneEntry {
-            idx: 100,
-            class: Class::UnknownOther,
-            bytes: Arc::new(mes_bytes),
-        }]);
-        let assets = SceneAssets::build(&scene);
-        // Offset table covers 0x62..0xC8 - 102 bytes / 3 = 34 entries.
-        // Indexing past 34 falls off the end of the table.
-        assert!(assets.mes_message_bytes(34).is_none());
-        assert!(assets.mes_message_bytes(100).is_none());
-    }
-
-    #[test]
-    fn rejects_records_with_too_few_markers() {
-        // Only 2 markers - below the 4-marker minimum, should not be
-        // accepted as a Records MES.
-        let mut buf = vec![0u8; 256];
-        buf[10] = 0x44;
-        buf[11] = 0x78;
-        buf[100] = 0x44;
-        buf[101] = 0x78;
-        let scene = make_scene(vec![SceneEntry {
-            idx: 100,
-            class: Class::UnknownOther,
-            bytes: Arc::new(buf),
-        }]);
-        let assets = SceneAssets::build(&scene);
-        assert!(assets.mes.is_none(), "should reject low-marker Records");
     }
 
     #[test]

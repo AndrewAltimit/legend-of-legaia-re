@@ -138,6 +138,13 @@ partition-0 record `0x14`, with `C1 14 84 4A` as the shot starts; the leg spends
 step once a game frame, so at step `2` the `64 * 2 / 128` step moves one unit a game frame
 (`World::arm_object_glide_leg`).
 
+A leg on the player holds the actor whose record armed it as well. When the target is the player, the arms seat the
+op on the caller's `+0x94` and raise the caller's `0x400` too (`0x801DEF04..0x801DEF14`,
+`0x801E21BC..0x801E21CC`), and the landing clears both. Plain ops and text run on; an op that names the caller by
+its id waits. `tunnelc` `P1[4]` (Xain) turns Vahn with `CC F8 85 0C 00 0C` and then pokes his own clip word with
+`AC 0C 07`, and retail stands on that op (`+0x9E = 0x58`) for the twelve vsyncs of the turn. Port:
+`caller_leg_target` in the record runner, and the same refusal in the talk runner.
+
 The same park holds for the compass-walk ops against the **player**. `B7 F8 b0 b1`
 (op `0x37`, rate `0x80`; `0x41` is the `0x40` twin) moves the player along the
 direction `b0 & 7` names in the axis table at `0x80073F14`, for

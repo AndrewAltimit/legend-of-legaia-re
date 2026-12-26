@@ -308,6 +308,14 @@ impl<'m> DrawCtx<'_, 'm> {
             if draws.len() > halves_at.0 {
                 link_rank_marks.push((halves_at.0, rank));
             }
+            // A half this body lacks takes none of its marks: one left behind
+            // at the list's end would mark the next body's half.
+            marks_within(clip_marks, draws.len());
+            marks_within(order_marks, draws.len());
+            marks_within(nclip_marks, draws.len());
+            marks_within(color_clip_marks, color_draws.len());
+            marks_within(color_order_marks, color_draws.len());
+            marks_within(color_nclip_marks, color_draws.len());
         }
         // The after-images a leap leaves (op `4C 14`,
         // `World::field_clones_drawn`, which the page reads through
@@ -842,5 +850,30 @@ impl<'m> DrawCtx<'_, 'm> {
                 }
             }
         }
+    }
+}
+
+/// Drop the marks that name a draw at or past `len`, the list's length once a
+/// body has pushed the halves it has.
+fn marks_within<T>(marks: &mut Vec<(usize, T)>, len: usize) {
+    while marks.last().is_some_and(|m| m.0 >= len) {
+        marks.pop();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::marks_within;
+
+    /// A textured-only body's near mark on the colour list goes with the half
+    /// it lacks, and the next body's colour half stays unmarked. The marks of
+    /// draws that were pushed stay.
+    #[test]
+    fn a_mark_for_a_half_never_pushed_is_dropped() {
+        let mut marks = vec![(0, 6u8), (2, 6), (3, 1), (3, 6)];
+        marks_within(&mut marks, 3);
+        assert_eq!(marks, [(0, 6), (2, 6)]);
+        marks_within(&mut marks, 3);
+        assert_eq!(marks.len(), 2);
     }
 }

@@ -390,6 +390,7 @@ fn the_info_panel_draws_what_retail_draws() {
             })
             .collect();
         let view = SlotInfoView {
+            labels: ["Old Filename", "Time "],
             slot_no: snap.slot + 1,
             location: &snap.location,
             location_valid: snap.location_valid,

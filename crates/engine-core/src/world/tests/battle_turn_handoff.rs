@@ -166,25 +166,53 @@ fn a_closing_glide_still_live_holds_the_next_round_start() {
     });
     let mut ticks = 0u32;
     let mut held_at_one = 0u32;
+    let mut landed = false;
     while world.battle.round_flow.boundary_hold > 0 {
         if world.battle.round_flow.boundary_hold == 1 {
             held_at_one += 1;
         }
+        landed = world
+            .battle
+            .action_hud_close
+            .is_some_and(|c| c.glide.settled());
         world.tick();
         ticks += 1;
         assert!(ticks < 200, "the boundary must end");
     }
+    assert!(landed, "the round started after the closing glide landed");
     assert!(
-        world
-            .battle
-            .action_hud_close
-            .is_some_and(|c| c.glide.settled()),
-        "the round started after the closing glide landed"
+        world.battle.action_hud_close.is_none(),
+        "the hand-off's wipe (`0x801D31E8`) took the landed records"
     );
     assert!(
         held_at_one > 2,
         "the 0x14 pass waited for the glide ({held_at_one} ticks)"
     );
+}
+
+/// The wipe at `0x801E2CF4` runs on every action's seed, ahead of its
+/// category tests: a Run raises no plaque and still clears the last one's.
+#[test]
+fn a_runs_seed_wipes_the_last_actions_landed_records() {
+    use legaia_engine_battle_loop::battle_state::ActionHudClose;
+    use legaia_engine_battle_vm::battle_action::BattleActionHost;
+    use legaia_engine_battle_vm::battle_commit_log::LogLaunch;
+    let mut world = auto_fight();
+    let mut glide = LogLaunch::new(true);
+    glide.elapsed = glide.total;
+    world.battle.action_hud_close = Some(ActionHudClose {
+        glide,
+        plaque: Some(0),
+        bar: Some(0),
+        panels: false,
+        spirit: None,
+    });
+    world.battle.target_plaque_close_seat = Some(3);
+    world.battle.landed_banner = Some("A line.".into());
+    crate::world::vm_hosts::BattleHostImpl { world: &mut world }.seed_entry(0);
+    assert!(world.battle.action_hud_close.is_none());
+    assert!(world.battle.target_plaque_close_seat.is_none());
+    assert!(world.battle.landed_banner.is_none());
 }
 
 /// A capture's closing glides are told apart by where they leave: `(249, 234)`

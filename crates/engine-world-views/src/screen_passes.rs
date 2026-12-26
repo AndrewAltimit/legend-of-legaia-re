@@ -27,7 +27,8 @@ use legaia_engine_mode::mode::SceneMode;
 use legaia_render_kernels::afterimage::AfterimageQuad;
 use legaia_render_kernels::gte::PartCameraPose;
 use legaia_render_kernels::screen_prim::{
-    ScreenPrim, drop_shadow_prim, fog_puff_prim, light_pool_prims, sky_band_prims,
+    ScreenPrim, drop_shadow_prim, fog_puff_prim, light_pool_prims, sky_band_foot_prims,
+    sky_band_prims,
 };
 
 /// A scene box, `(min, max)` in retail world units.
@@ -197,6 +198,14 @@ impl<'a> HostView<'a> {
                 }) else {
                     continue;
                 };
+                // A sheet at the lens is past the GPU's polygon-size limit,
+                // and the console never draws it. PSX mode applies the limit
+                // to every packet (`gpu_wrap_packets`); a clean frame would
+                // draw the sheet's texels as blocks across the picture.
+                if !link_entries && !legaia_render_kernels::screen_prim::gpu_draws_quad(q.xy, false)
+                {
+                    continue;
+                }
                 let q = match &link_view {
                     Some(v) => q.linked_at_entry(v),
                     None => q,
@@ -377,12 +386,18 @@ impl<'a> HostView<'a> {
         if !self.world.shows_overworld() {
             return Vec::new();
         }
-        sky_band_prims(&crate::world_map_sky::sky_band_spanning(
+        let band = crate::world_map_sky::sky_band_spanning(
             self.world,
             self.camera,
             &self.follow_frame(),
             extra,
-        ))
+        );
+        let mut prims = sky_band_prims(&band);
+        if self.camera.blended_distance_scale() > 1.0 {
+            // The ground's far edge can stand below the band from there.
+            prims.extend(sky_band_foot_prims(&band, 240));
+        }
+        prims
     }
 }
 
@@ -636,10 +651,12 @@ pub fn ribbon_link_depth(w: f32) -> f32 {
 fn ribbon_link(w: f32) -> legaia_render_kernels::screen_prim::CornerDepth {
     use legaia_render_kernels::battle_trail::{ot_entry_scene_key, ot_entry_view_depth};
     let entry = (w as i32) >> 4;
-    legaia_render_kernels::screen_prim::CornerDepth::new(
-        [ribbon_link_depth(ot_entry_view_depth(entry)); 4],
-    )
-    .with_scene_key(ot_entry_scene_key(entry))
+    // A step under the edge: next to `1` an `f32` holds the depth only to a
+    // tenth of an `SZ`, and the first links of an entry stand closer to its edge
+    // than that. Rounded the far way, the packet lost pixels to them.
+    let edge = ribbon_link_depth(ot_entry_view_depth(entry));
+    legaia_render_kernels::screen_prim::CornerDepth::new([edge.next_down(); 4])
+        .with_scene_key(ot_entry_scene_key(entry))
 }
 
 fn cast_ribbon_prims_at(
@@ -993,7 +1010,7 @@ mod tests {
         let d = q.depth.expect("a linked ribbon is depth-tested").get();
         // Entry `341`, at its near edge: a body primitive of the entry
         // stands behind the packet that linked ahead of it.
-        assert_eq!(d, [ribbon_link_depth(5456.0); 4]);
+        assert_eq!(d, [ribbon_link_depth(5456.0).next_down(); 4]);
         assert!(ribbon_link_depth(5470.0) > ribbon_link_depth(2190.0));
     }
 
@@ -1015,7 +1032,7 @@ mod tests {
             panic!("one textured packet");
         };
         let d = q.depth.expect("a linked ribbon is depth-tested").get();
-        assert_eq!(d, [ribbon_link_depth(5456.0); 4]);
+        assert_eq!(d, [ribbon_link_depth(5456.0).next_down(); 4]);
         let clean = move_fx_streak_prims(&world, 7, false);
         assert!(matches!(clean.as_slice(), [ScreenPrim::Textured(q)] if q.depth.is_none()));
     }

@@ -39,15 +39,17 @@ use legaia_parity::mode_trace_oracle::{
 };
 use psx_ram_image::ScenarioManifest;
 
-/// How many engine frames to tick before the comparison. 60 = one
-/// retail second; enough for boot-time scene transitions (field-VM
-/// FMV-trigger ops fire within a handful of frames) but cheap enough
-/// to keep the test fast.
-const FRAMES: u64 = 60;
+/// How many engine frames to tick before the comparison. 90 is a retail
+/// second and a half; enough for boot-time scene transitions (field-VM
+/// FMV-trigger ops fire within a handful of frames) and for a menu
+/// scenario's post-load hold with the curtain behind its press, but cheap
+/// enough to keep the test fast.
+const FRAMES: u64 = 90;
 
 /// Idle ticks before a menu scenario's Start press: the post-load hold
-/// (`0x28`) and one more.
-const POST_LOAD_HOLD_TICKS: usize = 0x29;
+/// (`0x28`), which the player tick drains by the frame step once a game
+/// frame, so it can end most of a frame (four vsyncs at most) past that.
+const POST_LOAD_HOLD_TICKS: usize = 0x28 + 4;
 
 /// PSX pad Start bit (`PadButton::Start`), threaded into the pad stream of
 /// `phase = "menu"` scenarios so the session opens the pause menu.
@@ -186,7 +188,7 @@ fn mode_trace_e3_all_scenarios_converge() {
         let menu_scenario = phase.as_deref() == Some("menu");
         let pad_stream: Vec<u16> = if menu_scenario {
             // pad_stream[i] lands before tick i+1. The scene load leaves the
-            // post-load pad hold (`FUN_8003ADAC`, `0x28` vsyncs), under which
+            // post-load pad hold (`FUN_8003ADAC`, `0x28`), under which
             // the frame pump keeps the menu accept off, so the stream idles
             // through it, then the Start edge opens the menu and the
             // remaining frames hold it open at pad 0.

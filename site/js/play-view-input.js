@@ -214,7 +214,11 @@
         if (window.legaiaResetGamepad) window.legaiaResetGamepad();
       };
       window.addEventListener('blur', this._onBlur);
-      this.canvas.addEventListener('blur', this._onBlur);
+      /* The canvas outlives a view rebuilt after a lost graphics context
+       * (`dispose`): its listeners go with the view. */
+      this._canvasInput = new AbortController();
+      const signal = this._canvasInput.signal;
+      this.canvas.addEventListener('blur', this._onBlur, { signal });
 
       /* Camera: drag to swing around and tilt over the player, wheel to zoom.
        * All three steer the ENGINE's follow camera (`Camera::manual_orbit` /
@@ -238,11 +242,11 @@
          * always resume - browsers open the AudioContext suspended. Scene BGM
          * then feeds itself through the engine's per-tick op-0x35 routing. */
         this._enableAudio();
-      });
+      }, { signal });
       this.canvas.addEventListener('pointerup', (e) => {
         dragging = false;
         try { this.canvas.releasePointerCapture(e.pointerId); } catch (_) {}
-      });
+      }, { signal });
       this.canvas.addEventListener('pointermove', (e) => {
         if (!dragging) return;
         /* Horizontal drag swings `Camera::manual_orbit` - the SAME engine
@@ -274,7 +278,7 @@
           try { this.rt.play_camera_set_orbit(this.rt.play_camera_orbit() + dx); } catch (_) {}
         }
         lastX = e.clientX; lastY = e.clientY;
-      });
+      }, { signal });
       this.canvas.addEventListener('wheel', (e) => {
         e.preventDefault();
         /* A notch out pulls the eye back, a notch in brings it closer, by
@@ -291,14 +295,14 @@
          * (`maxOrbitHalf`); the play page keeps its own reach. */
         this.cam.halfWidth = Math.max(220, Math.min(this.maxOrbitHalf || 6000, this.cam.halfWidth * f));
         this.cam.halfHeight = this.cam.halfWidth;
-      }, { passive: false });
+      }, { passive: false, signal });
       /* Double-click puts the follow camera back at the retail framing
        * on the lead - the same reset as the Reset camera button. Under the
        * `F3` debug orbit it is left alone, as natively. */
       this.canvas.addEventListener('dblclick', (e) => {
         e.preventDefault();
         if (!this.debugCamera) this.resetCamera();
-      });
+      }, { signal });
     }
 
     /* The Reset camera button (and the canvas double-click): back to the

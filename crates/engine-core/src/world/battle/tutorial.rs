@@ -200,12 +200,10 @@ impl World {
     /// prompts stand outside the queue
     /// ([`BattleState::register_tutorial_box`]) and hold nothing.
     pub(in crate::world) fn tick_battle_tutorial_boxes(&mut self) -> bool {
-        use legaia_engine_system::input::PadButton;
-
         let Some(group) = self.battle.tutorial_boxes.front().map(|b| b.group) else {
             return false;
         };
-        let confirm = self.input.just_pressed(PadButton::Cross);
+        let confirm = self.input.confirm_pressed();
         let any_press = self.input.pad() & !self.input.pad_prev() != 0;
         // The formation banner has no timer of its own: the intro timer's
         // expiry sweeps it (`BattleState::open_banner_group`).

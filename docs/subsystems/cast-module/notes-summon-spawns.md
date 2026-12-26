@@ -122,6 +122,10 @@ Gilium flies in through a portal and fires a beam.
 
 The battle draw `FUN_80048A08` scales a body's matrix by `+0x72` (`0x80048ABC..0x80048AF8`), and both hosts carry it (`BattleActor::render_scale`). Arm 3's stores run on the pass that seats the creature, after the installer, so the engine makes them in the seat arm (`module_seat_arm`). Arm 4's creature-anchored spawns (`0x801F7118..0x801F7168`) seat on the landed height `0`.
 
+### Portal
+
+The portal is an opaque black disc with an additive blue ring on the same plane. Retail's table paints the ring over the disc whole. On a clean frame both are depth-tested, and the rounding of their two matrices cut the ring into stripes for the half second of the flight. `effect_draws::lift_blended_sheets` moves a blended sheet that shares an opaque one's plane, and is painted after it, toward the eye along its own view rays, so it covers the same pixels and passes the test. PSX mode sorts by link and skips it.
+
 ### Stager
 
 `cast_module_ticks::gilium_stager_spawns` carries the stager `FUN_801F8B90`:

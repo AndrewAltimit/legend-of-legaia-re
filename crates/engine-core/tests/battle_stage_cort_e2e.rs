@@ -183,6 +183,17 @@ fn the_cort_fight_walks_the_arrival_then_the_form_transition_back_to_the_field()
         "the tail parks the action SM"
     );
 
+    // ---- The wait: the cleanup's own countdown holds the module off ----
+    assert_eq!(w.battle_ctx.frame_timer, 0x96);
+    let mut held = 0;
+    while w.battle.sideband.phase == 0 {
+        let _ = w.tick();
+        held += 1;
+        assert!(held < 600, "the wait never ran out");
+        assert_eq!(w.mode, SceneMode::Battle);
+    }
+    assert!((0x90..=0x9A).contains(&held), "held {held} vsyncs");
+
     // ---- Stage 3: the form transition takes the battle back to the field ----
     let mut saw_one_hp = false;
     let mut saw_parked = false;
@@ -320,4 +331,77 @@ fn is_arrival(t: u32) -> bool {
     records::ARRIVAL_ENTRY.contains(&t)
         || records::ARRIVAL_DROP.contains(&t)
         || t == records::ARRIVAL_TRAIL
+}
+
+/// Disc-gated: with PROT 0969's image installed, the first form's defeat
+/// seats its two entry records on the arena point and a burst every eighth
+/// pass on the boss's body, each with a roll rate of its own; the blanking
+/// arm retires every one of them under the flash.
+#[test]
+fn the_defeat_bursts_with_light_from_the_module_image() {
+    use legaia_engine_battle::battle_stage_module::{TRANSITION_ENTRY_POINT, records};
+    use legaia_engine_core::world::TRANSITION_MODULE_PROT;
+    let Some(dir) = std::env::var_os("LEGAIA_DISC_BIN").and(
+        ["extracted", "../../extracted"]
+            .into_iter()
+            .map(std::path::PathBuf::from)
+            .find(|p| p.join("PROT.DAT").is_file()),
+    ) else {
+        eprintln!("[skip] defeat spawn records: no LEGAIA_DISC_BIN / extracted/");
+        return;
+    };
+    let mut archive =
+        legaia_prot::archive::Archive::open(&dir.join("PROT.DAT")).expect("open PROT.DAT");
+    let entry = archive.entries[TRANSITION_MODULE_PROT as usize].clone();
+    let mut bytes = Vec::new();
+    archive
+        .read_entry(&entry, &mut bytes)
+        .expect("read PROT 0969");
+    let mut w = world_before(u16::from(BOSS_TRANSITION_MONSTER_ID));
+    w.install_stage_module_image(
+        TRANSITION_MODULE_PROT,
+        std::sync::Arc::from(bytes.as_slice()),
+    );
+    walk_into_battle(&mut w);
+    let mut frames = 0;
+    while w.battle.sideband.phase == 0 || w.battle_stage_id() != 3 {
+        let _ = w.tick();
+        w.tick_effect_scene_graphs();
+        frames += 1;
+        assert!(frames < 30000, "the defeat module never ran");
+    }
+    let mut spins = std::collections::BTreeSet::new();
+    let (mut entries, mut most) = (0, 0);
+    while w.mode == SceneMode::Battle && w.battle.sideband.phase < 3 {
+        if let Some(scene) = w.casting.stage_fx.as_ref() {
+            let live = |t: u32| {
+                scene
+                    .parts
+                    .iter()
+                    .filter(move |p| !p.finished && p.tag == Some(t))
+            };
+            for r in records::TRANSITION_ENTRY {
+                for p in live(r) {
+                    entries += 1;
+                    assert_eq!(p.origin, Some(TRANSITION_ENTRY_POINT));
+                }
+            }
+            most = most.max(live(records::TRANSITION_BURST).count());
+            spins.extend(live(records::TRANSITION_BURST).map(|p| p.state.anim_84));
+        }
+        let _ = w.tick();
+        w.tick_effect_scene_graphs();
+    }
+    assert!(entries > 0, "the entry records stood");
+    assert!(most > 20, "the bursts pile up ({most})");
+    assert!(
+        spins.iter().any(|s| *s < 0) && spins.iter().any(|s| *s > 0),
+        "both turning senses: {spins:?}"
+    );
+    let left = w.casting.stage_fx.iter().flat_map(|s| s.parts.iter());
+    assert_eq!(
+        left.filter(|p| !p.finished).count(),
+        0,
+        "the flash takes the rays"
+    );
 }

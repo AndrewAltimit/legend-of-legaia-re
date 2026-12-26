@@ -1419,101 +1419,11 @@ impl DanceGame {
         // here.
         self.feedback_shown = self.feedback_shown.saturating_sub(frame_delta);
 
-        let beat = self.beat_index();
-        let rows = self.chart.rows.len();
-        let free_play = self.mode == DanceMode::FreePlay;
-        let timed = self.clip_ticks.is_some();
         // The per-dancer handler, slot by slot; the human's press comes in
         // through [`Self::press`] after this pass, at the same beat phase.
         for i in 0..self.dancers.len() {
-            let lead_gauge = self.dancers[0].gauge;
-            let d = &mut self.dancers[i];
-            // Free play's rivals ride the lead's gauge and bank no triangles
-            // (`0x801D1394..0x801D13BC`).
-            if free_play && i > 0 {
-                d.gauge = lead_gauge;
-                d.tri_meter = 0;
-            }
-            // Groovy-move spin: the dancer turns once per SPIN_TURN_UNITS of
-            // accumulated yaw, `lane + 1` turns in all.
-            let mut spun_out = false;
-            if d.spin_turns > 0 {
-                let rate = SPIN_RATE_BASE + d.lane(rows) * SPIN_RATE_PER_LANE;
-                d.spin_acc += rate * frame_delta;
-                if d.spin_acc >= SPIN_TURN_UNITS {
-                    d.spin_acc -= SPIN_TURN_UNITS;
-                    d.spin_turns -= 1;
-                }
-                if d.spin_turns == 0 {
-                    d.spin_acc = 0;
-                    spun_out = true;
-                }
-            }
-            let (loop_end, kind) = (d.drv_end, d.kind);
-            // The spin's last turn stamps the dancer's pose `3`
-            // (`0x801D146C..0x801D1478`), and a clip end that rebinds the
-            // dance loop re-stamps the dancer's face and Noa's
-            // (`0x801D158C..0x801D15F0`), ahead of this dancer's award.
-            if spun_out {
-                self.face_stamp(i, 3);
-            }
-            if loop_end && self.rebinds_dance_loop(kind) {
-                self.face_stamp(i, u8::from(free_play));
-                let noa = if self.dancers[0].misses as i32 >= 4 {
-                    4
-                } else {
-                    1
-                };
-                self.face_stamp(0, noa);
-            }
-            let d = &mut self.dancers[i];
-            // The bound judge move plays on (the clip driver's cursor).
-            d.move_just_ended = d.move_left > 0 && d.move_left <= frame_delta;
-            d.move_left = d.move_left.saturating_sub(frame_delta);
-            // Latch decay (`timer -= 2 * delta`; at 0 the latch clears).
-            if d.latch_timer > 0 {
-                d.latch_timer -= NOTE_LATCH_DECAY * frame_delta as i32;
-                if d.latch_timer < 1 {
-                    d.latch_timer = 0;
-                    d.latch = 0;
-                }
-            }
-            // The chain cursor stands at zero through the bar's first beat
-            // (`0x801D164C..0x801D1688`, every frame of it).
-            if beat.is_multiple_of(CURSOR_RESET_BEATS) {
-                d.cursor = 0;
-            }
-            // The award routine runs only while a standing loop is bound
-            // (`0x801D168C..0x801D16B4`), and a rival's pad word is read off the
-            // chart inside it, so the feed's schedule stands still with it.
-            if i == 0 {
-                event = press.map(|dir| self.award(0, dir));
-            }
-            if i > 0
-                && self.dancers[i].move_left == 0
-                && let Some(sym) = self.auto_feed(i)
-            {
-                match sym {
-                    1 => {
-                        self.award(i, DanceDir::A);
-                    }
-                    2 => {
-                        self.award(i, DanceDir::B);
-                    }
-                    3 => {
-                        self.award(i, DanceDir::C);
-                    }
-                    _ => {}
-                }
-            }
-            // Bank one combo slot per 4-beat boundary (the CPU triangle clock).
-            let d = &mut self.dancers[i];
-            if beat & 3 == 0 {
-                d.meter_banked = false;
-            } else if beat & 3 == 3 && !d.meter_banked {
-                d.meter_banked = true;
-                d.tri_meter += 1;
-            }
+            let judged = self.dancer_pass(i, frame_delta, true, press);
+            event = event.or(judged);
         }
 
         // `FUN_801d1358` rebinds a dancer's loop clip once its judge-triggered
@@ -1521,17 +1431,7 @@ impl DanceGame {
         // choreography bank attached that is the move's own length; a
         // chart-only run has no clip lengths and times it off the note latch
         // the judge arms instead.
-        for i in 0..self.dancers.len() {
-            let d = &self.dancers[i];
-            let free = if timed {
-                d.move_left == 0
-            } else {
-                d.latch_timer == 0
-            };
-            if free {
-                self.bind_loop_clip(i);
-            }
-        }
+        self.rebind_free_dancers();
         // Each dancer's tick ends in the clip driver `FUN_800204F8`, whose end
         // flag the next tick's rebind reads.
         for i in 0..self.dancers.len() {
@@ -1552,6 +1452,140 @@ impl DanceGame {
         event
     }
 
+    /// One dancer's handler up to its clip: the spin, the face stamps, the
+    /// latch, the chain cursor, the award and the combo meter. `awards` is off
+    /// below state `10`, where the award routine answers nothing
+    /// (`0x801D1B28..0x801D1B30`) and every other step still runs.
+    // PORT: FUN_801d1358 (per-dancer handler ahead of its clip driver)
+    pub(super) fn dancer_pass(
+        &mut self,
+        i: usize,
+        frame_delta: u32,
+        awards: bool,
+        press: Option<DanceDir>,
+    ) -> Option<DanceEvent> {
+        let beat = self.beat_index();
+        let rows = self.chart.rows.len();
+        let free_play = self.mode == DanceMode::FreePlay;
+        let lead_gauge = self.dancers[0].gauge;
+        let d = &mut self.dancers[i];
+        // Free play's rivals ride the lead's gauge and bank no triangles
+        // (`0x801D1394..0x801D13BC`).
+        if free_play && i > 0 {
+            d.gauge = lead_gauge;
+            d.tri_meter = 0;
+        }
+        // Groovy-move spin: the dancer turns once per SPIN_TURN_UNITS of
+        // accumulated yaw, `lane + 1` turns in all.
+        let mut spun_out = false;
+        if d.spin_turns > 0 {
+            let rate = SPIN_RATE_BASE + d.lane(rows) * SPIN_RATE_PER_LANE;
+            d.spin_acc += rate * frame_delta;
+            if d.spin_acc >= SPIN_TURN_UNITS {
+                d.spin_acc -= SPIN_TURN_UNITS;
+                d.spin_turns -= 1;
+            }
+            if d.spin_turns == 0 {
+                d.spin_acc = 0;
+                spun_out = true;
+            }
+        }
+        let (loop_end, kind) = (d.drv_end, d.kind);
+        // The spin's last turn stamps the dancer's pose `3`
+        // (`0x801D146C..0x801D1478`), and a clip end that rebinds the
+        // dance loop re-stamps the dancer's face and Noa's
+        // (`0x801D158C..0x801D15F0`), ahead of this dancer's award.
+        if spun_out {
+            self.face_stamp(i, 3);
+        }
+        if loop_end && self.rebinds_dance_loop(kind) {
+            self.face_stamp(i, u8::from(free_play));
+            let noa = if self.dancers[0].misses as i32 >= 4 {
+                4
+            } else {
+                1
+            };
+            self.face_stamp(0, noa);
+        }
+        let d = &mut self.dancers[i];
+        // The bound judge move plays on (the clip driver's cursor).
+        d.move_just_ended = d.move_left > 0 && d.move_left <= frame_delta;
+        d.move_left = d.move_left.saturating_sub(frame_delta);
+        // Latch decay (`timer -= 2 * delta`; at 0 the latch clears).
+        if d.latch_timer > 0 {
+            d.latch_timer -= NOTE_LATCH_DECAY * frame_delta as i32;
+            if d.latch_timer < 1 {
+                d.latch_timer = 0;
+                d.latch = 0;
+            }
+        }
+        // The chain cursor stands at zero through the bar's first beat
+        // (`0x801D164C..0x801D1688`, every frame of it).
+        if beat.is_multiple_of(CURSOR_RESET_BEATS) {
+            d.cursor = 0;
+        }
+        // The award routine runs only while a standing loop is bound
+        // (`0x801D168C..0x801D16B4`), and a rival's pad word is read off the
+        // chart inside it, so the feed's schedule stands still with it.
+        let mut event = None;
+        if i == 0 && awards {
+            event = press.map(|dir| self.award(0, dir));
+        }
+        if i > 0
+            && awards
+            && self.dancers[i].move_left == 0
+            && let Some(sym) = self.auto_feed(i)
+        {
+            match sym {
+                1 => {
+                    self.award(i, DanceDir::A);
+                }
+                2 => {
+                    self.award(i, DanceDir::B);
+                }
+                3 => {
+                    self.award(i, DanceDir::C);
+                }
+                _ => {}
+            }
+        }
+        // Bank one combo slot per 4-beat boundary (the CPU triangle clock).
+        let d = &mut self.dancers[i];
+        if beat & 3 == 0 {
+            d.meter_banked = false;
+        } else if beat & 3 == 3 && !d.meter_banked {
+            d.meter_banked = true;
+            d.tri_meter += 1;
+        }
+        event
+    }
+
+    /// Put every dancer no move clip holds on its standing loop.
+    pub(super) fn rebind_free_dancers(&mut self) {
+        let timed = self.clip_ticks.is_some();
+        for i in 0..self.dancers.len() {
+            let d = &self.dancers[i];
+            let free = if timed {
+                d.move_left == 0
+            } else {
+                d.latch_timer == 0
+            };
+            if free {
+                self.bind_loop_clip(i);
+            }
+        }
+    }
+
+    /// Whether the hall stands in state `10` or later, where a dancer's
+    /// standing clip is the dance loop. The state, not the song's timer: the
+    /// lesson holds the song at `0` and its pupil dances. (A seated run
+    /// carries its timer alone.)
+    ///
+    /// REF: FUN_801d1358 (`lw v1,0x5334` / `slti v1,v1,0xa`, `0x801D149C..0x801D14A4`)
+    pub(super) fn hall_dances(&self) -> bool {
+        self.clock_started || self.song_timer > 0
+    }
+
     /// Bind dancer `i`'s standing clip: the kind descriptor's dance-groove loop
     /// during a run, its idle before the beat clock has moved.
     pub(super) fn bind_loop_clip(&mut self, i: usize) {
@@ -1561,7 +1595,7 @@ impl DanceGame {
         let Some(k) = self.kinds.get(kind).cloned() else {
             return;
         };
-        let clip = if self.song_timer > 0 { k.dance } else { k.idle };
+        let clip = if self.hall_dances() { k.dance } else { k.idle };
         if let Some(d) = self.dancers.get_mut(i) {
             d.bind_clip(&clip);
         }
@@ -1872,10 +1906,11 @@ impl DanceGame {
             return DanceEvent::Miss;
         }
         d.cursor += 1;
-        if d.cursor <= lane {
+        // The chain closes on the one count (`bne v0,v1` at `0x801D1A3C`): a
+        // cursor already past a lane that has since dropped runs on.
+        if d.cursor != lane + 1 {
             return DanceEvent::Hit { weight };
         }
-        // Chain closed (`cursor + 1 == lane + 1`).
         d.cursor = 0;
         // The human's award is accuracy-weighted (`base/2 + (base * w) >> 13`);
         // a CPU dancer takes the flat table value.

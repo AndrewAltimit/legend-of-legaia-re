@@ -8,7 +8,7 @@ browser play page's touch pad (`site/js/touch-pad.js`).
 
 | Module | Scope |
 |---|---|
-| `layout` | Where each control sits for a window of any size and density, clear of a camera cut-out: the d-pad, the four face buttons, the shoulders, Select and Start, and the menu button. A small window shrinks the clusters together. |
+| `layout` | Where each control sits for a window of any size and density, clear of a camera cut-out: the d-pad, the four face buttons, the shoulders, Select, Start and the menu button, the small ones beside the 4:3 stage where a window has columns there. A small window shrinks the clusters together. |
 | `pad` | Which buttons the fingers hold. The d-pad is one surface read by angle with a resting centre; a thumb rolls between face buttons; a finger that lands beside the controls never presses one. `Recovery` is the three-finger hold that opens the settings when the controls are switched off. |
 | `visibility` | When the controls are on the screen: *Auto* (shown while no controller is in use), *Always* or *Never*, and the two *Auto* switches - a touch brings them back, a controller hides them. Losing the last controller brings them back whatever the switches say. |
 | `art` | The controls' picture: one atlas drawn by distance at the size each control is shown, and the quads that show it, the held buttons lit. |

@@ -184,6 +184,11 @@ jobs:
           python3 scripts/ci/check-android-signing.py
           python3 scripts/ci/test_android_signing.py
 
+      # A release has no test control server; the check itself is tested here
+      # and runs on every archive in release.yml.
+      - name: Test control server check
+        run: python3 scripts/ci/test_check_no_test_control.py
+
       # Cargo.lock against the RustSec advisory database, configured by
       # deny.toml (docs/tooling/dependency-policy.md). cargo-deny is built
       # from crates.io at an exact version with its own lockfile; the install
@@ -529,6 +534,8 @@ jobs:
           rm -rf target/android-e2e
           scripts/android/build-apk.sh --test --profile release-test 0.0.0-ci throwaway \
             target/android-e2e/legaia-test.apk
+          # The marker the release check looks for is in a build that has it.
+          python3 scripts/ci/check-no-test-control.py --test-build target/android-e2e/legaia-test.apk
 
       - name: Boot the Cuttlefish device
         run: |

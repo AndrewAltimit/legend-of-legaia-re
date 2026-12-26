@@ -718,6 +718,12 @@ impl PondSession {
         self.seated_frame = Some(opens);
     }
 
+    /// Whether the next vsync opens a game frame.
+    pub fn frame_due(&self) -> bool {
+        self.seated_frame
+            .map_or(self.vsync_phase <= 1, |s| s.is_some())
+    }
+
     /// Count a vsync off the frame in flight; `true` when a frame starts on it.
     fn next_vsync(&mut self) -> bool {
         self.pacer.vsync();

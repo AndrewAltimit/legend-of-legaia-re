@@ -100,6 +100,7 @@ mod world_map_state;
 mod world_toggles;
 
 pub use ambient_fx_state::{AmbientFxState, FrameGrab, SeededVramRect, VenueAmbientRestore};
+pub use audio_state::FieldAudioLevel;
 pub use audio_state::{
     ARENA_SIDE_BAND_REQUEST, AudioState, BGM_DECRESCENDO_AMOUNT, BGM_PARK_SENTINEL,
     BGM_SUB_OP_ENGINE_DECRESCENDO, BGM_SUB_OP_ENGINE_FADE, BGM_SUB_OP_ENGINE_FIELD_CLOSE,
@@ -192,10 +193,10 @@ pub use field_ripple::FieldRipple;
 pub use rumble_state::WorldRumble;
 mod assets_events;
 mod battle;
-pub use battle::ARRIVAL_MODULE_PROT;
 pub use battle::CASTER_STAGE_TICK_LIMIT;
 #[cfg(feature = "test-drivers")]
 pub use battle::summon_roll_override;
+pub use battle::{ARRIVAL_MODULE_PROT, TRANSITION_MODULE_PROT};
 pub use battle::{
     BATTLE_BODY_NCLIP, BattleActorDrawPlan, BattlePresent, PARTY_BODY_RADIUS, RoutedEffectSpawn,
     SUMMON_SPAWN_BEHIND, SUMMON_STRIKE_BEHIND, battle_shadow_offset, fx_walk_rank,

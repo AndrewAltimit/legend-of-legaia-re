@@ -441,6 +441,64 @@ pub fn floor_bobs_from_env(v: &str) -> Vec<FloorBobSeed> {
         .collect()
 }
 
+/// The sixteen rungs of a state's floor ladder as `LEGAIA_SEAT_FLOOR_LADDER`,
+/// `:`-joined.
+pub fn floor_ladder_env(l: &[i16; 16]) -> String {
+    l.map(|r| r.to_string()).join(":")
+}
+
+/// Parse [`floor_ladder_env`]; `None` unless it names sixteen rungs.
+pub fn floor_ladder_from_env(v: &str) -> Option<[i16; 16]> {
+    let rungs: Vec<i16> = v.split(':').filter_map(|e| e.parse().ok()).collect();
+    rungs.try_into().ok()
+}
+
+/// A state's visible-tile window as `LEGAIA_SEAT_VIEW_WINDOW`, `:`-joined.
+pub fn view_window_env(w: &[i8; 4]) -> String {
+    w.map(|b| b.to_string()).join(":")
+}
+
+/// Parse [`view_window_env`]; `None` unless it names four bytes.
+pub fn view_window_from_env(v: &str) -> Option<[i8; 4]> {
+    let w: Vec<i8> = v.split(':').filter_map(|e| e.parse().ok()).collect();
+    w.try_into().ok()
+}
+
+/// One actor of the windowed static-object list: its descriptor (`+0x60`) and
+/// position. Its height names the rung the ladder held when the sweep
+/// (`FUN_801D7B50`) spawned it, which a later `4C 9E` does not move.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WindowActorSeed {
+    pub descriptor: u16,
+    pub x: i16,
+    pub y: i16,
+    pub z: i16,
+}
+
+/// `retail_window_actors` as `LEGAIA_SEAT_WINDOW_ACTORS`:
+/// `descriptor:x:y:z` per actor, `;`-joined.
+pub fn window_actors_env(a: &[WindowActorSeed]) -> String {
+    a.iter()
+        .map(|s| format!("{}:{}:{}:{}", s.descriptor, s.x, s.y, s.z))
+        .collect::<Vec<_>>()
+        .join(";")
+}
+
+/// Parse [`window_actors_env`].
+pub fn window_actors_from_env(v: &str) -> Vec<WindowActorSeed> {
+    v.split(';')
+        .filter_map(|e| {
+            let mut f = e.split(':');
+            Some(WindowActorSeed {
+                descriptor: f.next()?.parse().ok()?,
+                x: f.next()?.parse().ok()?,
+                y: f.next()?.parse().ok()?,
+                z: f.next()?.parse().ok()?,
+            })
+        })
+        .collect()
+}
+
 /// `retail_morph_weights` as `LEGAIA_SEAT_MORPH_WEIGHTS`:
 /// `up:down:weight:descending` per actor, `;`-joined.
 pub fn morph_weights_env(m: &[MorphWeightSeed]) -> String {
@@ -589,8 +647,11 @@ pub fn sprite_arms_env(s: &[legaia_engine_core::world::ambient::SpriteArmSeed]) 
                 let columns = a.columns.map_or(String::new(), |c| format!(":{c}"));
                 format!(",{}:{}:{}:{}:{}{columns}", v[0], v[1], v[2], v[3], v[4])
             });
+            let cell = a.cell.map_or(String::new(), |c| {
+                format!(",cell:{}:{}:{}:{}", c[0], c[1], c[2], c[3])
+            });
             format!(
-                "{},{},{},{},{},{},{},{},{},{},{pose}{shape}",
+                "{},{},{},{},{},{},{},{},{},{},{pose}{shape}{cell}",
                 a.record_off,
                 a.pos[0],
                 a.pos[1],
@@ -612,6 +673,14 @@ pub fn sprite_arms_from_env(s: &str) -> Vec<legaia_engine_core::world::ambient::
     s.split(';')
         .filter_map(|e| {
             let mut fields: Vec<&str> = e.split(',').collect();
+            let cell = match fields.last()?.strip_prefix("cell:") {
+                Some(c) => {
+                    fields.pop();
+                    let v: Vec<i16> = c.split(':').filter_map(|x| x.parse().ok()).collect();
+                    Some(<[i16; 4]>::try_from(v).ok()?)
+                }
+                None => None,
+            };
             let (shape, columns) = if fields.len() == 12 {
                 let mut v: Vec<i16> = fields
                     .pop()?
@@ -649,6 +718,7 @@ pub fn sprite_arms_from_env(s: &str) -> Vec<legaia_engine_core::world::ambient::
                 pose: bytes.as_chunks::<8>().0.to_vec(),
                 shape,
                 columns,
+                cell,
             })
         })
         .collect()
@@ -890,6 +960,23 @@ mod morph_weight_seed_tests {
         }];
         assert_eq!(floor_bobs_from_env(&floor_bobs_env(&bobs)), bobs);
         assert!(floor_bobs_from_env("").is_empty());
+        let ladder: [i16; 16] = std::array::from_fn(|k| k as i16 * -64);
+        assert_eq!(
+            floor_ladder_from_env(&floor_ladder_env(&ladder)),
+            Some(ladder)
+        );
+        assert_eq!(floor_ladder_from_env("1:2"), None);
+        let w = [-7, -9, 11, 21];
+        assert_eq!(view_window_from_env(&view_window_env(&w)), Some(w));
+        assert_eq!(view_window_from_env("1:2:3"), None);
+        let window = vec![WindowActorSeed {
+            descriptor: 104,
+            x: 11712,
+            y: -224,
+            z: 11072,
+        }];
+        assert_eq!(window_actors_from_env(&window_actors_env(&window)), window);
+        assert!(window_actors_from_env("").is_empty());
     }
 
     #[test]

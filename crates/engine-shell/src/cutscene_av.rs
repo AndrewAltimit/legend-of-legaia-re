@@ -16,7 +16,8 @@
 //! preserved because both tracks are pulled from the same sector stream.
 //!
 //! Once the audio is playing, the video clock is driven off the audio cursor
-//! ([`due_video_frame`]): the visible frame is `audio_position / frame_period`,
+//! ([`due_video_frame`]): the visible frame is `audio_position / frame_period`
+//! less the picture's own lag (`movie::cutscene::MOVIE_PICTURE_LAG_SECS`),
 //! so the picture stays locked to the soundtrack instead of free-running on a
 //! separate wall-clock timer (which drifts against the hardware audio rate).
 //! When there is no audio track the same function falls back to a wall-clock
@@ -171,7 +172,7 @@ pub fn decode_str_video_only(str_path: &Path) -> Result<(MovieFrames, StrTiming)
 /// The video frame index due at the current playback position.
 ///
 /// When `audio_secs` is `Some` (an XA track is playing), the video clock is
-/// the audio cursor: `floor(audio_secs / frame_period_secs)`. This is the
+/// the audio cursor, through [`legaia_engine_system::movie::cutscene::movie_frame_at`]. This is the
 /// A/V-sync path - the picture advances exactly as far as the soundtrack has
 /// played, so the two never drift. When `audio_secs` is `None` (silent stream
 /// or audio disabled) the function falls back to the wall-clock position,
@@ -250,21 +251,22 @@ mod tests {
 
     #[test]
     fn due_frame_uses_audio_cursor_when_present() {
-        // 15 fps -> 1/15 s per frame. Audio at 0.20 s -> frame 3.
+        // 15 fps -> 1/15 s per frame, behind the sound by the picture's lag.
         let fp = 1.0 / 15.0;
         // Wall clock is deliberately far ahead to prove audio wins.
-        assert_eq!(due_video_frame(Some(0.20), 9.99, fp), 3);
+        let lag = legaia_engine_system::movie::cutscene::MOVIE_PICTURE_LAG_SECS;
+        assert_eq!(due_video_frame(Some(lag + 0.21), 9.99, fp), 3);
         assert_eq!(due_video_frame(Some(0.0), 9.99, fp), 0);
         // Just under the 4th frame boundary stays on frame 3.
-        assert_eq!(due_video_frame(Some(4.0 * fp - 1e-6), 0.0, fp), 3);
+        assert_eq!(due_video_frame(Some(lag + 4.0 * fp - 1e-6), 0.0, fp), 3);
         // Exactly on the boundary advances.
-        assert_eq!(due_video_frame(Some(4.0 * fp + 1e-9), 0.0, fp), 4);
+        assert_eq!(due_video_frame(Some(lag + 4.0 * fp + 1e-9), 0.0, fp), 4);
     }
 
     #[test]
     fn due_frame_falls_back_to_wall_clock_without_audio() {
         let fp = 1.0 / 15.0;
-        assert_eq!(due_video_frame(None, 0.20, fp), 3);
+        assert_eq!(due_video_frame(None, 0.31, fp), 3);
         assert_eq!(due_video_frame(None, 0.0, fp), 0);
     }
 

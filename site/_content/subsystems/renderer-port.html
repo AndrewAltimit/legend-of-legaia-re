@@ -169,7 +169,7 @@
     </svg>
     <figcaption>The colour word comes from an object record&rsquo;s flag <code>0x800</code>, on a decoration cell and on a placed object alike. A spawn section&rsquo;s <code>31 1F</code> sets the actor&rsquo;s high bit on a placed object or prop, and the floor sampler sets <code>0x800000</code> on the player for each step over a cell without bit <code>0x1000</code>. A ground cell keeps the bucket its own emitter gives it.</figcaption>
   </figure>
-  <p>The floor sampler sets the same bit on NPCs and on overworld landmarks. It draws an actor ten buckets nearer, for example so that a character seated on a throne is in front of the throne&rsquo;s mesh.</p>
+  <p>The floor sampler sets the same bit on NPCs and on overworld landmarks. It draws an actor ten buckets nearer, for example so that a character seated on a throne is in front of the throne&rsquo;s mesh. An effect&rsquo;s own program can set it too: some of the steam in <code>korb2</code> and the smoke in <code>garmel</code> draws over the grating and the pillars just in front of it.</p>
   <p>The clean frame uses per-pixel depth, with one exception: an actor that carries this bit tests its depth ten buckets nearer than its position. Both hosts test a vertex that would pass the near plane at the near plane.</p>
   <p>The dance hall is drawn by the same path. The Baka Fighter arena and the fishing lake are each one mesh, built in the order in which retail links its parts, and PSX mode draws them in runs: the arena's floor behind everything, then its glow, shadows, walls and fighters, for example (<code>engine-minigame-scenes::venue_link</code>, <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/renderer-port/link-order.md#the-minigame-venues-draw-by-run" target="_blank" rel="noopener">the runs of each venue</a>). The order within one bucket, the measurements and the parts not modelled are on <a href="renderer-port-case-notes.html#field-order-cases">the draw-order cases page</a>.</p>
 </section>
@@ -187,7 +187,7 @@
     <tbody>
       <tr><td>Effect part whose colour word carries the far-corner bit</td><td>At its farthest corner, as a field prop does</td></tr>
       <tr><td>After-image ghost</td><td>Twenty buckets behind its own corners (the <code>0x50</code>-byte table offset the body draw gives a ghost node, <code>FUN_80048A08</code>), so its body covers it wherever they overlap</td></tr>
-      <tr><td>Ground grid</td><td>Keeps its far bucket</td></tr>
+      <tr><td>Ground grid</td><td>Its own far entry (<code>0x3FEC &gt;&gt; 2</code>), so what links past it paints under it</td></tr>
       <tr><td>Weapon-trail bands</td><td>Depth-tested and sorted at the entry retail links them at (their corners' averaged depth), each under the <a href="battle-actor-rendering.html#how-the-weapon-trail-blends">blend rule it inherits</a></td></tr>
       <tr><td>The move-FX streak, the clip-tag ribbon</td><td>Depth-tested at the entry retail links them at (their anchor's depth), so a nearer body covers them</td></tr>
       <tr><td>Cast-arm and flight ribbons</td><td>Depth-tested at the anchor's depth, through the view in effect when the ribbon was built rather than the drawn camera (<a href="renderer-port-case-notes.html#ribbon-links">example</a>)</td></tr>
@@ -195,7 +195,7 @@
     </tbody>
   </table>
   </div>
-  <p>Clean rendering keeps per-pixel depth. Sorting by mean depth makes surfaces change order suddenly as the camera turns, which is visible on retail.</p>
+  <p>Clean rendering keeps per-pixel depth. Sorting by mean depth makes surfaces change order suddenly as the camera turns, which is visible on retail. One tie is still settled by retail&rsquo;s order: flat cast sprites on one plane, such as the stones and the smoke of Ozma&rsquo;s cast, stand in the order the dispatcher walks them (<code>effect_draws::order_tied_sheets</code>). Rounding decided it otherwise, and a dark stone showed as a black disc in the smoke.</p>
 </section>
 
 <section class="doc-section" id="capture">

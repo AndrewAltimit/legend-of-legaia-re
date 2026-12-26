@@ -80,6 +80,7 @@ impl World {
         // tick of the module, the way retail's arm 0 draws it. The ring sweep
         // starts from zero for the same reason.
         self.casting.module_nighto_outcome = None;
+        self.casting.module_side_effect = None;
         self.casting.module_stager_calls.clear();
         self.casting.module_barra_counter = 0;
         self.casting.module_gizam_calls.clear();
@@ -156,7 +157,10 @@ impl World {
     /// PORT: FUN_801F1ED4 (the dispatch seam; the choreography is the
     /// engine's - see the module docs)
     pub fn summon_stager_tick(&mut self) -> bool {
-        let Some(mut st) = self.casting.summon_stager.take() else {
+        // The stager stays on the band while its own tick runs: the readers
+        // inside the pass (the range poll's creature size,
+        // `World::creature_size_class`) name the cast through it.
+        let Some(mut st) = self.casting.summon_stager.clone() else {
             return false;
         };
         // The pass that opens on `0xFF` runs the done arm alone, which returns
@@ -167,6 +171,31 @@ impl World {
                 == legaia_engine_cast::cast_module_ticks::CHOREOGRAPHY_DONE_PHASE
             && self.module_tick_opens_pass()
             && self.module_tick_closes_pass();
+        // A directed walk arm turns the creature onto the **victim** and polls
+        // the range `FUN_8004E2F0(7, victim)` at its head, on the pass that
+        // runs the arm (PROT 0903's arm 11, `0x801F73A4..0x801F7418`). The
+        // pass whose arm 10 stages the walk clip does neither: the creature's
+        // first root step goes along the heading it was seated on.
+        let walk_victim = self
+            .cast_module_for(st.spell_id)
+            .and_then(legaia_engine_cast::cast_module_camera::module_profile)
+            .and_then(|p| p.walk_arm)
+            .and_then(|w| {
+                let target = self.actors.get(usize::from(st.caster))?;
+                let v = target.battle.active_target;
+                let live = self.actors.get(usize::from(v)).is_some_and(|a| a.active);
+                live.then_some((w, v))
+            });
+        if let Some((arm, victim)) = walk_victim
+            && st.phase == SummonPhase::Approach
+            && self.casting.module_phase >= arm
+            && let Some(slot) = self
+                .casting
+                .summon_actor_slot
+                .filter(|&s| self.actors.get(s as usize).is_some_and(|a| a.active))
+        {
+            st.walked = self.summon_walk_to_victim(slot, victim);
+        }
         let run = self.summon_module_pass(st.caster, st.spell_id, st.walked);
         // A module whose arms are paced by their own countdown
         // (`legaia_engine_cast::cast_module_camera`) owns the band's length the way retail's
@@ -253,6 +282,13 @@ impl World {
         // spawns are seated.
         if let Some(c) = run.as_ref().and_then(|r| r.caption) {
             self.casting.module_caption = Some(c);
+            // Every module that stages a side effect calls the stager right
+            // behind the call that prints its attack name (`jal 0x801F3D3C`
+            // eight bytes past `jal 0x8003541C` in all nineteen images,
+            // PROT 0903's at `0x801F70D4`).
+            if c == legaia_engine_cast::cast_module_camera::ModuleCaption::AttackName {
+                self.stage_module_side_effect(st.spell_id);
+            }
         }
         let directed_hit = profile.and_then(|p| p.hit_arm);
         let module_busy =
@@ -286,12 +322,16 @@ impl World {
         // it stood Terra's arm 9 `12` yaw units off the cut it opened on.
         // A director in retail's drift-first order (PROT 0914's hit arm)
         // keeps the rest: `World::module_pass` drifts it and arms the shot
-        // again over the whole pass's drift.
+        // again over the whole pass's drift. So does any shot of more than
+        // one frame, which starts from the globals the drift left: PROT
+        // 0912's arm 15 takes TR z down by the whole pass's `P / 2`
+        // (`0x801F7DC4`), ahead of its gate (`0x801F7DD4`) and its
+        // `0x40`-frame shot (`0x801F7E00`).
         if let Some(r) = run.as_ref()
             && r.camera_shot.is_some()
             && !r.capture_drift_after_shot
         {
-            if r.capture_drift_first {
+            if r.capture_drift_first || r.camera_shot.is_some_and(|s| s.frames > 1) {
                 self.casting.module_tick_after_drift = Some((None, r.camera_shot));
             } else {
                 self.casting.module_tick_drift = None;
@@ -412,23 +452,16 @@ impl World {
                     .casting
                     .summon_actor_slot
                     .filter(|&s| self.actors.get(s as usize).is_some_and(|a| a.active));
-                // A directed module walks its creature in its own walk arm,
-                // not after the engine's idle count.
+                // A directed module walks its creature in its own walk arm
+                // (ahead of the module's tick, above), not after the engine's
+                // idle count. The engine's fixed goal stands in only where no
+                // module walks.
                 let may_walk = match profile {
                     Some(p) => p.walk_arm.is_some_and(|w| module_phase >= w),
                     None => st.frames > SUMMON_IDLE_FRAMES,
                 };
-                // A directed walk arm walks the creature onto the **victim**
-                // and holds on the range poll `FUN_8004E2F0(7, victim)`
-                // (PROT 0903's arm 11, `bne v0,zero` at `0x801F7418`); the
-                // engine's fixed goal stands in only where no module walks.
-                let victim = profile
-                    .filter(|p| p.walk_arm.is_some())
-                    .map(|_| self.actors.get(st.caster as usize))
-                    .and_then(|c| c.map(|c| c.battle.active_target))
-                    .filter(|&v| self.actors.get(usize::from(v)).is_some_and(|a| a.active));
-                let walked = match (seat, victim) {
-                    (Some(slot), Some(v)) => may_walk && self.summon_walk_to_victim(slot, v),
+                let walked = match (seat, walk_victim.filter(|_| profile.is_some())) {
+                    (Some(_), Some(_)) => st.walked,
                     (Some(slot), None) => may_walk && self.summon_walk_step(slot as usize, st.goal),
                     (None, _) => {
                         self.casting.summon_seat_owed.is_none()
@@ -480,9 +513,7 @@ impl World {
             }
             SummonPhase::Done => false,
         };
-        if busy {
-            self.casting.summon_stager = Some(st);
-        }
+        self.casting.summon_stager = busy.then_some(st);
         busy
     }
 

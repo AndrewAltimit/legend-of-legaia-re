@@ -8,6 +8,8 @@
 //!
 //! No Sony bytes - this is hand-rolled.
 
+use crate::latin::{Mark, Recipe};
+
 /// One glyph: 5 wide × 7 tall, packed as 7 bytes (one per row, low 5 bits
 /// set = pixel on). Bit 4 is leftmost.
 pub type Glyph = [u8; 7];
@@ -22,6 +24,89 @@ pub fn descent(byte: u8) -> u32 {
         b'g' | b'p' | b'q' | b'y' => 2,
         b'j' => 1,
         _ => 0,
+    }
+}
+
+/// The lit pixels of `byte`'s glyph as `(column, row)`. Row 0 is the top of
+/// the capitals; accents reach row -4 and tails row 8.
+///
+/// An accented letter ([`crate::latin`]) is its base letter with the mark
+/// drawn here.
+pub fn pixels(byte: u8) -> Vec<(i32, i32)> {
+    let plain = |b: u8| rows_to_pixels(&glyph(b), descent(b) as i32);
+    match crate::latin::cell_for_byte(byte).and_then(|c| c.recipe) {
+        Some(Recipe::Accent(base, mark)) => {
+            let mut px = plain(base);
+            if base == b'i' {
+                px.retain(|&(_, y)| y >= 2);
+            }
+            let top = px.iter().map(|&(_, y)| y).min().unwrap_or(0);
+            let rows = mark_rows(mark);
+            let at = if mark == Mark::Cedilla {
+                7
+            } else {
+                top - 1 - rows.len() as i32
+            };
+            px.extend(rows_to_pixels(rows, at));
+            px
+        }
+        Some(Recipe::Inverted(base)) => plain(base).iter().map(|&(x, y)| (4 - x, 8 - y)).collect(),
+        Some(Recipe::Drawn(rows)) => {
+            // A tall letter starts above the capitals, so its foot sits on
+            // the line.
+            let at = if rows.len() > 7 { -1 } else { 0 };
+            let row = |(y, r): (usize, &&'static str)| {
+                r.bytes()
+                    .enumerate()
+                    .filter(|&(_, b)| b == b'#')
+                    .map(|(x, _)| (x as i32, y as i32 + at))
+                    .collect::<Vec<_>>()
+            };
+            rows.iter().enumerate().flat_map(row).collect()
+        }
+        _ => plain(byte),
+    }
+}
+
+/// The text to lay out in this font for `text`: ASCII as it is, an accented
+/// letter as its cell, another Latin letter without its accent, and `?` for
+/// the rest.
+pub fn encode(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        let cell = crate::latin::cell_for_char(c);
+        match cell {
+            _ if c.is_ascii() => out.push(c),
+            Some(k) if !matches!(k.recipe, None | Some(Recipe::Ligature(..))) => {
+                out.push(char::from(k.byte));
+            }
+            _ => out.push_str(crate::latin::fold_for_char(c).unwrap_or("?")),
+        }
+    }
+    out
+}
+
+fn rows_to_pixels(rows: &[u8], at: i32) -> Vec<(i32, i32)> {
+    let mut px = Vec::new();
+    for (y, bits) in rows.iter().enumerate() {
+        for x in 0..5 {
+            if bits >> (4 - x) & 1 != 0 {
+                px.push((x, y as i32 + at));
+            }
+        }
+    }
+    px
+}
+
+fn mark_rows(mark: Mark) -> &'static [u8] {
+    match mark {
+        Mark::Acute => &[0b00010, 0b00100],
+        Mark::Grave => &[0b01000, 0b00100],
+        Mark::Circumflex => &[0b00100, 0b01010],
+        Mark::Diaeresis => &[0b01010],
+        Mark::Tilde => &[0b01101, 0b10110],
+        Mark::Ring => &[0b00100, 0b01010, 0b00100],
+        Mark::Cedilla => &[0b00100, 0b01100],
     }
 }
 
@@ -415,5 +500,32 @@ mod tests {
         let g = glyph(0xFE);
         assert_eq!(g[0], 0b11111);
         assert_eq!(g[6], 0b11111);
+    }
+
+    /// Every accented letter the font can take differs from its base letter
+    /// and stays inside the 14x15 cell the atlas gives it.
+    #[test]
+    fn accented_letters_draw_inside_their_cell() {
+        for cell in crate::latin::LATIN_CELLS {
+            let px = pixels(cell.byte);
+            assert!(!px.is_empty(), "{cell:?}");
+            assert!(
+                px.iter()
+                    .all(|&(x, y)| (0..5).contains(&x) && (-4..=10).contains(&y)),
+                "{cell:?}"
+            );
+            if let Some(Recipe::Accent(base, _)) = cell.recipe {
+                assert_ne!(px, pixels(base), "{cell:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn text_keeps_its_accents_and_never_loses_a_letter() {
+        assert_eq!(encode("C:\\Jogos"), "C:\\Jogos");
+        assert_eq!(encode("João"), format!("Jo{}o", char::from(0x9Bu8)));
+        assert_eq!(encode("Łódź"), format!("L{}dz", char::from(0xA2u8)));
+        assert_eq!(encode("œuvre"), "oeuvre");
+        assert_eq!(encode("日"), "?");
     }
 }

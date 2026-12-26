@@ -73,6 +73,8 @@ impl PlayWindowApp {
         if let Some(p) = ssao_tuning() {
             r.set_ssao_params(p);
         }
+        #[cfg(feature = "test-control")]
+        self.control_stage_looks(r);
         // A live Baka duel draws against its own VRAM.
         // So does the dance venue - the hall's own upload, never the
         // walked-in scene's.
@@ -128,8 +130,11 @@ impl PlayWindowApp {
                 color_meshes: &self.color_meshes,
                 field_lit: &self.field_lit,
                 field_morph_live: &self.field_morph_live,
+                field_morph_color_live: &self.field_morph_color_live,
                 field_morph_obj: &self.field_morph_obj,
+                field_morph_color_obj: &self.field_morph_color_obj,
                 field_morph_sig: &self.field_morph_sig,
+                field_morph_color_sig: &self.field_morph_color_sig,
                 ground_heightfield: &self.ground_heightfield,
                 ground_crop: &self.ground_crop,
                 baka_gpu: &self.baka_gpu,
@@ -654,6 +659,10 @@ impl PlayWindowApp {
             };
             log::info!("{text}");
             self.notice = Some((text, std::time::Instant::now()));
+        }
+        #[cfg(feature = "test-control")]
+        if std::mem::take(&mut self.control.shot_asked) {
+            *self.control.shot.borrow_mut() = Some(r.capture_rgba_settled(&|| target(&scene)));
         }
         self.present_frame(r, &scene, &screen_prims, &light_prims);
         if let Some(c) = gpu_cost {

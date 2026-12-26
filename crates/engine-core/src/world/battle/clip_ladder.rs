@@ -136,12 +136,26 @@ impl World {
         (acting, knocked, death)
     }
 
+    /// Whether seat `slot`'s reaction map stands blank: the first monster
+    /// seat while Cort's Mystic Shield is up. PROT 0940's arm 4 zeroes the
+    /// five bytes `+0x1EF..+0x1F3` beside the shield word
+    /// (`0x801F7678..0x801F76C0`), and the break restores them with the word
+    /// cleared (`FUN_8004CE2C`, `0x8004D5E0..0x8004D658`), so the word tells
+    /// the two apart. Under it a melee hit stages nothing and a module's hit
+    /// stages clip `0`, the idle over again.
+    pub(in crate::world) fn battle_reactions_blanked(&self, slot: usize) -> bool {
+        slot == usize::from(self.party.party_count) && self.battle.mystic_shield_up()
+    }
+
     /// Actor `slot`'s `+0x1EF..+0x1F3` reaction map; `None` without clips.
     pub(in crate::world) fn battle_reaction_map(&self, slot: usize) -> Option<[u8; 5]> {
         let actor = self.actors.get(slot)?;
         let clips = actor.battle_action_clips.as_ref()?;
         if actor.battle_monster_id.is_none() {
             return Some(PARTY_REACTION_MAP);
+        }
+        if self.battle_reactions_blanked(slot) {
+            return Some([0; 5]);
         }
         let tags: Vec<u8> = clips
             .iter()
@@ -764,7 +778,7 @@ impl World {
     /// living actor that is not kneeling, or an actor still at zero HP.
     ///
     /// REF: FUN_80050120, FUN_8004AD80 (the chain this releases)
-    pub(in crate::world) fn stand_revived_party_member(&mut self, slot: usize) {
+    pub fn stand_revived_party_member(&mut self, slot: usize) {
         let Some(a) = self.actors.get_mut(slot) else {
             return;
         };

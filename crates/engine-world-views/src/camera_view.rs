@@ -113,9 +113,11 @@ pub fn camera_present_lead(world: &World, cam: &Camera) -> DrawLead {
         };
     }
     let lag = cam.present_lag(world.clock.display_frames);
+    let settle = cam.present_overshot();
     if cam.mover.is_none() {
         return DrawLead {
             lag,
+            settle,
             actors,
             ..DrawLead::NONE
         };
@@ -134,6 +136,7 @@ pub fn camera_present_lead(world: &World, cam: &Camera) -> DrawLead {
         phase: f32::from(vsync) / f32::from(wait),
         dt: i32::from(dt),
         lag,
+        settle,
         actors,
     }
 }
@@ -165,6 +168,12 @@ pub fn field_follow_view_led(
         cam.manual_tilt,
         cam.manual_zoom,
     )
+}
+
+/// The distance preset over an eye-back depth: `Far` pulls the lens back and
+/// `Near` moves it in whatever the depth's sign.
+fn scaled_depth(depth: f32, scale: f32) -> f32 {
+    depth + depth.abs() * (scale - 1.0)
 }
 
 /// [`field_follow_view`] with the three user follow knobs passed explicitly
@@ -215,25 +224,16 @@ pub(crate) fn follow_view_with_knobs(
             f32::from(g[0] as i16) + d[0],
             f32::from(g[1] as i16) + d[1],
             // The live eye-space translation trio, reduced by the 6x world
-            // scale retail folds into its rotation. Mode 4 flips a negative
-            // depth into the yaw, so the depth axis takes the magnitude and
-            // a degenerate shot never puts the lens inside the player; the
-            // floor is `FIELD_CAM_DEPTH / 8`, which is closer than any
-            // composed shot and still in front of the mesh.
-            //
-            // A script's op-`0x45` shot is the exception: its trio is the
-            // GTE `TR` as staged, sign and all (`FUN_800172C0`), as the
-            // cutscene arm reads it. `edkorout`'s window shot glides the
-            // depth through zero and past it - the lens passes through the
-            // wall to the sky - and the magnitude held it in the room.
+            // scale retail folds into its rotation: the GTE `TR` as staged,
+            // sign and all (`FUN_800172C0`). The composer has already folded
+            // mode 4's negative depth into the yaw, so a depth still below
+            // zero is a real pose: a fixed focus behind the lens with the
+            // player in front of it (`dohaty`'s approach, `edkorout`'s
+            // window shot).
             [
                 (g[3] as f32 + d[3]) / s,
                 (g[4] as f32 + d[4]) / s,
-                if world.scripted_shot_holds_camera() {
-                    (g[5] as f32 + d[5]) / s * depth_scale
-                } else {
-                    (((g[5] as f32 + d[5]) / s).abs()).max(FIELD_CAM_DEPTH / 8.0) * depth_scale
-                },
+                scaled_depth((g[5] as f32 + d[5]) / s, depth_scale),
             ],
         )
     } else {
@@ -628,6 +628,21 @@ mod tests {
         assert_eq!(v.tr_eye[2], FIELD_CAM_DEPTH);
     }
 
+    /// A composed depth below zero is drawn as staged: `dohaty`'s approach
+    /// looks from in front of its fixed focus, with the player ahead.
+    #[test]
+    fn a_negative_composed_depth_keeps_its_sign_and_far_pulls_back() {
+        let w = world_with_player(3008, 3264);
+        let mut cam = Camera::default();
+        cam.zone.active = true;
+        cam.globals.0[5] = -7040;
+        let v = field_follow_view(&cam, &w).expect("player actor");
+        assert_eq!(v.tr_eye[2], -7040.0 / CUTSCENE_WORLD_SCALE);
+        assert!(scaled_depth(-100.0, 1.5) > -100.0);
+        assert_eq!(scaled_depth(-100.0, 1.0), -100.0);
+        assert_eq!(scaled_depth(100.0, 1.5), 150.0);
+    }
+
     /// While the zone camera drives the frame the whole composed eye trio
     /// reaches the view, divided by the base matrix's 6x world scale -
     /// `FUN_800172C0` uploads that trio as GTE `TR` with no depth constant
@@ -648,15 +663,14 @@ mod tests {
         assert!((v.tr_eye[1] - 553.0 / s).abs() < 1e-3);
         assert!((v.tr_eye[2] - 10712.0 / s).abs() < 1e-3);
         assert!((v.pitch - to_rad(448.0)).abs() < 1e-6);
-        // A mode-4 shot stores a negative depth and folds the side into the
-        // yaw, so the depth axis takes the magnitude.
-        cam.globals.0[5] = -10712;
-        let f = field_follow_view(&cam, &w).unwrap();
-        assert!((f.tr_eye[2] - 10712.0 / s).abs() < 1e-3);
-        // A degenerate shot never puts the lens inside the player.
-        cam.globals.0[5] = 0;
-        let z = field_follow_view(&cam, &w).unwrap();
-        assert!((z.tr_eye[2] - FIELD_CAM_DEPTH / 8.0).abs() < 1e-3);
+        // The composer negates a mode-4 block's negative depth itself
+        // (`camera_zone::compose`), so a depth that reaches the globals below
+        // zero, or at it, is the pose.
+        for z in [-10712, 0] {
+            cam.globals.0[5] = z;
+            let f = field_follow_view(&cam, &w).unwrap();
+            assert!((f.tr_eye[2] - z as f32 / s).abs() < 1e-3);
+        }
     }
 
     /// The roll global reaches the view wherever the globals frame it: an

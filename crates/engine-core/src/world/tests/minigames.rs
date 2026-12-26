@@ -960,6 +960,64 @@ fn minigame_return_warp_restores_scene_and_commits_winnings() {
     assert!(world.minigames.scene_backup.is_none(), "backup consumed");
 }
 
+/// A scene loaded over a live minigame takes the session with it: nothing of
+/// it is left to draw over the new field, and no return trip is left armed.
+#[test]
+fn a_minigame_left_by_a_scene_load_leaves_nothing_behind() {
+    let mut world = World::new();
+    world.active_scene_label = "sioro".to_string();
+    for mode in [
+        SceneMode::Fishing,
+        SceneMode::SlotMachine,
+        SceneMode::Dance,
+        SceneMode::BakaFighter,
+        SceneMode::MuscleDome,
+    ] {
+        world.mode = SceneMode::Field;
+        world.minigames.casino_coins = 100;
+        world.arm_minigame_warp();
+        world.minigames.winnings = 40;
+        world.mode = mode;
+        world.abandon_live_minigame();
+        assert_eq!(world.mode, SceneMode::Field, "{mode:?}");
+        assert!(world.minigames.scene_backup.is_none(), "{mode:?}");
+        assert_eq!(world.minigames.winnings, 0, "{mode:?}");
+        assert_eq!(world.minigames.casino_coins, 100, "{mode:?} pays nothing");
+        assert!(world.minigames.fishing.is_none() && world.minigames.muscle_dome.is_none());
+    }
+    // Not a minigame: untouched.
+    world.mode = SceneMode::Battle;
+    world.minigames.winnings = 40;
+    world.abandon_live_minigame();
+    assert_eq!(world.mode, SceneMode::Battle);
+    assert_eq!(world.minigames.winnings, 40);
+}
+
+/// The exit latches MAIN INIT, so the script the floor was left on takes no
+/// further slice: the entry re-run installs it afresh. A slice on the old copy
+/// spends a return latch (`koin1`'s `0x509`) before the re-run can read it.
+#[test]
+fn the_departed_script_takes_no_slice_once_the_return_warp_has_run() {
+    let mut world = World::new();
+    world.mode = SceneMode::Field;
+    world.active_scene_label = "koin1".to_string();
+    // `65 09` (clear 0x509), end of pass.
+    world.field_bytecode = [0x65, 0x09, 0x21].as_slice().into();
+    world.arm_minigame_warp();
+    world.mode = SceneMode::MuscleDome;
+    world.system_flag_set(0x509);
+    world.minigame_return_warp();
+    for _ in 0..6 {
+        world.step_field_frame_slice();
+    }
+    assert!(world.system_flag_test(0x509), "spent on the departed copy");
+    // The host has re-run the entry.
+    world.minigames.entry_rerun_pending = false;
+    world.field_vm.system_install_pass = true;
+    world.step_field_frame_slice();
+    assert!(!world.system_flag_test(0x509));
+}
+
 /// The exit stores the field-entry word `2` and raises the party-survived bit
 /// (`FUN_80026018`, `0x80026094` / `0x800260AC`), so the field init's warp
 /// arm runs a won fight's flag stores: the Rogue's Tower water flags 29 / 30

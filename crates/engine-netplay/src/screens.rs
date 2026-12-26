@@ -25,23 +25,28 @@ const PANEL_CHAT: usize = 3;
 
 /// What the controller draws this frame.
 enum Overlay {
-    None,
     Screen,
     Panel,
     Hunt(crate::room::HuntHud),
     /// A party night's card between rounds.
     Party(PartyCard),
-    /// Quick reactions floating over a game in play.
-    Reactions,
+    /// A game in play, with whatever floats over it ([`bubbles`]).
+    Bubbles,
+}
+
+/// The bubbles over a game in play: the quick reactions, then the line naming
+/// a player the game waits for.
+fn bubbles(net: &NetPlay, world: &World) -> Vec<(String, u32)> {
+    let mut v = net.reactions.clone();
+    v.extend(net.waiting_line(world).map(|l| (l, 0)));
+    v
 }
 
 fn overlay(net: &NetPlay) -> Overlay {
     if let Some(h) = net.hunt_hud() {
         Overlay::Hunt(h)
-    } else if net.in_mode() && !net.reactions.is_empty() {
-        Overlay::Reactions
     } else if net.in_mode() {
-        Overlay::None
+        Overlay::Bubbles
     } else if net.screen_open || net.draft.is_some() {
         Overlay::Screen
     } else if let Some(card) = net.party_card() {
@@ -68,9 +73,11 @@ fn with_overlay<R>(
     let title = net.title();
     let players = net.player_rows();
     match overlay(net) {
-        Overlay::None => none,
         Overlay::Party(card) => party(&card),
-        Overlay::Reactions => reactions(&net.reactions),
+        Overlay::Bubbles => match bubbles(net, world) {
+            b if b.is_empty() => none,
+            b => reactions(&b),
+        },
         Overlay::Hunt(h) => hunt(&NetHuntHud {
             phase: h.phase,
             seconds: h.seconds,

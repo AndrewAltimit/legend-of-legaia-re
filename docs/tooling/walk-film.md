@@ -36,6 +36,22 @@ Terms used on this page:
   Only the harness does this; play never does.
 - A film **agrees** up to the first row on which the two sides differ, and **parts** there.
 
+Sections of this page:
+[Running it](#running-it),
+[Reading the output](#reading-the-output),
+[State copied from the save](#state-copied-from-the-save),
+[The music's columns](#the-musics-columns),
+[The game frame's phase](#the-game-frames-phase),
+[Finding the cause of a difference](#finding-the-cause-of-a-difference),
+[Menus and shops in a film](#menus-and-shops-in-a-film),
+[Cutscene films](#cutscene-films),
+[The field sound ratchet](#the-field-sound-ratchet),
+[Picture films](#picture-films),
+[The rand ratchet](#the-rand-ratchet),
+[NPC talks](#npc-talks),
+[The frame-cost gates](#the-frame-cost-gates),
+[Findings](#findings).
+
 ## Running it
 
 ### Pad input
@@ -306,6 +322,7 @@ scripts/ci/field-sound-films.py --iso <scratch disc> --out captures/films/field-
 | Retail | `side_req`, `side_ack`, `side_stage` | the side-band pair `0x8007BABC` / `0x8007BAA0` and its stage `gp+0x748` |
 | Retail | `pager` | the field pager's state word `_DAT_801F2734` |
 | Retail | `av` | the staged volume registers of the sounding cue voices `16..21` (`0x801CE080 + voice * 16`), `voice:left:right` |
+| Both | `b_flow`, `b_state`, `b_side` | a fight's command flow `ctx[+0x6]`, action state `+0x7` and side-band stage `+0x276`; `-1` outside a fight |
 | Engine | `word`, `track`, `playing`, `swap`, `vol` | the host's track word, the director's attached track and its sequence's volume, the swap walk in flight |
 | Engine | `mk`, `ck`, `mv`, `cv`, `fired` | the tick's key-ons and the sounding voices by bus, and the cue ids the scheduler keyed |
 | Engine | `side_req`, `side_ack` | `World::side_band_pair` |
@@ -350,6 +367,10 @@ Other pairing rules:
 - A cue-slot record drops for a vsync and returns inside one cue, so a bit that was up within the
   last three rows counts as the same key.
 - A retail cue with no ring push on the engine's side pairs with the scheduler's key of that id.
+- Retail's `cuekey` cannot show a cue that keys voices still ringing from the last one: their records
+  never drop, so there is no edge. The engine counts key-ons and reads extra there. In `uru_p2_31`
+  cue `0x205` on vsync `1678` finds voices `22` and `23` ringing from `1514`; an exec watch on
+  `FUN_80065034` and `FUN_8006B854` shows retail keying both.
 - The cue column is read sixteen vsyncs past the field's end, where the battle-start cue lands.
 
 Two stretches are left out of the pairing:
@@ -389,6 +410,15 @@ every cue pushed in the fight, and the field's track and first key-on on the way
 scripts/ci/walk-film.py karisto_sol_pre_encounter --audio --fight --frames 1400 \
     --pad 5-200:UP,520-524:RIGHT,560-564:LEFT    # a step into a random fight, Run, Yes
 ```
+
+The film's `b_flow`, `b_state` and `b_side` columns date each step of the fight on both sides. Compare
+the command flow before the cues: when one side opens its prompt later, or takes one press fewer,
+every later cue is another turn's. Hold each tap for six vsyncs. Retail reads the pad once a battle
+frame, so a tap of three can fall between two frames and be missed on one side only.
+
+A fight past its first turn does not pair cue by cue. The two sides draw another number of `rand()`
+words, so the turns differ. Compare what does not depend on the draws: the start cue, the silence, the
+first voice of the battle score, the menu's blips, the victory theme and the field track's return.
 
 In a listening film the engine's fight waits on the pad and takes the hosts' battle step
 (`BootSession::step_battle_presentation`), so what leaves the world off the ring sounds too. On that
@@ -640,7 +670,9 @@ prices `korb3`'s BGM swap read past the `0x1FE` rung.
 
 The sound films run anchored, and `field-sound-films.py --play-cost` runs them on play's own price.
 It goes with `--propose` and not with `--check`, because the committed sound baselines hold anchored
-runs.
+runs. Play's price is the closer gate for the door and cutscene films: their rows that fall by a
+vsync under the anchor hold their baseline without it. The field films are the exception, for
+`kor5_raise`'s sake, whose widest cue gap is larger on play's price.
 
 The cutscene films run without an anchor, on the price play uses (`LEGAIA_RC_NO_COST_ANCHOR=1`);
 `cutscene-films.py --state-anchor` puts the state's back.
@@ -934,10 +966,18 @@ scripts/ci/cutscene-films.py --record --iso DISC              # record the retai
 The set is [`film-sets/cutscene.txt`](../../scripts/ci/film-sets/cutscene.txt), with the retail
 side in `captures/film-retail/cutscene/<film>/`. `--set FILE` scores another list, with its
 recordings under `--cache DIR`:
-[`cutscene-story.txt`](../../scripts/ci/film-sets/cutscene-story.txt) holds the long story scenes.
+[`cutscene-story.txt`](../../scripts/ci/film-sets/cutscene-story.txt) holds the long story scenes, and
+the full gate runs it as `cutscene-story-films` against
+[`cutscene-story-baseline.json`](../../scripts/ci/cutscene-story-baseline.json).
 A line of a list may end with a pad schedule, which both sides press. `--library` and `--manifest`
 name another save-state library and its manifest, for a state that is not catalogued yet. A list
-other than the set is a measurement and has no baseline.
+other than the set is held to a baseline of its own, named with `--baseline FILE`; without one it is
+a measurement.
+
+A film places the player at `X Z`. `X Z:H` gives a heading too, which also moves the camera's focus
+and opens the map window. A film that starts from a state saved in the frame's prologue
+(`FUN_8001698C`) owes that frame's passes, so the engine opens it one vsync in
+(`RetailObs::frame_owed`).
 
 `--seat step,rand` runs the engine on the recording's own frames, to tell what a mismatch comes
 from:
@@ -1067,6 +1107,16 @@ scripts/ci/motion-films.py --check                          # score the set agai
 scripts/ci/motion-films.py --selftest
 ```
 
+`--set FILE` runs another film list, to record and score films that are not in the committed set; it
+is refused with `--check`. [`ending.txt`](../../scripts/ci/film-sets/ending.txt) lists the
+epilogue and the credits' vignettes for it. A film that names a `card=` is recorded against a copy of that library
+card, so a film may write a save.
+
+`--cues` compares sounds instead of pictures: the cues retail pushes into its ring, off recordings made
+with `--audio`, beside the ones the window's own screens ask for (`cues.csv`).
+[`save-cues.txt`](../../scripts/ci/film-sets/save-cues.txt) is the Save screen's list. It is a report,
+not a gate.
+
 Recordings are kept in `captures/film-retail/motion/<name>/`. The engine needs a build with the
 `oracles` feature; `LEGAIA_ENGINE_BIN` names another binary. `--record` never overwrites a recording.
 
@@ -1120,6 +1170,10 @@ the rest from an ordinary field state, on both sides:
 - `ram=ADDR:WIDTH:VALUE,..` writes words into the state before the first pass: a coin total, or the
   story flag a talk tests. The recorder takes them as `LEGAIA_RAM_POKE`, the engine as
   `LEGAIA_SEAT_WALK_RAM`, which are applied to the state's RAM ahead of the seat.
+
+A film can also open on a minigame's last frame and play on in the field, as a settled arena contest does.
+`pair=field` scores only its field passes, each side dated from its own first one, because the two loads
+between differ by a few vsyncs.
 
 A state on the save grid also needs its memory card: `card=FILE` copies a card image from
 `saves/library/cards/` into the film's own save directory, and the engine reads it before the film
@@ -1250,7 +1304,23 @@ page through the talk. The recorder is
 [`autorun_field_talk_sweep.lua`](../../scripts/pcsx-redux/autorun_field_talk_sweep.lua); it loads the
 state again for every talk, tries each side of the placement in turn, and presses on the vsync after
 the game's frame pacer moves, so the press reaches the pad read at the same point of a frame each
-time. The recordings are kept in `captures/film-retail/npc-talks/`.
+time. The recordings are kept in `captures/film-retail/npc-talks/` and `npc-talks-region/`.
+
+A placement outside the walk region (`0x1F800384..87`) is culled, and the touch probe skips a culled
+actor. The recorder opens the region to the whole map, and it does so from the entry of the pad
+controller `FUN_801D01B0`: the ground pass keeps the low corner in registers while it draws and
+writes it back at its tail (`FUN_801F76F4`), so a write from inside the pass is undone and nobody
+answers.
+
+`kor3` hangs once every cell of its map is drawn, so its talks are recorded with
+`LEGAIA_TALK_REGION=6`, which opens that many tiles either side of the player. The poke in the
+recording names the four bytes, and the engine side opens the same region.
+
+Most listed talks without a recording are placements whose record is parked: the byte behind the
+spawn section's `21` jumps back to it (`21 26 FE FF`), and a touch says nothing. A few more have text
+but stay silent from all four sides, out of the probe's reach behind a counter or above the floor. The
+recorder logs each try in `talks.log` with the actor's flags and place, the player's, the camera focus
+and the region.
 
 The recorder moves the player to the touch and the camera's focus with it (`0x80089118` /
 `0x80089120`), and the engine side does the same. A focus left behind draws and prices another view
@@ -1289,6 +1359,15 @@ one frame apart. A row without a cause is an engine or seating difference that i
 or a coin counter that a record opens on screen, and so does the engine's film, so the rest of such a
 talk is not compared.
 
+A placement may also take the same poses in the same order with one frame of pacing somewhere between
+them. That is a `lag` too, as long as no pose is more than eight vsyncs from retail's.
+
+`--walks` compares the bystanders over the whole of each talk instead of at its end. It films every
+talk on retail's random words and frame steps, and reports each placement that walked or turned and did
+not take retail's path pose by pose: every seat, heading and animation, in order, within eight vsyncs.
+With those two inputs the same, the walk speed, the turn rate, the route and the pauses are the port's
+own. Talks whose frames fall differently around the press leave a few placements a step apart.
+
 The score of a talk ends eight vsyncs before its recording does, and a record that acts on that
 vsync can read as a difference. `town0b` 91 is the Genesis Tree's awakening (`P1[55]`): its record
 turns the player to heading `0` at `CC F8 51` (`0x176`), on vsync `512` in the engine and `513` in
@@ -1298,6 +1377,53 @@ retail, with the score closing at `512`.
 stops at `B7 0F 87 02` (`0x20D`): it aims a walk at object `15`, that state holds no actor `15`, and
 the dispatcher returns the same PC for a target it cannot find (`0x801DE8B4..0x801DE8DC`), so the talk
 never ends. The engine skips the op and finishes the talk.
+
+### Which core a talk is recorded on
+
+The recorder arms a Lua breakpoint, so the talks run on PCSX-Redux's interpreter with the debugger hook, where the cutscene and walk films run on the recompiler ([emulator core](#emulator-core-of-the-state-and-of-the-film)).
+The port's frame price is calibrated on the recompiler films, so a talk in a scene near a threshold can step another way than retail with no term of the price wrong:
+
+| Talk | Retail's ring | Retail's code on the interpreter's clock | Port |
+|---|---|---|---|
+| `rayman_field_door_hop:27` | `529..534`, step `3` | `514..530` (`509..513` on the recompiler's) | `507`, step `2` |
+| `geremi_field_door_hop:36` | `493..507`, `534` at its peak | - | `495` |
+
+A talk near a threshold does not repeat on retail either. The same talk recorded twice reads its press, box and step changes on other vsyncs, while a talk away from the threshold repeats exactly (vsyncs of the press, the box and its close):
+
+| Talk | Recording | Again on the interpreter | On the recompiler |
+|---|---|---|---|
+| `kor4_field_route_walk:14` | `51 / 55 / 169` | `53 / 56 / 171` | `52 / 55 / 168..171` |
+| `kor4_field_route_walk:16` | `51 / 55 / 349` | `50 / 54 / 345` | `52 / 55 / 334..338` |
+| `geremi_field_door_hop:31` | `52 / 55 / 135` | `51 / 54 / 132` | - |
+| `garmel_field_card_boot:42` | `52 / 54 / 114` | the same | the same |
+| `koin6_field_route_walk:11` | `50 / 52 / 186` | the same | the same |
+
+A difference of a vsync or two on the first kind is the recording's, not the engine's. The recorder also runs on the recompiler (`run_probe.sh --fast`): with no breakpoint it writes the walk region again each vsync until two game frames have opened on it. Its player file carries the pacer's ring cursor and newest frame time (`ring_cur`, `frame_cost`), as a walk film's does. Grade `capture`.
+
+Two more differences come from the state. `koin1_field_route_walk`'s ring reads about `503` where its frames cost `455..468` once the film runs: retail replaces the ring in sixteen frames and steps `2` from vsync `56`, and the anchored port keeps the old level. Without the anchor `:23`, `:24` and `:25` agree. Over the whole set the anchor still helps more talks than it hurts, so it stays.
+`conc3_mist_night_free_displayed` steps `3` for sixteen frames in retail because its first frame after the load measures `513`; the port prices it `500`, and the two frames behind it within `2`.
+
+A recording made before the recorder waited for the pad controller's entry can hold a smaller region than its poke names, since the ground pass wrote the old corner back. `vozz_field_card_boot:11` is one: retail draws the smaller region at step `4` in it, the engine the whole map at `5`. Recorded again, retail takes step `5` as well and the talk agrees. Grade `capture`.
+
+### Walkers with the player in their way
+
+[`npc-blocks.py`](../../scripts/ci/npc-blocks.py) stands the player in front of a placement that
+walks, leaves him there while it comes up, and then holds him into it on the pad. Both sides run on
+retail's random words and frame steps. It compares the path of every placement that walked or turned,
+and the player's own, pose by pose: the wait of a blocked walker, the pause a touch cuts short, and the
+way the player slides round a body.
+
+```bash
+scripts/ci/npc-blocks.py                       # every entry of film-sets/npc-blocks.txt
+scripts/ci/npc-blocks.py --only bubu1_field_door_hop:37
+scripts/ci/npc-blocks.py --record --iso DISC   # record what is missing
+scripts/ci/npc-blocks.py --check               # against the baseline
+```
+
+The set holds up to three placements a state, the ones that walk furthest in the talk recordings. The
+recordings are in `captures/film-retail/npc-blocks/`. A film whose first frames have another length
+than retail's draws its random words on other frames, and every wanderer in it then takes another
+path; that is work for the [frame-cost model](#the-frame-cost-gates).
 
 ## The frame-cost gates
 

@@ -80,6 +80,15 @@ impl LegaiaRuntime {
         Ok((bytes, saved_notice(&place)))
     }
 
+    /// [`Self::play_interrupted_copy`]'s body.
+    pub(crate) fn interrupted_copy_core(&mut self) -> Option<Vec<u8>> {
+        if !self.quick_save_situation().can_keep_copy() {
+            return None;
+        }
+        let resume = self.current_resume();
+        Some(self.world_mut().save_full().write_with_resume(&resume))
+    }
+
     /// [`Self::play_quick_load`]'s body: the notice after the slot's save
     /// parked for the page's landing, or the refusal's notice.
     pub(crate) fn quick_load_core(
@@ -121,6 +130,14 @@ impl LegaiaRuntime {
         self.quick_save_core()
             .map(|(b, _)| b)
             .map_err(|e| JsValue::from_str(&e))
+    }
+
+    /// The running game as LGSF bytes, for the copy the page keeps against a
+    /// closed or discarded tab (the native window's `interrupted.lgsf`);
+    /// empty while the game cannot be written down
+    /// ([`QuickSaveSituation::can_keep_copy`]).
+    pub fn play_interrupted_copy(&mut self) -> Vec<u8> {
+        self.interrupted_copy_core().unwrap_or_default()
     }
 
     /// The notice after [`Self::play_quick_save`] wrote the slot:
@@ -229,6 +246,20 @@ mod tests {
             Err("Quick save: not during a scripted scene".to_string())
         );
         assert!(rt.quick_load_core(&bytes, 0.0).is_ok());
+    }
+
+    /// The kept copy lands as a save does, and a fight keeps the last one.
+    #[test]
+    fn the_kept_copy_is_a_save_of_the_field() {
+        let mut rt = field_runtime();
+        rt.world_mut().party.money = 77;
+        let bytes = rt.interrupted_copy_core().expect("a copy on the field");
+        rt.world_mut().mode = SceneMode::Battle;
+        assert_eq!(rt.interrupted_copy_core(), None);
+        let mut rt2 = field_runtime();
+        rt2.import_save_core(&bytes).expect("import");
+        rt2.resume_parked_save().expect("a parked save");
+        assert_eq!(rt2.world_mut().party.money, 77);
     }
 
     /// The page runs both keys: a hotkey the page never handles would be

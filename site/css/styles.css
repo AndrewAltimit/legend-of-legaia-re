@@ -77,6 +77,9 @@
                      restatement below it. table.dg-has-alt switches a wide
                      table the same way. The alternate is a list, never a
                      multi-column table (four columns clip at 390px)
+     Flow figure     ol.fig-flow, ul.fig-rows, ol.fig-levels, table.fig-table,
+                     ol.fig-key in a figure.diagram: boxes and arrows as HTML
+                     (see "HTML flow figures")
      Timing strip    figure.timing-strip: lanes of .ts-bar over a row of equal
                      ticks (vsyncs, beats, passes); each bar says --at / --len
      Disclosure      details.disclosure > summary + .disclosure-body
@@ -1502,11 +1505,10 @@ pre:hover .copy-btn { opacity: 1; }
 
 /* ---------- Caption ---------- */
 .caption {
-  font-family: var(--font-mono);
   color: var(--text-dim);
-  font-size: 0.75rem;
+  font-size: 0.85rem;
+  line-height: 1.5;
   margin-top: 0.3rem;
-  letter-spacing: 0.02em;
 }
 
 /* ---------- Scrollbars ---------- */
@@ -2757,8 +2759,7 @@ details.series-box[open] > summary { display: none; }
 }
 .detail-fields tr:last-child td { border-bottom: 0; }
 
-/* ---- inline SVG figures (architecture / overlay diagrams) ---- */
-.vm-graph,
+/* ---- overlay strip (inline SVG) ---- */
 .overlay-strip {
   margin: 1.75rem 0;
   border: 1px solid var(--border);
@@ -2766,14 +2767,12 @@ details.series-box[open] > summary { display: none; }
   border-radius: 4px;
   padding: 1rem 1rem 0.75rem;
 }
-.vm-graph svg,
 .overlay-strip svg {
   display: block;
   width: 100%;
   height: auto;
   max-width: 100%;
 }
-.vm-graph figcaption,
 .overlay-strip figcaption {
   margin-top: 0.5rem;
   padding-top: 0.5rem;
@@ -2782,16 +2781,13 @@ details.series-box[open] > summary { display: none; }
   font-size: 0.85rem;
   font-family: var(--font-body);
 }
-.vm-graph figcaption code,
 .overlay-strip figcaption code {
   font-size: 0.85em;
 }
 /* On narrow screens, scroll dense diagrams horizontally rather than shrinking
    their text to illegibility. */
 @media (max-width: 720px) {
-  .vm-graph,
   .overlay-strip { overflow-x: auto; }
-  .vm-graph svg,
   .overlay-strip svg { min-width: 580px; }
 }
 
@@ -4200,6 +4196,16 @@ table.sd-hist .sd-bar { display: block; height: 0.7rem; min-width: 2px; border-r
   color: var(--text-muted);
 }
 .disc-bar label { color: var(--text); font-weight: 600; }
+/* The status line is prose. Its colour is set only while no state class
+   (is-error, is-ok) follows the page's own. */
+.disc-bar > [class*="-status"] { flex: 1; min-width: 14rem; padding: 0; font-family: var(--font-body); font-size: 0.84rem; }
+.disc-bar > [class$="-status"] { color: var(--text-muted); }
+/* The file field's button matches the home page's. */
+.disc-bar input[type=file]::file-selector-button {
+  background: var(--warn); color: var(--on-warn); border: 0; border-radius: 6px;
+  padding: 0.4rem 0.85rem; margin-right: 0.5rem; font: 600 0.82rem var(--font-body); cursor: pointer;
+}
+.disc-bar input[type=file]::file-selector-button:hover { filter: brightness(1.08); }
 /* Play page: the controller badge in the disc bar (js/pad-bindings.js
    padBadge). Dim until the browser reports a controller, then the ok tone. */
 .play-pad-badge {
@@ -4313,8 +4319,10 @@ details.about-data > .about-body > h3:first-child { margin-top: 0.6rem; }
 }
 
 /* Phone / narrow tablet: the icon rail folds into the sidebar, and the
-   sidebar becomes an off-canvas drawer. Content then owns the full width. */
-@media (max-width: 880px) {
+   sidebar becomes an off-canvas drawer. Content then owns the full width.
+   A large phone on its side is 900 to 960px wide: beside the sidebar the play
+   page's picture had no room, and its touch pad lay over the page list. */
+@media (max-width: 880px), (max-width: 980px) and (max-height: 500px) {
   .rail { display: none; }
   .app { margin-left: 0; }
   .zone-docs .app, .zone-docs .app.no-toc,
@@ -4863,6 +4871,238 @@ figure.screenshot .wipe-stage img.wipe-poster { border-radius: 0; }
 /* Muted one-line caption under a byte-map / table ("not to scale", units). */
 .dg-note { color: var(--text-dim); font-size: 0.8rem; margin: -0.75rem 0 1.25rem; }
 
+/* ---------- HTML flow figures: ol.fig-flow and its relatives ----------
+   Boxes and arrows as HTML inside a figure.diagram, so that text keeps its
+   size at every width, wraps inside its box, and is read in order by a screen
+   reader. Prefer them to an SVG for any drawing that is only boxes and arrows;
+   an SVG is for curves, timings and geometry.
+
+   ol.fig-flow              a chain, left to right:
+                          <li><b>Title</b><span>one line</span></li>
+                        li.is-accent / .is-ok / .is-warn tint a box.
+                        style="--cols: 1fr 2fr 1fr" sets unequal columns.
+   li.fig-split > ul.fig-sides parallel boxes (the two sides of a comparison), joined
+                        to what stands before and after by a bracket. An item
+                        may be an ol.fig-flow of its own (li.fig-lane).
+   .fig-tag            a small label over a box's title: whose side it is
+   p.fig-back          a line back from the end of the chain to its start
+   ol.fig-flow.fig-ring    a loop of an even number of boxes in two rows; the
+                        last box leads back to the first
+   ul.fig-rows         several chains under one row of column names:
+                        li > .fig-name + ol.fig-flow, li.fig-head first
+   table.fig-table      a small table drawn as a figure; td.is-* tint a cell.
+                        Give each td a data-label: under the breakpoint a row
+                        is a card.
+   ol.fig-levels       levels, each with a bar that shows how much it covers
+                        (--from / --to in percent)
+
+   A figure narrower than 640px (a container query, so the sidebar counts)
+   stacks everything, with the arrows pointing down. js/doc-figures.js leaves
+   these figures alone. */
+figure.diagram:has(:is(.fig-flow, .fig-rows, .fig-table, .fig-levels)) { container: flowfig / inline-size; }
+:is(.doc-section, .content) :is(ol, ul):is(.fig-flow, .fig-sides, .fig-rows, .fig-levels) { list-style: none; margin: 0; padding: 0; max-width: none; }
+:is(.doc-section, .content) :is(.fig-flow, .fig-sides, .fig-rows, .fig-levels) > li { margin: 0; max-width: none; }
+.fig-flow {
+  --gap: 2.2rem;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-template-columns: var(--cols, none);
+  gap: var(--gap);
+  align-items: center;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+.fig-flow li:not(.fig-split, .fig-lane) {
+  position: relative;
+  box-sizing: border-box;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0.6rem 0.75rem;
+  background: var(--dg-surface);
+  border: 1px solid var(--dg-line);
+  border-radius: 6px;
+}
+.fig-flow:has(> .fig-split) > li:not(.fig-split) { align-self: center; }
+.fig-lane > .fig-flow { --cols: none; }
+.fig-flow li > b { color: var(--dg-ink); font-size: 0.92rem; font-weight: 600; line-height: 1.35; }
+.fig-flow li > span { color: var(--dg-ink-dim); overflow-wrap: break-word; }
+.fig-flow li > b > a { color: inherit; text-decoration-color: var(--dg-accent-line); }
+.fig-flow li > b > a:hover { color: var(--accent); }
+.fig-flow li.is-accent, .fig-table td.is-accent { background: var(--dg-accent-soft); border-color: var(--dg-accent-line); }
+.fig-flow li.is-ok, .fig-table td.is-ok { background: var(--ok-soft); border-color: var(--ok); }
+.fig-flow li.is-warn, .fig-table td.is-warn { background: var(--warn-soft); border-color: var(--warn); }
+.fig-flow li > .fig-tag { color: var(--dg-ink-dim); font-size: 0.78rem; font-style: normal; font-weight: 600; letter-spacing: 0.02em; }
+
+/* The arrow into a box: a line in the gap (li::before) and a head on the box's edge
+   (b::before). The brackets of a split are drawn by its items, half a gap wide. */
+.fig-flow li::before, .fig-flow li::after, .fig-flow li > b::before { content: none; position: absolute; box-sizing: border-box; }
+.fig-flow > li:not(.fig-lane) + li:not(.fig-split)::before {
+  content: ""; left: calc(-1px - var(--gap)); top: calc(50% - 0.75px); width: calc(var(--gap) - 5px);
+  border-top: 1.5px solid var(--dg-accent);
+}
+.fig-flow > .fig-split + li::before { left: calc(-1px - var(--gap) / 2) !important; width: calc(var(--gap) / 2 - 5px) !important; }
+.fig-flow > li + li > b::before, .fig-sides > li:not(.fig-lane) > b::before, .fig-lane > .fig-flow > li:first-child > b::before {
+  content: ""; left: -9px; top: calc(50% - 5px); width: 8px; height: 10px;
+  background: var(--dg-accent); clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.fig-flow > .fig-split:first-child > ul > li > b::before, .fig-flow > .fig-split:first-child .fig-flow > li:first-child > b::before { content: none; }
+.fig-split { position: relative; align-self: stretch; display: grid; }
+.fig-sides { --rowgap: 0.9rem; display: grid; gap: var(--rowgap); }
+.fig-flow > .fig-split:first-child > ul.fig-sides > li::before { content: none; }
+:is(.doc-section, .content) .fig-sides > .fig-lane { position: relative; display: grid; align-items: stretch; padding: 0; }
+.fig-lane > .fig-flow { height: 100%; }
+.fig-flow > li + .fig-split::before { content: ""; left: calc(0px - var(--gap)); top: calc(50% - 0.75px); width: calc(var(--gap) / 2); border-top: 1.5px solid var(--dg-accent); }
+.fig-flow > li + .fig-split > .fig-sides > li::before, .fig-flow > .fig-split:not(:last-child) > ul > li::after {
+  content: ""; width: calc(var(--gap) / 2 - 3px); top: calc(0px - var(--rowgap) / 2 - 1px); bottom: calc(0px - var(--rowgap) / 2 - 1px);
+  border: 0 solid var(--dg-accent);
+  background: linear-gradient(var(--dg-accent), var(--dg-accent)) center / 100% 1.5px no-repeat;
+}
+.fig-flow > li + .fig-split > .fig-sides > li::before { left: calc(-1px - var(--gap) / 2); border-left-width: 1.5px; }
+.fig-flow > .fig-split:not(:last-child) > ul > li::after { right: calc(-1px - var(--gap) / 2); width: calc(var(--gap) / 2); border-right-width: 1.5px; }
+/* A lane has no border of its own, so its bracket starts one pixel further out. */
+.fig-flow > li + .fig-split > .fig-sides > .fig-lane::before { left: calc(0px - var(--gap) / 2); }
+.fig-flow > .fig-split:not(:last-child) > ul > .fig-lane::after { right: calc(0px - var(--gap) / 2); }
+.fig-flow .fig-split > .fig-sides > li:first-child::before, .fig-flow .fig-split > .fig-sides > li:first-child::after { top: calc(50% - 0.75px); background-position: top; }
+.fig-flow .fig-split > .fig-sides > li:last-child::before, .fig-flow .fig-split > .fig-sides > li:last-child::after { bottom: calc(50% - 0.75px); background-position: bottom; }
+
+.content p.fig-back {
+  position: relative;
+  box-sizing: border-box;
+  width: auto;
+  max-width: none;
+  margin: 0.35rem 3.5rem 0;
+  padding: 0.55rem 0.8rem 0.45rem;
+  border: 1.5px dashed var(--dg-accent);
+  border-top: 0;
+  border-radius: 0 0 6px 6px;
+  color: var(--dg-ink-dim);
+  font-size: 0.86rem;
+  line-height: 1.45;
+  text-align: center;
+}
+p.fig-back::before { content: ""; position: absolute; left: -5.75px; top: -7px; width: 10px; height: 8px; background: var(--dg-accent); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+
+/* The ring: row one runs right, row two runs back left. --n = boxes in a row. */
+.fig-flow.fig-ring { --n: 4; grid-auto-flow: row; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); grid-auto-rows: 1fr; }
+.fig-ring > li:nth-child(5) { grid-area: 2 / 4; }
+.fig-ring > li:nth-child(6) { grid-area: 2 / 3; }
+.fig-ring > li:nth-child(7) { grid-area: 2 / 2; }
+.fig-ring > li:nth-child(8) { grid-area: 2 / 1; }
+.fig-ring > li:nth-child(n + 6)::before { left: auto !important; right: calc(-1px - var(--gap)); }
+.fig-ring > li:nth-child(n + 6) > b::before { left: auto !important; right: -9px; clip-path: polygon(100% 0, 0 50%, 100% 100%) !important; }
+.fig-ring > li:nth-child(5)::before, .fig-ring > li:nth-child(8)::after {
+  content: ""; left: calc(50% - 0.75px) !important; top: calc(-1px - var(--gap)) !important; width: 0 !important; height: calc(var(--gap) - 5px);
+  border: 0; border-left: 1.5px solid var(--dg-accent);
+}
+.fig-ring > li:nth-child(8)::after { top: calc(4px - var(--gap)) !important; }
+.fig-ring > li:nth-child(5) > b::before { left: calc(50% - 5px) !important; top: -9px !important; width: 10px !important; height: 8px !important; clip-path: polygon(0 0, 100% 0, 50% 100%) !important; }
+.fig-ring > li:first-child > b::before { content: ""; left: calc(50% - 5px); top: auto; bottom: -9px; width: 10px; height: 8px; background: var(--dg-accent); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.fig-ring .fig-return { display: none; }
+
+/* Boxes side by side with nothing passed between them. */
+.fig-flow.fig-apart > li::before, .fig-flow.fig-apart > li > b::before { content: none !important; }
+.fig-flow.fig-apart { --gap: 1rem; }
+
+/* The numbered key under an SVG whose marks carry numbers, so the words keep their size. */
+.doc-section ol.fig-key { list-style: decimal; margin: 0.7rem 0 0; padding-left: 1.5rem; display: grid; gap: 0.25rem; color: var(--dg-ink-dim); font-size: 0.86rem; line-height: 1.45; }
+.doc-section ol.fig-key > li { display: list-item; margin: 0; padding: 0; }
+.fig-key b { color: var(--dg-ink); font-weight: 600; }
+
+.fig-rows { display: grid; gap: 0.9rem; }
+.fig-rows > li { display: grid; grid-template-columns: var(--name-col, 10.2rem) minmax(0, 1fr); gap: 1rem; align-items: center; }
+.fig-rows .fig-name { color: var(--dg-ink); font-size: 0.92rem; font-weight: 600; line-height: 1.35; }
+.fig-rows .fig-name small { display: block; color: var(--dg-ink-dim); font-size: 0.86rem; font-weight: 400; }
+.fig-rows > .fig-head { align-items: end; margin-bottom: -0.45rem; color: var(--dg-ink-dim); font-size: 0.86rem; }
+.fig-head > div { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: var(--cols, none); gap: 2.2rem; }
+/* The column names again, inside each box, for the stacked layout and a screen reader. */
+.fig-rows .fig-flow li > .fig-tag { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+figure.diagram .table-wrap:has(> .fig-table) { width: calc(100% + 0.8rem); max-width: none; margin: -0.4rem; border: 0; background: none; overflow: visible; }
+figure.diagram table.fig-table { width: 100%; margin: 0; border: 0; border-collapse: separate; border-spacing: 0.4rem; background: none; font-size: 0.86rem; line-height: 1.45; }
+figure.diagram .fig-table :is(th, td) { padding: 0.55rem 0.7rem; border: 1px solid var(--dg-line); border-radius: 6px; background: var(--dg-surface); color: var(--dg-ink-dim); font-size: 0.86rem; vertical-align: middle; text-align: left; }
+figure.diagram .fig-table thead th { position: static; padding-block: 0.1rem; border: 0; box-shadow: none; white-space: nowrap; background: none; color: var(--dg-ink-dim); font-family: var(--font-body); font-weight: 600; letter-spacing: 0; text-transform: none; }
+figure.diagram .fig-table tbody th { width: var(--first, auto); color: var(--dg-ink); font-family: var(--font-body); font-weight: 600; letter-spacing: 0; text-transform: none; }
+figure.diagram .fig-table :is(th, td) b { color: var(--dg-ink); font-weight: 600; }
+figure.diagram .fig-table :is(th, td) small { display: block; color: var(--dg-ink-dim); font-size: 0.86rem; font-weight: 400; }
+figure.diagram .fig-table td.is-accent { background: var(--dg-accent-soft); border-color: var(--dg-accent-line); color: var(--dg-ink); }
+figure.diagram .fig-table td.is-ok { background: var(--ok-soft); border-color: var(--ok); color: var(--dg-ink); }
+figure.diagram .fig-table td.is-warn { background: var(--warn-soft); border-color: var(--warn); color: var(--dg-ink); }
+
+.fig-levels { display: grid; gap: 0.5rem; }
+.fig-levels > li { display: grid; grid-template-columns: minmax(0, 14.5rem) minmax(0, 1fr); gap: 0.2rem 1rem; align-items: center; font-size: 0.86rem; line-height: 1.45; }
+.fig-levels > li > div > b { display: block; color: var(--dg-ink); font-size: 0.92rem; font-weight: 600; }
+.fig-levels > li > div > span { color: var(--dg-ink-dim); }
+.fig-levels .fig-bar { overflow-wrap: normal; word-break: normal; box-sizing: border-box; margin-left: var(--from, 0%); width: calc(var(--to, 100%) - var(--from, 0%)); min-width: min-content; padding: 0.45rem 0.7rem; border: 1px solid var(--dg-line); border-radius: 6px; background: var(--dg-surface); color: var(--dg-ink); }
+.fig-levels .is-accent .fig-bar { background: var(--dg-accent-soft); border-color: var(--dg-accent-line); }
+
+/* A tablet's column: closer boxes, so a long word still fits on a line. */
+@container flowfig (max-width: 780px) {
+  .fig-flow { --gap: 1.3rem; }
+  .fig-flow li:not(.fig-split, .fig-lane) { padding-inline: 0.6rem; }
+  .fig-flow li > b { font-size: 0.88rem; }
+  .fig-head > div { gap: 1.3rem; }
+}
+@container flowfig (max-width: 640px) {
+  .fig-flow, .fig-flow.fig-ring { --gap: 1.5rem; grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); grid-auto-columns: auto; grid-auto-rows: auto; }
+  .fig-flow.fig-ring > li { grid-area: auto; }
+  .fig-flow li:not(.fig-split, .fig-lane) { padding: 0.55rem 0.75rem; }
+  .fig-flow > li:not(.fig-lane) + li:not(.fig-split)::before, .fig-flow > li + .fig-split::before {
+    content: ""; left: 1.5rem !important; right: auto !important; top: calc(-1px - var(--gap)) !important; width: 0 !important; height: calc(var(--gap) - 5px);
+    border: 0; border-left: 1.5px solid var(--dg-accent);
+  }
+  .fig-flow > li + li:not(.fig-split) > b::before, .fig-flow > li + .fig-split::after {
+    content: ""; left: calc(1.5rem - 4.25px) !important; right: auto !important; top: -9px !important; bottom: auto; width: 10px !important; height: 8px !important;
+    background: var(--dg-accent); clip-path: polygon(0 0, 100% 0, 50% 100%) !important;
+  }
+  .fig-split { padding: 0.6rem; border: 1px dashed var(--dg-line); border-radius: 6px; }
+  .fig-sides { --rowgap: 0.6rem; }
+  .fig-flow .fig-sides > li::before, .fig-flow .fig-sides > li::after,
+  .fig-flow .fig-sides > li:not(.fig-lane) > b::before, .fig-flow .fig-lane > .fig-flow > li:first-child > b::before,
+  .fig-ring > li:first-child > b::before { content: none !important; }
+  .fig-flow.fig-ring > li:nth-child(8)::after { content: none; }
+  .fig-ring .fig-return { display: block; margin-top: 0.3rem; color: var(--dg-ink); }
+  .content p.fig-back { margin: 0.6rem 0 0; padding: 0.5rem 0.75rem; border: 1.5px dashed var(--dg-accent); border-radius: 6px; text-align: left; }
+  p.fig-back::before { position: static; display: inline-block; margin-right: 0.45rem; }
+  .fig-flow.fig-apart { --gap: 0.6rem; }
+  .fig-rows { gap: 1.3rem; }
+  .fig-rows > li { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+  .fig-rows > .fig-head { display: none; }
+  .fig-rows .fig-flow li > .fig-tag { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  figure.diagram .table-wrap:has(> .fig-table) { width: auto; margin: 0; }
+  figure.diagram table.fig-table, .fig-table tbody { display: block; border-spacing: 0; }
+  .fig-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  figure.diagram .fig-table tr { display: block; margin: 0 0 0.7rem; border: 1px solid var(--dg-line); border-radius: 6px; overflow: hidden; background: var(--dg-surface); }
+  figure.diagram .fig-table tr:last-child { margin-bottom: 0; }
+  figure.diagram .fig-table tbody th { width: auto; }
+  figure.diagram .fig-table :is(th, td) { display: block; border: 0; border-radius: 0; }
+  figure.diagram .fig-table td { border-top: 1px solid var(--border); }
+  .fig-table td[data-label]::before { content: attr(data-label); display: block; margin: 0; color: var(--dg-ink-dim); font-family: var(--font-body); font-size: 0.78rem; font-weight: 600; letter-spacing: 0.02em; text-transform: none; }
+  .fig-levels { gap: 0.9rem; }
+  .fig-levels > li { grid-template-columns: minmax(0, 1fr); }
+}
+@media print { .fig-flow li, .fig-split { break-inside: avoid; } }
+
+/* figure.two-scores (js/two-scores.js): a made-up picture beside its moved copy, with the
+   two picture scores. The house's colours are the picture's own, in both themes. */
+.px-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 0.6rem 1rem; }
+.content .px-panels p { margin: 0.3rem 0 0; color: var(--dg-ink-dim); font-size: 0.86rem; }
+.px-panels svg { border: 1px solid var(--dg-line); background: var(--dg-surface); }
+.px-grid { fill: none; stroke: #000; stroke-opacity: 0.22; stroke-width: 0.12; }
+.px-off { fill: var(--bad, #e06c75); }
+.px-block { fill: none; stroke: var(--warn); stroke-width: 0.8; }
+.px-control { margin-top: 0.8rem; font-size: 0.86rem; }
+.px-control label { display: block; color: var(--dg-ink); }
+.px-control input { display: block; width: 100%; max-width: 26rem; height: 2.75rem; margin: 0; accent-color: var(--accent); }
+.px-control[hidden] { display: none; }
+.content dl.px-scores { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.45rem 0.9rem; align-items: center; margin: 0.8rem 0 0; font-size: 0.86rem; }
+.px-scores :is(dt, dd) { margin: 0; }
+.px-scores dd { display: flex; align-items: center; gap: 0.7rem; color: var(--dg-ink); font-variant-numeric: tabular-nums; }
+.px-scores i { flex: 1; height: 0.7rem; border: 1px solid var(--dg-line); border-radius: 3px; background: var(--dg-surface); overflow: hidden; }
+.px-scores i > b { display: block; height: 100%; background: var(--dg-accent); }
+
 /* ---------- figure.timing-strip: what happens on which tick ----------
    Lanes over a shared row of equal ticks (vsyncs, beats, passes). HTML, not
    SVG, so its labels keep their size at every width and wrap inside a bar.
@@ -5051,8 +5291,8 @@ td .tag, th .tag { white-space: nowrap; }
 }
 .status-list > li {
   display: grid;
-  grid-template-columns: 7rem minmax(0, 1fr);
-  gap: 0.2rem 0.9rem;
+  grid-template-columns: 5.9rem minmax(0, 1fr);
+  gap: 0.2rem 0.7rem;
   align-items: start;
   padding: 0.7rem 1rem;
   border-bottom: 1px solid var(--line-soft);
@@ -5064,6 +5304,8 @@ td .tag, th .tag { white-space: nowrap; }
 .status-list.cols-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .status-list.cols-2 > li:nth-child(odd) { border-right: 1px solid var(--line-soft); }
 .status-list.cols-2 > li:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
+/* An odd last row has the full width instead of an empty cell beside it. */
+.status-list.cols-2 > li:last-child:nth-child(odd) { grid-column: 1 / -1; border-right: 0; }
 @media (max-width: 900px) {
   .status-list.cols-2 { grid-template-columns: minmax(0, 1fr); }
   .status-list.cols-2 > li:nth-child(odd) { border-right: 0; }

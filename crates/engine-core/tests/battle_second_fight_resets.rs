@@ -112,6 +112,10 @@ const MAY_DIFFER: &[(&str, &str)] = &[
     ("surface_pass_frame", "frame id"),
     ("frame_start_ticks", "frame id"),
     ("pass_open_score_tick", "world tick id"),
+    (
+        "pass_open_score_cycles",
+        "the opening blank's own score calc",
+    ),
     ("anim_pass_frame", "frame id"),
     ("defeat_sink_frame", "frame id"),
     // The world's one rand stream has moved on: the camera's draws, the

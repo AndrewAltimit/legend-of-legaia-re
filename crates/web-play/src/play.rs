@@ -51,7 +51,7 @@ pub struct FieldRender {
     /// Environment-pack subset of `res.tmds` (pack-index order) - the index
     /// space the placement records select from.
     pub env_tmds: Vec<usize>,
-    /// Env slot -> the shell of a placed sky mesh, built on the first ask
+    /// Env slot -> the shell of a sky mesh, built on the first ask
     /// ([`LegaiaRuntime::field_sky_slots`]).
     pub sky_shells:
         Option<std::collections::HashMap<usize, legaia_render_kernels::sky_fill::SkyShell>>,
@@ -81,6 +81,9 @@ pub struct FieldRender {
     /// are excluded - they are already drawn, posed, by the placement layer
     /// (the native window's `resolve_field_terrain_draws` rule).
     pub terrain: Vec<EnvDraw>,
+    /// The open-ground sheets among [`Self::terrain`], which a view wider
+    /// than retail's repeats round the map.
+    pub ground_sheets: legaia_engine_scene::ground_sheet::GroundSheets,
     /// Walk-ground heightfield surface, when the scene has a resolvable floor.
     pub ground: Option<legaia_scene_formats::field_objects::WalkHeightfield>,
     /// The scene's MAN-frame floor-height ladder, i.e. the one the two draw
@@ -364,12 +367,29 @@ pub fn build_field_render(
         .iter()
         .map(|d| field_env::placed_window_key(d, binds.as_ref()))
         .collect();
-    let (terrain, _) = field_env::resolve_env_draws(&env_tmds, &terrain_records, floor_lut);
+    let (mut terrain, _) = field_env::resolve_env_draws(&env_tmds, &terrain_records, floor_lut);
+    if !is_world_map {
+        field_env::draw_first_objects(&mut terrain, res);
+    }
     let ground = scene
         .walk_heightfield(index)
         .ok()
         .flatten()
         .filter(|h| !h.indices.is_empty());
+    let ground_sheets = ground
+        .as_ref()
+        .filter(|_| !is_world_map)
+        .map(|hf| {
+            let model = |d: &field_env::EnvDraw| {
+                let at = [d.world_x, d.world_y, d.world_z].map(|v| v as f32);
+                let turn = glam::Mat4::from_rotation_y(f32::from(d.rot_y) * A2R);
+                glam::Mat4::from_translation(at.into()) * turn
+            };
+            let draws = (terrain.iter().enumerate()).map(|(i, d)| (i, d.res_tmd, model(d)));
+            let placed = placements.iter().map(|d| (d.res_tmd, model(d)));
+            legaia_engine_scene::ground_sheet::GroundSheets::build(draws, placed, res, hf)
+        })
+        .unwrap_or_default();
     let occluders = legaia_engine_scene::field_occlusion::FieldOccluders::build_with_binds(
         &[&terrain, &placements],
         res,
@@ -394,6 +414,7 @@ pub fn build_field_render(
         placement_records,
         placement_keys,
         terrain,
+        ground_sheets,
         ground,
         floor_lut,
         ground_lut_applied: None,

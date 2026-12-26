@@ -441,7 +441,7 @@ impl ActiveMode {
                 })
                 .collect()
         }
-        let names = &self.seat_names;
+        let names = &self.log_names();
         match &mut self.runner {
             ModeRunner::Poker(s) => lines(&s.tick(pads), viewers, names, poker_line),
             ModeRunner::Duel(s) => lines(&s.tick(pads), viewers, names, duel_line),
@@ -460,10 +460,10 @@ impl ActiveMode {
         positions: &[Option<crate::fixed::Vec2>],
         viewers: &[usize],
     ) -> Vec<Vec<String>> {
+        let names = &self.log_names();
         match &mut self.runner {
             ModeRunner::PropHunt(s) => {
                 let ev = s.tick_with_positions(pads, positions);
-                let names = &self.seat_names;
                 viewers
                     .iter()
                     .map(|&me| {
@@ -485,7 +485,7 @@ impl ActiveMode {
         positions: &[Option<crate::fixed::Vec2>],
     ) -> Vec<String> {
         let me = self.viewer_seat();
-        let names = &self.seat_names;
+        let names = &self.log_names();
         match &mut self.runner {
             ModeRunner::PropHunt(s) => {
                 let n = Namer { me, names };
@@ -550,6 +550,31 @@ impl ActiveMode {
     /// instance gives the seat (a race's rivals), else "Seat N".
     pub fn seat_name(&self, seat: usize) -> String {
         self.seat_label(seat, &format!("Seat {}", seat + 1))
+    }
+
+    /// Each seat's name for a log line, before "You" is worded in: the seat's
+    /// player, else the name a table or the instance gives its AI seat;
+    /// empty for a seat with neither.
+    pub fn log_names(&self) -> Vec<String> {
+        (0..self.seats())
+            .map(|seat| {
+                let player = self.seat_names.get(seat).filter(|n| !n.is_empty());
+                let table = || {
+                    let t = self.poker_table.as_ref()?;
+                    Some(&t.player_for(seat)?.name)
+                };
+                let opponent = || {
+                    let t = self.duel_table.as_ref().filter(|_| seat != 0)?;
+                    Some(&t.opponent.as_ref()?.name)
+                };
+                player
+                    .or_else(table)
+                    .or_else(opponent)
+                    .or_else(|| self.rival_names.get(seat))
+                    .cloned()
+                    .unwrap_or_default()
+            })
+            .collect()
     }
 
     /// The seat this machine's log lines are worded for: the local seat, or

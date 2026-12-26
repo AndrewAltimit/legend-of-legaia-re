@@ -49,6 +49,8 @@ pub struct EngineObs {
     /// The same for a placement with no surfaced position: where it stands
     /// by its MAN seat. `LEGAIA_RC_FACING_DUMP` lists these; no channel scores them.
     pub npc_seated_facings: BTreeMap<u16, (i16, i16, i16)>,
+    /// Every placement with the words the NPC census compares.
+    pub npc_rows: Vec<super::npc_census::NpcRow>,
 }
 
 /// Records which track the field VM starts.
@@ -316,7 +318,14 @@ fn load_commit_session() -> Result<(legaia_engine_menus::save_select::SaveSelect
         left: true,
         ..Default::default()
     };
-    for input in [cross, SelectInput::default(), cross, left, cross] {
+    for input in [cross, SelectInput::default(), cross] {
+        select.tick(input);
+    }
+    // The Yes / No box reads no pad until its slide is over.
+    while select.confirm_sliding() {
+        select.tick(SelectInput::default());
+    }
+    for input in [left, cross] {
         select.tick(input);
     }
     anyhow::ensure!(
@@ -513,9 +522,15 @@ fn seed_and_settle_cut(
     let field_cost_model = std::mem::take(&mut session.host.world.toggles.field_frame_cost);
     let opts = FieldLiveOpts::default();
     let mut director = RecordingDirector::default();
-    let save = retail
+    let mut save = retail
         .seed_save()
         .context("retail state has no liftable save window")?;
+    for (i, byte) in retail.entry_flags.iter().flatten().enumerate() {
+        for bit in 0..8 {
+            let on = byte & (0x80 >> bit) != 0;
+            super::save_flags::set_system_flag(&mut save, (i * 8 + bit) as u16, on);
+        }
+    }
     // The seed's card load raises the loader's "first scene since boot"
     // flag (`World::man_load_entry_flags`); a state is no such scene unless
     // its own bank says so, so it keeps the state's bit.
@@ -550,6 +565,11 @@ fn seed_and_settle_cut(
     // Retail's measured frame step is load history (`World::seed_frame_step`,
     // `RetailObs::seat_step`).
     session.host.world.seed_frame_step(retail.seat_step());
+    // The NPC census reads the clips the port's own scripts pick, so its
+    // placements bind theirs as a play host's do, on the entry.
+    if super::npc_census::enabled() {
+        legaia_engine_session::scene_actors::bind_scene_actors(&mut session.host);
+    }
 
     // The entry itself may already have queued a start.
     route_bgm(&mut session, &mut director)?;
@@ -943,7 +963,16 @@ pub(super) fn sample_engine(
     director: &RecordingDirector,
     menu_subscreen: Option<u8>,
 ) -> EngineObs {
+    if let Some(w) = retail.view_window {
+        let view = session.host.world.npcs.cull_view.as_mut();
+        session.camera.seat_unset_view_window(view, w);
+    }
     let world = &mut session.host.world;
+    // The ladder a region's record left installed (`4C 9E`), which a seed that
+    // enters by the scene's own door never runs.
+    if let Some(ladder) = retail.floor_ladder {
+        world.seed_floor_rungs(ladder);
+    }
     // The rungs at the state's own instant ([`retail_floor_bobs`]): the floor
     // reading below measures the model, not how long the seed ran.
     if !retail.floor_bobs.is_empty() {
@@ -1088,6 +1117,9 @@ pub(super) fn sample_engine(
                 .collect()
         })
         .unwrap_or_default();
+    let npc_rows = n0
+        .map(|n0| super::npc_census::engine_npc_rows(&session.host.world, n0))
+        .unwrap_or_default();
     EngineObs {
         scene,
         mode,
@@ -1113,5 +1145,20 @@ pub(super) fn sample_engine(
         player_facing,
         npc_facings,
         npc_seated_facings,
+        npc_rows,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The Continue's presses take the Load to its read beat, the question's
+    /// slide waited out, and the result line comes up behind it.
+    #[test]
+    fn a_continue_reaches_the_loads_read_beat() {
+        let (select, to_result) = load_commit_session().expect("the Load commits");
+        assert_eq!(select.committing_work(), Some(true));
+        assert!(to_result > 0);
     }
 }

@@ -456,6 +456,11 @@ impl SceneHost {
         // returns into the main loop's field frame as the door's does.
         self.world.field_init_hold_opens_frame = self.world.field_init_hold > 0;
         self.bgm_battle_return = None;
+        // A fight under sound set `-1` ran on the field's source, and the
+        // return word skips that source's close (`0x801D6A5C`): the event's
+        // score plays on through the load.
+        self.bgm_return_kept_source =
+            !self.world.owes_battle_return_bgm() && self.world.field_bgm_source_open();
         if self.world.field_init_hold > 0 {
             let events = self.world.take_battle_return_bgm();
             self.bgm_battle_return = (!events.is_empty()).then(|| BattleReturnBgm {
@@ -466,6 +471,18 @@ impl SceneHost {
                 ),
                 events,
             });
+        }
+    }
+
+    /// Reduce the starts of a return's install slice to the word the init's
+    /// poller reads, where the return left the field's source sounding
+    /// ([`keep_last_start`]). A park keeps that source, under the park word.
+    fn settle_kept_source_starts(&mut self) {
+        if std::mem::take(&mut self.bgm_return_kept_source)
+            && keep_last_start(&mut self.world.pending_field_events)
+                == Some(legaia_engine_core::world::BGM_PARK_SENTINEL)
+        {
+            self.world.audio.bgm_parked_over_track = true;
         }
     }
 
@@ -506,30 +523,22 @@ impl SceneHost {
         self.world.run_install_slice_in_load();
         self.install_pending_record_spawns(false);
         let mut slice = take_bgm(&mut self.world.pending_field_events);
-        let start = |e: &FieldEvent| match e {
-            FieldEvent::Bgm {
-                text_id,
-                sub_op: 1 | 9,
-            } => Some(*text_id),
-            _ => None,
-        };
         // The poller runs behind the slice and reads the last word only.
-        if let Some(last) = slice.iter().rposition(|e| start(e).is_some()) {
-            let mut at = 0;
-            slice.retain(|e| {
-                at += 1;
-                at > last || start(e).is_none()
-            });
-        }
         let parked =
-            slice.iter().find_map(start) == Some(legaia_engine_core::world::BGM_PARK_SENTINEL);
-        // The park is all the poller reads, so the scene's track never starts;
-        // the minigame's score has ramped out.
+            keep_last_start(&mut slice) == Some(legaia_engine_core::world::BGM_PARK_SENTINEL);
+        // The park is all the poller reads, so the scene's track never starts,
+        // and nothing closes the minigame's score: the poller's stage 4 is
+        // what closes its source (`0x8002474C..0x80024760`), on the next
+        // track's walk. Under the held load the score ramps down in its own
+        // time, past the load's end; without the load it is stopped here.
         if parked && displaced {
-            events = vec![FieldEvent::Bgm {
-                text_id: 0,
-                sub_op: legaia_engine_core::world::BGM_SUB_OP_ENGINE_STOP,
-            }];
+            events.clear();
+            if self.world.toggles.skip_load_holds {
+                events.push(FieldEvent::Bgm {
+                    text_id: 0,
+                    sub_op: legaia_engine_core::world::BGM_SUB_OP_ENGINE_STOP,
+                });
+            }
         }
         events.extend(slice);
         if self.world.toggles.skip_load_holds {
@@ -801,6 +810,7 @@ impl SceneHost {
                 )
                 && self.world.run_install_slice_in_load()
             {
+                self.settle_kept_source_starts();
                 // The slice that names the ending theme takes the init past
                 // the poll loop and through the theme's own reads.
                 // REF: FUN_801D6704 (0x801D7198..0x801D72D0)
@@ -984,6 +994,10 @@ impl SceneHost {
             )
         {
             self.arm_battle_return_field_init_hold();
+        }
+        // An instant load runs the slice on the field's first tick.
+        if !was_battle && self.world.field_init_hold == 0 {
+            self.settle_kept_source_starts();
         }
         self.world
             .materialize_actor_spawns(legaia_engine_core::world::FIELD_SPAWN_START_SLOT);
@@ -1314,6 +1328,32 @@ pub(crate) enum DoorBgmCloseStep {
     Ramping,
 }
 
+/// Drop every track start of an install slice but its last, and return that
+/// one's id. The init's poller runs behind the slice and reads the last word
+/// alone, so the starts ahead of it are never loaded and end nothing. Where
+/// the last is the park word, nothing is loaded at all
+/// (`0x8002454C..0x80024560`): `korb3`'s entry starts `2062` and parks, and
+/// Gaza's theme plays on to the field's first frame.
+// REF: FUN_800243F0, FUN_801D6704 (0x801D72D4..0x801D7320)
+fn keep_last_start(events: &mut Vec<legaia_engine_field::field_events::FieldEvent>) -> Option<u16> {
+    use legaia_engine_field::field_events::FieldEvent;
+    let start = |e: &FieldEvent| match e {
+        FieldEvent::Bgm {
+            text_id,
+            sub_op: 1 | 9,
+        } => Some(*text_id),
+        _ => None,
+    };
+    let last = events.iter().rposition(|e| start(e).is_some())?;
+    let id = start(&events[last]);
+    let mut at = 0;
+    events.retain(|e| {
+        at += 1;
+        at > last || start(e).is_none()
+    });
+    id
+}
+
 /// A held battle return's score commands, waiting for the init's clock
 /// (`SceneHost::step_battle_return_bgm`).
 #[derive(Debug)]
@@ -1337,4 +1377,30 @@ pub(super) struct DoorDeparture {
     world_map: bool,
     /// The scene change comes out of a movie.
     pub(super) movie: bool,
+}
+
+#[cfg(test)]
+mod last_start_tests {
+    use super::keep_last_start;
+    use legaia_engine_core::world::BGM_PARK_SENTINEL;
+    use legaia_engine_field::field_events::FieldEvent;
+
+    fn bgm(text_id: u16, sub_op: u8) -> FieldEvent {
+        FieldEvent::Bgm { text_id, sub_op }
+    }
+
+    #[test]
+    fn the_poller_reads_the_slices_last_word_alone() {
+        let mut slice = vec![
+            bgm(0x807F, 8),
+            bgm(2062, 1),
+            bgm(BGM_PARK_SENTINEL, 1),
+            bgm(0, 2),
+        ];
+        assert_eq!(keep_last_start(&mut slice), Some(BGM_PARK_SENTINEL));
+        assert_eq!(slice.len(), 3, "the start ahead of the park is gone");
+        let mut none = vec![bgm(0, 2)];
+        assert_eq!(keep_last_start(&mut none), None);
+        assert_eq!(none.len(), 1);
+    }
 }

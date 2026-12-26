@@ -210,6 +210,8 @@ impl PlayWindowApp {
     pub(in crate::window) fn sample_quality(&mut self, began: std::time::Instant) {
         let waited = (self.win.renderer.as_ref()).map_or_else(Default::default, |r| r.take_wait());
         let cost = began.elapsed().saturating_sub(waited);
+        #[cfg(feature = "test-control")]
+        self.control.note_cost(cost);
         let last = self.auto_quality.last.replace(began);
         if self.quality_exempt() {
             // The gap across an exempt stretch is no frame's.

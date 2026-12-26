@@ -104,16 +104,6 @@ pub(crate) fn run_field(
             .map(|i| es.record(i).map(|s| s.to_vec()).unwrap_or_default())
             .collect(),
     });
-    // Pull the MES container if the scene has one. Cloning the SceneMes
-    // (which owns its bytes) decouples the FieldApp from `scene`'s
-    // borrow lifetime so the panel can outlive the loader's local data.
-    let scene_assets = legaia_engine_scene::scene_assets::SceneAssets::build(&scene);
-    let scene_mes = scene_assets.mes.clone();
-    if scene_mes.is_some() {
-        log::info!("field scene: scene MES container present - dialog opcodes will render");
-    } else {
-        log::info!("field scene: no MES container - dialog opcodes will resolve to a placeholder");
-    }
     if let Some(es) = &event_scripts_summary {
         log::info!(
             "field scene: event-script entry PROT {} carries {} record(s)",
@@ -165,7 +155,6 @@ pub(crate) fn run_field(
         current_record: initial_record,
         cycle_records,
         vm_stats: FieldVmStats::default(),
-        scene_mes,
         active_dialog: None,
         prev_input_pad: 0,
     };
@@ -264,12 +253,12 @@ fn field_event_tag(e: &legaia_engine_field::field_events::FieldEvent) -> &'stati
         E::MoveTo { .. } => "MoveTo",
         E::ExecMove { .. } => "ExecMove",
         E::FmvTrigger { .. } => "FmvTrigger",
-        E::ScriptedEncounter { .. } => "ScriptedEncounter",
         E::ActorAllocate { .. } => "ActorAllocate",
         E::ActorSpawned { .. } => "ActorSpawned",
         E::ActorSpawnFailed { .. } => "ActorSpawnFailed",
         E::WorldMapTransition { .. } => "WorldMapTransition",
         E::CameraZoneArm => "CameraZoneArm",
+        E::CameraYawStep => "CameraYawStep",
     }
 }
 
@@ -324,10 +313,6 @@ struct FieldApp {
     cycle_records: bool,
     /// Running tally of step outcomes for HUD display.
     vm_stats: FieldVmStats,
-    /// Snapshot of the scene's MES container, used to build a dialog
-    /// panel when the field VM emits an `OpenDialog` request. `None` when
-    /// the scene has no MES entry.
-    scene_mes: Option<legaia_engine_dialog::dialog::SceneMes>,
     /// Live dialog panel - populated when the field VM hits opcode 0x3F
     /// and cleared when the user dismisses the box. Drives the
     /// per-frame dialog-window text under the HUD.
@@ -494,7 +479,7 @@ impl FieldApp {
     }
 
     /// If `world.dialog.current` carries a pending request and no panel is
-    /// active yet, build one from the scene's MES container.
+    /// active yet, build one from the request's inline text.
     fn maybe_open_dialog(&mut self) {
         if self.active_dialog.is_some() {
             return;
@@ -502,18 +487,8 @@ impl FieldApp {
         let Some(req) = self.world.dialog.current.as_ref() else {
             return;
         };
-        let Some(mes) = self.scene_mes.as_ref() else {
-            // No MES → drop the request so we don't loop forever, log
-            // once with an op-summary so the gap is visible in HUD.
-            log::warn!(
-                "field VM: OpenDialog text_id={:#x} but scene has no MES container",
-                req.text_id
-            );
-            self.world.dialog.current = None;
-            return;
-        };
         if let Some(mut panel) =
-            legaia_engine_dialog::dialog::OwnedDialogPanel::from_scene_mes(mes, req.text_id)
+            legaia_engine_dialog::dialog::OwnedDialogPanel::from_inline_dialog(&req.inline)
         {
             panel.set_glyphs_per_frame(2);
             self.active_dialog = Some(panel);
@@ -524,7 +499,7 @@ impl FieldApp {
             );
         } else {
             log::warn!(
-                "field VM: text_id {:#x} out of MES range; clearing request",
+                "field VM: OpenDialog text_id={:#x} carries no line; clearing request",
                 req.text_id
             );
             self.world.dialog.current = None;

@@ -827,3 +827,51 @@ fn aluru_arm_14_backs_the_creature_off() {
     }
     assert_eq!(speed(&world), Some(-16));
 }
+
+/// PROT 0912's arm 15 takes TR z down `4` a vsync by the whole pass's product
+/// (`0x801F7DC4`), ahead of its gate and its `0x40`-frame shot, so the shot
+/// opens on the last pass's whole drift whichever tick of it the arm's
+/// countdown ran out on.
+#[test]
+fn a_summons_glide_opens_on_the_whole_pass_drift() {
+    use legaia_engine_battle_vm::battle_cam_script::{BattleCamPhase, BattleCamera};
+    // The arm's first pass is `first` vsyncs long, so that the countdown runs
+    // out on every tick of a `step`-vsync pass in turn.
+    for (step, first) in [(2u8, 1u8), (3, 1), (3, 2), (3, 3), (4, 1), (4, 2), (4, 3)] {
+        let mut world = module_code_world();
+        world.actors[1].battle_monster_id = Some(1);
+        world.actors[0].battle.active_target = 1;
+        world.casting.summon_actor_slot = Some(9);
+        world.actors[9].active = true;
+        world.actors[9].battle.hp = 100;
+        world.battle.camera = Some(BattleCamera::new(BattleCamPhase::Menu, 0));
+        world.toggles.battle_sm_frame_cadence = true;
+        world.set_battle_frame_step(step);
+        world.arm_summon_stager(0, 0x8A);
+        let tr_z = |w: &World| w.battle.camera.as_ref().unwrap().pose().tr[2];
+        let (mut opened, mut passes) = (None, 0);
+        for _ in 0..20_000 {
+            let (phase, before) = (world.casting.module_phase, tr_z(&world));
+            let opens = phase == 0x0F && opened.is_none();
+            world.set_battle_frame_step(if opens { first } else { step });
+            world.clock.display_frames += u64::from(step);
+            world.module_pass(|w| w.summon_stager_tick());
+            // The arm's first pass still lands arm 14's cut.
+            if phase == 0x0F && opened.is_some() {
+                passes += 1;
+                assert_eq!(
+                    before - tr_z(&world),
+                    4.0 * f32::from(step),
+                    "step {step} after {first}, pass {passes}"
+                );
+            }
+            if phase == 0x0F {
+                opened.get_or_insert(before);
+            }
+            if world.casting.module_phase == 0x10 {
+                break;
+            }
+        }
+        assert!(passes > 1, "step {step}: arm 15 ran");
+    }
+}

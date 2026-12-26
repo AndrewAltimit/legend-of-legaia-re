@@ -213,7 +213,7 @@ impl PlayWindowApp {
         let right = X0 + WIDTH - 6;
         put(
             &mut out,
-            super::settings_panel::PanelPage::Cheats.title(),
+            &self.panel_title(super::settings_panel::PanelPage::Cheats),
             (left, Y0 + 1),
             heading,
         );

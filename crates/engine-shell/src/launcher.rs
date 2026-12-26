@@ -26,6 +26,18 @@ use legaia_app_theme::portable;
 use legaia_engine_session::session_switches::PersistedSwitches;
 use serde::{Deserialize, Serialize};
 
+mod kept_games;
+mod patch;
+pub use kept_games::{
+    INTERRUPTED_SAVE, KEPT_MAX, LEFT_OFF_SAVE, Lineage, SaveMark, erase_set_aside_run,
+    forget_crash_copy, keep_left_off, kept_games_full, left_off_game, publish_crash_copy,
+    set_aside_games, set_aside_interrupted, set_aside_kept, stopped_game, write_crash_copy,
+};
+pub use patch::{
+    DiscText, LanguageOffer, PATCH_EXTENSIONS, Patch, PatchKind, PatchProblem, Patched, bases,
+    bundled_languages, is_disc_patch_file, language_offers, own_disc,
+};
+
 /// Directory name under the platform config / data directories.
 pub const APP_DIR: &str = "legaia-engine";
 /// Settings file name inside [`config_dir`].
@@ -353,8 +365,10 @@ impl LauncherSettings {
     }
 
     /// Write the settings file, creating its directory. The write lands
-    /// whole or not at all ([`legaia_app_theme::settings_file::write_atomic`]),
+    /// whole or not at all ([`legaia_app_theme::settings_file::write_whole`]),
     /// so a crash mid-save cannot leave a file the next start must set aside.
+    /// It does not wait for the disk: a launch switch is written at every
+    /// step, and the window stands still until the write returns.
     pub fn save(&self, path: &Path) -> Result<()> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).with_context(|| format!("create {}", dir.display()))?;
@@ -362,7 +376,7 @@ impl LauncherSettings {
         let text = self
             .to_text(portable::root())
             .context("serialise launcher settings")?;
-        legaia_app_theme::settings_file::write_atomic(path, text.as_bytes())
+        legaia_app_theme::settings_file::write_whole(path, text.as_bytes())
             .with_context(|| format!("write {}", path.display()))
     }
 }
@@ -454,6 +468,13 @@ fn settings_mistake(err: &toml::de::Error, text: &str) -> String {
 }
 
 impl DiscInfo {
+    /// The language of the release's own text, by its name in English.
+    pub fn language_name(&self) -> &'static str {
+        legaia_translate::lift::source_build_for_exe(&self.executable)
+            .and_then(|b| legaia_translate::language::by_code(b.lang))
+            .map_or("English", |l| l.english)
+    }
+
     /// The disc's build. A disc that validated always names one; the USA
     /// build answers for a hand-made value that does not.
     pub fn version(&self) -> legaia_prot::DiscVersion {
@@ -477,6 +498,8 @@ pub struct DiscInfo {
     pub bin: PathBuf,
     /// `SYSTEM.CNF`'s boot executable.
     pub executable: String,
+    /// Whether it is the release as it shipped, patched or translated.
+    pub text: DiscText,
 }
 
 /// Why a disc cannot be used, phrased for the picker screen.
@@ -522,6 +545,17 @@ pub enum DiscProblem {
 }
 
 impl DiscProblem {
+    /// What is wrong, without the file's name or what to do about it.
+    pub fn why(&self) -> String {
+        match self {
+            Self::Unreadable { reason, .. } | Self::WrongDisc { reason, .. } => {
+                reason.trim_end_matches('.').to_string()
+            }
+            Self::OtherRelease { version, .. } => Self::other_release_why(*version),
+            other => other.to_string(),
+        }
+    }
+
     /// What to do about a release the engine does not start: what still
     /// works with it, then the discs that play.
     pub fn other_release_fix(version: legaia_prot::DiscVersion) -> String {
@@ -593,6 +627,13 @@ impl fmt::Display for DiscProblem {
     }
 }
 
+/// The line under a pack that turned on with warnings: a player reads that it
+/// plays, its author where the warnings are.
+pub fn pack_warnings_line(warnings: usize) -> String {
+    let s = if warnings == 1 { "" } else { "s" };
+    format!("It plays. For its author: `asset expansion validate` lists {warnings} warning{s}.")
+}
+
 /// Check that `path` is a Legend of Legaia disc image the engine can boot:
 /// the USA disc, or a build [`legaia_prot::DiscVersion::plays`] names. Opens the image through the same reader the game uses, so a disc
 /// that passes here is one [`legaia_engine_session::native::NativeSession::open_disc`] accepts.
@@ -648,12 +689,17 @@ pub fn validate_disc(path: &Path) -> std::result::Result<DiscInfo, DiscProblem> 
         });
     }
     // The reader's own chain repeats the path the message already names;
-    // its root cause is the part a player can act on.
+    // its root cause is the part a player can act on when the system refused
+    // the read. Anything else is a CD image with no file system on it, which
+    // the reader words in sector terms.
     let vfs = legaia_engine_scene::vfs::DiscVfs::open(&bin).map_err(|e| {
-        unreadable(format!(
-            "it could not be read as a disc ({})",
-            e.root_cause()
-        ))
+        match e.root_cause().downcast_ref::<std::io::Error>() {
+            Some(io) => unreadable(format!("it could not be read as a disc ({io})")),
+            None => wrong(
+                "it is a CD image, but there are no game files on it".into(),
+                Some("Choose the image of your Legend of Legaia game disc."),
+            ),
+        }
     })?;
     let cnf = vfs.read("SYSTEM.CNF").map_err(|_| {
         wrong(
@@ -719,6 +765,7 @@ pub fn validate_disc(path: &Path) -> std::result::Result<DiscInfo, DiscProblem> 
     Ok(DiscInfo {
         path: path.to_path_buf(),
         bin,
+        text: patch::disc_text(&exe, &detected.executable),
         executable: detected.executable,
     })
 }
@@ -1865,7 +1912,7 @@ pub fn size_label(bytes: u64) -> String {
     }
 }
 
-/// The folder [`apply_disc_patch`] writes patched disc copies into:
+/// The folder [`Patch::apply`] writes patched disc copies into:
 /// `patched/` under the data directory ([`data_dir`]).
 pub fn patched_dir() -> Option<PathBuf> {
     data_dir().map(|d| d.join(PATCHED_DIR))
@@ -1873,133 +1920,6 @@ pub fn patched_dir() -> Option<PathBuf> {
 
 /// [`patched_dir`]'s name under the data directory.
 pub const PATCHED_DIR: &str = "patched";
-
-/// The largest disc patch [`apply_disc_patch`] reads: a randomizer seed with
-/// every option on is tens of megabytes, so anything far past that is not a
-/// patch for this disc.
-const DISC_PATCH_MAX: u64 = 256 << 20;
-
-/// Whether `path` is a disc patch the launcher applies: a `.ppf` file, or
-/// any file opening with the PPF magic.
-pub fn is_disc_patch_file(path: &Path) -> bool {
-    if path
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("ppf"))
-    {
-        return path.is_file();
-    }
-    let mut head = [0u8; 3];
-    std::fs::File::open(path)
-        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
-        .is_ok()
-        && &head == b"PPF"
-}
-
-/// The disc a dropped patch goes onto: the chosen disc, unless it is itself
-/// a patched copy in `patched_dir` - then the newest remembered disc
-/// outside that folder that still `validate`s, so a second seed goes onto
-/// the original and not onto the first seed's copy. `None` when there is no
-/// unpatched disc to start from.
-pub fn disc_patch_base(
-    settings: &LauncherSettings,
-    patched_dir: Option<&Path>,
-    validate: impl Fn(&Path) -> std::result::Result<DiscInfo, DiscProblem>,
-) -> Option<DiscInfo> {
-    let patched = |p: &Path| patched_dir.is_some_and(|d| p.starts_with(d));
-    settings
-        .disc
-        .iter()
-        .map(PathBuf::as_path)
-        .chain(settings.other_recent_discs())
-        .filter(|p| !patched(p))
-        .find_map(|p| validate(p).ok())
-}
-
-/// Apply the PPF disc patch at `ppf_path` onto a copy of `base` (an
-/// unpatched USA disc that [`validate_disc`] accepted), written to
-/// `out_dir/<patch name>.bin` with a `.cue` beside it, and check the result
-/// the way any chosen disc is checked. The original image is only read.
-/// An earlier copy made from a patch of the same name is replaced.
-/// Returns the patched disc (its `.cue`), or why it could not be made.
-pub fn apply_disc_patch(
-    base: &DiscInfo,
-    ppf_path: &Path,
-    out_dir: &Path,
-) -> std::result::Result<DiscInfo, String> {
-    if base.is_experimental() {
-        return Err(format!(
-            "disc patches are made for the USA disc ({USA_EXECUTABLE}); this is the {} release \
-             ({})",
-            base.version().name(),
-            base.executable
-        ));
-    }
-    let size = std::fs::metadata(ppf_path)
-        .map_err(|e| format!("could not read {}: {e}", ppf_path.display()))?
-        .len();
-    if size > DISC_PATCH_MAX {
-        return Err(format!(
-            "{} is {} MB, far larger than any patch for this disc",
-            ppf_path.display(),
-            size >> 20
-        ));
-    }
-    let ppf = std::fs::read(ppf_path)
-        .map_err(|e| format!("could not read {}: {e}", ppf_path.display()))?;
-    let parsed = legaia_disc_patch::ppf::parse_ppf3(&ppf).map_err(|e| format!("{e:#}"))?;
-    let base_len = std::fs::metadata(&base.bin)
-        .map_err(|e| format!("could not read the disc {}: {e}", base.bin.display()))?
-        .len();
-    if parsed.end() > base_len {
-        return Err(
-            "the patch writes past the end of your disc image: it was made for a different disc"
-                .into(),
-        );
-    }
-    let stem = ppf_path
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| "patched".into());
-    let stem: String = stem
-        .chars()
-        .map(|c| {
-            if c.is_control() || "/\\:*?\"<>|".contains(c) {
-                '_'
-            } else {
-                c
-            }
-        })
-        .collect();
-    std::fs::create_dir_all(out_dir)
-        .map_err(|e| format!("could not create {}: {e}", out_dir.display()))?;
-    let bin = out_dir.join(format!("{stem}.bin"));
-    let part = out_dir.join(format!("{stem}.bin.part"));
-    let cue = out_dir.join(format!("{stem}.cue"));
-    let fail = |why: String| {
-        let _ = std::fs::remove_file(&part);
-        why
-    };
-    std::fs::copy(&base.bin, &part).map_err(|e| {
-        fail(format!(
-            "could not copy the disc into {} ({e}); is the drive full?",
-            out_dir.display()
-        ))
-    })?;
-    legaia_disc_patch::ppf::apply_ppf3_to_file(&part, &ppf).map_err(|e| fail(format!("{e:#}")))?;
-    std::fs::rename(&part, &bin)
-        .map_err(|e| fail(format!("could not write {}: {e}", bin.display())))?;
-    let cue_text =
-        format!("FILE \"{stem}.bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n");
-    std::fs::write(&cue, cue_text)
-        .map_err(|e| format!("could not write {}: {e}", cue.display()))?;
-    validate_disc(&cue).map_err(|p| {
-        format!(
-            "the patched copy does not start as a Legend of Legaia (USA) disc ({p}); the \
-             patch was likely made for another disc"
-        )
-    })
-}
 
 const SPIRIT_AP_RETAIL: i16 = legaia_engine_core::world::SPIRIT_AP_RETAIL;
 const DAMAGE_AP_RETAIL: i16 = legaia_engine_core::world::DAMAGE_AP_RETAIL;
@@ -2029,60 +1949,6 @@ pub const INPUT_FILE: &str = "legaia-input.toml";
 pub const CRASH_PROGRAM: &str = "legaia-engine";
 /// The log a launcher-started game writes, in [`data_dir`].
 pub const GAME_LOG: &str = "legaia-engine-game.log";
-/// Where a phone's interrupted game is kept, beside the options: the system
-/// may end an app that left the screen, and this is what Play then continues
-/// (`window::mobile`). Gone once the player leaves the game by choice.
-pub const INTERRUPTED_SAVE: &str = "interrupted.lgsf";
-/// A desktop game the launcher started keeps the same recent copy of itself
-/// a phone keeps (`window::mobile`), here: each new copy is written to
-/// [`INTERRUPTED_SAVE`] as it is taken ([`publish_crash_copy`]), so a crash
-/// that ends the process outright (a driver fault, a segfault) still leaves
-/// it, and a panic on any thread writes the copy held once more before the
-/// process ends ([`write_crash_copy`]). The launcher offers to continue it.
-static CRASH_COPY: std::sync::Mutex<Option<Vec<u8>>> = std::sync::Mutex::new(None);
-
-/// Hold `copy` as the game to keep (`None`: there is no game to keep, as at
-/// the title screen) and, when it differs from the copy held, write it to
-/// [`INTERRUPTED_SAVE`] in the working directory (the launcher's data
-/// directory) whole or not at all.
-pub fn publish_crash_copy(copy: Option<Vec<u8>>) {
-    let Ok(mut held) = CRASH_COPY.lock() else {
-        return;
-    };
-    if *held == copy {
-        return;
-    }
-    if let Some(bytes) = copy.as_deref()
-        && let Err(e) = store_interrupted(bytes)
-    {
-        log::warn!("could not keep the running game: {e}");
-    }
-    *held = copy;
-}
-
-/// Write `bytes` to [`INTERRUPTED_SAVE`] through a temporary file and a
-/// rename, so a crash mid-write leaves the previous copy.
-fn store_interrupted(bytes: &[u8]) -> std::io::Result<()> {
-    let tmp = format!("{INTERRUPTED_SAVE}.tmp");
-    std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, INTERRUPTED_SAVE))
-}
-
-/// From the panic hook: write the held copy to [`INTERRUPTED_SAVE`] again,
-/// in case the file was removed under it. Never blocks: a copy being
-/// replaced on the panicking thread is skipped.
-pub fn write_crash_copy() {
-    let Ok(held) = CRASH_COPY.try_lock() else {
-        return;
-    };
-    let Some(bytes) = held.as_deref() else {
-        return;
-    };
-    match store_interrupted(bytes) {
-        Ok(()) => eprintln!("kept the running game in {INTERRUPTED_SAVE}"),
-        Err(e) => eprintln!("could not keep the running game: {e}"),
-    }
-}
-
 /// Stands while a game runs in the launcher's own process.
 const RUN_MARKER: &str = "game-running";
 /// Stands beside it while that game is off the screen, where the system ending
@@ -2519,12 +2385,202 @@ pub fn find_option(query: &str, from: usize) -> Option<usize> {
         .or_else(|| from_here().find(|&i| option_rows()[i].1.help().to_lowercase().contains(&q)))
 }
 
+/// What a player types who knows what is wrong and not which setting it is,
+/// with the settings that bear on it. A word finds its line from its first
+/// three letters on.
+const PROBLEM_WORDS: [(&[&str], &[OptionRow]); 11] = [
+    (
+        &[
+            "slowly",
+            "slowness",
+            "laggy",
+            "fps",
+            "framerate",
+            "frames",
+            "performance",
+            "stuttering",
+            "choppy",
+            "faster",
+        ],
+        &[
+            OptionRow::RenderScale,
+            OptionRow::AutoQuality,
+            OptionRow::TemporalAa,
+            OptionRow::EnhancedLighting,
+            OptionRow::LampShadows,
+            OptionRow::Bloom,
+            OptionRow::AmbientOcclusion,
+            OptionRow::GroundFog,
+        ],
+    ),
+    (
+        &["blurry", "blurred", "fuzzy", "soft", "sharper"],
+        &[
+            OptionRow::Picture,
+            OptionRow::WholeStepScale,
+            OptionRow::RenderScale,
+            OptionRow::TextureFilter,
+            OptionRow::TemporalAa,
+            OptionRow::Sharpen,
+        ],
+    ),
+    (
+        &[
+            "jaggies",
+            "jagged",
+            "pixelated",
+            "pixels",
+            "blocky",
+            "aliasing",
+        ],
+        &[
+            OptionRow::RenderScale,
+            OptionRow::PsxRender,
+            OptionRow::TextureFilter,
+            OptionRow::TemporalAa,
+            OptionRow::SpatialAa,
+        ],
+    ),
+    (
+        &["wobbly", "wobbling", "shaking", "jittery"],
+        &[OptionRow::PsxRender, OptionRow::SmoothMotion],
+    ),
+    (
+        &[
+            "bars",
+            "borders",
+            "black",
+            "stretched",
+            "widescreen",
+            "cropped",
+        ],
+        &[
+            OptionRow::WholeStepScale,
+            OptionRow::Aspect,
+            OptionRow::PillarboxCutscenes,
+        ],
+    ),
+    (
+        &[
+            "darker",
+            "brighter",
+            "brightness",
+            "gamma",
+            "contrast",
+            "washed",
+        ],
+        &[
+            OptionRow::ColorGrade,
+            OptionRow::DisplayFilter,
+            OptionRow::EnhancedLighting,
+            OptionRow::TimeOfDay,
+            OptionRow::AmbientOcclusion,
+        ],
+    ),
+    (
+        &[
+            "size", "smaller", "bigger", "tiny", "larger", "text", "font", "scale", "hud",
+        ],
+        &[OptionRow::WindowSize, OptionRow::UiLayout],
+    ),
+    (
+        &[
+            "louder", "loudness", "quieter", "audio", "silent", "speakers",
+        ],
+        &[
+            OptionRow::MasterVolume,
+            OptionRow::Mute,
+            OptionRow::MusicVolume,
+            OptionRow::SfxVolume,
+            OptionRow::MonoDownmix,
+        ],
+    ),
+    (
+        &["zoom", "closer", "fov"],
+        &[OptionRow::CameraDistance, OptionRow::Aspect],
+    ),
+    (
+        &["controller", "gamepad", "joystick", "drifting", "analog"],
+        &[
+            OptionRow::PreciseMovement,
+            OptionRow::InstantControls,
+            OptionRow::StickDeadZone,
+        ],
+    ),
+    (
+        &["difficulty", "harder", "easier", "grinding", "grindy"],
+        &[
+            OptionRow::SmartMonsters,
+            OptionRow::ExpRate,
+            OptionRow::GoldRate,
+            OptionRow::EnemyStats,
+            OptionRow::EnemyAttacks,
+        ],
+    ),
+];
+
+fn problem_names(word: &str, row: OptionRow) -> bool {
+    word.len() >= 3
+        && PROBLEM_WORDS
+            .iter()
+            .any(|(words, rows)| rows.contains(&row) && words.iter().any(|w| w.starts_with(word)))
+}
+
+/// Where the launcher keeps what `query` asks for, when it is not among the
+/// settings: the keys, the languages and the saves have pages of their own.
+pub fn page_for(query: &str) -> Option<&'static str> {
+    const PAGES: [(&[&str], &str); 3] = [
+        (
+            &[
+                "keyboard", "keys", "buttons", "bindings", "rebind", "remap", "controls",
+            ],
+            "The keys and buttons are on the Controls page.",
+        ),
+        (
+            &[
+                "languages",
+                "translation",
+                "french",
+                "german",
+                "italian",
+                "spanish",
+                "portuguese",
+                "polish",
+                "mods",
+                "patches",
+                "expansion",
+                "randomizer",
+            ],
+            "Languages, patches and expansion packs are on the Mods page.",
+        ),
+        (
+            &["saves", "savegame", "continue", "discs", "iso", "memory"],
+            "Your saves, discs and memory cards are on the Recent page.",
+        ),
+    ];
+    let query = query.trim().to_lowercase();
+    PAGES
+        .iter()
+        .find(|(words, _)| {
+            query
+                .split_whitespace()
+                .any(|q| q.len() >= 3 && words.iter().any(|w| w.starts_with(q)))
+        })
+        .map(|&(_, says)| says)
+}
+
 /// The rows of [`option_rows`] every word of `query` names, in list order:
 /// those with each word at the start of a word of their name or their
-/// section's, else those whose help holds them all as well. What the
-/// launcher's list shows while a player types.
+/// section's, or among the [`PROBLEM_WORDS`] they answer; else those whose
+/// help holds them all as well. What the launcher's list shows while a
+/// player types.
 pub fn matching_options(query: &str) -> Vec<OptionRow> {
-    let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+    let mut words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+    // "too dark", "game is slow": what is wrong is in the other words.
+    if words.len() > 1 {
+        words
+            .retain(|w| !["the", "too", "is", "it", "game", "runs", "looks"].contains(&w.as_str()));
+    }
     if words.is_empty() {
         return Vec::new();
     }
@@ -2533,6 +2589,7 @@ pub fn matching_options(query: &str) -> Vec<OptionRow> {
         words.iter().all(|w| {
             name.split([' ', '-'])
                 .any(|part| part.starts_with(w.as_str()))
+                || problem_names(w, *row)
         })
     };
     let rows = || option_rows().iter().map(|(_, r)| *r);
@@ -2609,6 +2666,28 @@ const WINDOW_MAX_RATIO: f64 = 21.0 / 9.0;
 /// launcher last read it, in thousandths; `0` when unknown. The *Window
 /// size* row names the size [`game_window_size`] gives on it.
 static SCREEN_RATIO_MILLI: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// The *Window size* step this screen starts on, 0 for the option's own.
+static SCREEN_WINDOW_SCALE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+/// Note the screen's shape for the *Window size* row's value, and the step a
+/// first start takes on it ([`first_start_window_scale`]), which is the
+/// row's default there: a size nobody chose must not read as changed.
+pub fn set_screen(width: u32, height: u32, scale_factor: f64) {
+    set_screen_ratio(width, height);
+    let step = first_start_window_scale((width, height), scale_factor).unwrap_or(0);
+    SCREEN_WINDOW_SCALE.store(step, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The options of a first start on this screen.
+fn first_start_options() -> legaia_engine_menus::options::OptionsState {
+    let mut o = legaia_engine_menus::options::OptionsState::default();
+    let step = SCREEN_WINDOW_SCALE.load(std::sync::atomic::Ordering::Relaxed);
+    if step != 0 {
+        o.window_scale = step;
+    }
+    o
+}
 
 /// Note the screen's shape for the *Window size* row's value.
 pub fn set_screen_ratio(width: u32, height: u32) {
@@ -3491,10 +3570,7 @@ impl OptionRow {
     /// The row's value on a first start: the game's own option default, or
     /// the launch switch's, as [`Self::value`] shows it.
     pub fn default_value(self) -> String {
-        self.value(
-            &legaia_engine_menus::options::OptionsState::default(),
-            &LauncherSettings::default(),
-        )
+        self.value(&first_start_options(), &LauncherSettings::default())
     }
 
     /// Whether the row shows its first-start value.
@@ -3503,6 +3579,10 @@ impl OptionRow {
         opts: &legaia_engine_menus::options::OptionsState,
         s: &LauncherSettings,
     ) -> bool {
+        // The size's text also follows *Aspect*.
+        if self == Self::WindowSize {
+            return opts.window_scale == first_start_options().window_scale;
+        }
         self.value(opts, s) == self.default_value()
     }
 
@@ -3513,7 +3593,7 @@ impl OptionRow {
         opts: &mut legaia_engine_menus::options::OptionsState,
         s: &mut LauncherSettings,
     ) {
-        let o = legaia_engine_menus::options::OptionsState::default();
+        let o = first_start_options();
         let d = PersistedSwitches::default();
         let w = &mut s.switches;
         match self {
@@ -3812,7 +3892,7 @@ pub fn disc_font(bin: &Path) -> Option<legaia_font::Font> {
         .ok()?;
     let skip = (start - first * sector) as usize;
     let tim = buf.get(skip..skip + legaia_font::FONT_TIM_LEN)?;
-    let font = legaia_font::Font::from_disc_tim_and_scus(tim, &scus).ok()?;
+    let font = legaia_font::Font::from_disc_with_accents(tim, &scus).ok()?;
     // The launcher letters itself in the menu face: on a PAL disc that is
     // the build's first advance table, not the one at the NA address.
     Some(
@@ -3856,7 +3936,13 @@ mod tests {
             std::fs::write(&p, b"x").unwrap();
         };
         std::env::set_current_dir(&data).unwrap();
-        for own in [OPTIONS_FILE, INPUT_FILE, GAME_LOG, INTERRUPTED_SAVE] {
+        for own in [
+            OPTIONS_FILE,
+            INPUT_FILE,
+            GAME_LOG,
+            INTERRUPTED_SAVE,
+            LEFT_OFF_SAVE,
+        ] {
             put(data.join(own));
         }
         put(data.join(SAVES_DIR).join("memcard1.mcr"));
@@ -4067,6 +4153,7 @@ mod tests {
                 path: p.to_path_buf(),
                 bin: p.to_path_buf(),
                 executable: USA_EXECUTABLE.into(),
+                text: DiscText::Release,
             })
         };
         let found = find_disc(&[root.to_path_buf()], accept_all).expect("found");
@@ -4102,6 +4189,7 @@ mod tests {
                 } else {
                     USA_EXECUTABLE.into()
                 },
+                text: DiscText::Release,
             })
         };
         let found = find_disc(&[root.to_path_buf()], by_name).expect("found");
@@ -4122,6 +4210,7 @@ mod tests {
                 path: p.to_path_buf(),
                 bin: p.to_path_buf(),
                 executable: USA_EXECUTABLE.into(),
+                text: DiscText::Release,
             })
         };
         let missing = Pb::from("/gone/my dump.bin");
@@ -4192,6 +4281,7 @@ mod tests {
                     path: p.to_path_buf(),
                     bin: p.to_path_buf(),
                     executable: USA_EXECUTABLE.into(),
+                    text: DiscText::Release,
                 })
             } else {
                 Err(DiscProblem::Missing(p.to_path_buf()))
@@ -4208,6 +4298,7 @@ mod tests {
             path: "/g/l.bin".into(),
             bin: "/g/l.bin".into(),
             executable: USA_EXECUTABLE.into(),
+            text: DiscText::Release,
         };
         let s = LauncherSettings::default();
         let args = play_args_continuing(&info, &s, Path::new("/d/continue.lgsf"));
@@ -4268,6 +4359,34 @@ mod tests {
                 }
                 other => panic!("{len} bytes: {other:?}"),
             }
+        }
+    }
+
+    #[test]
+    fn a_pack_with_warnings_says_it_plays_first() {
+        assert!(pack_warnings_line(6).starts_with("It plays."));
+        assert!(pack_warnings_line(6).ends_with("lists 6 warnings."));
+        assert!(pack_warnings_line(1).ends_with("lists 1 warning."));
+    }
+
+    /// A raw CD image with no file system on it (another track of a dump, say)
+    /// is refused in a player's words, not the reader's sector terms.
+    #[test]
+    fn an_image_with_no_files_is_refused_in_plain_words() {
+        let dir = tempfile::tempdir().unwrap();
+        let bin = dir.path().join("Track 2.bin");
+        let mut sector = vec![0u8; 2352];
+        sector[1..11].fill(0xFF);
+        std::fs::write(&bin, sector.repeat(2000)).unwrap();
+        match validate_disc(&bin) {
+            Err(DiscProblem::WrongDisc { reason, fix, .. }) => {
+                assert_eq!(
+                    reason,
+                    "it is a CD image, but there are no game files on it"
+                );
+                assert!(fix.is_some_and(|f| f.contains("Legend of Legaia")));
+            }
+            other => panic!("{other:?}"),
         }
     }
 
@@ -4343,15 +4462,15 @@ mod tests {
     fn a_disc_patch_goes_onto_the_unpatched_disc() {
         let patched = Path::new("/data/patched");
         let mut s = LauncherSettings::default();
-        assert_eq!(disc_patch_base(&s, Some(patched), |p| Ok(ok_info(p))), None);
+        assert_eq!(own_disc(&s, Some(patched), |p| Ok(ok_info(p))), None);
         s.remember_disc(Path::new("/g/retail.cue"));
-        let base = disc_patch_base(&s, Some(patched), |p| Ok(ok_info(p))).unwrap();
+        let base = own_disc(&s, Some(patched), |p| Ok(ok_info(p))).unwrap();
         assert_eq!(base.path, Path::new("/g/retail.cue"));
         s.remember_disc(Path::new("/data/patched/seed1.cue"));
-        let base = disc_patch_base(&s, Some(patched), |p| Ok(ok_info(p))).unwrap();
+        let base = own_disc(&s, Some(patched), |p| Ok(ok_info(p))).unwrap();
         assert_eq!(base.path, Path::new("/g/retail.cue"), "not the seed's copy");
         // A remembered original that no longer validates is skipped.
-        let none = disc_patch_base(&s, Some(patched), |p| {
+        let none = own_disc(&s, Some(patched), |p| {
             Err(DiscProblem::Missing(p.to_path_buf()))
         });
         assert_eq!(none, None);
@@ -4383,61 +4502,6 @@ mod tests {
             None,
             "a folder is read in place"
         );
-    }
-
-    /// A PPF dropped on the launcher lands as a checked patched copy, the
-    /// original untouched; a patch past the disc's end is refused.
-    /// Disc-gated; the copy is a scratch file.
-    #[test]
-    fn a_disc_patch_applies_to_a_copy() {
-        let Some(bin) = std::env::var_os("LEGAIA_DISC_BIN").filter(|v| !v.is_empty()) else {
-            eprintln!("[skip] LEGAIA_DISC_BIN not set");
-            return;
-        };
-        use legaia_disc_patch::ppf::{PatchRun, write_ppf3};
-        let base = validate_disc(Path::new(&bin)).expect("the disc validates");
-        let before = std::fs::metadata(&base.bin).unwrap().modified().unwrap();
-        let dir = tempfile::tempdir().unwrap();
-        // One byte in sector 0's user data: harmless to the file system.
-        let ppf_path = dir.path().join("seed 7.ppf");
-        let ppf = write_ppf3(
-            "t",
-            &[PatchRun {
-                offset: 24 + 100,
-                bytes: vec![0x5A],
-            }],
-        );
-        std::fs::write(&ppf_path, ppf).unwrap();
-        assert!(is_disc_patch_file(&ppf_path));
-        let out = dir.path().join("patched");
-        let info = apply_disc_patch(&base, &ppf_path, &out).expect("applied");
-        assert_eq!(info.path, out.join("seed 7.cue"));
-        let mut b = [0u8; 1];
-        use std::io::{Read, Seek, SeekFrom};
-        let mut f = std::fs::File::open(&info.bin).unwrap();
-        f.seek(SeekFrom::Start(124)).unwrap();
-        f.read_exact(&mut b).unwrap();
-        assert_eq!(b[0], 0x5A);
-        assert_eq!(
-            std::fs::metadata(&base.bin).unwrap().modified().unwrap(),
-            before
-        );
-        let len = std::fs::metadata(&base.bin).unwrap().len();
-        let past = dir.path().join("past.ppf");
-        std::fs::write(
-            &past,
-            write_ppf3(
-                "t",
-                &[PatchRun {
-                    offset: len,
-                    bytes: vec![1],
-                }],
-            ),
-        )
-        .unwrap();
-        let e = apply_disc_patch(&base, &past, &out).unwrap_err();
-        assert!(e.contains("different disc"), "{e}");
-        assert!(!out.join("past.bin").exists());
     }
 
     /// The patched folder lists each copy with its size (a leftover `.part`
@@ -4539,6 +4603,7 @@ mod tests {
             path: p.to_path_buf(),
             bin: p.to_path_buf(),
             executable: USA_EXECUTABLE.into(),
+            text: DiscText::Release,
         }
     }
 
@@ -4901,6 +4966,7 @@ mod tests {
             path: "/g/l.cue".into(),
             bin: "/g/l.bin".into(),
             executable: USA_EXECUTABLE.into(),
+            text: DiscText::Release,
         };
         let a = play_args(&info);
         assert_eq!(a[0], "play-window");
@@ -5323,9 +5389,7 @@ mod tests {
             // The page's canvas takes the size its layout gives it, and its
             // menus the site's theme.
             WindowSize | Theme => return None,
-            // The page's own step-down is always armed, and is undone with
-            // the button on its note.
-            AutoQuality => return None,
+            AutoQuality => "play-auto-quality",
             // The page's on-screen pad has its own switch beside the canvas,
             // shown by the pointer the browser reports.
             TouchControls | TouchReturn | TouchHideOnPad | TouchOpacity | TouchSize
@@ -5703,6 +5767,34 @@ mod tests {
         assert_eq!(found("  ", 0), None);
     }
 
+    /// The words of a complaint list the settings that answer it, from the
+    /// first letters on, and what has a page of its own is said to.
+    #[test]
+    fn typed_complaints_find_their_settings() {
+        for (query, wants) in [
+            ("slow", OptionRow::AutoQuality),
+            ("lag", OptionRow::RenderScale),
+            ("fps", OptionRow::AmbientOcclusion),
+            ("blurry", OptionRow::Sharpen),
+            ("black bars", OptionRow::Aspect),
+            ("too dark", OptionRow::ColorGrade),
+            ("text size", OptionRow::UiLayout),
+            ("quiet", OptionRow::MasterVolume),
+            ("controller", OptionRow::StickDeadZone),
+        ] {
+            let found = matching_options(query);
+            assert!(found.contains(&wants), "{query}: {found:?}");
+            assert!(found.len() <= 9, "{query}: {found:?}");
+        }
+        // A setting's own name is not diluted by them.
+        assert_eq!(matching_options("mute"), [OptionRow::Mute]);
+        for query in ["language", "remap", "savegame"] {
+            assert!(matching_options(query).is_empty(), "{query}");
+            assert!(page_for(query).is_some(), "{query}");
+        }
+        assert_eq!(page_for("zzzz"), None);
+    }
+
     #[test]
     fn every_volume_row_reads_as_a_percentage() {
         let (opts, s) = Default::default();
@@ -5868,8 +5960,16 @@ mod tests {
         assert!(font.advance_of(b'i') < font.advance_of(b'M'));
         // e-acute: a cell the USA width table leaves empty.
         assert!(font.advance_of(0x82) > 1);
-        let refused = apply_disc_patch(&info, Path::new("unused.ppf"), Path::new("unused"))
-            .expect_err("no USA patch on a PAL base");
-        assert!(refused.contains(&info.executable), "{refused}");
+        // Its own text is not a translation, and a pack for the USA disc is
+        // refused by the release's name.
+        assert_eq!(info.text, DiscText::Release);
+        let dir = tempfile::tempdir().unwrap();
+        let pack = dir.path().join("fr.yaml");
+        std::fs::write(&pack, patch::tests::PACK).unwrap();
+        let refused = Patch::read(&pack)
+            .unwrap()
+            .apply(std::slice::from_ref(&info), dir.path(), |_| {})
+            .expect_err("no USA pack on a PAL base");
+        assert!(refused.why.contains(info.version().name()), "{refused:?}");
     }
 }

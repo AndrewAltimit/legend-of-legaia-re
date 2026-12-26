@@ -525,6 +525,17 @@ pub struct HopArcTick {
     pub arrived: bool,
 }
 
+impl HopArcTick {
+    /// What the tick leaves in its parent's held height `+0x8E`: `-y` on a
+    /// parent that is not the player, every flight frame (`0x801D5D40..
+    /// 0x801D5D4C`) and on the landing (`0x801D5CB0..0x801D5CBC`). The
+    /// player's is not written (`beq` against `_DAT_8007C364` at
+    /// `0x801D5CA8` / `0x801D5D38`).
+    pub fn held_height(&self, parent_is_player: bool) -> Option<i16> {
+        (!parent_is_player).then(|| self.position.1.wrapping_neg())
+    }
+}
+
 /// Per-frame advance of the **arc** helper - the record that moves the player:
 /// retail `FUN_801d5c08` (field overlay `0897_xxx_dat`, file offset `0x73F0`,
 /// 86 instructions), the tick function word of template `0x801F227C`.
@@ -545,12 +556,11 @@ pub struct HopArcTick {
 ///    evaluation - the landing is exact by construction), and tear down.
 ///
 /// Not modelled here: the entry gate `*(parent + 0x10) & 8` (the parent
-/// already carries the pool's tear-down bit), and the non-player arm at
-/// `0x801D5CB0` / `0x801D5D40`, which writes `-y` into a non-player parent's
-/// `+0x8E` on every flight frame and on the landing. The player hop never
-/// takes that arm - `FUN_801d2404` back-links `_DAT_8007C364` itself, and the
-/// compare against that same global is what selects it; the scripted arc on a
-/// placement takes it in `World::tick_field_script_arcs`.
+/// already carries the pool's tear-down bit). The non-player arm's height
+/// store is [`HopArcTick::held_height`]: the player hop never takes it -
+/// `FUN_801d2404` back-links `_DAT_8007C364` itself, and the compare against
+/// that same global is what selects it; the scripted arc on a placement takes
+/// it in `World::tick_field_script_arcs`.
 ///
 /// PORT: FUN_801d5c08
 /// REF: FUN_801e45bc

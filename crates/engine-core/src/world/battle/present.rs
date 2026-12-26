@@ -27,14 +27,21 @@ use legaia_engine_camera::projection::BattleCamPose;
 use legaia_engine_mode::mode::SceneMode;
 
 /// A camera step at least this far in either angle (12-bit units) over one
-/// battle frame is a cut, drawn at once. The ease-out's opening steps of a
-/// glide stay under it (about `450` at step `3` across the film sets); the
-/// cast modules' cuts run `512` and up.
+/// battle frame is a cut, drawn at once, unless the tween that made it still
+/// has as much of the way to go ([`is_shot_change`]).
 pub const CUT_ANGLE: f32 = 480.0;
 /// A camera translation step at least this long (eye-space units) is a cut.
 pub const CUT_TR: f32 = 1800.0;
 /// A camera focus step at least this long (raw battle units) is a cut.
 pub const CUT_FOCUS: f32 = 480.0;
+/// A step that lands its tween in one frame is a cut from this far on
+/// ([`is_shot_change`]): the shortest shot change the recordings hold turns
+/// `256` (`FUN_801D829C` with a duration the first pass spends).
+pub const LANDED_CUT_ANGLE: f32 = 256.0;
+/// See [`LANDED_CUT_ANGLE`].
+pub const LANDED_CUT_TR: f32 = 900.0;
+/// See [`LANDED_CUT_ANGLE`].
+pub const LANDED_CUT_FOCUS: f32 = 240.0;
 /// A body root step at least this long (raw battle units) over one battle
 /// frame is a placement, not a move: the body is drawn where it landed.
 pub const SNAP_ROOT: f32 = 1024.0;
@@ -170,6 +177,9 @@ pub struct BattlePresent {
     /// test ([`World::battle_fx_shift`]): a node's last step tells a looping
     /// node's jump back to its start from a move.
     pprev_fx: Vec<FxRec>,
+    /// The camera poses the last two battle frames closed on, newest first,
+    /// with no cut folded in ([`is_shot_change`]).
+    closed: [Option<BattleCamPose>; 2],
     /// The battle frame `cur` belongs to; `None` while inactive.
     frame: Option<u64>,
     /// The display tick that frame opened on.
@@ -227,6 +237,62 @@ pub fn is_camera_cut(from: &BattleCamPose, to: &BattleCamPose) -> bool {
         || dist(&to.focus, &from.focus) >= CUT_FOCUS
 }
 
+/// The step `from` -> `to` in units of the cut thresholds, lane by lane.
+fn step_lanes(from: &BattleCamPose, to: &BattleCamPose) -> [f32; 8] {
+    let tr = |i: usize| (to.tr[i] - from.tr[i]) / CUT_TR;
+    let focus = |i: usize| (to.focus[i] - from.focus[i]) / CUT_FOCUS;
+    [
+        wrap_angle(to.pitch - from.pitch) / CUT_ANGLE,
+        wrap_angle(to.yaw - from.yaw) / CUT_ANGLE,
+        tr(0),
+        tr(1),
+        tr(2),
+        focus(0),
+        focus(1),
+        focus(2),
+    ]
+}
+
+/// Whether `b` runs the way `a` does and is at least `share` as long.
+fn runs_on(a: &[f32; 8], b: &[f32; 8], share: f32) -> bool {
+    let len = |v: &[f32; 8]| v.iter().map(|x| x * x).sum::<f32>().sqrt();
+    let dot: f32 = a.iter().zip(b).map(|(x, y)| x * y).sum();
+    let (la, lb) = (len(a), len(b));
+    la > 0.0 && lb >= share * la && dot >= 0.8 * la * lb
+}
+
+/// Whether the step `from` -> `to` is a change of shot, drawn at once, and
+/// not a glide, drawn on the vsyncs between. `end` is the endpoint of the
+/// tween still walking ([`BattleCamera::tween_end`]) and `before` the pose
+/// one frame ahead of `from`.
+///
+/// Retail has one mover for both, the walker `FUN_8002149C`: a cut is a
+/// tween that lands on its first pass, and a glide leaves the rest of its
+/// way to go. So size alone is no test. The camera's return from a wide
+/// summon shot opens on steps of `3900` TR units and is a glide; Lightning
+/// Storm's turn of `460` and a pull-in of `1349` land at once and are cuts.
+///
+/// [`BattleCamera::tween_end`]: legaia_engine_battle_vm::battle_cam_script::BattleCamera::tween_end
+pub fn is_shot_change(
+    from: &BattleCamPose,
+    to: &BattleCamPose,
+    end: Option<&BattleCamPose>,
+    before: Option<&BattleCamPose>,
+) -> bool {
+    let step = step_lanes(from, to);
+    let left = end.map_or([0.0; 8], |e| step_lanes(to, e));
+    if is_camera_cut(from, to) {
+        return !runs_on(&step, &left, 0.25);
+    }
+    let landed = left.iter().all(|v| v.abs() < 1e-3);
+    let far = wrap_angle(to.pitch - from.pitch).abs() >= LANDED_CUT_ANGLE
+        || wrap_angle(to.yaw - from.yaw).abs() >= LANDED_CUT_ANGLE
+        || dist(&to.tr, &from.tr) >= LANDED_CUT_TR
+        || dist(&to.focus, &from.focus) >= LANDED_CUT_FOCUS;
+    // The last step of a glide lands too; it goes on from the one before.
+    landed && far && !before.is_some_and(|b| runs_on(&step, &step_lanes(b, from), 0.5))
+}
+
 /// A pose in the whole units the GTE's camera registers hold. PSX mode draws
 /// the in-between frames through the same integer pipeline as a whole one
 /// (`GteDrawCamera`); on a half unit every corner went through the `f32`
@@ -251,6 +317,7 @@ impl BattlePresent {
         self.phase = 1.0;
         self.prev.pose = None;
         self.cur.pose = None;
+        self.closed = [None; 2];
         self.prev.roots.clear();
         self.cur.roots.clear();
         self.prev.poses.clear();
@@ -342,6 +409,7 @@ impl World {
             // allocates nothing here.
             std::mem::swap(&mut bp.pprev_fx, &mut bp.cur.fx);
             bp.open_tick = now;
+            bp.closed = [bp.prev.pose, bp.closed[0]];
         }
         bp.cur.source = source;
         bp.cur.pose = Some(pose);
@@ -450,6 +518,7 @@ impl World {
         if fresh {
             bp.prev.clone_from(&bp.cur);
             bp.pprev_fx.clear();
+            bp.closed = [Some(pose), None];
         } else {
             // A cut, or a change of owner, draws its landing at once. So
             // does the formation recentre ([`formation_shift`]): it moves
@@ -459,7 +528,15 @@ impl World {
             // the bodies it moved.
             let shifted = formation_shift(&bp.prev.roots, &bp.cur.roots);
             let cut = bp.prev.source != bp.cur.source
-                || bp.prev.pose.is_none_or(|p| is_camera_cut(&p, &pose))
+                || bp.prev.pose.is_none_or(|p| match source {
+                    // The phase camera's mover is known; a stage module's
+                    // stores are told by their size alone.
+                    CamSource::Phase => {
+                        let end = self.battle.camera.as_ref().and_then(|c| c.tween_end());
+                        is_shot_change(&p, &pose, end.as_ref(), bp.closed[1].as_ref())
+                    }
+                    _ => is_camera_cut(&p, &pose),
+                })
                 || shifted.iter().any(|&s| s);
             if cut {
                 bp.prev.source = bp.cur.source;
@@ -950,6 +1027,13 @@ impl World {
         self.battle_present.lag().unwrap_or(0.0)
     }
 
+    /// The battle frame on screen under the smooth battle camera, `None`
+    /// while the draw is the live state throughout: what a draw-side pass
+    /// that keeps its own last frame (the HUD's glides) keys it by.
+    pub fn battle_draw_frame(&self) -> Option<u64> {
+        self.battle_present.frame
+    }
+
     /// Where battle body `slot`'s ground shadow sits off its drawn root this
     /// vsync: [`battle_shadow_offset`] over the pose and facing the body
     /// **draws** ([`Self::battle_draw_pose_frame`], [`Self::battle_draw_root`]),
@@ -1139,6 +1223,42 @@ mod tests {
         w.toggles.smooth_camera = false;
         w.observe_battle_present();
         assert!(!w.battle_body_on_lens(0), "retail draws the body");
+    }
+
+    /// Size does not tell a cut from a glide; what the tween has left does.
+    /// The poses are retail's: the return from the wide summon shot of spell
+    /// `0x82`, Lightning Storm's turn, a glide's last step and a hard store
+    /// with a new tween behind it.
+    #[test]
+    fn a_shot_change_is_a_tween_that_lands_at_once() {
+        let pose = |pitch: i32, yaw: i32, tr: [i32; 3]| BattleCamPose {
+            pitch: pitch as f32,
+            yaw: yaw as f32,
+            tr: tr.map(|v| v as f32),
+            focus: [0.0; 3],
+            roll: 0.0,
+        };
+        let far = pose(128, 2099, [0, 0, 18022]);
+        let on = pose(95, 2468, [0, 321, 14128]);
+        let end = pose(0, 1271, [0, 1280, 2457]);
+        let back = pose(95, 1730, [0, 321, 14128]);
+        assert!(is_camera_cut(&far, &back));
+        assert!(!is_shot_change(&far, &back, Some(&end), None), "a glide");
+        assert!(is_shot_change(&far, &back, None, None), "a store");
+        assert!(
+            is_shot_change(&far, &on, Some(&pose(95, 2470, [0, 321, 14130])), None),
+            "a store with a short tween behind it"
+        );
+        let held = pose(200, 3883, [0, 1536, 1638]);
+        let turned = pose(3968, 247, [-1024, 768, 1228]);
+        assert!(!is_camera_cut(&held, &turned));
+        assert!(is_shot_change(&held, &turned, None, Some(&held)), "a cut");
+        let (a, b, c) = (
+            pose(0, 0, [0; 3]),
+            pose(0, 300, [0; 3]),
+            pose(0, 600, [0; 3]),
+        );
+        assert!(!is_shot_change(&b, &c, None, Some(&a)), "a glide's landing");
     }
 
     /// A yaw across the 12-bit wrap moves the short way round.

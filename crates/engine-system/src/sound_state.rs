@@ -507,9 +507,9 @@ impl SideBandLoad {
     }
 }
 
-/// The master volume `FUN_8002689C` installs, on both the single-shot SPU
-/// command (`FUN_80065440(0x32, 0x32)`) and the SsAPI master
-/// (`FUN_80062AA0(0x7F, 0x7F)`).
+/// The reverb depth `FUN_8002689C` installs (`SsUtSetReverbDepth`,
+/// `FUN_80065440(0x32, 0x32)`; `0x32 * 0x7FFF / 127` is the `0x3264` retail
+/// runs at), beside the master volume (`SsSetMVol`, `FUN_80062AA0(0x7F, 0x7F)`).
 ///
 /// Both take the same value in each of their two arguments - the `move a1,a0`
 /// in each delay slot, which the decompiled C renders as a single-argument

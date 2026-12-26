@@ -1,0 +1,12 @@
+  <figure class="diagram">
+    <table class="fig-table">
+      <thead><tr><th scope="col">Compared</th><th scope="col">What it can see</th><th scope="col">Does not cover</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">One routine<small>one call, on generated inputs</small></th><td data-label="What it can see">Inputs that no recording holds</td><td class="is-warn" data-label="Does not cover">How the engine calls it</td></tr>
+        <tr><th scope="row">A module across a walk<small>the shadow, compared after every pass</small></th><td class="is-accent" data-label="What it can see">The order of calls, and the state carried from one pass to the next</td><td class="is-warn" data-label="Does not cover">What the walk stubs</td></tr>
+        <tr><th scope="row">One state<small>a save state's memory and picture</small></th><td data-label="What it can see">The whole engine at one instant, as a player sees it</td><td class="is-warn" data-label="Does not cover">Time, and inputs that no recording holds</td></tr>
+      </tbody>
+    </table>
+<!--[porting]-->    <figcaption>A shadow walk runs retail's own code, like a differential for one routine, for long enough to show how the engine combines its routines.</figcaption>
+<!--[/]--><!--[oracle]-->    <figcaption>Three sizes of comparison, from narrow to wide.</figcaption>
+<!--[/]-->  </figure>

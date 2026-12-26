@@ -30,6 +30,9 @@ pub struct SheetCell {
     /// What a number drawer patches into the widget's record for this one
     /// draw. `None` draws the record as it stands.
     pub glyph: Option<SheetGlyph>,
+    /// The emitter's one-shot flag `DAT_801DBE98`: the draw samples its cell
+    /// right to left (`0x801D6178` / `0x801D6194`).
+    pub mirror: bool,
 }
 
 /// The record fields a number drawer rewrites per digit.
@@ -50,6 +53,7 @@ impl SheetCell {
             y,
             brightness,
             glyph: None,
+            mirror: false,
         }
     }
 }
@@ -129,6 +133,7 @@ pub fn fight_flash(clock: i32) -> SheetCell {
         y: FIGHT_PEN.1,
         brightness,
         glyph: None,
+        mirror: false,
     }
 }
 
@@ -153,7 +158,7 @@ pub const CHOICE_POT_PEN: (i32, i32) = (0x78, 0xCC);
 /// arrows sit at `x = 0x94` and `0xAC` and swap: the lit one (`0x30`) goes on
 /// the picked side, blinking between `0x80` and `0xA0` on bit 4 of the blink
 /// phase (`andi 0x10` / `sltiu 1` / `sll 5`), the unlit one (`0x31`) at
-/// `0x40`. "GET COIN" sits under them at `(0x70, 0xCC)`; the pot numeral at
+/// `0x40`. Both cells hold a left arrow, and the one at `0xAC` is drawn mirrored. "GET COIN" sits under them at `(0x70, 0xCC)`; the pot numeral at
 /// [`CHOICE_POT_PEN`] is the host's, off the live accumulator.
 pub fn choice_sheet(menu_cursor: i32, blink: i32) -> [SheetCell; 5] {
     let lit = 0x80 | (i32::from(blink & 0x10 == 0) << 5);
@@ -163,6 +168,8 @@ pub fn choice_sheet(menu_cursor: i32, blink: i32) -> [SheetCell; 5] {
         y: 0x20,
         brightness,
         glyph: None,
+        // The store `0x801D0C68` / `0x801D0CD0` ahead of the second arrow.
+        mirror: x == 0xAC,
     };
     let (left_arrow, right_arrow, next, pay) = if menu_cursor & 1 == 0 {
         (
@@ -190,6 +197,7 @@ pub fn choice_sheet(menu_cursor: i32, blink: i32) -> [SheetCell; 5] {
             y: 0xCC,
             brightness: 0xA0,
             glyph: None,
+            mirror: false,
         },
     ]
 }
@@ -262,6 +270,9 @@ pub fn choice_pot_placements(pot: u32) -> Vec<(i32, i32, u8)> {
 pub struct PauseLine {
     /// Dialog-font bytes off the disc, or `>` for the cursor icon.
     pub text: Vec<u8>,
+    /// The cursor icon `FUN_8002C488(x, y, 0x4E)`, the pointing hand; its
+    /// text is what a host without the menu art shows.
+    pub hand: bool,
     pub x: i32,
     pub y: i32,
 }
@@ -320,11 +331,13 @@ pub fn pause_panel(
 ) -> Option<(PauseFrame, Vec<PauseLine>)> {
     let row = |t: &[u8], x: i32, i: i32| PauseLine {
         text: t.to_vec(),
+        hand: false,
         x,
         y: PAUSE_ROW_Y0 + PAUSE_ROW_PITCH * i,
     };
     let icon = |x: i32| PauseLine {
         text: b">".to_vec(),
+        hand: true,
         x,
         y: PAUSE_ROW_Y0 + PAUSE_ROW_PITCH * cursor,
     };
@@ -354,6 +367,7 @@ pub fn pause_panel(
                 .enumerate()
                 .map(|(i, t)| PauseLine {
                     text: t.clone(),
+                    hand: false,
                     x: HELP_PEN.0,
                     y: HELP_PEN.1 + HELP_PITCH * i as i32,
                 })

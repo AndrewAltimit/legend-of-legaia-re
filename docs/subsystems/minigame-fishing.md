@@ -6,6 +6,27 @@ The retail code is PROT entry 0972 (`data\OTHER1`), loaded at the slot-A overlay
 
 The port runs the whole game as one session type, `PondSession`, on all three hosts: the native `play-window`, the browser play page and the site's standalone minigames page.
 
+Sections of this page:
+[At a glance](#at-a-glance),
+[Entry from the field](#entry-from-the-field),
+[State machine](#state-machine),
+[Reel input](#reel-input),
+[Species selection and the band-4 gate](#species-selection-and-the-band-4-gate),
+[Tension and the fight](#tension-and-the-fight),
+[Per-species parameter table](#per-species-parameter-table),
+[Catch scoring and the result plate](#catch-scoring-and-the-result-plate),
+[No-lure screen](#no-lure-screen),
+[Point exchange (prize shop)](#point-exchange-prize-shop),
+[Fishing actors and scene render](#fishing-actors-and-scene-render),
+[HUD](#hud),
+[Scene geometry helpers](#scene-geometry-helpers),
+[VA aliasing in this band](#va-aliasing-in-this-band),
+[RAM state](#ram-state),
+[Engine port](#engine-port),
+[Cast and line](#cast-and-line),
+[Open questions](#open-questions),
+[Case notes](#case-notes).
+
 ## At a glance
 
 | What | Where |
@@ -224,6 +245,11 @@ A screen's routine adds its text before its panel and the session calls the live
 Port: `FishingHub::layers` / `PondSession::hub_layers` carry each screen's lines with its panel; `legaia_engine_screens::fishing_venue_screen` stacks the hub and the exchange in that order for both play hosts, draws the panels (`engine-ui::fishing::exchange::venue_panel_draws_for`, the class-0 frame) and the hand cursors in the chrome pass, and crops each screen's text under the panels drawn over it (`occlude_text_draws`), since a host's text pass draws over all of its chrome. Retail's fill is half-transparent twice over, so covered text shows at a quarter of its strength there, which a retail frame does not show over the marble.
 The help pages' frame `FUN_8002C69C(x, y, 0x119, 0xC3)` stages no style, so it draws in whatever `gp+0x14C` holds. The fishing overlay's one store to that word is the panels' `0x44` (`0x801D74E0`), and a help page is reached only through the menu's row 1, whose routine runs its panel every frame ahead of its edge test, so the frame is the same class-0 frame (*capture*: `gp+0x14C = 0x44` on both help pages; the idle shore before the menu holds the field's `0x61`). The port draws it as the help layer's `HubLayer::frame`.
 The persistent HUD runs in the driver's tail, after the state's screens, so the ordering table draws it under every panel: the help frame covers the whole HUD. `fishing_hud_items` drops an item a venue panel covers (`venue_panel_footprints`).
+
+**The pad under the menu.** Every screen reads one cursor word, `DAT_801D90D8 = _DAT_8007B874 | _DAT_8007B93C` (`0x801CF430..0x801CF444`): the edge joined with the pad pump's repeat pulse, so a held direction walks a list, first after 32 vsyncs and then every 8. A frame steps the cursor, draws, and only then tests its buttons, so the hand moves on the press's own frame and the screen a button opens shows from the next one.
+The screens run on the [game tick](#game-tick), one frame in three vsyncs at the shore. The d-pad turns the lead only in state `0xC` (`0x801D2404..0x801D2414`), so the view behind the menu stands still.
+
+Port: `World::tick_fishing_hub` steps the screens on the pond's game frames in the retail-faithful pad mode and every vsync in the default one, with the pad latched between frames (`FishingScreens` holds the layers the frame drew before its buttons). `fishing_venue::tick_venue_actors` holds the lead's aim under the menu and the shore's fades.
 
 Rows 2 and 3 copy the persistent lure index `_DAT_80084450` into `0x801D90DC` before switching (`0x801D0680..0x801D0690`). That word is the tackle screen's cursor, so the screen opens on the equipped lure.
 
@@ -723,7 +749,7 @@ The models are the global pool's party slots, so the three are the party in orde
 Each body is posed at its clip cursor `+0x68`: the three clips carry the blend bit (header byte `+1` bit `0`), so `FUN_8001BE80` blends the cursor's frame toward the next by its low four bits. Port: `fishing_scene::sample_keys`.
 
 **The lead's tick** (`FUN_801d2278`) writes `TR.y = 0x400 - 6 * (+0x16)`, decrements the timer `DAT_801d9060` by the frame step, and once it has gone negative (`bgez` at `0x801D22EC`, so a dwell of `n` holds for `n + 1` single-step frames) rolls a dwell of `rand() % 200 + 0x78` and a point out in the water (BIOS `rand`): an offset of an on-stack copy of the actor's `+0x14..+0x18` trio, `x` plus a jitter and `z + 0x400` plus a jitter, `y` kept (`0x801D22A4..0x801D23C8`). It spawns a ripple there (`FUN_80021B04(sp+0x10, sp+0x18, record, 0x1000)`, `0x801D23FC`), with record `0x801D8ED8` on `rand() & 1` and `0x801D8F44` otherwise, rotated `(0, rand() & 0xFFF, 0)` by the roll's first draw.
-Both records are move-buffer parts (`[i16 model_sel = 0][u16 0][bytecode]`) whose bytecode makes the part a render-mode-4 default-arm node (op `0x13`): what draws is the procedural ring `FUN_80028158` builds ([`effect_default_arm`](../../crates/engine-effects/src/effect_default_arm.rs)), and the program ends the part. Nothing writes the position back, so the lead does not move. In the idle state (`DAT_801d926c == 0xc`) the D-pad (`0x8000` / `0x2000`) turns his facing `+0x26` in `0x40` steps clamped `0x700..0x900`, and the camera yaw and focus follow him.
+Both records are move-buffer parts (`[i16 model_sel = 0][u16 0][bytecode]`) whose bytecode makes the part a render-mode-4 default-arm node (op `0x13`): what draws is the procedural ring `FUN_80028158` builds ([`effect_default_arm`](../../crates/engine-effects/src/effect_default_arm.rs)), and the program ends the part. Nothing writes the position back, so the lead does not move. In the idle state (`DAT_801d926c == 0xc`) the D-pad (`0x8000` / `0x2000`) turns his facing `+0x26` in `0x40` steps clamped `0x700..0x900`, and the camera yaw and focus follow him. In every other state - the fades, the hub, the point exchange - he and the camera hold still while the ripples go on; the port gates the pad on `PondSession::aims_the_lead`.
 
 **The camera** the same state reads: angles `(0, 0, 0)`, `TR.x = 0` and `TR.z = 0x974` from `FUN_801d78c0`; `TR.y = 0x400 - 6 * y = 0x700`, yaw `-((facing + 0x800) & 0xFFF)` and the focus `(-x, 0, -z)` from `FUN_801d2278`; and `H = 0x140`, which the setup stores at `0x801CF764` in place of the field's `0x200`. Under the field's 6x world scale that is a level camera behind the party, the lead's head just below the centre of the frame and the three cut off at the waist.
 

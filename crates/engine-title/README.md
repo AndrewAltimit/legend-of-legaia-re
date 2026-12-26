@@ -11,7 +11,7 @@ directly (`legaia_engine_title::title::TitleSession`).
 | Module | Covers |
 |---|---|
 | `publisher_logos` | The publisher-logos boot phase off the four TIMs in PROT 0895 (`FUN_801CE9C0` + sequencer `FUN_801CEFD4`): atlas build and the per-frame logo quads. |
-| `title` | `TitleSession`, the title state machine both hosts run: `FadeIn -> PressStart -> MainMenu -> Done`, with a no-save fallback. |
+| `title` | `TitleSession`, the title state machine both hosts run: the NEW GAME / CONTINUE menu under its entry wash, the attract countdown and its hand-off. |
 | `title_overlay` | The title-screen tick `FUN_801DD35C` (the 25-entry sub-mode dispatcher, its menu and transitions) and `title_overlay::title_draw_list`, the sub-mode -> screen selector both hosts ask. |
 | `title_prim` | The SCUS-side GPU primitive helpers the title tick calls (`FUN_80058298`, `FUN_80058490`, `FUN_800198E0`) behind the `PrimHost` trait. |
 | `title_screen_atlas` | RGBA decode of the title TIM and its per-frame draw helper. |

@@ -42,6 +42,11 @@ impl Display {
         }
     }
 
+    /// Nothing in the entry to draw or play.
+    pub(crate) fn is_blank(&self) -> bool {
+        self.kind() == "Nothing to show"
+    }
+
     pub(crate) fn empty(title: impl Into<String>) -> Self {
         Self {
             title: title.into(),

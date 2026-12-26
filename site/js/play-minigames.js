@@ -708,6 +708,17 @@
     const r = view.renderer;
     if (!r || !r.updateIndices) return;
     const live = sc.vp && sc.vp.length === 16;
+    /* The smoke columns turn with the camera: this frame's placements, into
+     * the arrays the draws hold. */
+    if (live && typeof rt.play_mg_dance_env_turned_records === 'function') {
+      const t = rt.play_mg_dance_env_turned_records();
+      for (let i = 0; i + 33 <= t.length; i += 33) {
+        const rec = hall.envRecs[t[i] | 0];
+        if (!rec) continue;
+        rec.psx.set(t.subarray(i + 1, i + 17));
+        rec.clean.set(t.subarray(i + 17, i + 33));
+      }
+    }
     let vis = null, mvis = null, key = 'full';
     if (live && typeof rt.play_mg_dance_visible_serial === 'function') {
       /* The engine keeps this frame's subsets and moves a serial when they

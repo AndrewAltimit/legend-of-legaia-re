@@ -108,7 +108,9 @@ physical film](camera.md#what-a-physical-films-gate-stands-on).
 - **Ground.** The child places each seat on the RAM's pairs (`LEGAIA_BATTLE_GROUND_SNAP_RAM`)
   and not, as a still does, on the displayed frame's ground. The film continues from the
   gate on the RAM's clip cursors, so a walker placed two passes back would start that
-  far back along its walk. A walker in the strike loop stands at the edge of its reach: each
+  far back along its walk. On a state in `0x14` the bodies hold the state's own pairs too: the seed
+  pass has moved the formation and no draw has run, so the range poll and the separation read the
+  pairs of the draw before. A walker in the strike loop stands at the edge of its reach: each
   in-range pass the back-off steps it `12` units back (`0x80047C3C..0x80047D1C`), and the pass
   that carries it out of reach lets the walk's root motion (`+0x0C`) step it forward again (`60`
   units on Mad Ogre's and Warman's walks, speed `20` at step `3`, less that pass's back-off).
@@ -128,7 +130,8 @@ physical film](camera.md#what-a-physical-films-gate-stands-on).
   move the stream the replay meets its gate on. A spell film opens on the cast's begin, not on
   the state, so the driver winds the state's word on by `step << 3` for every pass the recording
   runs up to the begin (a pass being a move of the `rand` column, the frame driver's discarded
-  draw at its head) and seats that (`retail_cast_burn_accum`).
+  draw at its head) and seats that (`retail_cast_burn_accum`). The count drifts over a played
+  round, so a recording that kept its RAM at the cast begin gives the word itself.
 - **Walk cursors.** The acting body's effect-script record cursor `+0x1F5` and its cue-track
   cursor `+0x1F6` ride with its clip cursor (`LEGAIA_DIAG_CAST_SEQ_SEAT_CURSOR=clip,cursor,effect,cue`,
   `World::seat_battle_walk_cursors`). A replay that reached the gate past the state's clip cursor

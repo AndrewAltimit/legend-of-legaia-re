@@ -50,7 +50,17 @@ fn lgsf_summary(sf: &SaveFile) -> serde_json::Value {
         "money": sf.ext.money,
         "play_time_seconds": sf.ext_v2.play_time_seconds,
         "items": sf.ext.inventory.len(),
+        "run": run_name(legaia_engine_menu_runtime::card_write::ironman_run_id(sf)),
     })
+}
+
+/// An ironman run's id as the page reads it (a JS number would round it);
+/// empty outside one.
+pub(crate) fn run_name(run_id: u64) -> String {
+    match run_id {
+        0 => String::new(),
+        id => format!("{id:016x}"),
+    }
 }
 
 /// Read a NUL-terminated ASCII string out of an SC block.
@@ -140,8 +150,12 @@ fn card_patch_coins_core(bytes: Vec<u8>, block: u8, coins: u32) -> Result<Vec<u8
 
 fn save_summary_json_core(bytes: &[u8]) -> Result<String, String> {
     if bytes.starts_with(b"LGSF") {
-        let sf = SaveFile::parse(bytes).map_err(|e| format!("not a valid LGSF save: {e}"))?;
-        return Ok(lgsf_summary(&sf).to_string());
+        let (sf, resume) = SaveFile::parse_with_resume(bytes)
+            .map_err(|e| format!("not a valid LGSF save: {e}"))?;
+        let mut sum = lgsf_summary(&sf);
+        sum["scene"] = resume.scene.into();
+        sum["location"] = resume.location.into();
+        return Ok(sum.to_string());
     }
     card_saves_json_core(bytes)
 }
@@ -646,6 +660,7 @@ mod tests {
         let lgsf = rt.export_save_core().expect("export");
         let s = save_summary_json_core(&lgsf).unwrap();
         assert!(s.contains("\"kind\":\"lgsf\""), "{s}");
+        assert!(s.contains("\"run\":\"\""), "{s}");
         assert!(save_summary_json_core(&[0u8; 32]).is_err());
     }
 }

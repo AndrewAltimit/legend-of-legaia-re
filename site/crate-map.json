@@ -872,7 +872,8 @@
     "field_script",
     "monster",
     "ppf",
-    "space_ledger"
+    "space_ledger",
+    "vcdiff"
    ],
    "band": "libraries",
    "track": "patcher",
@@ -886,6 +887,7 @@
     "retail-exec",
     "texture-replace",
     "translate",
+    "web-party",
     "web-patcher"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/disc-patch/README.md"
@@ -912,6 +914,7 @@
     "mix_pump",
     "note_trace",
     "pcm_bus",
+    "score_clock",
     "seq_calc",
     "seq_events",
     "seq_slots",
@@ -2526,6 +2529,8 @@
     "field_occlusion",
     "field_view_window",
     "fog_ground",
+    "ground_apron",
+    "ground_sheet",
     "man_census",
     "mesh_memo",
     "model_bank",
@@ -2800,6 +2805,7 @@
     "run_rules",
     "scene_actors",
     "score_shadow",
+    "screen_gate",
     "session",
     "session_switches",
     "ssao_scope",
@@ -2881,6 +2887,7 @@
     "seq",
     "tim",
     "tmd",
+    "translate",
     "ui-formats",
     "updater",
     "vab",
@@ -2899,6 +2906,7 @@
    "lib": true,
    "modules": [
     "app",
+    "control",
     "cutscene_av",
     "host_setup",
     "launcher",
@@ -3107,6 +3115,7 @@
     "expansion_modes",
     "field_party_hud",
     "fishing",
+    "hud_present",
     "hud_stack",
     "menu",
     "muscle_dome_hud",
@@ -3512,6 +3521,7 @@
     "move_power",
     "new_game",
     "ra_seru",
+    "save_text",
     "seru_side_effect",
     "seru_trade",
     "sfx_table",
@@ -3785,12 +3795,11 @@
    "modules": [
     "dialog_box",
     "interp",
-    "picker",
-    "compact"
+    "picker"
    ],
    "band": "leaves",
    "track": "preservation",
-   "scope": "MES dialog container parser (Compact + Records).",
+   "scope": "MES dialog-text encoding: token walker, box grouping, pickers.",
    "dependents": [
     "asset-viewer",
     "delilas-challenge",
@@ -4073,6 +4082,7 @@
     "cast_sequence_camera",
     "cast_sequence_sound",
     "cast_sequence_strict",
+    "cast_sequence_voices",
     "cue_differential",
     "mode_trace_oracle",
     "parallel",
@@ -4578,7 +4588,8 @@
     "frame_runner",
     "ledger",
     "memcard",
-    "pcsx_state"
+    "pcsx_state",
+    "recompiler_clock"
    ],
    "band": "top",
    "track": "tooling",
@@ -4906,6 +4917,7 @@
     "export",
     "fit",
     "import",
+    "language",
     "lift",
     "markup",
     "monster_names",
@@ -4924,8 +4936,10 @@
    "scope": "The language-pack pipeline behind <code>legaia-patcher translate</code>: pack schema + markup, export / import, string relocation, other-build alignment and the PAL lift.",
    "dependents": [
     "delilas-party",
+    "engine-shell",
     "explorer",
     "patcher",
+    "web-party",
     "web-patcher"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/translate/README.md"
@@ -5138,13 +5152,17 @@
   "web-party": {
    "package": "legaia-web-party",
    "deps": [
+    "disc-patch",
     "engine-session",
-    "expansion-format"
+    "expansion-format",
+    "translate"
    ],
    "dev_deps": [],
    "bins": [],
    "lib": true,
-   "modules": [],
+   "modules": [
+    "disc_patch"
+   ],
    "band": "hosts",
    "track": "engine",
    "scope": "The play page's party module (<code>cdylib</code>, output <code>site/wasm/party/</code>): a pack's <code>party.toml</code> pass, loaded only when a pack names a party, so the play bundle does not carry the patcher's swap.",
@@ -5306,6 +5324,7 @@
     "play_quick_save",
     "play_rumble",
     "play_run_rules",
+    "play_screen_gate",
     "play_sfx",
     "play_shop",
     "play_ssao",

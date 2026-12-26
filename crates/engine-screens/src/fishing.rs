@@ -169,12 +169,11 @@ pub fn venue_panel_footprints(world: &World) -> Vec<(i32, i32, i32, i32)> {
         }
         rects.extend(l.frame);
     }
-    if let Some(ex) = world.minigames.fishing_exchange.as_ref() {
+    if let Some((ex, dlg)) = world.fishing_screens().exchange.as_ref() {
         let m = &world.minigames;
         let (cx, y, w, h) = ex.list_draw(false, m.fishing_points, |_| true).panel;
         centred(cx, y, w, h, &mut rects);
-        let d = &m.fishing_exchange_dialog;
-        for l in ex.dialog_layers(d, m.fishing_points, 0, m.fishing_prizes_purchased) {
+        for l in ex.dialog_layers(dlg, m.fishing_points, 0, m.fishing_prizes_purchased) {
             for &(cx, y, w, h) in &l.panels {
                 centred(cx, y, w, h, &mut rects);
             }
@@ -384,7 +383,7 @@ pub fn fishing_venue_screen(
             texts,
         });
     }
-    if let Some(ex) = world.minigames.fishing_exchange.as_ref() {
+    if let Some((ex, dlg)) = world.fishing_screens().exchange.as_ref() {
         let m = &world.minigames;
         let points = m.fishing_points;
         let owned = |row: usize| {
@@ -405,7 +404,6 @@ pub fn fishing_venue_screen(
         };
         let text = m.fishing_hub_text.as_ref();
         let line = |i: usize| -> Vec<u8> { text.map(|h| h.prize[i].clone()).unwrap_or_default() };
-        let dlg = &m.fishing_exchange_dialog;
         use legaia_engine_fishing::fishing::{PrizeScreen, PrizeText};
         let list = ex.list_draw(dlg.screen == PrizeScreen::List, points, |row| {
             ex.is_available(row, points, owned(row), m.fishing_prizes_purchased)

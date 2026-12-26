@@ -28,6 +28,11 @@ master gate that zeroes the rendered frames while the sequencer, SPU
 voices, XA stream and fade engine all keep ticking, so unmuting resumes
 playback in sync without tearing down the stream.
 
+The **score clock** (`score_clock`) keeps the sequencer in step with the
+host's game ticks (`AudioSink::follow_game`): a tempo change of at most 3 %
+once the two are 0.03 s apart, and a held mix while a window draws no frame
+([keeping step with the game](../../docs/subsystems/audio/port-sequencer.md#keeping-step-with-the-game)).
+
 The **PCM bus** (`pcm_bus`) mixes decoded clips beside the SPU - an
 expansion pack's own tracks (one music slot that cross-fades, loop points,
 the battle duck), one-shot sounds and positional ambient loops, each on the

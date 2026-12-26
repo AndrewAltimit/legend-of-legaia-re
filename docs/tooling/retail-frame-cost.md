@@ -58,6 +58,13 @@ The interpreter's calls for pricing:
 - `Cpu::resume(pc, halt, n, budget)` continues from the point at which the state was saved until
   it reaches `halt` the `n`-th time.
 
+### The recompiler's clock
+
+PCSX-Redux's recompiler, on which the walk films are recorded, charges the same two cycles an instruction but not every access. A load or store whose base register the block being compiled knows as a constant goes to memory directly (`recompileLoad` and `recSW` in `src/core/DynaRec_aa64/instructions.cc`), with no charge.
+A routine that reads globals through `lui` costs less there; a leaf that walks pointers costs the same. `retail-exec frame-cost --recompiler-clock` (also on `actor-draws` and `actor-ticks`) prices that core. The films were recorded on an arm64 host, so this is its arm64 recompiler; the x64 one has not been compared.
+
+With the interrupts, the pad exchange and the GPU's DMA taken, the runner on this clock reads `546` frames of the film states a median of `1` hblank under the films' own ring, `371` of them within `1`. On the interpreter's clock the median is `4` over and `76` are within `1`. The last hblank is the same whether a frame spans zero, one or two vblanks, and its cause is not traced. Grade `capture`.
+
 ## The frame runner
 
 `pcsx_state::PcsxState` reads a PCSX-Redux `.sstate` (protobuf, bare or gzipped): RAM, the 64 KiB

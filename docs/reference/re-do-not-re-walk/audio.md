@@ -120,7 +120,7 @@ playing `2013` outside a fight keys every flush of its first `42` s on the rende
 
 `FUN_8006B854` forks on `_DAT_8007AF38 & 1` into shadow accumulators instead of the KON
 register, and the word reads like a transfer-busy flag, so a retail key-on trailing the
-port's by a vsync or three (a key-on census on `rugi`, the extra key-on on `dolk2_market_noa`,
+port's by a vsync or three (a key-on census on `rugi`, the extra key-on on the patched-disc state `dolk2_market_noa`,
 one held note in `theeder_summon_mid_cast`) looks like a mask parked behind a busy DMA. The
 word is libspu's event-queueing switch and its only store in any image is `SpuInit`'s zero,
 and a PCSX-Redux watch of the calc and every KON write finds each KON inside the calc that

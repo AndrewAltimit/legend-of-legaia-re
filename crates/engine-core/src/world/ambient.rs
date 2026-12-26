@@ -206,6 +206,10 @@ pub struct SpriteArmSeed {
     /// draw at random: `garmel`'s arcs hold `64..95`. `None` keeps the
     /// engine's own draw.
     pub columns: Option<u16>,
+    /// For a flipbook sheet (`+0x5A == 2`), the texture cell `+0xA8..+0xAE`
+    /// its program had turned to on the displayed frame: a torch's page is
+    /// time since the entry. `None` keeps the engine's own.
+    pub cell: Option<[i16; 4]>,
 }
 
 /// A turning ambient part's render banks `+0x24..+0x28` as a capture's
@@ -216,6 +220,12 @@ pub struct AmbientBankSeed {
     /// `_DAT_8007B8D0`), the key [`AmbientPart::record_off`] carries.
     pub record_off: u32,
     pub rot: [i16; 3],
+}
+
+impl AmbientBankSeed {
+    /// The [`Self::record_off`] of the map display's pointer, whose record is
+    /// the display's own and lies in no stager bundle.
+    pub const MAP_POINTER: u32 = u32::MAX;
 }
 
 /// A live ambient part's move-VM program state as a retail state holds it
@@ -506,6 +516,11 @@ impl World {
                         st.set_actor_u16(off, v as u16);
                     }
                 }
+                if let Some(cell) = seed.cell {
+                    for (off, v) in [0xA8, 0xAA, 0xAC, 0xAE].into_iter().zip(cell) {
+                        st.set_actor_u16(off, v as u16);
+                    }
+                }
             } else if let Some(shape) = seed.shape {
                 // A default-arm node's rings grow by their rates every pass
                 // from the spawn, and the spawn falls on the frame clock:
@@ -676,6 +691,14 @@ impl World {
     pub fn seat_ambient_part_banks(&mut self, seeds: &[AmbientBankSeed]) {
         let mut used: std::collections::HashMap<usize, usize> = Default::default();
         for seed in seeds {
+            if seed.record_off == AmbientBankSeed::MAP_POINTER {
+                let scene = self.world_map.pointer.as_mut();
+                if let Some(part) = scene.and_then(|s| s.parts.first_mut()) {
+                    let st = &mut part.state;
+                    [st.render_24, st.render_26, st.render_28] = seed.rot;
+                }
+                continue;
+            }
             let off = seed.record_off as usize;
             let n = used.entry(off).or_insert(0);
             let Some(part) = self
@@ -1700,6 +1723,7 @@ impl World {
                     shatter_row: self.shatter_row(s.face_rotation),
                     shatter_sweep: None,
                     object_effect_kind: s.field_42,
+                    near_buckets: legaia_engine_effects::effect_ribbon::links_near_buckets(s.flags),
                 })
             })
             .collect()

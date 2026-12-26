@@ -308,23 +308,29 @@ fn psx_blend_append_semi_tail_buckets_per_mode() {
             psx_blend::SemiPrim {
                 corners: tri_corners(2.0),
                 corner_count: 3,
+                links_at_mean: false,
                 ordinal: 1,
                 mode: 0,
                 first_index: 12,
+                wraps: false,
             },
             psx_blend::SemiPrim {
                 corners: tri_corners(3.0),
                 corner_count: 3,
+                links_at_mean: false,
                 ordinal: 2,
                 mode: 2,
                 first_index: 15,
+                wraps: false,
             },
             psx_blend::SemiPrim {
                 corners: tri_corners(4.0),
                 corner_count: 3,
+                links_at_mean: false,
                 ordinal: 3,
                 mode: 3,
                 first_index: 18,
+                wraps: false,
             },
         ]
     );
@@ -450,6 +456,7 @@ fn psx_blend_list_orders_prims_back_to_front_across_draws() {
         mode: 0,
         first_index: 0,
         count: 3,
+        wraps: false,
     });
     psx_blend::sort_blend_list(&mut with_nan);
     assert_eq!(with_nan[0].draw_index, 7);
@@ -572,6 +579,7 @@ fn psx_blend_coalesce_splits_on_draw_change() {
             mode: 0,
             first_index: 12,
             count: 3,
+            wraps: false,
         },
         psx_blend::BlendListEntry {
             key: 8.0,
@@ -581,6 +589,7 @@ fn psx_blend_coalesce_splits_on_draw_change() {
             mode: 0,
             first_index: 15,
             count: 3,
+            wraps: false,
         },
         psx_blend::BlendListEntry {
             key: 7.0,
@@ -590,6 +599,7 @@ fn psx_blend_coalesce_splits_on_draw_change() {
             mode: 0,
             first_index: 18,
             count: 3,
+            wraps: false,
         },
     ];
     let mut runs = Vec::new();
@@ -682,6 +692,7 @@ fn psx_blend_snapped_keys_share_a_bucket() {
         mode,
         first_index: seq * 3,
         count: 3,
+        wraps: false,
     };
     // Face (additive) first, shadow (subtractive) second, the shadow's key
     // a hair nearer.
@@ -1006,6 +1017,90 @@ fn stage_page_packet(
     m.set_global("v_pkt_n", Val::u(&[q.n]));
 }
 
+/// A clean frame's quad reads its own texels alone on both hosts: a pixel
+/// centre on the quad's edge interpolates to a hair before its first texel or
+/// onto the one past its last.
+#[test]
+fn both_hosts_keep_a_screen_quad_on_its_own_texels() {
+    use super::page_glsl::{es300_to_450, parse_glsl, parse_wgsl, template};
+    use super::shader_eval::{ImageFetch, Machine, Val};
+    use legaia_render_kernels::screen_prim::{
+        FLAG_TEXTURED, PACKET_TEXEL_CLAMP, ScreenVertex, texel_bounds,
+    };
+    let native = parse_wgsl(&crate::shaders::screen_overlay_shader_src());
+    let page = parse_glsl(
+        &es300_to_450(&template(&screen_prim_page_consts(), "FS_SCREEN_PRIM")),
+        naga::ShaderStage::Fragment,
+    );
+    // A 15-bpp page whose texel is its own row in green and column in red.
+    let fetch = || -> Box<ImageFetch> {
+        Box::new(|_, x, y| [0x8000 | (y as u32 & 31) << 5 | (x as u32 & 31), 0, 0, 0])
+    };
+    let quad: Vec<ScreenVertex> = [[8.0, 16.0], [24.0, 16.0], [8.0, 24.0], [24.0, 24.0]]
+        .into_iter()
+        .map(|uv| ScreenVertex {
+            pos: [0.0; 2],
+            uv,
+            cba_tsb: [0, 2 << 7],
+            color: [1.0; 4],
+            flags: FLAG_TEXTURED,
+            depth: 0.0,
+        })
+        .collect();
+    let q = texel_bounds(&quad, PACKET_TEXEL_CLAMP);
+    for (uv, texel) in [
+        ([7.99, 15.99], [8, 16]),
+        ([8.0, 16.0], [8, 16]),
+        ([15.5, 20.5], [15, 20]),
+        ([23.99, 23.99], [23, 23]),
+        ([24.0, 24.0], [23, 23]),
+    ] {
+        let mut m = Machine::new(&native, fetch());
+        m.gradients
+            .insert("uv".into(), (vec![0.2, 0.0], vec![0.0, 0.2]));
+        let f = m.function("fs_opaque");
+        let names = m.struct_member_names(f.arguments[0].ty);
+        let lanes = |v: [u8; 4]| Val::f(&v.map(f32::from));
+        let arg = Val::Struct(
+            names
+                .iter()
+                .map(|n| match n.as_str() {
+                    "clip_pos" => Val::f(&[4.5, 4.5, 1.0, 1.0]),
+                    "uv" => Val::f(&uv),
+                    "cba_tsb" => Val::u(&[0, 2 << 7]),
+                    "color" => Val::f(&[1.0; 4]),
+                    "flags" => Val::u(&[FLAG_TEXTURED]),
+                    "pkt_n" => Val::u(&[q.n]),
+                    "pkt_u" => lanes(q.u),
+                    "pkt_v" => lanes(q.v),
+                    "pkt_r" | "pkt_g" | "pkt_b" => Val::u(&[0; 4]),
+                    n if n.starts_with("pkt_") => Val::f(&[0.0; 4]),
+                    "first_corner" => Val::f(&[1.0]),
+                    other => panic!("unstaged overlay input {other}"),
+                })
+                .collect(),
+        );
+        let window = m.call(f, vec![arg]).expect("no discard").expect("colour");
+
+        let mut m = Machine::new(&page, fetch());
+        m.set_uniform("u_stp_pass", Val::I(vec![0]));
+        m.set_uniform("u_semi_mode", Val::I(vec![-1]));
+        m.set_uniform("u_fb_h", Val::f(&[240.0]));
+        m.set_global("gl_FragCoord", Val::f(&[4.5, 4.5, 0.5, 1.0]));
+        m.set_global("v_uv", Val::f(&uv));
+        m.set_global("v_cba_tsb", Val::u(&[0, 2 << 7]));
+        m.set_global("v_color", Val::f(&[1.0; 4]));
+        m.set_global("v_flags", Val::u(&[FLAG_TEXTURED]));
+        stage_page_packet(&mut m, &q);
+        let main = m.function("main");
+        m.call(main, Vec::new()).expect("no discard");
+        for (host, c) in [("window", window), ("page", m.global("o_color").clone())] {
+            let read = [0, 1].map(|k| (c.floats()[k] * 31.0).round() as i32);
+            assert_eq!(read, texel, "{host} at {uv:?}");
+        }
+    }
+}
+
 /// Both hosts run the GPU's integer interpolation over a screen quad's packet:
 /// the native overlay's `gpu_fragment` (its console arm) and the page's
 /// `gpuFragment` hand the rest of the shader the same texel and colour at every
@@ -1286,9 +1381,11 @@ fn psx_blend_semi_key_floors_each_corner_at_zero() {
             [1.0, 1.0, 60.0],
         ],
         corner_count: 4,
+        links_at_mean: false,
         ordinal: 0,
         mode: 1,
         first_index: 0,
+        wraps: false,
     };
     assert_eq!(prim.depth_key(&z_to_w_mvp(0.0)), 30.0);
 }
@@ -1303,4 +1400,37 @@ fn pcsx_undithered_subtract_rounds_green_and_blue_up() {
     // A whole product subtracts the same on every channel.
     assert_eq!(psx_blend::pcsx_sub_term([31; 3], [128; 3]), [31, 31, 31]);
     assert_eq!(psx_blend::pcsx_sub_term([0; 3], [26; 3]), [0, 0, 0]);
+}
+
+/// A far-corner draw's light-source Gouraud prim still links at its mean; the
+/// flat light-source row and the baked Gouraud row link at the corner.
+#[test]
+fn psx_blend_lit_gouraud_prim_links_at_its_mean() {
+    use legaia_render_kernels::prim_near_reject::ot_entry;
+    let depths = [600.0, 700.0, 1400.0];
+    let positions = depths.map(|z| [0.0, 0.0, z]);
+    let mut mvp = glam::Mat4::IDENTITY;
+    mvp.z_axis.w = 1.0;
+    mvp.w_axis.w = 0.0;
+    let draw = psx_blend::LinkDraw {
+        base: 0,
+        deeper: 0,
+        far_corner: true,
+        sz_per_w: 1.0,
+        ot_shift: 2,
+    };
+    let semi = psx_blend::TSB_SEMI_TRANSPARENT_BIT;
+    let (lit, gouraud) = (psx_blend::TSB_LIT_ROW_BIT, psx_blend::TSB_GOURAUD_BIT);
+    for (row, far) in [(lit | gouraud, false), (lit, true), (gouraud, true)] {
+        let ct = [[0, semi | row]; 3];
+        let (_, _, prims) = psx_blend::append_semi_tail(&[0, 1, 2], &ct, &positions, &[]);
+        assert_eq!(
+            prims[0].link_entry(&mvp, &draw),
+            ot_entry(&depths, far, 1.0, 2)
+        );
+    }
+    assert_ne!(
+        ot_entry(&depths, false, 1.0, 2),
+        ot_entry(&depths, true, 1.0, 2)
+    );
 }

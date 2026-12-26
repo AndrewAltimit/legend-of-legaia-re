@@ -304,11 +304,32 @@ impl World {
         std::mem::take(&mut self.battle.hit_events)
     }
 
-    /// Take the field script's pending audio duck (op `4C 4D`), a percentage
-    /// of the configured level. The session's audio frame hands it to the
-    /// director's duck, the one both play hosts run.
-    pub fn take_field_audio_duck(&mut self) -> Option<u8> {
-        self.audio.field_duck_pct.take()
+    /// Take the field's stores into the live audio level, in order. The
+    /// session's audio frame hands them to the director, the one both play
+    /// hosts run.
+    pub fn take_field_audio_levels(&mut self) -> Vec<FieldAudioLevel> {
+        std::mem::take(&mut self.audio.field_levels)
+    }
+
+    /// The step of the game frame this tick opens, or `None` on a vsync
+    /// between two: what the frame driver `FUN_8001698C`, which applies the
+    /// live audio level once a frame, is clocked by.
+    pub fn audio_level_frame(&self) -> Option<u8> {
+        if self.mode == legaia_engine_mode::mode::SceneMode::Battle
+            && self.toggles.battle_sm_frame_cadence
+        {
+            let clock = &self.battle.frame_clock;
+            return (clock.ticks_into_frame(self.clock.display_frames) == 0)
+                .then(|| self.battle_frame_step());
+        }
+        Some(self.ramp_pool_step()).filter(|&s| s != 0)
+    }
+
+    /// One pass's store into the live audio level
+    /// ([`BattleEvent::RampAudioLevel`](legaia_engine_battle::battle_events::BattleEvent::RampAudioLevel)).
+    pub(crate) fn ramp_audio_level(&mut self, pct: u8, by: u8, up: bool) {
+        self.pending_battle_events
+            .push(legaia_engine_battle::battle_events::BattleEvent::RampAudioLevel { pct, by, up });
     }
 
     pub fn drain_battle_sfx_cues(&mut self) -> Vec<BattleSfxCue> {

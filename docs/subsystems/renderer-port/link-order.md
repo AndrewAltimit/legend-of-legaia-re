@@ -97,6 +97,15 @@ The cave wall of `rikuroa_field_cave_exit_arrival`, seated at `(8768, 4800)` wit
 `+0x10 = 0x08828881`, links every primitive at its farthest corner less the ten buckets, and the
 mist sheets pass behind parts of it.
 
+A move-VM part takes it from its own program: op `2F 15` raises `0x800000` in the part's
+`+0x10`, and the render dispatcher tests the word on the path every drawing kind reaches,
+the draw-kind-4 emitters' included (`effect_ribbon::links_near_buckets`, `FUN_8001ADA4`
+`0x8001B204..0x8001B21C`). The steam of `korb2` and the smoke of `garmel` that carry
+`+0x10 = 0x00844880` link ten entries in front of their corners' mean, over the grating and
+the pillars they stand behind, and `garmel`'s other sheets, at `0x00044880`, link on it. The
+page carries the same order word (`play_field_fx_part_order`). Grade `disassembly` + `capture`
+(both rooms' ordering tables).
+
 The dance hall is drawn by the same path (the decoration pass under game mode
 `0x19`, its props through `FUN_80043390`), so PSX mode links it per primitive
 too (`camera_frame::prim_link_order` takes `SceneMode::Dance`): the spotlight
@@ -181,7 +190,7 @@ additive blue, where a fan composited over the frame paints it across them.
 
 A fade's layer is an entry as well: `FUN_80024EE4` links its quad at `ot + 4 * layer`.
 Cross Beam's subtractive wash links at `128` and its rings and beams at `64` and `63`,
-so the beams draw over it untouched (`screen_layers::link_battle_fade`). The fade also
+so the beams draw over it untouched (`screen_layers::scene_fade_prim`). The fade also
 links a draw mode with the dither bit down (`0xE100004E` on that frame), so retail draws
 everything nearer undithered, and the beam builder's own packets at `0x400` and `2` do the
 same through arm 3: the port cuts the frame's dither there
@@ -198,8 +207,9 @@ ribbons at the old one's depth. Ozma's (`0xA0`) arm-7 exit is the case: a
 ribbons at entries `342..=570`, behind the close-up's shell (`174..=455`), so no
 bolt shows on it. The port keeps each built ribbon's link depth beside its packets
 (`BattleState::cast_ribbon_links`, `flight_ribbon_links`, the view depth through the
-dealing view) and both hosts test the packets there. The depth tested is the near edge of
-the ribbon's entry, `16n`. The ribbons are linked ahead of the walk that links the bodies, and
+dealing view) and both hosts test the packets there. The depth tested is one float step under the
+near edge of the ribbon's entry, `16n`: on the edge itself the rounding of the depth lost single
+pixels to the entry's own first links. The ribbons are linked ahead of the walk that links the bodies, and
 an entry paints its first link last, so retail draws the ribbon over a face that shares its
 entry (`FUN_801E1D98` takes the entry from the projector's return, `jal 0x800195A8` at
 `0x801E1E44`).
@@ -624,7 +634,42 @@ pixel alone; a box with a corner at or behind the eye takes the whole view. `LEG
 `LEGAIA_DIAG_STAGE_EFFECTS=<dir>` counts, per captured frame, the pixels it changes.
 The rule is one law on both hosts (`tests/stage_links_parity.rs`).
 
+<a id="sheets-on-one-plane-in-a-clean-battle"></a>
+
+### Sheets on one plane in clean battles
+
+Many cast nodes are flat sprites that face the camera, and several can stand on
+one plane. In retail they share an ordering-table entry, where the node the
+dispatcher walks first paints last. On a depth buffer the rounding of their
+matrices decides instead. Ozma's cast (`0xA0`) throws its stones and its smoke on
+one plane, `4838` deep, and a stone is black on half its frames: a stone retail
+draws under the smoke showed as a black disc in it.
+
+`effect_draws::order_tied_sheets` gives a clean battle retail's order. Each flat
+node moves toward the eye until it stands a step in front of every sheet it
+overlaps that retail paints under it: one in a farther entry, or one of its own
+entry walked behind it. It moves along its own view rays, so it covers the same
+pixels. A stone walked ahead of the smoke still paints over it, as in retail. Both
+hosts draw from this list, and PSX mode, which sorts by link, skips the step.
+
+A step is `1/1024` of the depth, or eight steps of the depth buffer where those are
+wider (`tied_sheet_share`). The buffer holds `1 - near / z` in an `f32`, whose steps
+are 16 units of depth at `32768`. Iota's vortex (`0x93`) stands there: with steps of
+32 units its blue ring lost the depth test to the disc behind it on single frames.
+
 <a id="the-far-bucket-under-the-cast-wash"></a>
+
+<a id="the-entry-sz-saturates-at"></a>
+### The entry `SZ` saturates at
+
+A triangle whose corners all stand past `SZ = 0xFFFF` links at entry `0xFFB` (`ZSF3 = 0x555 >> 2`),
+and the ground grid's own word is the same entry (`0x3FEC >> 2`). Thousands of a cast's far glints
+can tie there, drawn last link first. An `f32` depth holds hardly one link apart from the next at
+that distance, so from that entry on the port gives each entry the room of `256`
+(`prim_entry_w`, the page's `primEntryW`). In a frame drawn by entry the grid takes the depth of its
+own entry too (`far_pinned_entry_depth`), so a quad linked past it paints first and the grid covers
+it. The grid links after every body and part, so its tiles stand in the far half of the entry's
+room, behind the entry's other links, and the first tile linked is the nearest. Both hold in PSX mode only: a clean battle keeps the grid behind everything.
 
 ### Backdrops in the far bucket
 

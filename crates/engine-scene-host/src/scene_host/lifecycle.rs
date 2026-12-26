@@ -92,6 +92,7 @@ impl SceneHost {
             bgm_door_close: None,
             door_track_read: 0,
             bgm_battle_return: None,
+            bgm_return_kept_source: false,
             bgm_ending_source: false,
         }
     }
@@ -177,6 +178,8 @@ impl SceneHost {
         // picker, a debug seat) abandons that battle first, so its results
         // sequencer and field snapshot cannot ride into the next fight.
         self.world.abandon_live_battle();
+        // The same for a minigame left up.
+        self.world.abandon_live_minigame();
         // Scene-to-scene teardown sweep over the actor pool. Retail's field
         // initialiser `FUN_801D6704` runs `FUN_801D7518` once per actor list
         // on a **warp** entry (`_DAT_8007B8B8 == 2`) and not on a cold one -
@@ -224,8 +227,9 @@ impl SceneHost {
         scene.overrides = overrides;
         // The field init's CLUT-walk actors hold pool slots for the scene's
         // life (`World::actor_pool_top`).
-        self.world.terrain.clut_walk_actors =
-            legaia_engine_scene::clut_walk_anim::ClutWalkAnim::walker_count(&scene);
+        let walkers = legaia_engine_scene::clut_walk_anim::ClutWalkAnim::walkers(&scene);
+        self.world.terrain.clut_walk_actors = walkers.len();
+        self.world.terrain.clut_walk_clocks = walkers;
         // `_DAT_80084540`: the scene's raw CDNAME define (the `block_range`
         // start, before the extraction-frame shift `Scene::start` carries).
         self.world.battle.map_id = self.index.block_range(name).map_or(0, |(raw, _)| raw);

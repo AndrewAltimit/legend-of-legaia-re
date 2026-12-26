@@ -119,6 +119,11 @@ pub struct FieldTerrain {
     /// (`legaia_engine_scene::clut_walk_anim`), so the pool count
     /// ([`crate::world::World::actor_pool_top`]) takes them from here.
     pub clut_walk_actors: usize,
+    /// Those actors' clocks beside the host's animator, for the frame price
+    /// ([`crate::world::World::clut_walkers_due`]), and how many copied a
+    /// cell on the last drawn frame.
+    pub clut_walk_clocks: Vec<legaia_engine_scene::clut_walk_anim::ClutWalkerClock>,
+    pub(crate) clut_walk_fired: u32,
     /// The frame steps the walkers owe the host, one per retail frame drawn
     /// since it last drained them
     /// ([`crate::world::World::take_clut_walk_steps`]). The walkers step in
@@ -257,6 +262,8 @@ impl FieldTerrain {
             static_window: Default::default(),
             map_shipped: Default::default(),
             clut_walk_actors: 0,
+            clut_walk_clocks: Vec::new(),
+            clut_walk_fired: 0,
             clut_walk_steps: Vec::new(),
             clut_walk_seat: None,
             clut_walk_vsyncs: 0,

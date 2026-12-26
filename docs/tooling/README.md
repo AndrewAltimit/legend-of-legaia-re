@@ -36,7 +36,8 @@ These run the game in an emulator and record what it does.
 
 ## Comparing the port with the original
 
-Start with [`verification-ladder.md`](verification-ladder.md). The project's terms for
+[`method-overview.md`](method-overview.md) introduces the whole method, and
+[`verification-ladder.md`](verification-ladder.md) lists the checks. The project's terms for
 these checks are defined in the site's [glossary](https://andrewaltimit.github.io/legend-of-legaia-re/reference/glossary.html#project):
 a *film* is a recorded sequence compared frame by frame, an *oracle* is a reference
 measurement taken from retail, a *ratchet* is a regression threshold held in a
@@ -46,6 +47,7 @@ full-game ladder's automated player.
 
 | Page | Covers |
 |---|---|
+| [`method-overview.md`](method-overview.md) | The method once round, for a newcomer: from the disc's bytes to a port, the recordings, the comparison, a real phone and the next question. |
 | [`verification-ladder.md`](verification-ladder.md) | Every check in order, from format docs to the full-game run, with the question each answers, its limits and the command that enforces it. |
 | [`retail-compare.md`](retail-compare.md) | Starts the engine from every retail save state in the library and scores scene, camera, music, party, flags, battle and picture against that state. The hub explains what a score means; [`reference.md`](retail-compare/reference.md) covers running and the ratchet, [`case-notes.md`](retail-compare/case-notes.md) single-state findings, and the other topic pages in `docs/tooling/retail-compare/` each kind of state. |
 | [`score-distribution.md`](score-distribution.md) | The spread of the stills' and films' picture scores, worst scenes first, generated from the committed baselines. |
@@ -54,6 +56,7 @@ full-game ladder's automated player.
 | [`cast-sequence-oracle.md`](cast-sequence-oracle.md) | Records one spell, summon or monster attack on both sides and scores it frame by frame. |
 | [`walk-film.md`](walk-film.md) | Plays one field state with the same button presses on both sides and compares the player, camera, characters, frame time and music; also NPC talks, one press at a time. |
 | [`minigame-film.md`](minigame-film.md) | Does the same for a minigame, on its own clock: the dance, the Muscle Dome hub, fishing and Baka Fighter. |
+| [`npc-casts.md`](npc-casts.md) | Enters every scene on every story the save library holds, on the original game and in the port, and compares where each NPC stands, which way it faces and what it plays. |
 | [`gate-replay.md`](gate-replay.md) | Plays the port's button presses on the original game, realigned at each change of game state, and reports the differences in timing, position and random numbers. |
 | [`free-run.md`](free-run.md) | Plays one pad stream on the original game and the port for minutes from a cold start, never realigned, and reports where they first differ and how their clocks drift apart. |
 | [`recomp-differential.md`](recomp-differential.md) | Compares state traces from the port and from a static recompilation of the original, and reports the first frame where each value differs. The traces are never committed. |

@@ -234,6 +234,7 @@
     <li>The cursor moves over a 7&times;17 space whose last row is Backspace / Default / End. Default copies the template name back, and End on a non-empty name opens a Yes/No commit.</li>
     <li>The typed name is written straight into the record at <code>+0x2A7</code>; a nine-glyph name stores its terminator at <code>+0x2B0</code>.</li>
     <li>A letter is kept only while the name before it has fewer than nine glyphs and the name with it measures under 57 px. A name can therefore have nine of the narrowest letters but only five of the widest. The port applies both limits.</li>
+    <li>The window slides up from below the screen over 12 vsyncs and back down once the name is confirmed. It takes no input while it moves; a press made then is held until the window is home.</li>
   </ul>
   <div class="table-wrap">
   <table class="data-table">
@@ -318,7 +319,7 @@
     <tbody>
       <tr><td><code>(0, 17, 256, 124)</code></td><td>orb + wordmark</td><td>every post-fade phase</td></tr>
       <tr><td><code>(96, 151, 64, 10)</code></td><td>demo-build label</td><td>never - a demo leftover the framebuffer omits</td></tr>
-      <tr><td><code>(0, 176, 254, 16)</code></td><td>PRESS START BUTTON (strip record 1)</td><td>never on the US title (no caller passes record 1; a no-input film through the attract cycle never shows it); the port&rsquo;s press-start phase only, centred like every strip</td></tr>
+      <tr><td><code>(0, 176, 254, 16)</code></td><td>PRESS START BUTTON (strip record 1)</td><td>never on the US title (no caller passes record 1; a no-input film through the attract cycle never shows it)</td></tr>
       <tr><td><code>(4, 195, 244, 14)</code></td><td>trademark line</td><td>every post-fade phase</td></tr>
       <tr><td><code>(8, 209, 234, 14)</code></td><td>copyright line</td><td>every post-fade phase</td></tr>
       <tr><td><code>(0, 226, 256, 11)</code></td><td>NEW GAME / CONTINUE footer</td><td>menu rows, sampled as two halves; selection is bright vs dim, no arrow cursor</td></tr>

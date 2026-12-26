@@ -307,6 +307,15 @@ impl World {
             if entry == 921 && s.va == IOTA_CALLER_KILL_SITE {
                 continue;
             }
+            // PROT 0961's arm 5 ends its held white only with a party member
+            // standing; a wipe leaves it over the picture.
+            if entry == legaia_engine_cast::cast_module_ticks::DEAD_END_CRISIS_ENTRY
+                && legaia_engine_cast::cast_module_ticks::DEAD_END_CRISIS_STANDING_BRANCH
+                    .contains(&s.va)
+                && !self.dead_end_crisis_party_standing()
+            {
+                continue;
+            }
             // PROT 0946's arm 8 drains the wash behind its countdown
             // (`World::drain_big_wave_wash`), which the decoder cannot place.
             if entry == 946

@@ -38,6 +38,7 @@ Three rules apply to all of them:
 | Text balloon | `retail_balloon` | `LEGAIA_SEAT_BALLOON` | on the capture frame |
 | Incense notice | entry context `_DAT_8007B450` | `LEGAIA_SEAT_INCENSE_NOTICE` | at seeding |
 | [Scrollers, flipbooks, CLUT walk](#vram-scrollers-and-flipbooks) | `retail_scroll_rects`, `retail_flipbook_rects`, `retail_clut_walk_rects` | `LEGAIA_SEAT_VRAM_RECTS` | `AmbientFxState::vram_rect_seed` |
+| [VRAM left by the scenes before](#vram-left-by-the-scenes-before) | the state's whole VRAM | `LEGAIA_SEAT_ENTRY_VRAM` | `apply_entry_vram_seed`, at the launch |
 | [Vertex morphs](#vertex-morph-envelopes) | `retail_morphs`, `retail_morph_weights` | `LEGAIA_SEAT_MORPHS`, `LEGAIA_SEAT_MORPH_WEIGHTS` | `World::seed_field_morph` |
 | [Walkers](#walkers-the-player-and-placed-objects-clips) | `retail_walkers` | `LEGAIA_SEAT_WALKERS` | `World::seed_ambient_walker` |
 | Other moving placements | `retail_displayed_movers` | `LEGAIA_SEAT_PLACEMENTS` | with the scripted seats |
@@ -383,6 +384,10 @@ taken back by the lag (the battle half's `displayed_part_halfword`), and they ar
 engine's part of the same record (`LEGAIA_SEAT_TURNING_PARTS`, `World::seat_ambient_part_banks`).
 The program and its rates stay the engine's.
 
+The world map display's pointer turns the same way from the moment the display opens, on no
+actor list: its node is the word at `0x801CF788` that the display's tick reads
+(`retail_map_pointer`), and it rides the same variable.
+
 Example: `noaru`'s ice-floor bowl (stager record 40, rate `-8`, `-1` a vsync about Y) reads
 `+0x26 = -241` in `noaru_field_card_walk`. The child's settle window had turned it half as far,
 and the floor's texture was rotated round the focus under the pillars (`image` `.629`). The rest
@@ -479,6 +484,17 @@ rect is passed in the same file (`retail_flipbook_rects`). The displayed frame s
 copy that its own pass made, two ticks before the RAM's, and that copy's source is still in VRAM.
 `koin3` turns six frames onto `(704, 256)`, one a pass.
 
+### Flipbook sheets
+
+A torch or a brazier is a sprite-arm sheet whose record turns its texture cell (`+0xA8..+0xAE`)
+by op `0x24` between waits, in a loop that never retires. `dolk2`'s torches step a cell a pass
+along two rows of eight. The sprite-arm seat (`LEGAIA_SEAT_SPRITE_ARMS`) carries the cell the
+displayed pass drew: `sheet_cell` replays the record on the engine's move VM until it stands
+where the RAM's program does (the PC `+0x70`, the loop registers `+0x88..+0x8E` and the cell),
+then takes the two displayed passes off it. `dolk2_room_93_81`, with five torches in view, reads
+`.9999` from `.9883`. A record that draws a random number is not replayed, and keeps the engine's
+cell.
+
 ### The CLUT walk
 
 The water and shimmer palettes are copied 16x1 by the CLUT-walk actors (`FUN_8001ADA4` case
@@ -490,6 +506,17 @@ the accumulator at zero fired and stepped the frame; any other took one frame st
 the frame that state had copied last is read from its source strip. `map02_field_door_hop`'s
 ocean head `(0, 506)` holds frame `3` in the RAM and frame `2` on screen; seated, the still reads
 `.9950` against `.9480`.
+
+### VRAM left by the scenes before
+
+The GPU's memory outlives a scene load, and a scene may draw from words its own
+files never carry. The ending's `town0e` paints two ground cells through a
+palette at `(0, 502)` that `jouind` loaded. In play the port carries those words
+over (`Vram::carry_unwritten`, `WorldToggles::field_vram_carry`), but the image
+child enters its scene cold. It therefore takes the state's own VRAM as the
+memory it enters over (`LEGAIA_SEAT_ENTRY_VRAM`, applied by
+`apply_entry_vram_seed`), under the play rule: a rect the scene's files name keeps
+the port's upload, so a missing or wrong upload still shows.
 
 ## Vertex-morph envelopes
 
@@ -572,6 +599,12 @@ stream walks takes the state's clip before the cursor is placed
 `LEGAIA_DIAG_NO_WALKER_CLIP=1` keeps the engine's). `izumi_arrival_revisit` reads `.9994`
 from `.9893`, `izumi_hunters_field` `.9944` from `.9891` and `doman_field_card_boot` `.9998`
 from `.9954`.
+
+A placement that a script holds facing a walker is seated with it (`walker_watchers`), because
+its heading is the walker's `rand()` history too. `geremi` runs `CC 35 85 00 00 37` on every pass,
+which turns the woman with the plant pot (flat `53`) toward the neighbour who wanders beside her
+(flat `55`). Her node keeps the op's pointer at `+0x94`. The seat is taken only while the RAM's
+`+0x26` stands on that bearing.
 
 The headless half places the same walkers, including ones with the player engaged, at the resume
 tick before a talk starts, because the talk turns a placement to the bearing from its own
@@ -733,6 +766,11 @@ Example: `conc3_ceremony_mist_pillar_displayed`'s figure in the basin (flat `64`
 white cue, `0x400 -> 0` over `60` with `8` left. The RAM holds `136`; the displayed pass drew
 `273` on the state's step-`4` passes. Without the seat the figure drew a 5-bit step darker than
 retail's on most of its pixels.
+
+A motion stream's op `0x0C` fades the blend on a slot of kind `4`. Where a looping stream installs
+its next fade inside the lag, the new fade takes the old one's slot, so the fade before it is read
+from the stream (`stream_fade_before`). `bubu1`'s window light pulses `0 -> 0x300 -> 0`, `6` vsyncs
+each way: a state saved on the pass that turns it down holds `768`, and its frame drew `256`.
 
 ### Turned heads and ended tweens
 

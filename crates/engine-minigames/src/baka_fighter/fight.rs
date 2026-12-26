@@ -87,6 +87,8 @@ pub struct BakaFight {
     /// consecutive-hits-taken counter, i.e. how long a streak the player is
     /// currently landing.
     pub(super) max_combo: i32,
+    /// The player took the round and its score is not in the rows yet.
+    pub(super) round_unpaid: bool,
     /// The three score rows `FUN_801d2a28` accumulates into
     /// (`DAT_801dbee0` / `DAT_801dbed8` / `DAT_801dbedc`), which the
     /// end-of-match [`BakaTally`] then drains.
@@ -116,6 +118,10 @@ pub struct BakaFight {
     pub(super) cabinet: crate::baka_cabinet::BakaCabinet,
     /// The cabinet frame the last tick produced.
     pub(super) cabinet_frame: crate::baka_cabinet::CabinetFrame,
+    /// The picture the exit state fades: the cabinet's cells as the last frame
+    /// ahead of it drew them, and the subtraction each of retail's two display
+    /// buffers has taken so far (`hold_exit_picture`).
+    pub(super) exit_hold: Option<(Vec<crate::baka_cabinet::SheetCell>, [u32; 2])>,
     /// The cabinet's live fade actors.
     pub(super) fades: Vec<legaia_engine_system::fade::FadeState>,
     /// The roster + action tables the fight was built from, kept so the
@@ -200,6 +206,8 @@ pub struct BakaFight {
     /// Frames the player-select lineup has been on stage - the clock its
     /// three idle clips run off ([`Self::select_lineup`]).
     pub(super) select_clock: i32,
+    /// The lineup's three idle clips ([`Self::lineup_cursors_after`]).
+    pub(super) select_motion: [crate::baka_duel::FighterMotion; 3],
     /// The round-start cameo's actor, while it walks: its phase `+0x22` and
     /// the clip cursor `+0x68` its clip selector advances.
     pub(super) cameo: Option<CameoActor>,
@@ -304,6 +312,7 @@ impl BakaFight {
             tally: None,
             score_tables: None,
             max_combo: 0,
+            round_unpaid: false,
             score_rows: [0; 3],
             chrome: crate::baka_fighter_chrome::BakaChrome::default(),
             chrome_frame: crate::baka_fighter_chrome::ChromeFrame::default(),
@@ -316,6 +325,7 @@ impl BakaFight {
                 c
             },
             // Born in the duel state, whose frames draw the arena.
+            exit_hold: None,
             cabinet_frame: crate::baka_cabinet::CabinetFrame {
                 draw_arena: true,
                 ..Default::default()
@@ -350,6 +360,7 @@ impl BakaFight {
             held_pad: 0,
             setup_pending: true,
             select_clock: 0,
+            select_motion: Default::default(),
             cameo: None,
             clear_fighter: None,
             special_latch: false,
@@ -395,6 +406,9 @@ impl BakaFight {
     }
 
     /// The pause menu's frame and lines this frame, or `None` off its states.
+    /// The arm that ran draws it, whatever state it leaves for: the frame the
+    /// duel opens the menu on still shows the duel, and the frame a press
+    /// closes it on still shows the menu.
     pub fn pause_panel(
         &self,
     ) -> Option<(
@@ -402,7 +416,7 @@ impl BakaFight {
         Vec<crate::baka_cabinet::PauseLine>,
     )> {
         crate::baka_cabinet::pause_panel(
-            self.cabinet.state(),
+            self.cabinet.ran(),
             self.cabinet.menu_cursor(),
             self.pause_text.as_ref()?,
         )

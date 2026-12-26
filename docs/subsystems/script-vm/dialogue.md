@@ -168,8 +168,9 @@ the compass point) rather than `24` / `25`, so the load slice's first-opcode
 gate (`0x8003A480..0x8003A48C`) skips it and its cursor stays on that first
 opcode: `dolk2_field_door_hop` holds `+0x9E = 9`. Run from there, a first talk
 executes the `38` and the `21` behind it and ends with nothing said, and the
-second talk speaks *(inferred from the cursor and the SM's run loop; no film of
-the two presses)*. The port enters it at the static scan's estimate, one past
+second talk speaks. A capture from that state shows both presses: the player is
+placed within reach of the keeper, the first post moves the cursor from `9` to
+`13` with no box, and the second opens the greeting. The port enters it at the static scan's estimate, one past
 that `21`, and speaks on the first press - the one place it keeps the kinder
 reading over retail's, pinned by the same test file.
 

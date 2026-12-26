@@ -44,7 +44,10 @@ pub struct SaveSelectPreviewView<'a> {
 /// A save-select screen for [`save_select_overlay_draws`].
 #[derive(Clone, Copy)]
 pub struct SaveSelectOverlayView<'a> {
-    /// The header tab's word (`Load` / `Save`).
+    /// The disc's own wording of the screen's fixed lines; the strings of
+    /// this view are the USA disc's. `None` draws those.
+    pub text: Option<&'a legaia_game_tables::save_text::SaveScreenText>,
+    /// The header tab's word (`Load` / `Save`); empty draws no tab.
     pub title: &'a str,
     pub rows: &'a [SaveSelectRow<'a>],
     /// The row the text cursor sits on.
@@ -61,7 +64,7 @@ pub struct SaveSelectOverlayView<'a> {
     /// The session's slide timer (`0..=0x1000`): the pill relocation and the
     /// "Now checking" panel ride it.
     pub slide_t: u16,
-    /// The info-panel timer: the confirm messagebox rides it too.
+    /// The info-panel timer.
     pub info_t: u16,
     pub now_checking: bool,
     /// The "Now checking" dialog's own slide timer (retail `DAT_801ef160`).
@@ -74,6 +77,8 @@ pub struct SaveSelectOverlayView<'a> {
     pub preview: Option<SaveSelectPreviewView<'a>>,
     /// The confirm prompt and its Yes / No cursor.
     pub confirm: Option<(&'a str, u8)>,
+    /// The confirm box's own slide timer (retail `DAT_801ef1a4`).
+    pub confirm_t: u16,
     /// The current place name, for a screen opened from the game rather
     /// than the title: retail's header tab carries a second box beside it
     /// holding the string `_DAT_8007B44C` points at, whenever the title
@@ -235,6 +240,18 @@ pub fn save_select_overlay_draws(
     stage_scale: u32,
 ) -> SaveSelectOverlayDraws {
     let chrome = rects.is_some();
+    let own = |usa: &str| view.text.map_or_else(|| usa.to_string(), |t| t.get(usa));
+    let banner = view.banner.as_ref().map(|b| {
+        (
+            [own(b.lines.0), own(b.lines.1), own(b.note)],
+            CardBannerView { ..*b },
+        )
+    });
+    let banner = banner.as_ref().map(|(own, b)| CardBannerView {
+        lines: (&own[0], &own[1]),
+        note: &own[2],
+        ..*b
+    });
     // Once the write / read panel has slid all the way in, retail stops
     // drawing everything under it: the dispatcher's shared tail emits the
     // header tab, the pill and the block grid only while the panel's slide
@@ -247,7 +264,7 @@ pub fn save_select_overlay_draws(
     // has parked - so the quad goes in under the panel here too: without it
     // whatever the host drew under the overlay (the field behind a pause-menu
     // save) stayed lit around the panel.
-    if let Some(banner) = view.banner.as_ref()
+    if let Some(banner) = banner.as_ref()
         && banner.slide_t >= 0x1000
     {
         let mut out = SaveSelectOverlayDraws::default();
@@ -266,12 +283,23 @@ pub fn save_select_overlay_draws(
             card_banner_draws_for(font, rects, banner, block, stage_origin, stage_scale);
         out.sprites.extend(sprites);
         out.texts.extend(texts);
+        // A clean result line fades to black on the launch ramp: the
+        // dispatcher's top pushes the quad at the front link, over
+        // everything (`0x801DD774..0x801DD7B8`).
+        darken_under(
+            &mut out,
+            darken_level_panel(banner.fade_t),
+            rects,
+            stage_origin,
+            stage_scale,
+            view.side,
+        );
         return out;
     }
     let mut out = SaveSelectOverlayDraws {
         texts: save_select_draws_for(
             font,
-            view.title,
+            &own(view.title),
             view.rows,
             view.cursor,
             None,
@@ -314,6 +342,10 @@ pub fn save_select_overlay_draws(
             stage_origin,
             stage_scale,
         ));
+        if view.title.is_empty() {
+            out.sprites
+                .retain(|s| s.src == rects.slot1 || s.src == rects.slot2);
+        }
         // The browsing row only: with the slide timer running, mode 2 takes
         // the committed pill's path at full grey (`0x801E1DD4`).
         let grey = if view.single_pill {
@@ -323,9 +355,16 @@ pub fn save_select_overlay_draws(
         };
         for s in &mut out.sprites[start..] {
             if s.src == rects.slot1 || s.src == rects.slot2 {
+                // Retail takes the pill's silhouette off the screen behind
+                // and adds its texels, both at the grey, so an early pill
+                // shows the art through. The art is no brighter than half
+                // white, so it is gone by half the ramp: a cover of twice
+                // the grey, the texels at the grey.
+                let cover = (2.0 * grey).min(1.0);
                 for c in &mut s.color[..3] {
-                    *c *= grey;
+                    *c *= if cover > 0.0 { grey / cover } else { 0.0 };
                 }
+                s.color[3] *= cover;
             }
         }
         if view.location_tab.is_some() {
@@ -413,7 +452,7 @@ pub fn save_select_overlay_draws(
             }
             out.texts.extend(slot_info_caption_draws_for(
                 font,
-                caption,
+                &own(caption),
                 p.panel_y_offset,
                 stage_origin,
                 stage_scale,
@@ -421,7 +460,7 @@ pub fn save_select_overlay_draws(
         }
     }
     let draw_banner = |out: &mut SaveSelectOverlayDraws| {
-        let Some(banner) = view.banner.as_ref() else {
+        let Some(banner) = banner.as_ref() else {
             return;
         };
 
@@ -438,18 +477,18 @@ pub fn save_select_overlay_draws(
         let block = view.preview.as_ref().map(|p| p.cell);
         let (mut sprites, mut texts) =
             card_banner_draws_for(font, rects, banner, block, stage_origin, stage_scale);
-        let room = slide_room(view.side, banner.slide_t);
+        let room = slide_room(view.side, banner.x_t);
         shift_right(&mut sprites, room, stage_scale);
         shift_right(&mut texts, room, stage_scale);
         if rects.is_some()
             && let Some((x, y, w, h)) = super::now_checking::card_banner_frame(banner)
         {
-            occlude_text_under_frames(
-                &mut out.texts,
-                &[(x + room, y, w, h)],
-                stage_origin,
-                stage_scale,
-            );
+            let mut frames = vec![(x + room, y, w, h)];
+            if banner.work {
+                let (x, y, w, h) = super::now_checking::card_work_tube_frame(banner);
+                frames.push((x + room, y, w, h));
+            }
+            occlude_text_under_frames(&mut out.texts, &frames, stage_origin, stage_scale);
         }
         out.sprites.extend(sprites);
         out.texts.extend(texts);
@@ -494,32 +533,39 @@ pub fn save_select_overlay_draws(
                 offset,
             ));
         }
-        out.texts.extend(now_checking_text_draws_for(
+        out.texts.extend(card_banner_text_draws_for(
             font,
+            (&own("Now checking."), &own("Do not remove MEMORY CARD")),
             stage_origin,
             stage_scale,
             offset,
         ));
     }
-    if view.banner.as_ref().is_some_and(|b| b.work) {
-        draw_banner(&mut out);
-    }
     // The confirm is retail's centred messagebox (mode 3 of the slide-in
     // primitive), sliding up from below the stage on top of the preview.
     if let Some((prompt, cursor)) = view.confirm {
+        // The write panel slides in over the box, which stays landed under it.
+        // Its own quad darkens the box too: one quad under the box takes both
+        // greys off the screen behind, and the box's draws take the panel's.
+        let over = view
+            .banner
+            .as_ref()
+            .filter(|b| b.work)
+            .map_or(0, |b| darken_level_panel(b.slide_t));
         let y = slide(
             CONFIRM_DIALOG_SLIDE_START_Y,
             CONFIRM_DIALOG_SLIDE_TARGET_Y,
-            view.info_t,
+            view.confirm_t,
         );
         darken_under(
             &mut out,
-            darken_level_small(view.info_t),
+            darken_level_small(view.confirm_t).saturating_add(over),
             rects,
             stage_origin,
             stage_scale,
             view.side,
         );
+        let sprites_from = out.sprites.len();
         if let Some(rects) = rects {
             // The two boxes are linked after the info panel, so their opaque
             // fill hides the panel's lines under them - "Rogue's Tower" cut
@@ -556,14 +602,32 @@ pub fn save_select_overlay_draws(
                 stage_scale,
             ));
         }
+        let texts_from = out.texts.len();
         out.texts.extend(confirm_dialog_text_draws_for(
             font,
-            prompt,
-            cursor,
+            (&own(prompt), [&own("Yes"), &own("No")]),
             y,
             stage_origin,
             stage_scale,
         ));
+        // Retail's second quad subtracts from the box's pixels. Both hosts
+        // take one quad a frame, so the box is shaded instead: its frame and
+        // fill about half as bright as its white ink, so twice as fast.
+        let g = f32::from(over) / 255.0;
+        let shade = |color: &mut [f32; 4], g: f32| {
+            for c in &mut color[..3] {
+                *c *= (1.0 - g).max(0.0);
+            }
+        };
+        for d in &mut out.sprites[sprites_from..] {
+            shade(&mut d.color, 2.0 * g);
+        }
+        for d in &mut out.texts[texts_from..] {
+            shade(&mut d.color, g);
+        }
+    }
+    if view.banner.as_ref().is_some_and(|b| b.work) {
+        draw_banner(&mut out);
     }
     out
 }
@@ -608,6 +672,7 @@ mod tests {
         let font = legaia_font::Font::placeholder();
         let cells = [SlotGridCell::default(); 15];
         let base = SaveSelectOverlayView {
+            text: None,
             side: 0,
             title: "Save",
             rows: &[],
@@ -623,10 +688,12 @@ mod tests {
             banner: None,
             preview: None,
             confirm: None,
+            confirm_t: 0x1000,
             location_tab: None,
         };
         let title_only = save_select_overlay_draws(&font, None, &base, (0, 0), 1);
         let view = SaveSelectOverlayView {
+            text: None,
             preview: Some(SaveSelectPreviewView {
                 cells: &cells,
                 cell: 0,
@@ -638,6 +705,7 @@ mod tests {
                 grid_t: SLOT_GRID_SLIDE_LANDED,
             }),
             confirm: Some(("Do you wish to save?", 0)),
+            confirm_t: 0x1000,
             ..base
         };
         let out = save_select_overlay_draws(&font, None, &view, (0, 0), 1);
@@ -677,6 +745,7 @@ mod tests {
         };
         let cells = [SlotGridCell::default(); 15];
         let view = |cursor| SaveSelectOverlayView {
+            text: None,
             side: 0,
             title: "Save",
             rows: &[],
@@ -701,6 +770,7 @@ mod tests {
                 grid_t: SLOT_GRID_SLIDE_LANDED,
             }),
             confirm: Some(("Do you wish to save?", cursor)),
+            confirm_t: 0x1000,
             location_tab: None,
         };
         let hands = |cursor| -> Vec<(i32, i32)> {
@@ -747,6 +817,7 @@ mod tests {
         };
         let cells = [SlotGridCell::default(); 15];
         let info = SlotInfoView {
+            labels: ["Old Filename", "Time "],
             slot_no: 5,
             location: "West Voz Forest",
             location_valid: true,
@@ -756,6 +827,7 @@ mod tests {
         };
         let prompt = "Do you wish to overwrite?";
         let view = |confirm| SaveSelectOverlayView {
+            text: None,
             side: 0,
             title: "Save",
             rows: &[],
@@ -780,6 +852,7 @@ mod tests {
                 grid_t: SLOT_GRID_SLIDE_LANDED,
             }),
             confirm,
+            confirm_t: 0x1000,
             location_tab: None,
         };
         let frames =
@@ -798,8 +871,7 @@ mod tests {
         );
         let own: Vec<_> = confirm_dialog_text_draws_for(
             &font,
-            prompt,
-            1,
+            (prompt, ["Yes", "No"]),
             CONFIRM_DIALOG_SLIDE_TARGET_Y,
             (0, 0),
             1,
@@ -830,9 +902,12 @@ mod tests {
             line_y: 0,
             work: true,
             slide_t,
+            x_t: slide_t,
             progress_t: 0,
+            fade_t: 0,
         };
         let base = SaveSelectOverlayView {
+            text: None,
             side: 0,
             title: "Save",
             rows: &[],
@@ -857,6 +932,7 @@ mod tests {
                 grid_t: SLOT_GRID_SLIDE_LANDED,
             }),
             confirm: None,
+            confirm_t: 0x1000,
             location_tab: None,
         };
         let sliding = save_select_overlay_draws(&font, None, &base, (0, 0), 1);
@@ -864,6 +940,7 @@ mod tests {
             &font,
             None,
             &SaveSelectOverlayView {
+                text: None,
                 banner: Some(banner(0x1000)),
                 ..base
             },
@@ -894,6 +971,7 @@ mod tests {
         let font = legaia_font::Font::placeholder();
         let cells = [SlotGridCell::default(); 15];
         let base = SaveSelectOverlayView {
+            text: None,
             side: 0,
             title: "Save",
             rows: &[],
@@ -918,6 +996,7 @@ mod tests {
                 grid_t: SLOT_GRID_SLIDE_LANDED,
             }),
             confirm: None,
+            confirm_t: 0x1000,
             location_tab: None,
         };
         let plain = save_select_overlay_draws(&font, None, &base, (0, 0), 1);
@@ -925,6 +1004,7 @@ mod tests {
             &font,
             None,
             &SaveSelectOverlayView {
+                text: None,
                 confirm: Some(("Do you wish to save?", 1)),
                 ..base
             },

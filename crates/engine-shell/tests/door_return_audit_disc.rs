@@ -35,7 +35,7 @@ use legaia_engine_session::native::NativeSession;
 use legaia_engine_session::session::{BootConfig, FieldLiveOpts};
 use legaia_engine_system::input::PadButton;
 
-fn extracted_dir() -> Option<PathBuf> {
+pub(super) fn extracted_dir() -> Option<PathBuf> {
     std::env::var_os("LEGAIA_DISC_BIN")?;
     ["extracted", "../extracted", "../../extracted"]
         .into_iter()
@@ -45,7 +45,7 @@ fn extracted_dir() -> Option<PathBuf> {
 
 /// A session standing in `scene`'s field with the play hosts' collision
 /// knobs and no random fights.
-fn field_session(extracted: &Path, scene: &str) -> Option<NativeSession> {
+pub(super) fn field_session(extracted: &Path, scene: &str) -> Option<NativeSession> {
     let cfg = BootConfig {
         scene: scene.to_string(),
         enable_audio: false,
@@ -85,23 +85,23 @@ fn field_session(extracted: &Path, scene: &str) -> Option<NativeSession> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Class {
+pub(super) enum Class {
     Script,
     Map,
 }
 
 /// One door: where its contact is, where it lands, and what carries it.
 #[derive(Clone, Copy, Debug)]
-struct Door {
-    class: Class,
+pub(super) struct Door {
+    pub(super) class: Class,
     /// Contact-box centre (script door) or trigger tile centre (map door).
-    src: (i16, i16),
-    land: (i16, i16),
+    pub(super) src: (i16, i16),
+    pub(super) land: (i16, i16),
     /// Flat MAN record (script door) or the tile packed `z << 8 | x`.
-    id: usize,
+    pub(super) id: usize,
 }
 
-fn doors(s: &NativeSession) -> Vec<Door> {
+pub(super) fn doors(s: &NativeSession) -> Vec<Door> {
     let w = &s.host.world;
     let mut out = Vec::new();
     for (slot, &(src, event)) in &w.props.walk_touch {
@@ -179,13 +179,13 @@ fn pad_line(from: (i16, i16), to: (i16, i16), class: Class) -> Option<u8> {
 /// How far along the pad line a landing may stand from the door it faces.
 const REACH: i32 = 640;
 
-fn player(s: &NativeSession) -> (i16, i16) {
+pub(super) fn player(s: &NativeSession) -> (i16, i16) {
     let w = &s.host.world;
     let m = &w.actors[w.player_actor_slot.expect("player") as usize].move_state;
     (m.world_x, m.world_z)
 }
 
-fn seat(s: &mut NativeSession, (x, z): (i16, i16)) {
+pub(super) fn seat(s: &mut NativeSession, (x, z): (i16, i16)) {
     let w = &mut s.host.world;
     let slot = w.player_actor_slot.expect("player") as usize;
     let y = w.sample_field_floor_height(i32::from(x), i32::from(z)) as i16;
@@ -198,7 +198,7 @@ fn seat(s: &mut NativeSession, (x, z): (i16, i16)) {
 /// One tick with the pad line `dir` held: the D-pad under the 8-way decode,
 /// the stick at full deflection under the free-angle one. The camera azimuth
 /// is pinned to the identity so pad and world agree.
-fn hold(s: &mut NativeSession, dir: u8, precise: bool, confirm: bool) {
+pub(super) fn hold(s: &mut NativeSession, dir: u8, precise: bool, confirm: bool) {
     let w = &mut s.host.world;
     w.locomotion.precise_movement = precise;
     w.locomotion.camera_azimuth = 0;
@@ -363,7 +363,7 @@ fn walk(s: &mut NativeSession, dir: u8, precise: bool, ticks: u32, door: &Door) 
 }
 
 /// Let an arrival's own record and the landing hold run out.
-fn settle(s: &mut NativeSession) {
+pub(super) fn settle(s: &mut NativeSession) {
     for t in 0..600u32 {
         let w = &mut s.host.world;
         let busy = w.cutscene_timeline_active();
@@ -380,22 +380,22 @@ fn settle(s: &mut NativeSession) {
     }
 }
 
-fn near(a: (i16, i16), b: (i16, i16), r: i32) -> bool {
+pub(super) fn near(a: (i16, i16), b: (i16, i16), r: i32) -> bool {
     (i32::from(a.0) - i32::from(b.0)).abs() <= r && (i32::from(a.1) - i32::from(b.1)).abs() <= r
 }
 
 /// A doorway: door `a` in, door `b` back out to `a`'s doorstep.
 #[derive(Clone, Copy, Debug)]
-struct Pair {
-    a: Door,
-    b: Door,
+pub(super) struct Pair {
+    pub(super) a: Door,
+    pub(super) b: Door,
     /// The pad line from `a`'s landing to `b`.
-    out_dir: u8,
+    pub(super) out_dir: u8,
     /// The pad line from `b`'s landing into `a`, when `a` stands on one.
-    in_dir: Option<u8>,
+    pub(super) in_dir: Option<u8>,
 }
 
-fn pairs(doors: &[Door]) -> Vec<Pair> {
+pub(super) fn pairs(doors: &[Door]) -> Vec<Pair> {
     let mut out: Vec<Pair> = Vec::new();
     for a in doors {
         for b in doors {

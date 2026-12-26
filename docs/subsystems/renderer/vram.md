@@ -35,6 +35,8 @@ viewer drops bad prims at mesh-build time; the CLI can say why. The same
 filter runs in engine scene loads through
 `ResolvedTmd::build_filtered_vram_mesh`.
 
+A page is missing when **no upload wrote it**, never because it reads zero. A 4bpp word of `0x0000` is four index-0 texels, drawn in palette entry 0, and some scene textures keep a plain patch of them: `nilboa`'s sky dome colours the panels beside its clouds from one. `Vram` keeps a written bit per cell for this test (`region_written`).
+
 <a id="a-clut-rows-width-says-nothing-about-a-prim"></a>
 
 ### CLUT row width

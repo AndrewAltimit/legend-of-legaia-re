@@ -111,6 +111,10 @@ pub struct ExpansionPack {
     /// an exported pack carries them.
     #[serde(skip)]
     pub docs: BTreeMap<String, Vec<u8>>,
+    /// The packs this one is merged from, in load order ([`stack::compose`]);
+    /// empty for a pack on its own.
+    #[serde(skip)]
+    pub set: Vec<stack::SetMember>,
 }
 
 /// The content-section files at the pack root, in load order.
@@ -142,6 +146,7 @@ pub const DOC_FILES: &[&str] = &[
 /// an asset or a root documentation file. The loader ignores anything else.
 pub fn is_known_path(path: &str) -> bool {
     path == "pack.toml"
+        || path == stack::SET_FILE
         || SECTION_FILES.contains(&path)
         || DOC_FILES.contains(&path)
         || path.starts_with("assets/")
@@ -169,6 +174,16 @@ fn section<T: for<'de> Deserialize<'de> + Default>(files: &PackFiles, name: &str
 }
 
 impl ExpansionPack {
+    /// The version of pack `id` in what is playing: this pack, or a member of
+    /// the set it is merged from. `None` when `id` is neither.
+    pub fn member_version(&self, id: &str) -> Option<&str> {
+        if self.manifest.id == id {
+            return Some(&self.manifest.version);
+        }
+        let m = self.set.iter().find(|m| m.id == id)?;
+        Some(&m.version)
+    }
+
     /// Parse a pack from its file tree.
     ///
     /// The pack-format and engine gates ([`manifest::check_compatibility`])
@@ -216,6 +231,7 @@ impl ExpansionPack {
         }
         Ok(Self {
             manifest,
+            set: section::<stack::SetFile>(files, stack::SET_FILE)?.members,
             battle: section(files, "battle.toml")?,
             progression: section(files, "progression.toml")?,
             quests: section(files, "quests.toml")?,

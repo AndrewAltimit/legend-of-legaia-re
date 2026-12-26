@@ -88,12 +88,22 @@ With Terra at 200 or less no survivor's roll can pass; a Mushroom left alone of 
 The fall then fails: a Mushroom swing does at most about 25 to Noa (ATK 18 rolled to 20, the top power tier 28, earth on wind 104%, less Noa's defence), short of the half of her maximum the fall needs.
 A partner adding its hits has to die in the same span, and only Noa's action can kill it then, so her one action cannot both remove the partner and heal Terra.
 
-**Drake's overworld is the one open path.** Terra stays seated from the cave to Mt. Rikuroa, where `rikuroa` `P2[48]` clears the flag, and `map01`'s region group for that story state includes the Hornet triples (rows `31..36`, tiles x `51..85`, z `66..101`).
-A Hornet left alone of a triple at 1 to 3 HP passes the roll with Terra at 192 to 207 HP, about one check in 1,200, and opens every round ahead of her (SPD 88 against 45).
-It has to survive Terra's turn, which needs her pick's coin flip to stand by, since her two companion swings land on the underdog rewrite for a few HP each; and its swing has to take Noa from half to 0, which its top power tier can.
-Whether Noa's walk to Mt. Rikuroa can reach that region has not been settled.
+**The rest of her route cannot produce it either.** Whichever monster downs Noa has spent its turn, so it must flee in the next round before Terra acts. Her [initiative key](battle-formulas.md#initiative-key-seeding-fun_801da780) is at least `46` (SPD 45, plus 1), and a monster's is at most `SPD + SPD/2 + 1`, so a species needs SPD 30 or more.
+Terra stays seated from the cave to Mt. Rikuroa, where `rikuroa` `P2[48]` clears the flag. The species drawn on that route are:
 
-Evidence: disassembly, the scenes' formation and region tables, and the `terra_party_battle` capture (seat stats, flags, Terra's EXP `0`) for reachability; the interpreter for the footprint and the readout. The win itself has not been captured.
+| Scene | Formation rows | Species | Highest key |
+|---|---|---|---|
+| `cave01` | `0..5` | Blue Piura, Mushroom, Theeder | 28 |
+| `map01`, the pocket outside the cave | `9..12` | Evil Fly, Gobu Gobu, Green Slime | 19 |
+| `rikuroa`, before `P2[48]` | `0..11` | Vera, Worm, Pump Bat | 37 |
+| `keikoku` | none | - | - |
+
+Curse alone would halve Terra's key, and no animation entry of these species carries the Curse byte (`+0x7A` = `6`).
+
+**The Hornets are out of reach.** A Hornet (SPD 88) left alone of a triple at 1 to 3 HP does pass the roll, about one check in 1,200, and opens every round ahead of Terra. Its rows `31..36` belong to the region x `51..85`, z `66..101`, whose box overlaps the pocket outside the cave, but the region query takes the first match and the earlier row `(27, 82, 56, 128)` covers every open cell of that pocket.
+The pocket's doors lead to `cave01`, `rikuroa` and `keikoku`. The Hornets' own pocket is bounded by `keikoku` doors, which stay up until `vozz` sets flag `0x193`; no `keikoku` exit lands in it, and the one landing on the disc that does is Garmel's exit, whose door is not on her route.
+
+Evidence: disassembly for the roll and the turn order; the scenes' collision grids, door records, formation and region tables and the monster archive for reachability; the `terra_party_battle` capture for the seat stats, flags and Terra's EXP `0`; the interpreter for the footprint and the readout.
 
 Port: `apply_battle_xp` floors the divisor at 1 and pays Terra the whole pool's share, and the window shows that share where retail shows `0`.
 

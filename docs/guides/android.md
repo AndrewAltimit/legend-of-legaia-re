@@ -14,7 +14,7 @@ game data.
   builds](../reference/pal-builds.md#supported-features)). Put it where the system's
   file picker can reach it, such as the Download folder, an SD card, a USB
   stick or a cloud folder.
-- Free space of about twice the disc's size. The app's copy takes 450 MB, and
+- Free space of about twice the disc's size. The app's copy takes about 470 MB, and
   copying needs some room as well.
 
 ## Installing
@@ -53,8 +53,9 @@ the app's copy of it.
 
 To add an expansion pack, choose *Mods*, then *Add a pack...*, and pick an
 `.lxpack` file. Tap a pack to select it and tap again to turn it on or off. To
-use a `.ppf` patch, choose it through *Change disc*, and the app makes a
-patched copy of your disc ([installing mods](installing-mods.md)).
+use a disc patch (`.ppf`, `.xdelta`) or a language pack (`.yaml`), choose it
+through *Change disc*, and the app makes a patched copy of your disc
+([installing mods](installing-mods.md)).
 
 ## Controls
 
@@ -62,16 +63,18 @@ patched copy of your disc ([installing mods](installing-mods.md)).
 
 When no controller is in use, the screen shows a d-pad, the four face buttons,
 L1/L2, R1/R2, Select, Start and a menu button (three lines) that opens the
-settings. The controls disappear when you press a button on a controller and
-come back when you touch the screen.
+settings. On a wide screen Select, Start and the menu button stand at the sides,
+under the shoulder buttons, so nothing covers the game's texts at the top and
+bottom. The controls disappear when you press a button on a controller and come
+back when you touch the screen.
 
-![Rim Elm on a phone: Vahn by the village tree with two children, the party HUD at the top left, and the touch controls over the picture: L2 and L1 top left, the menu button top centre, R1 and R2 top right, the d-pad bottom left, Select and Start bottom centre and the four face buttons bottom right](../../site/img/guides/android-touch.jpg)
+![The overworld on a phone: Vahn at a town gate, the party HUD at the top, and the touch controls at the sides: L2 and L1 top left with Select and the menu button under them, R1 and R2 top right with Start under them, the d-pad bottom left and the four face buttons bottom right](../../site/img/guides/android-touch.jpg)
 
 The touch controls in the game, at the default 50% opacity.
 
-![The in-game settings over the title screen, on the Touch controls section: On-screen controls Auto focused, then Show them on touch, Hide them for a controller, Controls opacity 50%, Controls size 100% and Vibrate on touch, then the Window rows, with the focused row's help under them](../../site/img/guides/android-settings.jpg)
+![The in-game settings over the village: Look and feel focused and Picture, then the touch controls' rows, On-screen controls Auto, Show them on touch, Hide them for a controller, Controls opacity 50%, Controls size 100% and Vibrate on touch, then the window's rows, with the focused row's help under them](../../site/img/guides/android-settings.jpg)
 
-The settings that the menu button opens. The *Touch controls* rows come first.
+The settings that the menu button opens. The *Touch controls* rows come near the top.
 
 You can change them in the **Touch controls** section of the launcher's
 options or of the in-game settings:
@@ -141,7 +144,10 @@ in the launcher and pick a folder, which can be a cloud folder.
 If you leave during a game, for example for a call or when the screen turns
 off, the game pauses and keeps a copy of where you were. If Android closes the
 app in the meantime, the next start says *Your game was interrupted*, and
-**Play** continues from that point. The copy is made only where the game
+**Resume game** continues from that point. **Title screen**, beside it, opens
+the title for a new game or another save. The interrupted game is kept: it
+moves to the **Continue** page, where you can tap it to go back to it, or hold
+it twice to delete it. The copy is made only where the game
 itself could save (the field and the world map), and it never replaces your
 memory-card saves.
 

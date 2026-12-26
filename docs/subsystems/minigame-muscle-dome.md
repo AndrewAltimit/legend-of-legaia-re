@@ -10,6 +10,27 @@ Three things it is **not**:
 - There is no turn limit. A leg ends with a knockout or Run. The `Turns Left / HP Left` strip in the same overlay is the Koru boss fight's ([below](#the-koru-timed-fight-strip)).
 - It is separate from the minigame-hub family. It shares no controller library with fishing, the slot machine, dance or Baka Fighter.
 
+Sections of this page:
+[At a glance](#at-a-glance),
+[Entry from the field](#entry-from-the-field),
+[Contest hub](#contest-hub),
+[Course ladder](#course-ladder),
+[Score tally and restores](#score-tally-and-restores),
+[Contest settlement and prize](#contest-settlement-and-prize),
+[Hub screens](#hub-screens),
+[Arena data file (`other6`, extraction 1220..=1225)](#arena-data-file-other6-extraction-12201225),
+[Legs](#legs),
+[Retail presentation](#retail-presentation),
+[HUD chrome texture sources](#hud-chrome-texture-sources),
+[Command input](#command-input),
+[Sound](#sound),
+[Koru timed-fight strip](#koru-timed-fight-strip),
+[Shared battle code in the `overlay_muscle_dome_*` dumps](#shared-battle-code-in-the-overlay_muscle_dome_-dumps),
+[RAM state](#ram-state),
+[Key functions](#key-functions),
+[Engine port](#engine-port),
+[Open questions](#open-questions).
+
 ## At a glance
 
 | What | Where |
@@ -312,6 +333,10 @@ The tally word itself survives the exit, and the lobby reads it. On any return w
 So a **leg** pays nothing and a **contest** pays coins: each score cell exactly once, the non-final legs through the tally screen and the last one at settlement. The victory caption's spell id (`ctx+0x269 + 0x80`) is a *string* index into `0x801F4DFC`, the shared battle-family cast-caption label table read by any cast in any battle overlay. It is not a Seru award; nothing in the arena overlay grants anything but the War God Icon.
 
 The settlement's last call is that exit (`jal 0x80026018` at `0x801D1160`), so however a contest ends - the course run out, a leg lost, a give-up - it restores the field in the same way as every minigame entered through a door: the departure scene name restored and MAIN INIT's warp arm. `World::settle_muscle_contest` closes the round trip there (`World::close_minigame_round_trip`); its coin credit is the exit's, so nothing is banked twice.
+
+The floor comes back black and stays so until the return record has it. The sign-up's own wash (`P1[9]` `+0xB30`) does not survive the trip: the MAN loader zeroes the live effect slot `_DAT_8007B62C` (`0x8003B45C`). What covers the floor is the map install's fade pair (`FUN_8003ADAC`), and the winner's record (`P2[9]`) washes out again on the script's second pass, the loser's (`P2[10]`) one pass later *(exec breakpoints on retail, both outcomes)*.
+
+The script the floor was left on takes no slice between the exit and that load, because `FUN_80026018` latches mode `2`. The port holds it too (`World::minigames.entry_rerun_pending`): one slice on the old copy spends `0x509` early and the loser's scene never plays.
 
 Port: `muscle_dome::{DomeContest, settle_contest}`, driven by `World::report_muscle_leg` / `World::settle_muscle_contest` on the play hosts and by the `muscle_contest_*` bindings on the minigames page - one model, no per-host ladder rule. `World::exit_muscle_dome` credits no capture. See `ghidra/scripts/funcs/overlay_0977_slotA_801d0f60.txt`.
 

@@ -474,6 +474,18 @@ fn prim_colour(
     return prim_colour_on(t, c, dx, dy, qx, qy, n, frag, z, drawn);
 }
 
+// The fragment's packet colour as the PCSX-Redux instrument's walk steps it,
+// before the clamp to a byte. A gradient is stepped from the span's own left
+// edge, so at a sliver's end a channel can run past its corner's value, below
+// zero or above 255. The console saturates it; that emulator does not
+// (`pcsx_wrapped`).
+var<private> prim_raw: vec3<i32> = vec3<i32>(0);
+
+// The channels whose stepped colour left a byte's range.
+fn prim_raw_outside() -> vec3<bool> {
+    return prim_raw != clamp(prim_raw, vec3<i32>(0), vec3<i32>(255));
+}
+
 // `prim_colour` with the packet's triangle named.
 fn prim_colour_on(
     t: PrimTri, c: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>,
@@ -484,7 +496,8 @@ fn prim_colour_on(
     var out = vec3<f32>(0.0);
     for (var i = 0; i < 3; i = i + 1) {
         let a = prim_corner_bytes(at, c[i], dx[i], dy[i], host);
-        out[i] = f32(clamp(prim_interp(t, a, frag, z), 0, 255));
+        prim_raw[i] = prim_interp(t, a, frag, z);
+        out[i] = f32(clamp(prim_raw[i], 0, 255));
     }
     return out;
 }

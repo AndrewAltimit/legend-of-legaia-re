@@ -123,7 +123,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     }
     if poly_dithered(in.color.a) && texel.a >= 0.5 {
         let m = poly_bytes(texel, in.color.rgb);
-        var c5 = floor(clamp(m + console_dither_offset(in.clip_pos.xy), vec3<f32>(0.0), vec3<f32>(255.0)) / 8.0);
+        var c5 = floor(clamp(m + psx_gpu_dither_offset(in.clip_pos.xy), vec3<f32>(0.0), vec3<f32>(255.0)) / 8.0);
         if PSX_BLEND == 2u {
             c5 = min(floor((m + psx_pcsx_dither_offset(in.clip_pos.xy)) / 8.0), vec3<f32>(31.0));
         }
@@ -170,16 +170,6 @@ fn poly_bytes(texel: vec4<f32>, tint: vec3<f32>) -> vec3<f32> {
     return min(m, vec3<f32>(255.0));
 }
 
-fn console_dither_offset(frag: vec2<f32>) -> f32 {
-    var dm = array<f32, 16>(
-        -4.0,  0.0, -3.0,  1.0,
-         2.0, -2.0,  3.0, -1.0,
-        -3.0,  1.0, -4.0,  0.0,
-         3.0, -1.0,  2.0, -2.0,
-    );
-    return dm[(u32(frag.y) & 3u) * 4u + (u32(frag.x) & 3u)];
-}
-
 // The dialog window's fill in PSX mode. Retail draws one dithered mode-0
 // `POLY_G4` twice, `(((B + F) >> 1) + F) >> 1` on 5-bit channels, which is
 // `(B + 3F) >> 2` whatever the bits. `F` is the row's colour cut through the
@@ -192,7 +182,7 @@ const DIALOG_FILL_ALPHA: f32 = 191.0;
 const DIALOG_FILL_SRC: f32 = 0.7515;
 fn dialog_fill(rgb: vec3<f32>, frag: vec2<f32>) -> vec4<f32> {
     let c = floor(rgb * 255.0 + 0.5);
-    let d = console_dither_offset(frag);
+    let d = psx_gpu_dither_offset(frag);
     var f5 = floor(clamp(c + d, vec3<f32>(0.0), vec3<f32>(255.0)) / 8.0);
     if PSX_BLEND == 2u {
         f5 = floor((floor(c / 2.0) + psx_pcsx_dither_offset(frag)) / 4.0);
@@ -223,7 +213,7 @@ fn blend_color(in: VsOut, mode: u32) -> vec4<f32> {
         if PSX_BLEND == 2u {
             return vec4<f32>(psx_blend_term_pcsx_dithered(m, psx_pcsx_dither_offset(in.clip_pos.xy), mode), 1.0);
         }
-        f5 = floor(clamp(m + console_dither_offset(in.clip_pos.xy), vec3<f32>(0.0), vec3<f32>(255.0)) / 8.0);
+        f5 = floor(clamp(m + psx_gpu_dither_offset(in.clip_pos.xy), vec3<f32>(0.0), vec3<f32>(255.0)) / 8.0);
     } else if PSX_BLEND == 2u && mode == 0u {
         return vec4<f32>(floor(f5 / 2.0) * (8.0 / 255.0), 1.0);
     } else if PSX_BLEND == 2u && mode == 2u {

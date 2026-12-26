@@ -52,6 +52,10 @@ Every gate drains the bare frame step.
 
 **Clip cursor.** Arms 8 and `0x0A` set the caster's anim node back to frame `0x11` of the charge clip: `lw v1,0x22c(s3)` then `sh 0x110, 0x68(v1)` (`0x801F73EC..0x801F73FC`, `0x801F75F4..0x801F7604`). From there the clip plays back up into the `0x15..0x17` loop, so Songi rises out of his crouch on arms 9 and `0x0B`. The mid-cast film reads `.987` against `.981` without the store (arm 9 `.997` against `.852`, arm `0x0B` `.998` against `.813`). Grade `disassembly` (the store), `capture` (the film).
 
+### Seat order
+
+Parts that share an ordering-table entry paint in reverse of the order they were seated, so the order of a run of seats shows. Arm 2 calls the seater ten times, `0x801F8514` first and the four corner rings `0x801F8D44`, `0x801F8DB4`, `0x801F8E24`, `0x801F8E94` last (`0x801F6DBC..0x801F6EB0`). A RAM image of the cast holds the surviving nodes in that order, and its ordering table paints the rings first and the ray tips of `0x801F86C4..0x801F87B4` over them. The port seats the runs of arms 2 and `0x0E` in call order. Grade `disassembly` + `capture`.
+
 ### Stager arms
 
 Each seat goes through `FUN_80050ED4` on the caller's `+0x24` angles at its scale `+0x72`.

@@ -132,6 +132,14 @@ A buy-list row whose stack is already at 99 is **refused at the list**: the
 kernel tests the row word's `0x800` bit on confirm and buzzes before the
 sub-screen's own state-2 dispatch runs, so the hand stays on the row
 (capture-confirmed: a 99-stack row neither opens the stepper nor buys).
+The same kernel refuses a dim row of the sell list (`0x80032D0C`): an item
+without a price stands there in grey, and a confirm on it buzzes. The port
+refuses it in the commit gate (`MenuRuntime`'s `sell_row_refused`).
+
+The sell detail window prints its line through the item-detail printer
+`FUN_800337B0`, as the buy list's does: a weapon or a piece of armour names who
+can wear it and its best stat, anything else its description
+(`engine-screens::shop::detail_line_draws`).
 
 Port: `engine-menus::shop::{ShopScreenPhase, shop_screen_windows}`,
 `engine-world-views::shop::party_compare_members` and `MenuRuntime::{shop_screen_phase,
@@ -781,7 +789,8 @@ sub-screen between them and the transaction.
   `engine-menus::shop::BuyQuantitySession`.
 - **Sell** (`FUN_801DBD94`, sub-screen `0x1F`): `max` = the staged bag
   slot's count; the commit credits `(price * qty) >> 1` gold (purse cap
-  `9,999,999`) and applies a sell-list scroll fix-up (selling the last
+  `9,999,999`, the sale's alone: a buy only subtracts, so a purse that battle
+  spoils took past it pays the price and no more) and applies a sell-list scroll fix-up (selling the last
   row while it sits alone on the final page steps the selection and
   scroll back); a whole-stack sale that empties the bag runs a
   `0x11`-unit delay and exits to the shop root instead of the sell

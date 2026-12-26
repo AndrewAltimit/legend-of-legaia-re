@@ -200,9 +200,9 @@ pub struct ModuleCamState {
     /// ([`summon_holds::Gate::RampUp`] / [`summon_holds::Gate::RampDown`]):
     /// PROT 0918's creature record `+0x72`, PROT 0922's clip frame `+0x68`.
     pub ramp: i32,
-    /// Passes PROT 0929's opening cut has landed behind
+    /// Vsyncs of the passes PROT 0929's opening cut has lived through
     /// ([`Self::land_mule_cut`]).
-    pub mule_cut_passes: u8,
+    pub mule_cut_vsyncs: u8,
     /// A module's own pass counter: PROT 0955's `0x801F9D30`, zeroed by Kiss
     /// of Death's arm 0 and bumped by every pass of arms 1 and 2.
     pub pass_count: u32,
@@ -435,8 +435,9 @@ pub struct ModuleCamState {
     pub ozma_shake: (u32, i32),
     /// PROT 0918's parity halfword `0x801F92F8`: arm 4 bumps it and keeps
     /// its low bit every pass its countdown is still above `scalar << 5`
-    /// (`0x801F7088..0x801F70A0`). Nothing in the module zeroes it, so a
-    /// cast opens on the image's `0`.
+    /// (`0x801F7088..0x801F70A0`), from the image's `0`. Arm 12's pass zeroes
+    /// it, arm 13 latches its spawns on it, and arms `0x12` and `0x13` count
+    /// the victim's quiver in it ([`kemaro_quiver`]).
     pub kemaro_shake: u16,
     /// PROT 0922's alternation word `0x801FA0BC` as its arms 14 and 15 read
     /// it for the camera: zeroed on arm 13's way out (`0x801F7988`), read
@@ -1478,6 +1479,7 @@ mod chaos_flare;
 pub mod creature;
 mod creature_spawns;
 mod cross_beam;
+mod curse;
 mod curse_all;
 mod dark_typhoon;
 mod death_game;
@@ -1556,6 +1558,7 @@ pub use chaos_flare::{
 pub use creature::*;
 pub use creature_spawns::*;
 pub use cross_beam::{CROSS_BEAM_COUNTDOWN, cross_beam_camera};
+pub use curse::{CURSE_BODY, CURSE_RECORDS, curse_camera};
 pub use curse_all::{CURSE_ALL_BODY, CURSE_ALL_RECORDS, curse_all_camera};
 pub use dark_typhoon::{DARK_TYPHOON_BODY, dark_typhoon_camera, dark_typhoon_ring};
 pub use death_game::{

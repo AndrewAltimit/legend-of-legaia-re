@@ -31,6 +31,10 @@ pub struct TickClaims {
     /// The host can draw a pause menu now (the browser page builds its menu
     /// assets on first use). The native window always can.
     pub pause_menu_ready: bool,
+    /// Pad bits a screen drawn over the running field keeps for itself (the
+    /// multiplayer room's, `NetPlay::world_pad_filter`): a press of one never
+    /// opens the pause menu.
+    pub pad_taken: u16,
     /// The pad word held this tick. A tick the field does not run takes
     /// retail's pad pump from it (`InputState::pump_held`), which is what
     /// raises the cursor auto-repeat the pause menu, a shop and the naming
@@ -48,7 +52,7 @@ pub enum TickOwner {
     /// host steps it, and the world does not tick.
     HostScreen,
     /// The naming prompt took the tick and has been stepped on its edge
-    /// (`step_name_entry_frame`). `true` = the name committed this tick.
+    /// (`step_name_entry_frame`). `true` = the prompt closed this tick, its name committed.
     NameEntry(bool),
     /// Retail's prologue intro skip (`FUN_801D1344`): a held Select during
     /// the opening chain, once its fade to black has run, handed off to the
@@ -156,7 +160,8 @@ impl<S: AudioSink> BootSession<S> {
         // A closed menu's session still holds the player's engaged bit until
         // it has ramped the wipe down: the pad controller, and the accept in
         // it, does not run (`Self::pause_session_holds_player`).
-        let pad_press = menu_edge & self.menu_buttons != 0 && !self.pause_session_holds_player();
+        let pad_press = menu_edge & !claims.pad_taken & self.menu_buttons != 0
+            && !self.pause_session_holds_player();
         if !claims.overlay_open
             && claims.pause_menu_ready
             && let PauseMenuPress::Opened { scripted } = self.press_field_menu(pad_press)

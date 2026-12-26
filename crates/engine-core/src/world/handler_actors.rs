@@ -774,7 +774,7 @@ impl World {
         self.camera.offset_ramps.reset_pool();
         // The MAN loader resets the live audio level `_DAT_8007B910` to the
         // configured one, so a field script's duck (`4C 4D`) ends at the door.
-        self.audio.field_duck_pct = Some(100);
+        self.audio.field_levels = vec![crate::world::FieldAudioLevel::Rest];
         let present = self
             .find_actor_by_handler(ActorHandler::SubmodeDriver)
             .is_some();
@@ -944,9 +944,7 @@ impl World {
     ///
     /// REF: FUN_8002519C (the walk), FUN_801DDC20 (the handler)
     pub(crate) fn tick_spawned_colour_tween(&mut self, slot: usize) {
-        if !(self.clock.game_tick_live && self.clock.game_tick_fired)
-            || !self.appended_actor_ticks_this_walk()
-        {
+        if !self.walk_still_reaches_tweens() {
             return;
         }
         let delta = self.clock.frame_step.max(1);
@@ -964,6 +962,35 @@ impl World {
         a.colour_tween = Some(next);
         a.physics.status_flags = step.flags;
         a.tint_push = step.push;
+    }
+
+    /// Whether the frame's walk of list `0` still has the colour tweens
+    /// ahead of it as the executing script runs
+    /// ([`Self::tick_spawned_colour_tween`]).
+    fn walk_still_reaches_tweens(&self) -> bool {
+        self.clock.game_tick_live
+            && self.clock.game_tick_fired
+            && self.appended_actor_ticks_this_walk()
+    }
+
+    /// Retire the live screen-effect tween (`+0x10 |= 8`).
+    ///
+    /// The walk tests that flag ahead of the handler call and frees the node
+    /// instead (`0x800251E8..0x80025298`). A script the walk visits first
+    /// therefore takes the tween's push off the frame it retires it on, and
+    /// the tween that ramps out draws there alone. The engine's actor pass has
+    /// run by then, so the push it left goes here: with both up, the frame a
+    /// scripted fade changes its colour on drew the old one twice.
+    ///
+    /// REF: FUN_8002519C (0x800251E8..0x80025298), FUN_801DE840 (0x801DFCEC..0x801DFD04)
+    pub(crate) fn retire_colour_tween(&mut self, slot: usize) {
+        let unvisited = self.walk_still_reaches_tweens();
+        if let Some(a) = self.actors.get_mut(slot) {
+            a.physics.status_flags |= ACTOR_FLAG_YIELD;
+            if unvisited {
+                a.tint_push = None;
+            }
+        }
     }
 
     /// Stand the scene's held scripted grade on `tween` (a seat: the

@@ -14,5 +14,11 @@ the runtime's boot files (`party_boot_prot`, `party_boot_scus`,
 `party_boot_cdname`), hands the result to `install_party_files` and loads the
 pack again.
 
+The module also carries the two disc patches the page cannot apply in
+JavaScript, for the same reason ([`disc_patch`](src/disc_patch.rs)):
+`XdeltaPatch` decodes an `.xdelta` window by window, and `TranslatedDisc` puts
+a language pack on the disc. [`play-disc-patch.js`](../../site/js/play-disc-patch.js)
+builds the patched disc from what they return and slices of the player's file.
+
 [`scripts/ci/build-wasm.sh`](../../scripts/ci/build-wasm.sh) builds it with the
 play bundle.

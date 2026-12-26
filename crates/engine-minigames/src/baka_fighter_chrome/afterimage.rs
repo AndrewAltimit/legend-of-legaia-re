@@ -165,6 +165,9 @@ pub struct AfterimageActor {
     /// `record[+4] * DAT_1F80037D >> 3` against the divisor the special's
     /// commit has just lowered to [`SPECIAL_RATE_DIVISOR`].
     pub step: i16,
+    /// The actor joined the pool behind the walk that spawned it, so its first
+    /// tick is the next frame's (`BakaFight::spawns_behind_the_walk`).
+    pub waits: bool,
 }
 
 impl AfterimageActor {
@@ -179,6 +182,7 @@ impl AfterimageActor {
             live_mask: 3,
             cursor: 0,
             step: step as i16,
+            waits: false,
         }
     }
 

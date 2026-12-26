@@ -60,14 +60,18 @@ impl BootSession<AudioOut> {
     /// the directory isn't an extracted PROT or the scene name isn't in
     /// CDNAME.TXT.
     pub fn open(extracted_root: &Path, cfg: &BootConfig) -> Result<Self> {
-        Self::open_with_source(SceneSource::Extracted(extracted_root), cfg, AudioOut::new)
+        Self::open_with_source(SceneSource::Extracted(extracted_root), cfg, || {
+            Ok(AudioOut::new_or_wait())
+        })
     }
 
     /// Open the engine straight from a `.bin` disc image. The disc is walked
     /// once to extract `PROT.DAT` and `CDNAME.TXT`; no on-disk extraction
     /// step is required.
     pub fn open_disc(disc_bin: &Path, cfg: &BootConfig) -> Result<Self> {
-        Self::open_with_source(SceneSource::Disc(disc_bin), cfg, AudioOut::new)
+        Self::open_with_source(SceneSource::Disc(disc_bin), cfg, || {
+            Ok(AudioOut::new_or_wait())
+        })
     }
 
     /// [`Self::open`] over a device-less output ([`AudioOut::detached`]) when
@@ -101,11 +105,11 @@ impl BootSession<AudioOut> {
         cache: Option<&Path>,
     ) -> Result<Self> {
         let open = move || {
-            if detached {
-                Ok(AudioOut::detached(legaia_engine_audio::SPU_INTERNAL_RATE))
+            Ok(if detached {
+                AudioOut::detached(legaia_engine_audio::SPU_INTERNAL_RATE)
             } else {
-                AudioOut::new()
-            }
+                AudioOut::new_or_wait()
+            })
         };
         if !party.is_active() {
             return Self::open_with_source(SceneSource::Disc(disc_bin), cfg, open);
@@ -464,6 +468,10 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
         ),
         ("LEGAIA_BATTLE_LEAF_BUILDS", &mut toggles.battle_leaf_builds),
         (
+            "LEGAIA_BATTLE_ESCAPE_EXIT_TABLE",
+            &mut toggles.battle_escape_exit_table,
+        ),
+        (
             "LEGAIA_BATTLE_LEAF_REGROUNDED",
             &mut toggles.battle_leaf_regrounded,
         ),
@@ -490,6 +498,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
         (
             "LEGAIA_BATTLE_SCORE_BLANK_COST",
             &mut toggles.battle_score_blank_cost,
+        ),
+        // The score calc of the blank a battle frame opens on
+        // (`WorldToggles::battle_score_opening_blank`).
+        (
+            "LEGAIA_BATTLE_SCORE_OPENING_BLANK",
+            &mut toggles.battle_score_opening_blank,
         ),
         // The selector's seek commands on the pass that sends them
         // (`WorldToggles::battle_selector_seek_cost`).
@@ -539,6 +553,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
         (
             "LEGAIA_FIELD_COST_EXACT_PATHS",
             &mut toggles.field_cost_exact_paths,
+        ),
+        // A kingdom overworld's ground, sweep and leaf bank priced by path
+        // (`WorldToggles::field_cost_overworld_paths`).
+        (
+            "LEGAIA_FIELD_COST_OVERWORLD_PATHS",
+            &mut toggles.field_cost_overworld_paths,
         ),
         // The actor tick passes by what each entry runs
         // (`WorldToggles::field_cost_tick_paths`).
@@ -711,6 +731,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_PLACED_STATIC_ARM",
             &mut toggles.field_cost_placed_static_arm,
         ),
+        // The CLUT-walk actors' list entries
+        // (`WorldToggles::field_cost_clut_walk`).
+        (
+            "LEGAIA_FIELD_COST_CLUT_WALK",
+            &mut toggles.field_cost_clut_walk,
+        ),
         // Two more cell paths by their branches
         // (`WorldToggles::field_cost_cell_branches`).
         (
@@ -723,6 +749,9 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_PLAIN_PART_VM",
             &mut toggles.field_cost_plain_part_vm,
         ),
+        // The option picker's window beside the dialogue box
+        // (`WorldToggles::field_cost_picker`).
+        ("LEGAIA_FIELD_COST_PICKER", &mut toggles.field_cost_picker),
         // The score's flush priced a voice a keyed tone
         // (`WorldToggles::field_cost_score_flush_voices`).
         (
@@ -734,6 +763,24 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
         (
             "LEGAIA_FIELD_COST_OTHER_MEASURED",
             &mut toggles.field_cost_other_measured,
+        ),
+        // An actor's motion program priced where it holds one
+        // (`WorldToggles::field_cost_motion_programs`).
+        (
+            "LEGAIA_FIELD_COST_MOTION_PROGRAMS",
+            &mut toggles.field_cost_motion_programs,
+        ),
+        // A sprite part priced by its probe and leaf
+        // (`WorldToggles::field_cost_sprite_paths`).
+        (
+            "LEGAIA_FIELD_COST_SPRITE_PATHS",
+            &mut toggles.field_cost_sprite_paths,
+        ),
+        // The price on the recompiler's clock
+        // (`WorldToggles::field_cost_recompiler_core`).
+        (
+            "LEGAIA_FIELD_COST_RECOMPILER_CORE",
+            &mut toggles.field_cost_recompiler_core,
         ),
         // A field frame's length counted from the `VSync` return
         // (`WorldToggles::field_cost_wall_from_return`).

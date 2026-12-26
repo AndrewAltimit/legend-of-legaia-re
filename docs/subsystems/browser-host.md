@@ -2,6 +2,53 @@
 
 What the site's wasm bundle exports, one section per module family: the play runtime, the minigames page, the viewer pages and the ROM patcher. The architecture the browser host shares with the native window is in [`engine.md`](engine/hosts.md#the-browser-host); the gates that keep the two in step are in [`host-drift.md`](../tooling/host-drift.md).
 
+Sections of this page:
+[Five crates, one bundle](#five-crates-one-bundle),
+[Playing the port in the browser (`runtime` + `play`)](#playing-the-port-in-the-browser-runtime--play),
+[Scene BGM (`runtime`)](#scene-bgm-runtime),
+[Retail dialog reading box (`play_dialog`)](#retail-dialog-reading-box-play_dialog),
+[Opening prologue chain (`play_cutscene`)](#opening-prologue-chain-play_cutscene),
+[The disc image](#the-disc-image),
+[The report button (`play-report.js`)](#the-report-button-play-reportjs),
+[The touch pad (`touch-pad.js`)](#the-touch-pad-touch-padjs),
+[The key hint on the picture](#the-key-hint-on-the-picture),
+[Controllers (`pad_bindings` + `pad-bindings.js`)](#controllers-pad_bindings--pad-bindingsjs),
+[FMV beats (`play_fmv`)](#fmv-beats-play_fmv),
+[The camera (`play_camera`)](#the-camera-play_camera),
+[Retail pause menu (`play_menu`)](#retail-pause-menu-play_menu),
+[Settling a frame's draws](#settling-a-frames-draws),
+[Live battles (`play_battle`)](#live-battles-play_battle),
+[Battle 3D scene (`play_battle_render`)](#battle-3d-scene-play_battle_render),
+[Battle effects (`play_battle_fx`)](#battle-effects-play_battle_fx),
+[Field merchant + banners (`play_shop`)](#field-merchant--banners-play_shop),
+[Expansion packs (`play_expansion`)](#expansion-packs-play_expansion),
+[Developer menu (`play_dev_menu`)](#developer-menu-play_dev_menu),
+[Fishing minigame (`play_fishing`)](#fishing-minigame-play_fishing),
+[Sound effects (`play_sfx`)](#sound-effects-play_sfx),
+[The quality step-down (`play-quality-ladder.js`)](#the-quality-step-down-play-quality-ladderjs),
+[Keeping the two hosts in step](#keeping-the-two-hosts-in-step),
+[Boot title screen (`boot_title`)](#boot-title-screen-boot_title),
+[Loading in steps (`play_loading`)](#loading-in-steps-play_loading),
+[In-world minigames (`play_minigames`)](#in-world-minigames-play_minigames),
+[Field effects and script-spawned actors](#field-effects-and-script-spawned-actors),
+[Name entry (`play_name_entry`)](#name-entry-play_name_entry),
+[Battle-stage backdrops in the entry viewer](#battle-stage-backdrops-in-the-entry-viewer),
+[Assembled full-scene maps (`field_scene`)](#assembled-full-scene-maps-field_scene),
+[Field-NPC catalog (`field_npc`)](#field-npc-catalog-field_npc),
+[Shop vendors (`shop_vendors`)](#shop-vendors-shop_vendors),
+[Tactical Arts viewer (`arts_view`)](#tactical-arts-viewer-arts_view),
+[Keyframe playback on the viewer pages (`pose_sampler`)](#keyframe-playback-on-the-viewer-pages-pose_sampler),
+[Seru-magic viewer and the cast in battle (`summon_view`)](#seru-magic-viewer-and-the-cast-in-battle-summon_view),
+[Equipment loadout viewer (`equipment_view`)](#equipment-loadout-viewer-equipment_view),
+[Playable minigames (`legaia-web-minigames`)](#playable-minigames-legaia-web-minigames),
+[The game-modes page (`modes_page`)](#the-game-modes-page-modes_page),
+[Session saves + retail cards (`session_save`)](#session-saves--retail-cards-session_save),
+[Memory-card rack (`cards`)](#memory-card-rack-cards),
+[Scene `.glb` export (`scene_export`)](#scene-glb-export-scene_export),
+[In-browser ROM patcher (`rom_patcher`)](#in-browser-rom-patcher-rom_patcher),
+[Other modules](#other-modules),
+[Expansion workbench (`legaia-web-expansion`)](#expansion-workbench-legaia-web-expansion).
+
 ## Five crates, one bundle
 
 The browser side is five crates:
@@ -270,7 +317,8 @@ tick, the menus, the title card - with no call site of its own and no binding
 table: the control names pad buttons, and the engine's button bits answer them.
 The D-pad is one surface read by angle from its centre (a dead zone in the middle,
 about a 45-degree wedge per diagonal), so a thumb rolls between directions without
-lifting. A first touch focuses the canvas and unlocks audio, as a canvas click does.
+lifting. A button let go and pressed again between two display frames is a press of its
+own, so quick taps on a slow frame each count. A first touch focuses the canvas and unlocks audio, as a canvas click does.
 It shows by default where the only pointer is coarse (`(pointer: coarse)` without
 `(any-pointer: fine)`), and on the first touch of the picture anywhere else, so a
 phone that also reports a stylus gets one; the *Touch pad* button toggles it and the
@@ -301,7 +349,9 @@ runs: the title and its handoffs (the New Game rules, Continue, Options) draw ta
 along the top and a help line and key hint along the foot, so the wrap carries
 `pad-band` and the pad takes the band under the picture. A phone on its side fills
 its height with the picture and a band would be off the screen, so there the title's
-pad is cut to the side columns. In fullscreen it takes the letterbox on every
+pad is cut to the side columns. A tablet on its side has no columns, so there the
+title's picture gives up the band's height, and on a phone held upright with at most
+575px of height the band and its buttons are smaller, clear of the Back / Begin bar. In fullscreen it takes the letterbox on every
 screen that leaves one (the page measures it and sets `pad-room`): down both sides of
 a screen at least twice as wide as tall, the band under the picture on one at
 least five thirds as tall as wide. A wide picture that fills the screen, or a
@@ -394,11 +444,10 @@ Two things the browser host has to do that the native one gets for free:
   no door, so `enter_field` arms the engine's picker seat
   (`SceneHost::arm_picker_entry_seat`, shared with the native `--scene` entry):
   the party lands where another scene's door or the overworld entrance would
-  put it ([picker door arrivals](engine/picker-arrivals.md#picker-door-arrivals)). Only when no
-  arrival qualifies does `LegaiaRuntime::seat_player` relocate the cold spawn:
-  it keeps it when it has floor under it and otherwise seats the player on the
-  walk-ground heightfield, never on a walk-on trigger tile (which would fire on
-  the first tick and warp the scene out from under them).
+  put it ([picker door arrivals](engine/picker-arrivals.md#picker-door-arrivals)). When no
+  arrival qualifies the engine's cold resolver seats the party
+  (`World::resolve_cold_field_spawn`), as it does on the native window: the
+  page has no seat rule of its own.
 - **Framing.** The page frames every field / overworld / cutscene shot with the
   ENGINE camera (`play_camera`, below), so the vantage is retail's rather than
   the page's own. The camera-occlusion fade dissolves whatever geometry sits
@@ -877,6 +926,9 @@ and applies what it names.
 - **A player's choice wins.** Touching a rung's box or key takes that rung out of the ladder
   for the session and puts it where the player set it. "Put it back" on the note, or Reset to
   defaults, restores everything and disarms the ladder for the session.
+- **It is a setting.** *Automatic quality* in the page's list is the window's row
+  (`OptionsState::auto_quality`, on by default, remembered). Off puts back whatever is off
+  and takes no more steps; on starts watching again.
 - **Retail is exempt.** While *No enhancements* or PSX rasterisation holds, no rung steps and
   one already stepped stops counting.
 - **It says so.** A note under the picture names what is off for as long as it is off, so a
@@ -955,7 +1007,7 @@ gate:
 | A pass the driver cannot build | Closed on the page's side. Ambient occlusion, bloom or ground fog that fails to build turns off for the visit, the notice line says so and the control's label is struck through; the quality step-down does not spend its ambient-occlusion rung on a pass that is not running. The window builds its pipelines against the adapter it requires. |
 | Movie sound without the engine output | Closed. The fallback movie output (no engine audio up yet) follows the volume slider, the site sound switch, the master mute (`F2`, read through `audio_muted` as the movie starts) and the Mono output row (`downmix_mono`, both channels averaged as the engine output's downmix does). The retail Monaural row leaves the CD input stereo on the engine output too, so the movie ignores it on both paths. |
 | Camera gestures over a front-end screen | Equivalent. The window drops a drag, wheel or double-click under `boot_ui.is_active()`; the page's gestures reach `Camera::orbit_by` / `tilt_by` / `zoom_by`, whose `follow_knobs_live` gate refuses off the field, so a drag over the pause menu turns nothing on either host. |
-| Focus loss and a hidden tab | Equivalent. Both drop held input on focus loss. Under *Pause when not focused* (`OptionsState::pause_on_focus_loss`, default off, never in a room) both hold the world until the focus is back and keep the paused notice up while they do. A hidden tab stops the page's `requestAnimationFrame`, so the game halts while the audio worklet keeps the music playing. |
+| Focus loss and a hidden tab | Equivalent. Both drop held input on focus loss. Under *Pause when not focused* (`OptionsState::pause_on_focus_loss`, default off, never in a room) both hold the world until the focus is back and keep the paused notice up while they do. A hidden tab stops the page's `requestAnimationFrame`: the game stands still and the page holds the sound with it. |
 
 The Options row deserves the sharpest statement, because it is the shape that
 recurs: the screen was *drawn* on both hosts and the gate was green, while one
@@ -967,9 +1019,8 @@ to nothing.
 
 The front of the native `--boot-ui` chain (publisher logos -> title ->
 save-select -> field). "New game" boots the retail title card off the disc's own
-art: `LegaiaRuntime::boot_title_*` drives the engine's `TitleSession` (FadeIn ->
-PressStart -> MainMenu) and serves the title-TIM bands (wordmark, Press Start,
-NEW GAME / CONTINUE, copyright) as sprite quads off `title_screen_atlas`
+art: `LegaiaRuntime::boot_title_*` drives the engine's `TitleSession` and
+serves the title-TIM bands (wordmark, NEW GAME / CONTINUE, copyright) as sprite quads off `title_screen_atlas`
 (PROT 0888), blitted onto the same overlay canvas the pause menu uses, over
 black. `site/js/play-atlas-blitter.js` exposes the `AtlasBlitter`; the page's small boot
 controller runs before any scene exists, feeds the title edge-triggered pad
@@ -1762,6 +1813,51 @@ The minigames page's **save bar** draws on two more exports:
   `PROT.DAT` - the faces the bar's tiles show.
 
 Save summaries carry the lead's displayed level (record `+0x130`).
+
+### The kept game (`play-kept-game.js`)
+
+The page's twin of the native `interrupted.lgsf`. `play_interrupted_copy`
+(`play_quick_save`) serializes the running game when
+`QuickSaveSituation::can_keep_copy` allows it: on the field or the world map,
+with or without the pause menu, outside a script, a movie or a room. It
+answers empty otherwise. The rule is the one the native window applies.
+
+The page asks every twenty seconds, when the tab is hidden and on `pagehide`,
+and stores the bytes under `legaia.saves.v1.interrupted.<id>`, one entry to a
+running game. Only a game that was started or loaded is kept, not a scene
+opened from the picker. The title card offers the stored copies; *Back to
+title* and a party wipe forget the running game's; another game started over
+an unanswered copy moves it to the saves list. A copy that is continued counts
+as unanswered until its game runs.
+
+The page can be open in two tabs, each with a game. A tab holds a Web Lock
+(`legaia-kept-game.<id>`) on its game's copy, which the browser releases when
+the tab ends for any reason, so a title offers only the copies that no tab is
+playing, and a copy goes on in one tab only. A page served over plain `http`
+from another machine has no Web Locks: its title offers a running tab's copy
+too. Each copy names the tab that wrote it, and a tab that finds its own taken
+over stores its game under a new id, so both games stay.
+
+When an ironman run's party falls, the engine names the run
+(`play_fallen_run`) and the page deletes every stored copy and the set-aside
+copies of that run, as the card saves of the run are erased. The name goes on
+a list (`legaia.saves.v1.fallen`). A second tab that plays the same run reads
+it, stores nothing more and returns to its title.
+
+The recovery from an engine trap uses the same copy. The rebuilt engine loads
+it, so the game goes back a few seconds instead of losing its party. After a
+third trap in a row only the scene comes back. A trap anywhere in the page's
+frame function reaches this path (`PlayView::_onEngineTrap`).
+
+### A lost graphics context
+
+A phone's browser takes the WebGL context from a tab in the background, and a
+driver reset takes it from any tab. `play.html` answers `webglcontextlost`
+with `preventDefault`, without which the browser never gives it back, and
+stops the view. On `webglcontextrestored` it disposes the view and builds a
+new one on the same canvas; `PlayView::continueFrom` uploads the scene again
+from the engine, which lost nothing. A fight comes back in the turn it was in.
+A view's canvas listeners are removed with it.
 
 ## Memory-card rack (`cards`)
 

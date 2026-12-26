@@ -1297,9 +1297,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     /* The GTE's register limits (off unless the play page staged them). */
     /* Its third word: the frame's primitive count when it draws by entry. */
     const linkTotal = this._linkFrame(placements);
-    /* Its fourth: a widened PSX stage's width (`psxWideStage`, 0 for 4:3). */
+    /* Its fourth: a widened stage's width (`_stageWidth`, 0 for 4:3). */
     if (this.locGteSat) {
-      gl.uniform4f(this.locGteSat, this.gteSat[0], this.gteSat[1], linkTotal, this.psxWideStage || 0);
+      gl.uniform4f(this.locGteSat, this.gteSat[0], this.gteSat[1], linkTotal, this._stageWidth(w, h));
     }
     /* The frame's GTE draw camera (`setGteCamera`): its focus and eye words,
      * and each draw below its whole-register clip matrix (`_stageGteDraw`). */
@@ -1417,7 +1417,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     let stageKeys = false;
     let stageLink = 0;
     const stageFxLink = (p) => {
-      const want = stageKeys && p && p.stageFx ? (p.meanDepth === 2 ? 3 : 2) : 0;
+      const want = stageKeys && p && p.stageFx ? (((Number(p.meanDepth) || 1) - 1) & 1 ? 3 : 2) : 0;
       if (want !== stageLink) { gl.uniform1i(this.locStageLink, want); stageLink = want; }
     };
     /* The opaque draws - the ground, then every placement - as one
@@ -1454,6 +1454,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
          * unless this frame's fade names only the draws that hide the
          * player (`occlGroundSolid`, play-view-field-sync.js). */
         gl.uniform1i(this.locOcclAllow, this.occlGroundSolid ? 2 : 1);
+        /* Retail's ground pass has no facing test: both sides
+         * (engine-scene field_ground::GROUND_NCLIP). */
+        nclipOn = this._setPlacementNclip(0, nclipOn);
         this._setHazeDraw(1);
         gl.bindVertexArray(this.ground.vao);
         gl.drawElements(gl.TRIANGLES, this.ground.indexCount, gl.UNSIGNED_INT, 0);
@@ -1522,6 +1525,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
            * into the far slice, behind everything else on the frame; a sky
            * copy (`farLayer`, 0 the nearest) into its layer there. */
           const wantFar = p.farLayer !== undefined ? 2 + p.farLayer : p.farBucket ? 1 : 0;
+          this._stageNearBase(p.nearBase);
           if (wantFar !== farOn && this.locFarSlice) {
             gl.uniform1i(this.locFarSlice, wantFar);
             farOn = wantFar;
@@ -1538,6 +1542,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       }
       if (!stageOnly) stageFxLink(null);
       if (farOn) gl.uniform1i(this.locFarSlice, 0);
+      this._stageNearBase(false);
       if (depthLift) depthLift = this._stageDepthLift(null, depthLift);
       if (forceOn) { gl.uniform1i(this.locForceSemi, 0); forceOn = 0; }
       gl.depthFunc(gl.LEQUAL);
@@ -1631,6 +1636,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       eclipOn = this._setEffectClip(p.effectClip, eclipOn);
       /* A sky copy's blended panels stand in its layer too. */
       const wantFar = p.farLayer !== undefined ? 2 + p.farLayer : 0;
+      this._stageNearBase(p.nearBase);
       if (wantFar !== blendFar && this.locFarSlice) {
         gl.uniform1i(this.locFarSlice, wantFar);
         blendFar = wantFar;
@@ -1843,6 +1849,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     }
     if (strictOn) gl.depthFunc(gl.LEQUAL);
     if (blendFar) gl.uniform1i(this.locFarSlice, 0);
+    this._stageNearBase(false);
     stageFxLink(null);
     if (depthLift) depthLift = this._stageDepthLift(null, depthLift);
     if (eclipOn) this._setEffectClip(null, true);
@@ -2043,7 +2050,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     const raised = p.cueRaised && this.psxMode;
     if (!raised) return own || this.cueParams;
     const on = (c) => !!(c && c.far && c.maxIr0 > 0);
-    if (!own) return on(this.cueParams) ? this.cueParams : RAISED_CUE;
+    /* The prologue's palette law holds the frame's own ramp inert. */
+    const ramp = on(this.cueParams) && !(this.paletteParams && this.paletteParams.on);
+    if (!own) return ramp ? this.cueParams : RAISED_CUE;
     if (!on(own)) return RAISED_CUE;
     if (own.nearZ < 0 && own.farZ === 0) {
       const w = (Math.round(own.maxIr0 * 4096) | 1) / 4096;
@@ -2154,6 +2163,15 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     this._gteDrawOn = null;
   }
 
+  /* Whether the draw's actor links ten buckets nearer (`u_near_base`,
+   * prim_near_reject::NEAR_BASE_OTZ); set only where it changes. */
+  _stageNearBase(on) {
+    const want = on ? 1 : 0;
+    if (!this.locNearBase || want === (this._nearBaseOn || 0)) return;
+    this.gl.uniform1i(this.locNearBase, want);
+    this._nearBaseOn = want;
+  }
+
   /* Everything the opaque pass stages per placement but its model and cue
    * word, as one string; null for a placement that never joins a run (a
    * lifted draw, a haze decoration, an object-effect clip each stage a
@@ -2166,7 +2184,8 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
      * placement a link base of its own, which an instance carries in its
      * cue word's w lane (`_instanceRun`), so the run still forms. */
     return occl + ',' + nclip + ',' + (Number(p.meanDepth) || 0) + ','
-      + (p.forceSemi !== undefined ? 1 : 0) + ',' + (p.farBucket ? 1 : 0);
+      + (p.forceSemi !== undefined ? 1 : 0) + ',' + (p.farBucket ? 1 : 0)
+      + ',' + (p.nearBase ? 1 : 0);
   }
 
   /* The depth cue's far colour for an instanced run (`_instanceRun`), kept in

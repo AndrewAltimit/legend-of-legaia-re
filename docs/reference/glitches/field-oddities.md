@@ -21,6 +21,17 @@ scene of a PROT entry is resolved from its index, because extraction filename la
 against `CDNAME.TXT` ([`cdname.md`](../../formats/cdname.md#numbering-space)). `gp` is
 `0x8007B318`. `P1[n]` and `P2[n]` are records of a scene MAN's partitions 1 and 2.
 
+Sections of this page:
+[WORK ERR on Mt. Rikuroa](#work-err-on-mt-rikuroa),
+[No encounters in Jette's Absolute Fortress](#no-encounters-in-jettes-absolute-fortress),
+[Rogue's Tower water changes the encounter rate](#rogues-tower-water-changes-the-encounter-rate),
+[Spikefish Flute escape can freeze the game](#spikefish-flute-escape-can-freeze-the-game),
+[Gaza 2 softlock](#gaza-2-softlock),
+[Dialogue inconsistencies](#dialogue-inconsistencies),
+[Conkram mirror freeze](#conkram-mirror-freeze),
+[Cursed Book in the Buma lift station](#cursed-book-in-the-buma-lift-station),
+[The two summon flutes](#the-two-summon-flutes).
+
 ## WORK ERR on Mt. Rikuroa
 
 **Status:** partially explained
@@ -652,7 +663,8 @@ None of these produces a silent Fortress; they change how long the counter lasts
   normal file neither is set here; each lasts only until the next battle ends. They are traced in
   [their own section](#rogues-tower-water-changes-the-encounter-rate).
 - **A top-up on every scene entry.** `FUN_8003AB2C` at `0x8003AC7C..0x8003AC90` adds half of a
-  fresh counter roll whenever the counter is below 487 as a scene loads.
+  fresh counter roll whenever the counter is below 487 as a scene loads, a return from a battle or a
+  minigame included.
 - **Incense** suspends the roll outright while its window is open, for at most `0x100` ticks.
 
 The roll's remaining early exits cannot stick either. The formation-count exit (`0x801D9E68`) does

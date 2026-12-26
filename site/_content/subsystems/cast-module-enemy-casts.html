@@ -56,7 +56,11 @@
 
 <section class="doc-section" id="prot-0943-curse">
   <h2>Curse (PROT 0943)</h2>
-  <p>The cast seats its effect on every party member. Arm 2 seats two records on each party seat (<code>0x801F6C9C..0x801F6D30</code>, <code>capture_arm_party_records</code>). Its gate drains the bare frame step and its seeds are literals.</p>
+  <p>The module holds two bodies.</p>
+  <ul>
+    <li><strong>The party-wide cast (<code>0xB5</code>).</strong> The cast seats its effect on every party member. Arm 2 seats two records on each party seat (<code>0x801F6C9C..0x801F6D30</code>, <code>capture_arm_party_records</code>). Its gate drains the bare frame step and its seeds are literals.</li>
+    <li><strong>Curse on one member (<code>0x40</code>, <code>0x801F6EF4</code>).</strong> Five arms (<code>cast_module_camera::curse_camera</code>). Arm 0 hides every seat but the caster and frames her from the front; arm 1 seats the record <code>0x801F7770</code> and pulls back. Arm 2 cuts to the target alone; arm 3 marks and tints it, seats the record <code>0x801F77D0</code> and widens the shot. Arm 4 shows every seat again. No arm turns the caster.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="prot-0947-v-windhash-and-neo-windhash">

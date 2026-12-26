@@ -34,7 +34,7 @@ result = FUN_8001f05c(byte *src_data, u32 type_and_size, int param3, int copy_on
 | `0x01` | `TIM_LIST` (`Tim_Malloc_Err`) | Pack of multiple TIMs, 0x70800-byte buffer |
 | `0x02` | `TMD` | Pack of meshes; calls `FUN_80026B4C` per submesh |
 | `0x03` | `MAN` | Raw load |
-| `0x04` | `MES` | Dialog text |
+| `0x04` | `MES` | Named for dialog text, but [empty on the disc](mes.md#storage): dialog lives in the MAN |
 | `0x05` | `MOVE` | Raw load. Carries the **scene's ANM clip bank** (the clips its NPC and scene actors play) despite the "MOVE" label - see [`anm.md` § Disc source](anm.md#disc-source---per-scene-anm-bundle); content is a canonical ANM container with `marker_1 = 0x080C` records. Its arm allocates with the `move_malloc_err` string into `_DAT_8007B888` (store at `0x8001F3A8`), the buffer the clip driver `FUN_800204F8` binds clips from (`0x8002055C`). The `anm_malloc_err` string belongs to case 6, below. |
 | `0x06` | `ANM` | Reserved by the asset-type enum but **not the clip-bank source** on disc - clip banks are stored under type `0x05` (above). The type-`0x06` slot carries the **CLUT-walk `MoveImage` walker table** (case 6 installs it at `DAT_8007B7C8`; `FUN_8001ADA4` case 0xB steps it): populated in 12 bundles - the 3 kingdoms plus 9 water/waterfall field scenes - and a 4-byte `count = 0` placeholder everywhere else. See [`subsystems/field-ambient-fx.md`](../subsystems/field-ambient-fx.md); parser `legaia_scene_formats::clut_walk::from_scene_bundle`. |
 | `0x07` | `VDF` | Vertex-deformation (morph-delta) pack, installed at `DAT_8007B7DC` and post-processed via `FUN_8001FBCC` per sub-entry (pointer table `0x80083E58`). Populated in 61 scene bundles; parser `legaia_scene_formats::scene_vdf`. |

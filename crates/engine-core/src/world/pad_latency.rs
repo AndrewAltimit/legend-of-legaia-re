@@ -66,9 +66,11 @@ pub struct PadLatency {
     /// The sim tick the last battle frame opened on: a battle frame's sample
     /// point is read at the next open, once its cost is on the ring.
     battle_open: Option<u32>,
-    /// The sim tick the last field frame opened on: its sample point is
-    /// re-seated once the frame is priced ([`World::seat_field_pad_sample`]).
+    /// The last sim tick the field pipeline ran on.
     field_open: Option<u32>,
+    /// The sim tick the field frame in flight opened on: its sample point is
+    /// re-seated as the frame is priced ([`World::seat_field_pad_sample`]).
+    frame_open: Option<u32>,
 }
 
 impl World {
@@ -105,7 +107,11 @@ impl World {
     /// ([`VSYNC_RETURN_OFFSET_X100`](super::field_frame_units::VSYNC_RETURN_OFFSET_X100)),
     /// later still when the opening vblank's score keyed notes
     /// (`World::delay_frame_for_opening_score`). The open read the price of
-    /// the frame before; the frame's own decides its sample.
+    /// the frame before; the frame's own decides its sample, so the seat
+    /// follows each re-price of the frame in flight
+    /// (`World::reprice_field_frame_in_flight`): a frame of `246` behind one
+    /// of `264` reads the pad of the vblank it opened on (`retona` `P2[10]`,
+    /// vsync `498`).
     ///
     /// `town0b` `P2[19]`'s picker (`0x801D941C`, state `0x12`) commits on
     /// the frame after a Cross that went down on vsync `890`: the frame
@@ -115,13 +121,26 @@ impl World {
     /// than at the frames around it (`250`, ending inside the vsync).
     ///
     /// REF: FUN_8001822C, FUN_80016B6C, FUN_8005FB84
-    pub(in crate::world) fn seat_field_pad_sample(&mut self) {
+    pub(in crate::world) fn seat_field_pad_sample(&mut self, opening: bool) {
         // The map display's frame samples on its own clock (`frame_pad_step`).
         if self.world_map.map_display.is_some() {
             return;
         }
         let tick = self.clock.sim_ticks;
-        if self.mode == SceneMode::Battle || self.pad_latency.field_open != Some(tick) {
+        if self.pad_latency.field_open != Some(tick) {
+            return;
+        }
+        if opening {
+            self.pad_latency.frame_open = Some(tick);
+        }
+        let Some(open) = self
+            .pad_latency
+            .frame_open
+            .filter(|&o| tick.wrapping_sub(o) < HISTORY as u32)
+        else {
+            return;
+        };
+        if self.mode == SceneMode::Battle {
             return;
         }
         let Some(cost) = self.clock.frame_cost else {
@@ -134,13 +153,20 @@ impl World {
         };
         let step = self.clock.frame_step.max(1);
         // A recorded frame's own time holds the handlers it ran through: one
-        // of `261` read no press off the next vblank, one of `264` did.
+        // of `261` read no press off the next vblank, one of `264` did. The
+        // second vblank lands `514` in (`VSYNC_RETURN_OFFSET_X100`), so a
+        // longer time holds its handler: the coin counter's Yes/No reads its
+        // press in frames of `520` and `522`.
         let end = match self.seated_frame.and_then(|s| s.cost) {
+            Some(515..=525) => 2 * 263,
             Some(measured) => measured,
-            None => cost + self.field_cost_open_delay + offset,
+            None => {
+                ((self.field_cost_x100(cost) + self.field_cost_open_delay_x100) / 100) as i32
+                    + offset
+            }
         };
         let k = ((end.max(0) / 263) as u8).min(step - 1);
-        self.pad_latency.sample_tick = Some(tick.wrapping_sub(1).wrapping_add(u32::from(k)));
+        self.pad_latency.sample_tick = Some(open.wrapping_sub(1).wrapping_add(u32::from(k)));
     }
 
     /// What [`Self::retail_frame_pad`] would hand game logic for the host's
@@ -294,19 +320,30 @@ impl World {
     ///
     /// REF: FUN_801D688C, FUN_80031D00, FUN_8001822C
     pub fn screen_edge(&mut self, edge: u16) -> u16 {
-        self.screen_edge_with(edge, true)
+        self.screen_edge_with(edge, true, 0)
     }
 
     /// [`Self::screen_edge`] for a screen whose cursor reads the frame's own
     /// edge word rather than the window kernel's (`cursor_lags = false`):
-    /// the Save / Load block grid steps on the press's second vsync, as its
-    /// confirm does (a capture over `save_grid_endgame_card_conc`).
-    pub fn screen_edge_with(&mut self, edge: u16, cursor_lags: bool) -> u16 {
+    /// a list window, whose kernel steps inside the pass, moves on the
+    /// press's second vsync, as its confirm does.
+    ///
+    /// Either way L1 confirms and L2 cancels, except those in `own`, which
+    /// the screen keeps for itself ([`legaia_engine_system::pad::mask_word`]).
+    pub fn screen_edge_with(&mut self, edge: u16, cursor_lags: bool, own: u16) -> u16 {
         if self.toggles.immediate_pad || self.input.screen_immediate() {
-            edge | self.input.take_menu_repeat()
+            let word = edge | self.input.take_menu_repeat();
+            legaia_engine_system::pad::mask_word(edge, word, own)
         } else {
-            self.input.retail_screen_edge(cursor_lags)
+            self.input.retail_screen_edge(cursor_lags, own)
         }
+    }
+
+    /// The edge word the Save / Load card screen reads
+    /// ([`legaia_engine_system::input::InputState::card_screen_edge`]).
+    pub fn card_screen_edge(&mut self, edge: u16) -> u16 {
+        let immediate = self.toggles.immediate_pad || self.input.screen_immediate();
+        self.input.card_screen_edge(edge, immediate)
     }
 }
 
@@ -484,12 +521,36 @@ mod tests {
             w.retail_frame_pad(0);
             w.clock.sim_ticks += 1;
             let open = w.clock.sim_ticks;
-            w.field_cost_open_delay = delay;
-            w.seat_field_pad_sample();
+            w.field_cost_open_delay_x100 = i64::from(delay) * 100;
+            w.seat_field_pad_sample(true);
             w.pad_latency.sample_tick.map(|s| s.wrapping_sub(open))
         };
         // `tick - 1 + k`, wrapped: `k = 0` lands a tick behind the open.
         assert_eq!(sample(0), Some(u32::MAX));
         assert_eq!(sample(17), Some(0));
+    }
+
+    /// A re-price of the frame in flight moves its sample: the open read the
+    /// price of the frame before, and the seat stays on the open's tick.
+    #[test]
+    fn a_repriced_field_frame_moves_its_pad_sample() {
+        let mut w = World::new();
+        w.toggles.immediate_pad = false;
+        w.mode = SceneMode::Field;
+        w.clock.game_tick_live = true;
+        w.clock.frame_step = 2;
+        w.clock.frame_cost = Some(264);
+        w.clock.actor_vsync_accum = 1;
+        w.retail_frame_pad(0);
+        w.clock.sim_ticks += 1;
+        let open = w.clock.sim_ticks;
+        w.seat_field_pad_sample(true);
+        assert_eq!(w.pad_latency.sample_tick, Some(open));
+        w.clock.actor_vsync_accum = 1;
+        w.retail_frame_pad(0);
+        w.clock.sim_ticks += 1;
+        w.clock.frame_cost = Some(246);
+        w.seat_field_pad_sample(false);
+        assert_eq!(w.pad_latency.sample_tick, Some(open.wrapping_sub(1)));
     }
 }

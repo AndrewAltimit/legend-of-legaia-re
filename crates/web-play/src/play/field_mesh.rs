@@ -143,9 +143,9 @@ impl LegaiaRuntime {
         ContentKey::pair(ContentKey::of(&[&rt.raw, &nudge]), vram).to_hex()
     }
 
-    /// The env slots of the scene's placed sky meshes
-    /// (`scene_assembly::sky_shell`), which [`Self::field_sky_backing`] answers
-    /// for. Constant for a scene build.
+    /// The env slots of the scene's sky meshes, placed objects and terrain
+    /// (`scene_assembly::sky_shell`), which [`Self::field_sky_backing`] and
+    /// [`Self::field_sky_feet`] answer for. Constant for a scene build.
     pub fn field_sky_slots(&mut self) -> Vec<u32> {
         let (Some(f), Some(host)) = (self.field.as_mut(), self.scene_host.host()) else {
             return Vec::new();
@@ -154,8 +154,9 @@ impl LegaiaRuntime {
             return Vec::new();
         };
         if f.sky_shells.is_none() {
-            let slots: std::collections::BTreeSet<usize> =
-                f.placements.iter().map(|d| d.env_slot).collect();
+            let slots: std::collections::BTreeSet<usize> = (f.placements.iter().chain(&f.terrain))
+                .map(|d| d.env_slot)
+                .collect();
             f.sky_shells = Some(
                 slots
                     .into_iter()
@@ -195,15 +196,37 @@ impl LegaiaRuntime {
         {
             return Vec::new();
         }
-        let shells: Option<Vec<_>> = self
-            .field
-            .as_ref()
-            .and_then(|f| f.sky_shells.as_ref())
-            .and_then(|known| slots.iter().map(|&s| known.get(&(s as usize))).collect());
-        let (Some(shells), Ok(vp)) = (shells, vp.try_into()) else {
+        let (Some(shells), Ok(vp)) = (self.sky_shells_of(slots), vp.try_into()) else {
             return Vec::new();
         };
         legaia_render_kernels::sky_fill::sky_backing_flat(
+            &shells,
+            models,
+            vp,
+            self.play_render_nclip_mode(),
+        )
+    }
+
+    /// The feet of the frame's dome skies, in the layout and from the
+    /// arguments of [`Self::field_sky_backing`]
+    /// (`legaia_render_kernels::sky_fill::sky_feet`, which the native window
+    /// draws too). Empty at retail's camera distance.
+    pub fn field_sky_feet(&self, slots: &[u32], models: &[f32], vp: &[f32]) -> Vec<f32> {
+        let Some(s) = self.scene_host.session() else {
+            return Vec::new();
+        };
+        if s.frame_draw_mode() == legaia_engine_mode::mode::SceneMode::WorldMap
+            || !legaia_render_kernels::sky_fill::sky_feet_due(
+                s.camera.blended_distance_scale(),
+                s.host.world.frame_clear_rgb(),
+            )
+        {
+            return Vec::new();
+        }
+        let (Some(shells), Ok(vp)) = (self.sky_shells_of(slots), vp.try_into()) else {
+            return Vec::new();
+        };
+        legaia_render_kernels::sky_fill::sky_feet_flat(
             &shells,
             models,
             vp,
@@ -758,5 +781,17 @@ impl LegaiaRuntime {
             );
         }
         flat
+    }
+}
+
+impl LegaiaRuntime {
+    /// The sky shells of `slots`, once [`Self::field_sky_slots`] has built
+    /// them; `None` when one of them is no sky.
+    fn sky_shells_of(
+        &self,
+        slots: &[u32],
+    ) -> Option<Vec<&legaia_render_kernels::sky_fill::SkyShell>> {
+        let known = self.field.as_ref()?.sky_shells.as_ref()?;
+        slots.iter().map(|&s| known.get(&(s as usize))).collect()
     }
 }

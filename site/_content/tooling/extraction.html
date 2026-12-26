@@ -35,48 +35,22 @@
     <li><b>Sub-assets</b><span>DATA_FIELD chunks split out. <code>asset extract</code></span></li>
     <li><b>Exports</b><span>PNG, OBJ, WAV, TIM catalogs, dialog font. <code>tim tmd vab xa</code></span></li>
   </ol>
-  <figure class="diagram dg-has-alt">
-    <svg viewBox="0 0 966 212" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The extraction pipeline. The disc image is verified, walked as ISO 9660, PROT.DAT is split into its 1233 entries, each entry is categorized, DATA_FIELD streaming sub-assets are extracted and their TIMs converted to PNG. Two branches leave the main line: CD-XA audio is demuxed from the raw disc sectors into per-channel WAVs, and the split PROT entries feed the two TIM catalogs and the dialog-font artifacts.">
-      <defs><marker id="ex-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect x="10" y="20" width="146" height="44" rx="4" class="dg-node-accent"/><text x="83" y="39" class="dg-label">disc .bin</text><text x="83" y="55" class="dg-sub">print SHA-256</text>
-      <rect x="170" y="20" width="146" height="44" rx="4" class="dg-node"/><text x="243" y="39" class="dg-label">ISO 9660 walk</text><text x="243" y="55" class="dg-sub">copy every file</text>
-      <rect x="330" y="20" width="146" height="44" rx="4" class="dg-node"/><text x="403" y="39" class="dg-label">split PROT.DAT</text><text x="403" y="55" class="dg-sub">1233 entries</text>
-      <rect x="490" y="20" width="146" height="44" rx="4" class="dg-node"/><text x="563" y="39" class="dg-label">categorize</text><text x="563" y="55" class="dg-sub">class per entry</text>
-      <rect x="650" y="20" width="146" height="44" rx="4" class="dg-node"/><text x="723" y="39" class="dg-label">streaming</text><text x="723" y="55" class="dg-sub">DATA_FIELD chunks</text>
-      <rect x="810" y="20" width="146" height="44" rx="4" class="dg-node-ok"/><text x="883" y="39" class="dg-label">TIM to PNG</text><text x="883" y="55" class="dg-sub">--skip-png</text>
-      <path d="M156 42 L168 42" class="dg-edge" marker-end="url(#ex-ah)"/>
-      <path d="M316 42 L328 42" class="dg-edge" marker-end="url(#ex-ah)"/>
-      <path d="M476 42 L488 42" class="dg-edge" marker-end="url(#ex-ah)"/>
-      <path d="M636 42 L648 42" class="dg-edge" marker-end="url(#ex-ah)"/>
-      <path d="M796 42 L808 42" class="dg-edge" marker-end="url(#ex-ah)"/>
-      <path d="M83 64 L83 122 L168 122" class="dg-edge" marker-end="url(#ex-ah)"/>
-      <rect x="170" y="100" width="146" height="44" rx="4" class="dg-node"/><text x="243" y="119" class="dg-label">CD-XA demux</text><text x="243" y="135" class="dg-sub">raw 2352-byte sectors</text>
-      <path d="M243 144 L243 154" class="dg-edge" marker-end="url(#ex-ah)"/>
-      <rect x="170" y="156" width="146" height="44" rx="4" class="dg-node-ok"/><text x="243" y="175" class="dg-label">XA_WAV/</text><text x="243" y="191" class="dg-sub">per (file, channel)</text>
-      <path d="M413 64 L413 122 L488 122" class="dg-edge" marker-end="url(#ex-ah)"/>
-      <rect x="490" y="100" width="146" height="44" rx="4" class="dg-node-ok"/><text x="563" y="119" class="dg-label">TIM catalogs</text><text x="563" y="135" class="dg-sub">two .tsv inventories</text>
-      <path d="M393 64 L393 178 L488 178" class="dg-edge" marker-end="url(#ex-ah)"/>
-      <rect x="490" y="156" width="146" height="44" rx="4" class="dg-node-ok"/><text x="563" y="175" class="dg-label">dialog font</text><text x="563" y="191" class="dg-sub">atlas + width table</text>
-    </svg>
-    <figcaption>The stages of <code>legaia-extract</code>. Each one reads what an earlier one wrote, except the CD-XA step, which reads the disc image directly. Green nodes are outputs, and each has its own <code>--skip-*</code> flag.</figcaption>
+  <figure class="diagram">
+    <table class="fig-table">
+      <thead><tr><th scope="col">Stage</th><th scope="col">Reads</th><th scope="col">Writes</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">ISO 9660 walk</th><td data-label="Reads">The disc <code>.bin</code></td><td class="is-ok" data-label="Writes">Every file</td></tr>
+        <tr><th scope="row">Split</th><td data-label="Reads"><code>PROT.DAT</code></td><td class="is-ok" data-label="Writes">1233 entries</td></tr>
+        <tr><th scope="row">Categorize</th><td data-label="Reads">The entries</td><td class="is-ok" data-label="Writes">A class for each entry</td></tr>
+        <tr><th scope="row">Streaming</th><td data-label="Reads">The entries</td><td class="is-ok" data-label="Writes"><code>DATA_FIELD</code> chunks</td></tr>
+        <tr><th scope="row">TIM to PNG</th><td data-label="Reads">The chunks</td><td class="is-ok" data-label="Writes">PNG images</td></tr>
+        <tr><th scope="row">TIM catalogs</th><td data-label="Reads">The entries</td><td class="is-ok" data-label="Writes">Two <code>.tsv</code> inventories</td></tr>
+        <tr><th scope="row">Dialog font</th><td data-label="Reads">The entries</td><td class="is-ok" data-label="Writes">An atlas and a width table</td></tr>
+        <tr><th scope="row">CD-XA demux</th><td data-label="Reads">The raw 2352-byte sectors of the disc <code>.bin</code></td><td class="is-ok" data-label="Writes"><code>XA_WAV/</code>, one WAV for each file and channel</td></tr>
+      </tbody>
+    </table>
+    <figcaption>What each stage of <code>legaia-extract</code> reads and writes. The CD-XA step reads the raw image, because the ISO walk's Form-1 copy truncates every audio sector. Each optional output has its own <code>--skip-*</code> flag.</figcaption>
   </figure>
-  <div class="dg-alt-narrow">
-    <p>The main sequence. Each stage reads what the one before wrote:</p>
-    <ol class="seq">
-      <li><strong>The disc <code>.bin</code></strong>: print its SHA-256.</li>
-      <li><strong>ISO 9660 walk</strong>: copy every file.</li>
-      <li><strong>Split <code>PROT.DAT</code></strong> into its 1233 entries.</li>
-      <li><strong>Categorize</strong>: a class per entry.</li>
-      <li><strong>Streaming</strong>: extract the <code>DATA_FIELD</code> chunks.</li>
-      <li><strong>TIM to PNG</strong> (output; <code>--skip-png</code>).</li>
-    </ol>
-    <p>Two branches leave it:</p>
-    <ul class="bullets">
-      <li><strong>CD-XA demux</strong> reads the raw 2352-byte sectors of the disc image and writes <code>XA_WAV/</code>, one WAV per (file, channel).</li>
-      <li><strong>The split entries</strong> feed the TIM catalogs (two <code>.tsv</code> inventories) and the dialog font (atlas and width table).</li>
-    </ul>
-    <p class="caption">What <code>legaia-extract</code> runs. The CD-XA branch reads the raw image, because the ISO walk's Form-1 copy truncates every audio sector. Each output sits behind its own <code>--skip-*</code> flag.</p>
-  </div>
   <p class="hint">Each stage is also a <a href="#per-stage-tools">separate program</a>.</p>
   <h3 id="skip-flags">Options</h3>
   <p>These flags leave out the optional stages:</p>
@@ -136,7 +110,7 @@
       <tr><td><code>tmd</code></td><td>mesh &rarr; OBJ</td><td><code>info</code>, <code>dump-obj</code>, <code>validate-prims</code></td><td><a href="../formats/tmd.html">TMD</a></td></tr>
       <tr><td><code>vab</code></td><td>sound bank &rarr; WAV</td><td><code>list</code>, <code>extract [--wav]</code></td><td><a href="../formats/vab.html">VAB</a></td></tr>
       <tr><td><code>xa</code></td><td>streamed audio &rarr; WAV</td><td><code>demux-disc-all</code>, <code>demux-disc --lba --size</code>, <code>info</code>, <code>convert</code></td><td><a href="../formats/xa.html">XA</a></td></tr>
-      <tr><td><code>mes</code></td><td>dialog containers</td><td><code>info</code>, <code>disasm</code>, <code>json</code></td><td><a href="../formats/mes.html">MES</a></td></tr>
+      <tr><td><code>mes</code></td><td>dialog text (a decompressed MAN)</td><td><code>info</code>, <code>disasm</code>, <code>events</code>, <code>boxes</code></td><td><a href="../formats/mes.html">MES</a></td></tr>
       <tr><td><code>mdt</code></td><td>move tables</td><td><code>classify</code>, <code>records</code>, <code>slots</code></td><td><a href="../formats/mdt.html">MDT</a></td></tr>
       <tr><td><code>font-extract</code></td><td>dialog font</td><td><code>--disc &lt;bin-or-PROT.DAT&gt;</code></td><td><a href="../formats/dialog-font.html">dialog font</a></td></tr>
     </tbody>

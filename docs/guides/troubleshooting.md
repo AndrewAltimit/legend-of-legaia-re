@@ -14,6 +14,13 @@ The launcher says what is wrong with the file. The common cases are a
 download that stopped early. [Accepted discs](launcher.md#accepted-discs)
 lists them all.
 
+### A translation or patch is not applied
+
+The launcher says why. Most patches fit only the exact disc image their author
+used, so choose that disc first, unpatched, and then the patch. [Playing in
+another language](installing-mods.md#playing-in-another-language) covers each
+kind of file.
+
 ### Windows or macOS blocks the program
 
 The release is not signed, so both systems ask before they run it the first
@@ -51,14 +58,25 @@ it asks for the disc.
 ### Continue where you were
 
 While you play, the game keeps a copy of itself, renewed every 20 seconds.
-After a crash the launcher says *The game crashed.* and *Play continues from
-just before it stopped.* Press *Play* to continue there, or `Delete` on *Play*
-to forget the copy.
+After a crash the launcher says *The game crashed.* and *Resume game continues
+from just before it stopped.* Press *Resume game* to continue there, or
+`Delete` on it to forget the copy. *Title screen*, beside it, starts the game
+at the title and keeps the copy on the *Continue* page.
 
 The copy is `interrupted.lgsf` in the saves folder. It is made only while you
 could save: in the field or on the world map, outside a fight, a cutscene, a
 movie or an online room. A fight or cutscene therefore starts again from
-before it began. The copy is removed when you quit normally.
+before it began. When you quit normally, the game is kept as [the one to go on
+with](launcher.md#going-on-where-you-quit) instead. A copy left by a power cut
+is offered the next time the launcher opens.
+
+The browser page keeps the same copy in the browser's storage, and also takes
+one when you switch to another tab. After the tab was closed, or the phone's
+browser dropped it, the title screen says *Your last game was interrupted*.
+*Continue it* goes on from there; *Discard* deletes the copy. If you start
+another game instead, the copy moves to the page's saves as *Interrupted
+game*. With the page open in two tabs, each game has a copy of its own. It is
+not a memory-card save: clearing the browser's site data removes it.
 
 ### Report a crash
 

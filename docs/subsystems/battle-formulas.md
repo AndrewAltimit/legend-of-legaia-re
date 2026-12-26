@@ -12,6 +12,23 @@ semantics, an inputs table (input -> where it comes from), provenance, and the
 Rust mirror. The Offense Value / Defense Value shape of the physical formula
 follows ZetaPhoenix's community analysis; see [Credits and sources](#credits-and-sources).
 
+Sections of this page:
+[Summary](#summary),
+[Conventions](#conventions),
+[Kernel index](#kernel-index),
+[Melee hit - `FUN_801EC3E4`](#melee-hit---fun_801ec3e4),
+[Special-attack and Seru-magic damage](#special-attack-and-seru-magic-damage),
+[Gauges](#gauges),
+[Stats and the actor record](#stats-and-the-actor-record),
+[Applicator - `FUN_800402F4`](#applicator---fun_800402f4),
+[Round mechanics and status](#round-mechanics-and-status),
+[Rewards and costs](#rewards-and-costs),
+[Engine-side mirror - `engine-battle-vm::battle_formulas`](#engine-side-mirror---engine-battle-vmbattle_formulas),
+[Open and settled questions](#open-and-settled-questions),
+[Credits and sources](#credits-and-sources),
+[Address appendix](#address-appendix),
+[Case notes](#case-notes).
+
 ## Summary
 
 A normal hit or an Art is computed as follows:
@@ -767,8 +784,9 @@ table at file `0x26C68`. The factors are small:
 | thunder (id 4) row | - | attacks every element at 102, takes 98 from dark |
 
 Element ids: 0 earth, 1 water, 2 fire, 3 wind, 4 thunder, 5 light, 6 dark, 7
-neutral. Ids 2 / 3 / 4 / 7 are byte-pinned; 0 / 1 / 5 / 6 are **Inferred** from
-the reciprocal pairs and the spell-table element vocabulary. The byte takes only
+neutral. The damage finisher tests passive bit `0x1D + attacker element`,
+and the passive table names bits `0x1D..=0x23` Earth, Water, Fire, Wind, Thunder, Light
+and Dark Guard ([`accessory-passive-table.md`](../formats/accessory-passive-table.md)). The byte takes only
 `0..=7` across the character table, every monster record and every summon cast
 record (disc-gated tests in `crates/game-tables/tests/`).
 
@@ -1136,13 +1154,18 @@ separate mechanism; see
 
 **Callers.** The `jal 0x801f3d3c` word `0x0C07CF4F` sits in 19 of
 the 21 Seru-magic images `0903..=0923`; **Nighto** `0907` and **Aluru** `0916`
-carry none, and no Ra-Seru image `0927..=0934` does.
+carry none, and no Ra-Seru image `0927..=0934` does. In every one of the 19 the call
+sits eight bytes behind the `FUN_8003541C` that prints the attack name, on the pass
+that lets that arm go (PROT 0903 `0x801F70D4`, PROT 0904 `0x801F7220`), so the
+banner starts down as the name comes up and well ahead of the first hit. The stager
+seeds its hold with `0xB4`; state `0x36` cuts what is left of it to one frame.
 
 **"No effect." banner.** `FUN_801F3C34` runs at the summon's return-from-fade (state
 `0x36`). When the spell is levelled (`>= 3`) but `0x801F6960` is still zero, it
 installs the `0x801CFA20` string at `0x800775B4` and fires the same banner id. Its
 early-out ids `0x85` / `0x8E` / `>= 0x96` are the spells whose modules do not call the
-stager.
+stager. It seeds no hold and stores its element in `ctx[+0x18]` (`0x801F3D28`), so the
+line stays until the action's teardown unloads it.
 
 **Provenance.** `overlay_muscle_dome_801f3d3c.txt` (the stager, PROT 0898 file
 `0x25524`: a 0898 body under a capture-named file, see `dump-corpus-integrity.md`);
@@ -1161,10 +1184,13 @@ site's enemy table renders per row by fight class
 (`legaia_disc_audit::formation_census`, CLI `asset formation-census`).
 
 Both halves run in the live loop. `engine-battle-vm::seru_side_effect::stage_side_effect`
-runs once per player cast through `World::stage_seru_side_effect`, for the ids whose
-module calls it (`summon::module_stages_side_effect`). `apply_hit` runs per damaged
+runs once per player cast on the pass the module prints its attack name
+(`World::stage_module_side_effect`), for the ids whose module calls it
+(`summon::module_stages_side_effect`), and raises the staged record's line on element
+`0x66`. The cast's fold takes the staged pair. `apply_hit` runs per damaged
 target through `World::apply_seru_side_effect`. The banner pass is
-`engine-battle-vm::move_no_effect_guard`, live from state `0x36`. Three pieces of state
+`engine-battle-vm::move_no_effect_guard`, live from state `0x36`, and its raise puts
+the `0x801CFA20` line on the same element. Three pieces of state
 support it:
 
 - **Base halfwords.** `BattleState::attack_base` / `defense_base` /
@@ -2026,8 +2052,8 @@ Battle init reloads each party actor's `+0x16E` from the character record's `+0x
 record because the controller node `FUN_80046A20` (spawned by `FUN_80055B6C`,
 `0x80055FC0`) ticks ahead of the actor nodes that battle init appends behind it
 (`0x80046F74`; `FUN_80020454` links at the tail, `FUN_8002519C` walks from the head).
-That the walk finishes the frame after the controller writes the next game mode is
-**Inferred**. Port `battle_exit_party_reset`, run by `World::finish_battle`; the arena
+The walk finishes the frame after the controller writes the next game mode: its loop
+(`0x800251D0..0x800252C0`) ends only on a null next pointer and tests no mode. Port `battle_exit_party_reset`, run by `World::finish_battle`; the arena
 returns through `World::exit_muscle_dome`.
 
 ##### Writers of the special-battle word

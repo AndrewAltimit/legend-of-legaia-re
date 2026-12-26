@@ -30,6 +30,7 @@ mod redraw_stage;
 pub(super) use redraw_stage::{CloneBody, ExactScratch, MaskedTmdMemo, NpcExactPlacement};
 #[path = "event_handler/redraw_tick.rs"]
 mod redraw_tick;
+pub(in crate::window) use redraw_tick::FRAME_TIME_MAX_MS;
 
 impl ApplicationHandler for PlayWindowApp {
     fn resumed(&mut self, evl: &ActiveEventLoop) {
@@ -207,6 +208,8 @@ impl ApplicationHandler for PlayWindowApp {
             && !self.win.renderer.as_ref().is_some_and(|r| r.has_surface())
         {
             self.platform_frame();
+            #[cfg(feature = "test-control")]
+            self.control_frame();
             evl.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(
                 std::time::Instant::now() + std::time::Duration::from_millis(100),
             ));
@@ -276,44 +279,7 @@ impl ApplicationHandler for PlayWindowApp {
                 self.win.handle_resize(size.width, size.height);
                 self.fit_frame_target();
             }
-            // Losing focus drops every held key, as the browser page's `blur`
-            // handler does: the release of a key held while the window lost
-            // focus never arrives here, so the player kept walking into a
-            // wall until the key was pressed and released again.
-            // The controller is forgotten too (`StandardGamepad::reset`, the
-            // page's `legaiaResetGamepad`): a button still held re-enters on
-            // the next poll as a fresh press, not a stuck one.
-            WindowEvent::Focused(true) => {
-                if std::mem::take(&mut self.focus_paused) {
-                    self.hold_audio_for_focus(false);
-                    self.show_notice("Resumed".to_string());
-                }
-            }
-            WindowEvent::Focused(false) => {
-                // *Pause when not focused*: hold the world until the player
-                // is back. Never under a scripted run (it counts ticks to its
-                // frame) or in a room (the peers wait on this machine).
-                if focus_loss_pauses(
-                    self.options_state.pause_on_focus_loss,
-                    self.scripted_run(),
-                    self.netplay.is_some(),
-                ) {
-                    self.focus_paused = true;
-                    self.hold_audio_for_focus(true);
-                }
-                let prev = self.pad | self.gamepad_held;
-                self.pad = 0;
-                self.gamepad_held = 0;
-                if let Some(gp) = self.gamepad.as_mut() {
-                    gp.reset();
-                }
-                self.pad_taps.clear();
-                if prev != 0
-                    && let Some(log) = self.record_log.as_mut()
-                {
-                    log.record_transition(self.session.frames, 0);
-                }
-            }
+            WindowEvent::Focused(focused) => self.focus_changed(focused),
             WindowEvent::KeyboardInput {
                 event:
                     KeyEvent {

@@ -691,6 +691,42 @@ fn a_walk_on_a_turning_npc_waits_for_the_turn() {
     );
 }
 
+/// A walk the placement's own spawn section armed holds it the same way:
+/// `geremi` `P1[15]` starts on `41 06 01` and the scene's opening beat seats
+/// her with `A3 21 E1 54`, which waits for the step to land. A seat ahead of
+/// it let the step carry her on, half a tile past her place.
+#[test]
+fn a_beats_seat_waits_for_a_walk_the_spawn_section_armed() {
+    use legaia_engine_field::cutscene_timeline::{CutsceneTimeline, TimelineNpcGlide};
+    let mut w = timeline_with_npc_facing_op(0x82, 0x00, 0x000);
+    w.cutscene.timeline = Some(CutsceneTimeline::new(
+        vec![0xA3, 0x05, 0xE1, 0x54, 0x4A, 0xFF, 0x7F],
+        0,
+    ));
+    w.npcs.glide_legs.insert(
+        5,
+        TimelineNpcGlide {
+            slot: 5,
+            state: Default::default(),
+            body0: 6,
+            body1: 1,
+            rate: 0x40,
+            frames: 0,
+        },
+    );
+    w.step_cutscene_timeline();
+    let pc = |w: &World| w.cutscene.timeline.as_ref().expect("installed").pc;
+    assert_eq!(pc(&w), 0, "the seat waits while the walk runs");
+    for _ in 0..40 {
+        w.tick_field_npc_face_legs();
+        w.frame += 1;
+        w.step_cutscene_timeline();
+    }
+    assert!(pc(&w) >= 4, "and lands once it is over");
+    assert!(w.npcs.glide_legs.is_empty());
+    assert_eq!(w.npcs.positions.get(&5), Some(&(12544, 10816)));
+}
+
 /// On the game-frame grid an NPC compass walk spends the frame step once a
 /// game frame and nothing between, and the op after it on the same actor
 /// waits through the rest of the frame the leg lands on. `C1 05 02 41` is
@@ -783,4 +819,22 @@ fn an_npc_tile_walk_frees_its_actor_two_game_frames_after_it_lands() {
         Some(landed + 4),
         "retail runs the next op on the walker two game frames after the landing step"
     );
+}
+
+/// Seating a capture's floor ladder keeps a player whose script holds his
+/// height where the script put him, and stands any other on the new rung.
+#[test]
+fn a_seated_floor_ladder_leaves_a_held_player_up() {
+    let mut w = World::new();
+    w.spawn_actor(0);
+    w.player_actor_slot = Some(0);
+    w.locomotion.follow_terrain_height = true;
+    w.actors[0].move_state.world_y = -605;
+    w.actors[0].move_state.flags |= crate::world::field_loop::PLAYER_Y_FROM_8E;
+    w.locomotion.player_8e = 605;
+    w.seed_floor_rungs([-40; 16]);
+    assert_eq!(w.actors[0].move_state.world_y, -605);
+    w.actors[0].move_state.flags &= !crate::world::field_loop::PLAYER_Y_FROM_8E;
+    w.seed_floor_rungs([-72; 16]);
+    assert_ne!(w.actors[0].move_state.world_y, -605);
 }

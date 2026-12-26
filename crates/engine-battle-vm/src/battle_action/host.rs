@@ -674,9 +674,10 @@ pub trait BattleActionHost {
         0
     }
 
-    /// The ramp at states `SummonSustain` / `MagicCaptureFade` - clamps
-    /// `_DAT_8007B910` toward a percentage of the configured level
-    /// `_DAT_8008457C`. That cell is the **live audio level**, not screen
+    /// One pass of the ramp at states `SummonSustain` / `MagicCaptureFade` /
+    /// `DoneFadeDown`: moves `_DAT_8007B910` toward a percentage of the
+    /// configured level `_DAT_8008457C`, by the frame step on the way down and
+    /// twice it on the way back (`100`). That cell is the **live audio level**, not screen
     /// brightness: its readers are `SsSeqSetVol` (`FUN_80062004`),
     /// `SpuSetCommonAttr` and the per-slot vol pair, and none of the 26
     /// dumped read sites reaches a draw primitive. So a summon ducks the

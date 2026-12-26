@@ -71,17 +71,6 @@ impl<'a> FieldSceneHost for FieldHostImpl<'a> {
             Some((scene.to_string(), entry_x, entry_z, dir));
     }
 
-    fn is_scripted_encounter_armed(&self) -> bool {
-        self.world.encounters.scripted_armed
-    }
-
-    fn install_scripted_encounter(&mut self, window: &[u8]) {
-        // Queue the record window for the field-step driver to install after
-        // the VM borrow ends (we can't mutate the encounter session while the
-        // field bytecode is still borrowed).
-        self.world.encounters.pending_scripted = Some(window.to_vec());
-    }
-
     // Field-VM op `4C E9` (`0x801E34C0..0x801E34C8`): `_DAT_8007B9C4 = 0`,
     // the player pack's residency word, so the next field init's
     // `FUN_8001E890` reads PROT 0874 again. `opurud`'s record issues it

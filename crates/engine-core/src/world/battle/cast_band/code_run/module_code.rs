@@ -576,7 +576,14 @@ impl World {
             if death_game {
                 self.feed_death_game(ctx.phase, seats.caster_monster, caster_slot, &mut st);
             }
-            let arm = direct(&mut st, ctx.phase, seats);
+            let mut arm = direct(&mut st, ctx.phase, seats);
+            // PROT 0961's arm 5 cuts only on the branch a standing party takes.
+            if entry == ticks::DEAD_END_CRISIS_ENTRY
+                && ctx.phase == ticks::DEAD_END_CRISIS_WIPE_ARM
+                && !self.dead_end_crisis_party_standing()
+            {
+                arm.shot = None;
+            }
             if death_game {
                 death_game_pass = Some(st.death_game);
             }
@@ -2101,6 +2108,9 @@ impl World {
                                 self.casting.module_caption = Some(
                                     legaia_engine_cast::cast_module_camera::ModuleCaption::AttackName,
                                 );
+                                // ... and the stager call right behind it
+                                // (`jal 0x801F3D3C` at `0x801F7220`).
+                                self.stage_module_side_effect(spell_id);
                             }
                             // The retract's last pass clears the attack name
                             // (`FUN_800319A8(0)` at `0x801F7FC4`).

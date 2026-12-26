@@ -287,6 +287,7 @@ impl BattleIntro {
                 // See the module docs for the OT-bucket evidence.
                 self.pending_columns.clear();
                 self.pending_rows.clear();
+                self.pending_curtain_steps.push(frame_step);
                 out.prims.reserve(tick.quads.len());
                 for q in &tick.quads {
                     if q.desc_index == styles::CURTAIN_COL_DESC {

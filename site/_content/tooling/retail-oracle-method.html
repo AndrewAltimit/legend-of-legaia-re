@@ -31,30 +31,18 @@
   </ul>
   <p>The figure shows the loop with the names this repository gives its parts:</p>
   <figure class="diagram">
-    <svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The oracle loop. Retail save states, named by their bytes, are read two ways: memory gives the observables that seed the engine, video memory gives the displayed frame. The seeded engine settles, and each channel is scored from 0 to 1 against retail. The scores go to a report sorted worst first and to a baseline that may only rise, guarded by a loosening ledger. The disc-derived denominator picks the next states to capture.">
-      <defs><marker id="rom-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect class="dg-node-accent" x="20" y="95" width="150" height="56" rx="4"/>
-      <text class="dg-label" x="95" y="118">Retail save states</text><text class="dg-sub" x="95" y="136">named by their bytes</text>
-      <rect class="dg-node" x="215" y="30" width="160" height="56" rx="4"/>
-      <text class="dg-label" x="295" y="53">Memory</text><text class="dg-sub" x="295" y="71">observables</text>
-      <rect class="dg-node" x="215" y="160" width="160" height="56" rx="4"/>
-      <text class="dg-label" x="295" y="183">Video memory</text><text class="dg-sub" x="295" y="201">displayed frame</text>
-      <path class="dg-edge" d="M170 112 L213 70" marker-end="url(#rom-arrow)"/>
-      <path class="dg-edge" d="M170 134 L213 178" marker-end="url(#rom-arrow)"/>
-      <rect class="dg-node" x="420" y="30" width="170" height="56" rx="4"/>
-      <text class="dg-label" x="505" y="53">Seed the engine</text><text class="dg-sub" x="505" y="71">its own load path</text>
-      <path class="dg-edge" d="M375 58 L418 58" marker-end="url(#rom-arrow)"/>
-      <rect class="dg-node-accent" x="420" y="160" width="170" height="56" rx="4"/>
-      <text class="dg-label" x="505" y="183">Score channels</text><text class="dg-sub" x="505" y="201">each in 0..1</text>
-      <path class="dg-edge" d="M505 86 L505 158" marker-end="url(#rom-arrow)"/>
-      <path class="dg-edge" d="M375 188 L418 188" marker-end="url(#rom-arrow)"/>
-      <rect class="dg-node" x="640" y="95" width="220" height="56" rx="4"/>
-      <text class="dg-label" x="750" y="118">Baseline that only rises</text><text class="dg-sub" x="750" y="136">plus a loosening ledger</text>
-      <path class="dg-edge" d="M590 180 L638 140" marker-end="url(#rom-arrow)"/>
-      <rect class="dg-node" x="640" y="190" width="220" height="44" rx="4"/>
-      <text class="dg-label" x="750" y="217">Report, worst state first</text>
-      <path class="dg-edge" d="M590 200 L638 210" marker-end="url(#rom-arrow)"/>
-    </svg>
+    <ol class="fig-flow" style="--cols: 1fr 2.2fr 1fr">
+      <li><b>Retail save state</b><span>named by its bytes</span></li>
+      <li class="fig-split"><ul class="fig-sides">
+        <li class="fig-lane"><ol class="fig-flow">
+          <li><b>Memory</b><span>the values to compare</span></li>
+          <li class="is-accent"><b>The engine</b><span>seeded through its own load path, then settled</span></li>
+        </ol></li>
+        <li><b>Video memory</b><span>the picture that was on the screen</span></li>
+      </ul></li>
+      <li class="is-ok"><b>Score</b><span>each channel from 0 to 1</span></li>
+    </ol>
+    <figcaption>The scores go into a report, sorted worst state first, and into a baseline that may only rise. A baseline that has to fall needs an entry in a ledger. The contents of the disc show which states to capture next.</figcaption>
   </figure>
   <p>The parts that read emulator states and disc images are reusable code: <a href="reusing-for-other-ps1-games.html">reusing for other PS1 games</a> says which crates carry, and runs them on a made-up game.</p>
 </section>
@@ -75,28 +63,15 @@
   <h2>Seed the engine from retail RAM</h2>
   <p>A capture is an oracle only if the reimplementation can be put into the same situation. That takes three steps: read the scene, position, party, story flags, camera and fight state from the original's memory; enter that situation through the engine's own code; tick until it settles.</p>
   <figure class="diagram">
-    <svg viewBox="0 0 880 212" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A retail state feeds the engine through two paths. The situation goes in through the engine's own load path. History that no load path can rebuild, such as the camera region last crossed, the random stream and a paused script, is installed from the state and named in the report. The engine then ticks until settled and computes everything the channels score.">
-      <defs><marker id="rom-seed-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect class="dg-node-accent" x="16" y="74" width="136" height="62" rx="5"/>
-      <text class="dg-label" x="84" y="101">Retail state</text><text class="dg-sub" x="84" y="120">its own memory</text>
-      <rect class="dg-node" x="210" y="20" width="270" height="74" rx="5"/>
-      <text class="dg-label" x="345" y="46">The situation</text>
-      <text class="dg-sub" x="345" y="66">scene, position, party, flags</text>
-      <text class="dg-sub" x="345" y="83">entered through the engine's load path</text>
-      <rect class="dg-node-warn" x="210" y="118" width="270" height="74" rx="5"/>
-      <text class="dg-label" x="345" y="144">History</text>
-      <text class="dg-sub" x="345" y="164">camera region, RNG stream, paused script</text>
-      <text class="dg-sub" x="345" y="181">installed, and named in the report</text>
-      <rect class="dg-node-ok" x="560" y="56" width="304" height="98" rx="5"/>
-      <text class="dg-label" x="712" y="88">Left to the engine</text>
-      <text class="dg-sub" x="712" y="110">ticks until it settles, then computes</text>
-      <text class="dg-sub" x="712" y="128">whatever the channels score</text>
-      <path class="dg-edge" d="M152 92 L208 60" marker-end="url(#rom-seed-arrow)"/>
-      <path class="dg-edge" d="M152 118 L208 152" marker-end="url(#rom-seed-arrow)"/>
-      <path class="dg-edge" d="M480 60 L558 90" marker-end="url(#rom-seed-arrow)"/>
-      <path class="dg-edge" d="M480 152 L558 122" marker-end="url(#rom-seed-arrow)"/>
-    </svg>
-    <figcaption>The more that sits in the amber box, the less the score says. Anything a channel scores has to be computed, or the channel only checks the seeding.</figcaption>
+    <ol class="fig-flow" style="--cols: 1fr 1.8fr 1.2fr">
+      <li><b>Retail state</b><span>its own memory</span></li>
+      <li class="fig-split"><ul class="fig-sides">
+        <li class="is-accent"><b>The situation</b><span>scene, position, party, flags: entered through the engine's load path</span></li>
+        <li class="is-warn"><b>History</b><span>camera region, random number stream, paused script: copied in, and named in the report</span></li>
+      </ul></li>
+      <li class="is-ok"><b>The engine</b><span>ticks until it settles, then computes everything the channels score</span></li>
+    </ol>
+    <figcaption>The more that is copied as history, the less the score says. Anything a channel scores has to be computed, or the channel only checks the seeding.</figcaption>
   </figure>
   <ul class="bullets">
     <li><strong>Enter through the engine's own load path.</strong> Copying memory into engine structures field by field tests the copy. This project loads the lifted save the way a memory-card load does, in the original's order, then places the player (<a href="retail-compare.html#seeding">the seeding model</a>).</li>
@@ -178,22 +153,21 @@
     <li>a seedable state stops seeding.</li>
   </ul>
   <p>A rise is folded in by a reviewed <em>bless</em>, the act of accepting new scores as the baseline (<a href="retail-compare.html#ratchet">the ratchet</a>). The baseline holds scores, never pixels or memory.</p>
-  <figure class="diagram">
-    <svg viewBox="0 0 880 236" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Schematic of one channel's committed score over successive changes. Rises are folded in by a reviewed bless. A fall with no ledger entry fails the check and does not land. A fall with a ledger entry and a reason is accepted, as when an old score rested on an error.">
-      <line class="dg-edge-dim" x1="50" y1="200" x2="860" y2="200"/>
-      <text class="dg-edge-label" x="16" y="30">score</text><text class="dg-edge-label" x="860" y="222" text-anchor="end">successive changes</text>
-      <path class="dg-edge" style="stroke-width:2.5" d="M60 176 H180 V138 H340 V112 H560 V132 H720 V76 H850"/>
-      <circle cx="180" cy="138" r="5" style="fill:var(--ok)"/>
-      <text class="dg-sub" x="172" y="164" style="text-anchor:end">rise: reviewed bless</text>
-      <path d="M340 112 L410 168" style="stroke:var(--trap);stroke-width:2;stroke-dasharray:5 4;fill:none"/>
-      <circle cx="410" cy="168" r="6" style="fill:none;stroke:var(--trap);stroke-width:2"/>
-      <text class="dg-sub dg-start" x="426" y="173" style="fill:var(--trap)">fall, no ledger entry: the gate fails</text>
-      <circle cx="560" cy="132" r="5" style="fill:var(--partial)"/>
-      <text class="dg-sub" x="560" y="72">fall with a ledger entry:</text>
-      <text class="dg-sub" x="560" y="90">accepted, and the reason is kept</text>
-      <circle cx="720" cy="76" r="5" style="fill:var(--ok)"/>
+  <figure class="diagram dg-fit">
+    <svg viewBox="0 30 400 130" style="max-width:32rem;margin-inline:auto" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One channel's committed score over successive changes. It rises at 1, a fall at 2 is rejected so the line carries on level, and a fall at 3 is accepted.">
+      <path d="M20 34 V150 H388" fill="none" style="stroke:var(--dg-line);stroke-width:1.5"/>
+      <path d="M20 118 H110 V56 H290 V88 H388" fill="none" style="stroke:var(--dg-accent);stroke-width:3;stroke-linejoin:round"/>
+      <path d="M200 56 V116 H244" fill="none" style="stroke:var(--warn);stroke-width:2.5;stroke-dasharray:6 5"/>
+      <path d="M239 111 l10 10 m0 -10 l-10 10" fill="none" style="stroke:var(--warn);stroke-width:2.5"/>
+      <g style="fill:var(--dg-surface);stroke:var(--dg-accent);stroke-width:2"><circle cx="110" cy="56" r="13"/><circle cx="200" cy="56" r="13" style="stroke:var(--warn)"/><circle cx="290" cy="56" r="13"/></g>
+      <g text-anchor="middle" style="font-size:16px;font-weight:600;fill:var(--dg-ink)"><text x="110" y="61.5">1</text><text x="200" y="61.5">2</text><text x="290" y="61.5">3</text></g>
     </svg>
-    <figcaption>Schematic. A score can fall because a fix is right, when the old score rested on an error, so a drop is allowed only with its reason on record.</figcaption>
+    <ol class="fig-key">
+      <li><b>A rise</b> becomes the new baseline after a review.</li>
+      <li><b>A fall with no ledger entry</b> fails the check and does not land.</li>
+      <li><b>A fall with a ledger entry</b> is accepted, and the reason is kept.</li>
+    </ol>
+    <figcaption>The committed score of one channel over successive changes (schematic). A score can fall because a fix is right, when the old score rested on an error.</figcaption>
   </figure>
   <div class="callout callout-trap"><p class="callout-title">Two ways a ratchet is defeated without tripping</p><ul>
     <li><strong>The baseline is edited</strong> in the same commit. A second gate compares every baseline with the base revision and fails on any value that moved the wrong way unless a ledger records that exact step with a reason.</li>
@@ -252,11 +226,7 @@
   </aside>
   <h3 id="shadow">Shadow walks</h3>
   <p>Comparisons come in three grains, and each is blind to something the next one sees:</p>
-  <figure class="rom-grain" aria-label="Three grains of comparison. One routine on generated inputs reaches inputs no capture holds and is blind to how the engine calls it. A module across a walk, the shadow, compares every pass and sees the engine's call order and carried state. One state sees the whole engine at one instant and is blind to time.">
-    <div><strong>One routine</strong><span>generated inputs, one call</span><em>blind to how the engine calls it</em></div>
-    <div class="rom-grain-mid"><strong>A module across a walk</strong><span>the shadow, compared after every pass</span><em>blind to what the walk stubs</em></div>
-    <div><strong>One state</strong><span>the whole engine, one instant</span><em>blind to time</em></div>
-  </figure>
+<!--SHARED:comparison-grains:oracle-->
   <p>Between a routine on generated inputs and a save state at one instant sits the middle shape, the <em>shadow</em>. Load a whole module of the original into the interpreter and run it from the start of a sequence (a spell, a summon) to its end. Meanwhile the reimplementation's own state, set up from the same records, runs the engine's code for it on the original's phase.</p>
   <p>After every <a href="../reference/glossary.html#t-pass">pass</a> (one run of the game's per-frame logic), compare what both sides wrote: each battle <a href="../reference/glossary.html#t-seat">seat</a>'s colour, status and health, animation rates, the row it hid or showed, what a poll answered (<a href="retail-kernel-differential-cast-walks.html#the-summon-band-shadow">the summon band shadow</a>, <a href="retail-kernel-differential-frame-steps.html#the-tick-body-walk">the tick-body walk</a>).</p>
   <p>A shadow finds what per-routine coverage cannot, because its defects are in composition: the order in which the engine calls its kernels, and the state it carries from one pass to the next. Three examples:</p>
@@ -296,9 +266,9 @@
   <h2>Keep a falsified-hypotheses register</h2>
   <p>An undocumented format invites the same wrong readings from every newcomer. Keep each disproved one in three parts:</p>
   <ol class="steps">
-    <li><b>The temptation</b><span>The tempting reading, and why it tempts.</span></li>
+    <li><b>The wrong reading</b><span>What it said, and why it looked right.</span></li>
     <li><b>The evidence</b><span>The decisive instruction, capture or count.</span></li>
-    <li><b>The truth</b><span>What is true instead.</span></li>
+    <li><b>The correct reading</b><span>What is true instead.</span></li>
   </ol>
   <p>Entries are terminal. New evidence moves a row back to the open questions rather than rewriting its verdict (<a href="../reference/re-do-not-re-walk.html">do not re-walk</a>).</p>
 </section>
@@ -386,12 +356,5 @@
   .rom-den-bar { height: 0.9rem; border: 1px solid var(--border); border-radius: 3px; background: var(--bg-card); overflow: hidden; }
   .rom-den-bar i { display: block; height: 100%; background: var(--accent-line); }
   .rom-den figcaption { color: var(--text-dim); font-size: 0.82rem; }
-  .rom-grain { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; margin: 1rem 0 1.25rem; }
-  .rom-grain > div { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.65rem 0.75rem; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-card); min-width: 0; }
-  .rom-grain strong { color: var(--text-bright); font-size: 0.95rem; }
-  .rom-grain span { color: var(--text-muted); font-size: 0.86rem; line-height: 1.4; }
-  .rom-grain em { color: var(--warn); font-style: normal; font-size: 0.8rem; font-family: var(--font-mono); }
-  .rom-grain-mid { border-color: var(--accent-line) !important; background: var(--accent-soft) !important; }
-  @media (max-width: 620px) { .rom-grain { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 620px) { .rom-den-row { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; } }
 </style>

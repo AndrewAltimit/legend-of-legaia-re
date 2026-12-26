@@ -143,9 +143,11 @@ impl World {
                 summon_xp_gain.saturating_add(self.inline_module_spell_xp(def.id, jedo_banish));
         }
         // The Seru-magic **side-effect stager** (`FUN_801F3D3C`). Retail's
-        // summon module calls it once as the cast commits, before any hit, and
-        // the damage finisher then reads the staged percent on every hit - so
-        // it is staged here, once, and applied inside the per-target loop.
+        // summon module calls it once, behind its attack name and before any
+        // hit, and the damage finisher then reads the staged percent on every
+        // hit. `World::stage_module_side_effect` makes that call; a host whose
+        // module never reached it stages here. Either way it applies inside
+        // the per-target loop.
         //
         // It stages only on the summon path (retail keys on attacker slot 7),
         // which is what `is_party_summon_cast` already identifies. `None` -
@@ -154,7 +156,10 @@ impl World {
         let side_effect = if is_party_summon_cast
             && legaia_engine_effects::summon::module_stages_side_effect(def.id)
         {
-            self.stage_seru_side_effect(caster, def.id, targets)
+            match self.casting.module_side_effect.take() {
+                Some(staged) => staged,
+                None => self.stage_seru_side_effect(caster, def.id, targets),
+            }
         } else {
             None
         };

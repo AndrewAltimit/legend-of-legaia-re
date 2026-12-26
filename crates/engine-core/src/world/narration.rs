@@ -83,6 +83,8 @@ impl World {
             entry = entry.with_grid(grid);
         }
         entry.saved_frame_step_floor = Some(self.clock.frame_step_floor);
+        entry.open_window(self.clock.frame_step);
+        self.field_vm.submode_screen.repeat = Default::default();
         self.set_frame_step_floor(1);
         self.party.name_entry = Some(entry);
     }
@@ -114,38 +116,110 @@ impl World {
             return false;
         };
         if entry.state == legaia_engine_menus::name_entry::NameEntryState::Done {
-            let slot = entry.char_index;
-            let name = entry.committed_name();
-            if self.party.party_names.len() <= slot {
-                self.party.party_names.resize(slot + 1, String::new());
-            }
-            self.party.party_names[slot] = name.clone();
-            // Stamp the record too, so the committed name survives a
-            // save/load round trip - retail's carrier is the record's
-            // `+0x2A7`, not a side table.
-            if let Some(rec) = self.party.roster.members.get_mut(slot) {
-                rec.set_name(&name);
-            }
-            if let Some(floor) = entry.saved_frame_step_floor {
-                self.set_frame_step_floor(floor);
-            }
-            self.party.name_entry = None;
+            self.commit_name_entry();
+            self.close_name_entry();
             true
         } else {
             false
         }
     }
 
-    /// Step the naming prompt from this frame's pad **edge** word, with the
-    /// window kernel's cursor auto-repeat this pump raised folded into the
-    /// d-pad (retail's `_DAT_8007BB84`): a held direction re-fires after
-    /// `0x14` vsyncs and then every three. `true` on the committing frame.
-    /// Every host's naming input comes through here.
+    /// Write the entered name to the party's names and to the record, so the
+    /// committed name survives a save/load round trip - retail's carrier is
+    /// the record's `+0x2A7`, not a side table.
+    fn commit_name_entry(&mut self) {
+        let Some(entry) = self.party.name_entry.as_ref() else {
+            return;
+        };
+        let slot = entry.char_index;
+        let name = entry.committed_name();
+        if self.party.party_names.len() <= slot {
+            self.party.party_names.resize(slot + 1, String::new());
+        }
+        self.party.party_names[slot] = name.clone();
+        if let Some(rec) = self.party.roster.members.get_mut(slot) {
+            rec.set_name(&name);
+        }
+    }
+
+    /// Take the screen down and hand the scene its frame-step floor back.
+    fn close_name_entry(&mut self) {
+        if let Some(entry) = self.party.name_entry.take()
+            && let Some(floor) = entry.saved_frame_step_floor
+        {
+            self.set_frame_step_floor(floor);
+        }
+    }
+
+    /// Run the prompt, pad up, until its window stands still or has left:
+    /// what a test or a probe waits out before it presses.
+    pub fn settle_name_entry_slide(&mut self) {
+        while self.party.name_entry.as_ref().is_some_and(|e| {
+            !e.takes_input() || e.state == legaia_engine_menus::name_entry::NameEntryState::Done
+        }) {
+            self.input.pump_held(0);
+            self.step_name_entry_pad(0);
+        }
+    }
+
+    /// One vsync of the naming prompt. `true` on the vsync the name commits;
+    /// the window then slides out and the prompt closes behind it. Every
+    /// host's naming input comes through here.
+    ///
+    /// By default the prompt runs a frame a vsync on the host's just-pressed
+    /// word `edge` with the window kernel's cursor auto-repeat this pump
+    /// raised folded into the d-pad. In the retail-faithful mode it runs
+    /// retail's frames: one vsync while the grid is up, the scene's own step
+    /// under the confirm, each reading the pad the frame before sampled at
+    /// its end and the cursor word its window walk left (`_DAT_8007BB84`,
+    /// repeating after `0x14` vsyncs and every three).
+    ///
+    /// REF: FUN_801F03F0, FUN_80031D00, FUN_8001822C
     pub fn step_name_entry_pad(&mut self, edge: u16) -> bool {
-        let repeat = edge | self.input.take_menu_repeat();
-        self.step_name_entry(
-            legaia_engine_menus::name_entry::NameEntryInput::from_pad_words(edge, repeat),
-        )
+        use legaia_engine_menus::name_entry::NameEntryInput;
+        use legaia_engine_system::pad::retail_packed;
+        let immediate = self.toggles.immediate_pad || self.input.screen_immediate();
+        let repeat = self.input.take_menu_repeat();
+        let Some(entry) = self.party.name_entry.as_mut() else {
+            return false;
+        };
+        let (input, vsyncs) = if immediate {
+            (NameEntryInput::from_pad_words(edge, edge | repeat), 1)
+        } else {
+            if entry.frame.wait > 0 {
+                entry.frame.wait -= 1;
+                return false;
+            }
+            let last = entry.frame.last;
+            let held = self.input.screen_held_back(usize::from(last) + 1);
+            let edge = held & !std::mem::replace(&mut entry.frame.held, held);
+            let cursor = self.field_vm.submode_screen.repeat.pass(
+                retail_packed(edge).into(),
+                retail_packed(held).into(),
+                last,
+                true,
+            );
+            let input = NameEntryInput::from_pad_words(edge, retail_packed(cursor as u16));
+            (input, last)
+        };
+        let step = entry.step_frame(input, vsyncs);
+        if !immediate {
+            let scene = entry.saved_frame_step_floor.unwrap_or(1).max(1);
+            entry.frame.last = if entry.frame.scene_step { scene } else { 1 };
+            entry.frame.wait = entry.frame.last - 1;
+        }
+        match step.cue {
+            Some(cue) if cue.pushes() => self.push_sfx_cue(cue.id()),
+            Some(cue) => self.replace_last_sfx_cue(cue.id()),
+            None => {}
+        }
+        if step.committed {
+            self.commit_name_entry();
+        }
+        if step.closed {
+            self.close_name_entry();
+        }
+        step.committed
     }
 
     /// One frame of the modal naming prompt, from a pad **edge** word (bits
@@ -1500,7 +1574,9 @@ impl World {
         // cursor, confirm commits a choice (applying its relative jump) or
         // dismisses a finished box, resuming the timeline past the segment.
         // The park freezes the frame cap - a dialog waits on the player.
-        drop_one_frame_held_box(&mut tl.held_box);
+        if pager_draws_anew(&self.clock) {
+            drop_one_frame_held_box(&mut tl.held_box);
+        }
         if tl.dialog.is_some() {
             self.drive_script_dialog(&mut tl, true);
             if tl.dialog.is_some() && !tl.done {
@@ -1688,12 +1764,7 @@ impl World {
         let Some((mut panel, mut auto, end)) = tl.card_pager.take() else {
             return;
         };
-        let confirm = self
-            .input
-            .just_pressed(legaia_engine_system::input::PadButton::Cross)
-            || self
-                .input
-                .just_pressed(legaia_engine_system::input::PadButton::Circle);
+        let confirm = self.input.confirm_pressed() || self.input.cancel_pressed();
         // The pager runs once a game frame: a frame that outlasts its step
         // credits no pager call on the vsyncs past it, so a title card typed
         // over long frames takes as many frames as retail's
@@ -1769,8 +1840,7 @@ impl World {
         };
         let pressed =
             |w: &Self, b: legaia_engine_system::input::PadButton| routed && w.input.just_pressed(b);
-        let confirm = pressed(self, legaia_engine_system::input::PadButton::Cross)
-            || pressed(self, legaia_engine_system::input::PadButton::Circle);
+        let confirm = routed && (self.input.confirm_pressed() || self.input.cancel_pressed());
         // One Cross / Circle edge per tick feeds one reader: this box took it,
         // so the talk probe later in the frame does not. A press that closed
         // the last box of an engaged context otherwise re-opened the talk
@@ -2238,7 +2308,9 @@ impl World {
                 }
                 tl.waits_next_walk = false;
             }
-            drop_one_frame_held_box(&mut tl.held_box);
+            if pager_draws_anew(&self.clock) {
+                drop_one_frame_held_box(&mut tl.held_box);
+            }
             // Parked on a card's page: the pager types it and presses for
             // itself, as on the modal timeline.
             // REF: FUN_80039B7C
@@ -2418,6 +2490,16 @@ fn wait_on_leg_count(count: u16, delta: u16, target: u16) -> u16 {
     } else {
         0
     }
+}
+
+/// Whether the pager draws again on this vsync, which ends a box held for its
+/// press's own frame ([`HeldBox::until_next_line`] clear). `FUN_801D84D0` is a
+/// list-0 actor tick: the picture it left stays up until the next game frame
+/// opens, so on a frame of two or three vsyncs the box does too.
+///
+/// REF: FUN_801D84D0
+pub(crate) fn pager_draws_anew(clock: &legaia_engine_vm::frame_clock::FrameClock) -> bool {
+    !clock.game_tick_live || clock.game_tick_fired
 }
 
 /// Drop a held box ([`HeldBox`]) that was shown for its press's own frame:

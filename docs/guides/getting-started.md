@@ -131,6 +131,7 @@ has the full commands and a table of file types.
 |---|---|
 | USA, `SCUS-94254` | Everything. The project is built and measured against this disc. |
 | A randomized or translated copy of the USA disc | Plays like the USA disc. |
+| A translation patch (`.ppf`, `.xdelta`) or language pack (`.yaml`) | Applied by the launcher to a copy of your disc ([Playing in another language](installing-mods.md#playing-in-another-language)). |
 | French, German, Italian or Spanish, `SCES-01944` to `SCES-01947` | Extracts and views like the USA disc. Plays experimentally in the desktop game, Legaia Explorer and the browser. |
 | English European or Japanese | Recognised by name, but does not play. |
 
@@ -140,8 +141,8 @@ the PAL battle rewards. They run at the USA disc's pace unless you turn on
 builds](../reference/pal-builds.md#supported-features) lists what has been checked on
 each.
 
-The patcher, the randomizer, disc patches, translation packs and expansion
-packs are made for the USA disc.
+The patcher, the randomizer, language packs and expansion packs are made for
+the USA disc.
 
 ### Checking the disc image from a terminal
 
@@ -288,7 +289,7 @@ programs are in `target/release/` after `cargo build --release`, so replace
 
 - [extracting-assets.md](extracting-assets.md) - step-by-step asset scenarios.
 - [playing-and-viewing.md](playing-and-viewing.md) - the engine and viewers.
-- [installing-mods.md](installing-mods.md) - adding expansion packs and disc patches to the game.
+- [installing-mods.md](installing-mods.md) - adding expansion packs, translations and disc patches to the game.
 - [contributing-mods.md](contributing-mods.md) - sharing a mod you made.
 - [modding-and-translation.md](modding-and-translation.md) - randomizer, translation, saves.
 - [translating.md](translating.md) - translate the game into your language, step by step.

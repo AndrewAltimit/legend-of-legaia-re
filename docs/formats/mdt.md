@@ -25,7 +25,7 @@ buf  (MOVE: _DAT_8007B888, MOVE2: _DAT_8007B840)
 | `rec + 0x00` | u8 | bone count | Animated TMD objects ([anm.md](anm.md)) | Confirmed |
 | `rec + 0x01` | u8 | `flags` | Bit 0 = use the frame divisor | Confirmed |
 | `rec + 0x02` | u16 | `max_position_x16` | Clamps the playhead at `(this * 16) - 1` | Confirmed |
-| `rec + 0x04` | u16 | reserved | | Unknown |
+| `rec + 0x04` | u16 | marker | `0x080C`; read by nothing ([`anm.md`](anm.md#the-header-words-nothing-reads)) | Confirmed (value) |
 | `rec + 0x06` | u8 | `divisor` | Consulted only when `flags & 1` | Confirmed |
 | `rec + 0x08` | `8 * bones * frames` | per-frame data | One 8-byte bone entry per object per frame ([anm.md](anm.md)) | Confirmed |
 
@@ -91,7 +91,7 @@ let s = legaia_scene_formats::scene_asset_table::detect(&prot_bytes)?;
 let move_descriptor = s.move_descriptor()?; // type_byte = 0x05
 ```
 
-The `MOVE2` (`_DAT_8007B840`) base is zero across every observed save state, and no Move2 payload appears in a retail [scene bundle](scene-bundles.md) (Inferred: only a few scenes, if any, populate it). The `scene_scripted_asset_table` class is not a carrier; it is an entry-size over-read ([prot.md](prot.md#the-prescript-prefixed-asset-table-was-an-over-read)).
+No [scene bundle](scene-bundles.md) descriptor on the disc has type `0x0B`. The `MOVE2` bank (`_DAT_8007B840`) ships only in the fourteen ladder fighters of the [Baka Fighter](../subsystems/minigame-baka-fighter.md), PROT 1206..=1219, as the third chunk of each entry, so the base is zero in every field and battle state. The `scene_scripted_asset_table` class is not a carrier; it is an entry-size over-read ([prot.md](prot.md#the-prescript-prefixed-asset-table-was-an-over-read)).
 
 ## CLI
 

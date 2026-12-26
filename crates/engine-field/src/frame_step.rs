@@ -37,9 +37,12 @@
 //! on a whole-number relation to the tick ([`SimStepper::drain`]'s *display
 //! lock*: 60, 120, 180, 240 Hz, 30 Hz, 90 Hz), each frame's delta is snapped
 //! to whole quanta of that period, so the cadence is exact: one tick a frame
-//! at 60 Hz, one every second frame at 120 Hz. The sim then runs at the
-//! display's own rate (59.94 Hz panels run it 0.1 % slow, where retail's NTSC
-//! clock is anyway). A refresh with no such relation (144 Hz: 2.4 frames a
+//! at 60 Hz, one every second frame at 120 Hz. What a snap leaves is carried
+//! to the next frame, so a late reading and the early one after it cancel.
+//! The sim then runs at the display's own rate (59.94 Hz panels run it 0.1 %
+//! slow, where retail's NTSC clock is anyway, and one set to 59 Hz 1.7 %: a
+//! tick a frame looks smoother than a doubled one every second), and the
+//! score follows it (`engine-audio`'s `score_clock`). A refresh with no such relation (144 Hz: 2.4 frames a
 //! tick) cannot be paced evenly by any count; the Android host asks the
 //! system for a 60 Hz multiple instead (`Surface.setFrameRate`).
 //!
@@ -123,13 +126,21 @@ pub const MAX_BACKLOG_TICKS: u32 = 4;
 /// the gap does not come back as catch-up ticks.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SimStepper {
-    /// Undrained wall time, seconds, in `[0, MAX_BACKLOG_TICKS * TICK_SECS]`.
+    /// Undrained wall time, seconds, at most `MAX_BACKLOG_TICKS * TICK_SECS`
+    /// (a hair under zero where a late clock was paid back early).
     accum: f64,
     /// The display frame period, a running average of the deltas (outliers
-    /// past twice it left out), seconds; `0` before the first frame.
+    /// past half again of it left out), seconds; `0` before the first frame.
     period: f64,
     /// Frames averaged into [`Self::period`] (saturating).
     frames: u32,
+    /// Deltas in a row left out of the average for their length, and their
+    /// sum, seconds.
+    slow: u32,
+    slow_secs: f64,
+    /// Under the display lock, the wall time the snapped frames are behind
+    /// the measured ones, seconds.
+    carry: f64,
     /// One tick, seconds: [`TICK_SECS`] unless [`Self::set_rate`] chose the
     /// PAL clock.
     tick_secs: f64,
@@ -141,6 +152,9 @@ impl Default for SimStepper {
             accum: 0.0,
             period: 0.0,
             frames: 0,
+            slow: 0,
+            slow_secs: 0.0,
+            carry: 0.0,
             tick_secs: TICK_SECS,
         }
     }
@@ -153,9 +167,13 @@ const PERIOD_WEIGHT: f64 = 1.0 / 32.0;
 /// How close (relative) the averaged period must sit to a whole number of
 /// quanta for the lock to engage.
 const LOCK_TOLERANCE: f64 = 0.02;
-/// How far (in quanta) one frame's delta may sit from a whole number of
-/// quanta and still be snapped to it.
-const SNAP_TOLERANCE: f64 = 0.3;
+/// How far (in quanta) a frame may sit from the display's usual one and still
+/// be taken for it.
+const SNAP_TOLERANCE: f64 = 0.75;
+/// The share of the carry that is let go each frame, so a display a little
+/// off the tick's rate builds no debt of whole quanta: at [`LOCK_TOLERANCE`]
+/// the carry stands at a sixth of one.
+const CARRY_LEAK: f64 = 1.0 / 8.0;
 
 impl SimStepper {
     pub fn new() -> Self {
@@ -199,7 +217,7 @@ impl SimStepper {
         // tick in decimal (16.666.. ms) from flooring to zero on rounding.
         let ticks = ((self.accum + 1e-9) / self.tick_secs).floor() as u32;
         let ticks = ticks.min(MAX_BACKLOG_TICKS);
-        self.accum = (self.accum - f64::from(ticks) * self.tick_secs).max(0.0);
+        self.accum -= f64::from(ticks) * self.tick_secs;
         ticks
     }
 
@@ -207,12 +225,22 @@ impl SimStepper {
     fn note_period(&mut self, dt: f64) {
         if self.frames == 0 {
             self.period = dt;
-        } else if dt < 2.0 * self.period {
+        } else if dt < 1.5 * self.period {
             self.period += (dt - self.period) * PERIOD_WEIGHT;
         } else {
-            // A dropped frame or a stall says nothing of the refresh.
-            return;
+            // A dropped frame or a stall says nothing of the refresh. A run
+            // of them does: the window moved to a slower display, or the
+            // display dropped its rate.
+            self.slow += 1;
+            self.slow_secs += dt;
+            if self.slow < LOCK_WARMUP_FRAMES {
+                return;
+            }
+            self.period = self.slow_secs / f64::from(self.slow);
+            self.frames = self.slow;
         }
+        self.slow = 0;
+        self.slow_secs = 0.0;
         self.frames = self.frames.saturating_add(1);
     }
 
@@ -231,29 +259,42 @@ impl SimStepper {
         })
     }
 
-    /// `dt` snapped to whole quanta under the display lock, when it sits
-    /// within [`SNAP_TOLERANCE`] of them; `dt` otherwise.
-    fn snapped(&self, dt: f64) -> f64 {
+    /// `dt` as whole quanta under the display lock; `dt` otherwise.
+    ///
+    /// The delta is read with what the frames before it left
+    /// ([`Self::carry`]), and taken for the display's usual frame while it is
+    /// within [`SNAP_TOLERANCE`] of one. Snapping each delta by itself kept
+    /// some of a jittering clock's early frames and not the late ones that
+    /// made up for them, and ran a 90 Hz display's game 0.3 % slow.
+    fn snapped(&mut self, dt: f64) -> f64 {
         let Some(q) = self.locked_quantum() else {
-            return dt;
+            return dt + std::mem::take(&mut self.carry);
         };
-        let n = (dt / q).round();
-        if n >= 1.0 && (dt - n * q).abs() <= SNAP_TOLERANCE * q {
-            n * q
-        } else {
-            dt
+        if dt > f64::from(MAX_BACKLOG_TICKS) * self.tick_secs {
+            self.carry = 0.0;
+            return dt;
         }
+        let at = (dt + self.carry) / q;
+        let usual = (self.period / q).round();
+        let n = if (at - usual).abs() <= SNAP_TOLERANCE {
+            usual
+        } else {
+            at.round().max(0.0)
+        };
+        self.carry = (at - n) * q * (1.0 - CARRY_LEAK);
+        n * q
     }
 
     /// Drop the undrained backlog (pause, single-step, a scene rebuild the
     /// host timed separately).
     pub fn resync(&mut self) {
         self.accum = 0.0;
+        self.carry = 0.0;
     }
 
     /// Undrained wall time, seconds.
     pub fn backlog_secs(&self) -> f64 {
-        self.accum
+        self.accum.max(0.0)
     }
 }
 
@@ -518,6 +559,28 @@ mod tests {
         assert!(c.chunks(4).all(|w| w.iter().sum::<u32>() == 1), "{c:?}");
     }
 
+    /// A redraw's clock is read up to a millisecond or two after the vsync, so
+    /// a late frame is followed by a short one: at every refresh the game
+    /// keeps the wall's speed, frames missed now and then included.
+    #[test]
+    fn a_late_clock_costs_the_game_no_speed() {
+        for hz in [59.94, 60.0, 72.0, 90.0, 120.0, 144.0, 165.0, 240.0] {
+            for missed in [u32::MAX, 97] {
+                let (mut s, mut wall, mut late, mut ticks) = (SimStepper::new(), 0.0, 0.0, 0);
+                for i in 0..(hz * 60.0) as u32 {
+                    let now = jittered(0.0, 1.5 * MS, i);
+                    let n = 1 + u32::from(i % missed == missed - 1);
+                    let dt = f64::from(n) / hz + now - late;
+                    late = now;
+                    wall += dt;
+                    ticks += s.drain(dt);
+                }
+                let speed = f64::from(ticks) * TICK_SECS / wall;
+                assert!((speed - 1.0).abs() < 0.0015, "{hz} Hz /{missed}: {speed}");
+            }
+        }
+    }
+
     /// 144 Hz has no whole-number relation to the tick: no lock, and the
     /// plain accumulation keeps retail speed (2.4 frames a tick).
     #[test]
@@ -529,6 +592,28 @@ mod tests {
         assert_eq!(s.locked_quantum(), None);
         let total: u32 = (0..144).map(|_| s.drain(1.0 / 144.0)).sum();
         assert!((59..=61).contains(&total), "{total}");
+    }
+
+    /// The window dragged from a 144 Hz monitor to a 60 Hz one, or a laptop
+    /// that drops its panel's rate on battery: every frame is then over twice
+    /// the period measured before, and the lock follows it all the same.
+    #[test]
+    fn the_lock_follows_the_window_to_a_slower_display() {
+        for from in [144.0f64, 165.0, 240.0] {
+            let mut s = SimStepper::new();
+            for _ in 0..600 {
+                s.drain(1.0 / from);
+            }
+            let jitter = [-1.5, 0.9, 1.4, -0.7, 0.2, -1.1];
+            let mut last = Vec::new();
+            for f in 0..600 {
+                let n = s.drain(TICK_SECS + jitter[f % jitter.len()] * MS);
+                if f >= 60 {
+                    last.push(n);
+                }
+            }
+            assert!(last.iter().all(|&n| n == 1), "from {from} Hz: {last:?}");
+        }
     }
 
     /// A dropped frame at 60 Hz (a 33 ms delta) runs two ticks and the

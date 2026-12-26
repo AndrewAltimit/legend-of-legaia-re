@@ -697,8 +697,7 @@ impl World {
         if !is_prop_run {
             return;
         }
-        let confirm =
-            self.input.just_pressed(PadButton::Cross) || self.input.just_pressed(PadButton::Circle);
+        let confirm = self.input.confirm_pressed() || self.input.cancel_pressed();
         let up = self.input.just_pressed(PadButton::Up);
         let down = self.input.just_pressed(PadButton::Down);
 
@@ -755,7 +754,9 @@ impl World {
 
         // A box held for its press's own frame only is gone by the next pager
         // call, as in the talk runner (`HeldBox`).
-        if id.held_box.as_ref().is_some_and(|h| !h.until_next_line) {
+        if crate::world::narration::pager_draws_anew(&self.clock)
+            && id.held_box.as_ref().is_some_and(|h| !h.until_next_line)
+        {
             id.held_box = None;
         }
 
@@ -953,8 +954,11 @@ impl World {
                     if b == 0x1F {
                         // A text segment: open the real dialog panel here,
                         // with the record's name escapes resolved.
-                        let mut panel =
-                            HeldBox::next_line_panel(id.held_box.take(), &id.bytecode, id.pc);
+                        // The box a press of this call dispatched stays up
+                        // for its frame, as in the talk runner.
+                        let held = id.held_box.take();
+                        id.held_box = held.clone().filter(|h| dismissed && !h.until_next_line);
+                        let mut panel = HeldBox::next_line_panel(held, &id.bytecode, id.pc);
                         panel.substitutions = host.world.dialog_substitutions(&id.bytecode);
                         host.world.apply_dialog_window_format(&mut panel);
                         host.world.seat_opening_pager_call(&mut panel);

@@ -73,7 +73,7 @@ give no coins, gold or cards.
 
 | Game | How it runs | Effect |
 |---|---|---|
-| Golf, racing, prop hunt | Lockstep | Every player's computer runs the game from everyone's button presses. If a player disconnects, the computer takes the seat. |
+| Golf, racing, prop hunt | Lockstep | Every player's computer runs the game from everyone's button presses. If a player's connection stalls, the game waits and names them. If they disconnect, the computer takes the seat. |
 | Poker, Grid Duel | On the host | Only the host runs the table, so nobody receives another player's hole cards before the showdown. The game ends if the host leaves. |
 
 [Netplay](../subsystems/netplay.md) describes both methods.

@@ -202,6 +202,52 @@ impl World {
         t.static_window.replace(window, spawns, lut);
     }
 
+    /// Capture harness (`LEGAIA_SEAT_WINDOW_ACTORS`): stand the list on the
+    /// ladder a retail state's own list was spawned on. Each `(descriptor,
+    /// position)` names one rung: its height less the descriptor's `y_off`
+    /// (`0x801D7CF4..0x801D7D14`). A state holds the live rungs and not those,
+    /// and a door record that moves the player and then installs a ladder
+    /// (`4C 9E`) leaves the two apart. An actor a script has moved off its cell
+    /// matches no spawn, and of several on one rung the height most share
+    /// holds.
+    pub fn seed_window_spawn_ladder(
+        &mut self,
+        actors: impl IntoIterator<Item = (u16, (i16, i16, i16))>,
+    ) {
+        let t = &mut self.terrain;
+        let w = &mut t.static_window;
+        let Some(lut) = w.spawn_lut.as_mut() else {
+            return;
+        };
+        let mut seen: [Vec<i16>; 16] = Default::default();
+        for (descriptor, (x, y, z)) in actors {
+            let Some(spawn) = w
+                .spawns
+                .iter()
+                .find(|s| (s.descriptor, s.world.0, s.world.2) == (descriptor, x, z))
+            else {
+                continue;
+            };
+            let (tx, tz) = spawn.tile;
+            let rung = t
+                .collision_grid
+                .get(usize::from(tx) + usize::from(tz) * 0x80)
+                .map_or(0, |b| usize::from(b & 0xF));
+            let base = usize::from(descriptor) * field_regions::MAP_OBJECT_DESCRIPTOR_STRIDE;
+            let Some(&[lo, hi]) = w.descriptors.get(base + 2..base + 4) else {
+                continue;
+            };
+            seen[rung].push(y.wrapping_sub(i16::from_le_bytes([lo, hi])));
+        }
+        for (rung, heights) in lut.iter_mut().zip(&seen) {
+            // One a script has raised in place stands off the rest.
+            let count = |h: &i16| heights.iter().filter(|o| *o == h).count();
+            if let Some(&h) = heights.iter().rev().max_by_key(|h| count(h)) {
+                *rung = h;
+            }
+        }
+    }
+
     /// Per-draw Y offsets (retail frame) of a placed layer baked against
     /// `scene_lut` (the MAN-header ladder), each under the ladder its actor
     /// was spawned on ([`Self::placed_floor_lut`]) - not the live rungs.
@@ -320,6 +366,13 @@ mod tests {
         let tiles: Vec<_> = sw.spawns.iter().map(|s| s.tile).collect();
         assert_eq!(tiles, vec![(3, 4), (5, 5)]);
         assert_eq!(sw.spawn_count, 2);
+        // A list spawned on another ladder stands on it: the rung under each
+        // actor is its height less the descriptor's offset.
+        assert_eq!(sw.spawn_lut, Some([0; 16]));
+        let at = sw.spawns[0].world;
+        w.seed_window_spawn_ladder([(5, (at.0, -200, at.2)), (5, (0, 77, 0))]);
+        let sw = &w.terrain.static_window;
+        assert_eq!(sw.spawn_lut.unwrap()[..2], [-200, 0]);
         assert_eq!(w.terrain.region_attributes.box_bytes, [0, 0, 10, 10]);
         // Outside every type-0/1 box the latch falls back to the full-map
         // default fill, and the list re-plans over the whole grid.

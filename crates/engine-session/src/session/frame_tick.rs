@@ -245,6 +245,13 @@ impl<S: AudioSink> BootSession<S> {
             bgm.prestage_xa_clip(xa.clip, xa.channel, xa.duration_sectors);
         }
         for xa in &field_xa {
+            // Without a seek-ahead the drive travels to the file first.
+            if self.host.world.field_xa_cue_seeks()
+                && let Some(cycles) =
+                    legaia_engine_battle_vm::battle_cd_drive::field_clip_start_cycles(xa.clip)
+            {
+                bgm.set_xa_start_cycles(cycles);
+            }
             let fired = bgm
                 .play_xa_clip(xa.clip, xa.channel, xa.duration_sectors)
                 .is_some();

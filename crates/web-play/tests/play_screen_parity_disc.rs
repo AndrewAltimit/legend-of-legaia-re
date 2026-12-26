@@ -50,7 +50,11 @@ fn page_ground_uploads_the_shared_render_surface() {
                     .object_floor_follow_y(&host.world.object_floor_follow_records(), r, x, z)
             },
         );
-        let hf = f.ground.as_ref().expect("walk-ground heightfield");
+        // Both hosts lay the wide view's continuation behind the map's own
+        // vertices (`ground_apron`); the index list below stays the map's.
+        let mut hf = f.ground.clone().expect("walk-ground heightfield");
+        legaia_engine_scene::ground_apron::extend(&mut hf, scene);
+        let hf = &hf;
         let Some(rt) = runtime_in(scene) else {
             eprintln!("[skip] disc unreadable");
             return;

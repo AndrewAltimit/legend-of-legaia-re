@@ -92,7 +92,9 @@ screen, the pad is next read thirteen frames on: the request frame, the
 phase-0 frame, eleven frames reading a raised latch. A step inside a screen
 that runs its program on the press itself (the prize counter's Yes / No
 window `[01 46]` and its close `[0A 44][04 46]`; the Throw Out confirm's
-`[04 13][01 9]`) is read again twelve frames on. The card drivers `0x18` /
+`[04 13][01 9]`) is read again twelve frames on. Its press
+frame already draws the window one pass on its way, because the walker runs
+after the handler (`MenuSlideLock::step_inside`). The card drivers `0x18` /
 `0x19` close every window in phase 0 and start the card screen only once the
 latch drops (`0x801DAE94..0x801DAEA8`).
 
@@ -141,9 +143,24 @@ family's frame floor, `1`. A session installs the overlay's programs at boot
 (`BootSession::from_host`), so headless drivers run the lock the hosts run;
 without the overlay there is no window list and the lock is open. A driver
 that presses into the menu waits on `BootSession::field_menu_settled` (the
-page's `play_menu_press`) rather than on a frame count. Not keyed: the
-Options value popup (`[01 47]`), the shop's sub-screens (their own slide model,
-[shop.md](../shop.md)) and the save screen's inner card steps.
+page's `play_menu_press`) rather than on a frame count. Not keyed: the shop's
+sub-screens (their own slide model, [shop.md](../shop.md)) and the save
+screen's inner card steps.
+
+### The buttons a screen confirms and cancels with
+
+Every picker and list tests the edge word `0x8007B874` against two mask words:
+confirm `0x800846D0` and cancel `0x800846D4`. The new-game init `FUN_80034A6C`
+seeds them to `0x44` and `0x21` (`0x80034A9C`, `0x80034AA4`) and nothing else
+writes them, so **L1 confirms like Cross and L2 cancels like Circle**. The
+auto-repeat word is a different word (`0x8007BB84`), so a held L1 confirms once.
+The port folds both shoulder buttons in one place, `World::screen_edge_with`.
+Two screens of the port keep L1 for themselves: the Journal's pages, and the
+Status member step outside the retail-faithful mode.
+
+The picker `FUN_801D688C` takes a wrap flag in `a2`. All of the menu's pickers
+pass `1` except the one in Status at `0x801DA6CC`, which stops at its ends. The
+list kernel `FUN_80032A44` has its own rule: Up and Down wrap inside the page.
 
 Retail draws each window at its current position in the list, so every screen
 change slides its windows in over twelve frames. Both hosts pass the composition the list's live origins
@@ -151,8 +168,7 @@ change slides its windows in over twelve frames. Both hosts pass the composition
 `MenuRects::with_live_origins`), and every rect, pen and painter rect follows
 them, as does what a renderer paints outside its window (window 17's widget
 box at `WY + 0x38`). A window the list closes, or one no lock program creates
-(a list window the list kernel opens, the Options popup), keeps its
-descriptor rect.
+(a list window the list kernel opens), keeps its descriptor rect.
 
 The old screen is still drawn on the press frame. The master tick dispatches a requested
 screen the frame after the press, so retail draws the old screen whole on the
@@ -248,6 +264,18 @@ The other Items and Equip confirms go through the same call:
 | Equip character picker | `0x20` | `FUN_801D98F0`, `0x801D99BC` |
 | Equip slot browse | Best Equipment `0x24`, or `0x23` when nothing changes; a slot row keeps `0x36` | `FUN_801D99F0`, `0x801D9B7C` / `0x801D9B9C` |
 | Equip candidate list | a candidate or an occupied Remove `0x24`; an empty Remove pushes `0x37`; a worn row is silent | `FUN_801D9C14`, `0x801DA154` / `0x801DA110`, `0x801DA12C`, `0x801DA274` |
+| Status pager | `0x20` on a page with a list and on Condition; `0x23` on Skills and on an empty list | `FUN_801DA2A0` step 1 |
+| Status lists | the Magic list's exchange `0x20`; the read-only lists are silent | `FUN_801DA2A0` steps 6, 5 / 7 |
+| Options | a row opens its popup with the picker's `0x36`; the popup commits with `0x20` | `FUN_801DA9F8` |
+
+A direction cues only on a screen that reads it
+(`FieldMenuSubsession::sounds_direction`). The row picker `FUN_801D688C` tests Up
+and Down alone, so Left and Right are silent on the root list, Options, the
+Items command window, every Yes / No and the character and target pickers. The
+list kernel cues Left and Right only while there is a page to turn to
+(`0x80032B98`, `0x80032C34`), and nothing on an empty list. The status pager cues
+all four. Its lists run the picker in the clamping mode, so Up on the first row
+and Down on the last are silent there.
 
 The Throw Out list's disabled rows are its own build's (content id `0x22`: a
 key item, a no-discard piece), so a key item buzzes there rather than opening

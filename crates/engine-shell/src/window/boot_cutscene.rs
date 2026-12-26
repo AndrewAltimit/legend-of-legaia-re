@@ -3,6 +3,7 @@
 use super::*;
 use legaia_engine_audio::AudioSink;
 use legaia_engine_save_state::WorldSaveState;
+use legaia_engine_session::screen_gate::GateRule;
 // `NativeAudioDirector::stop` is a `BgmDirector` trait item; the title/boot
 // hand-offs below stop the score through it.
 use legaia_engine_scene_host::scene_host::BgmDirector as _;
@@ -198,6 +199,7 @@ impl PlayWindowApp {
                         ", engine ext withheld"
                     }
                 );
+                self.note_save_written(&sf, &resume.scene);
                 true
             }
             Err(e) => {
@@ -283,6 +285,7 @@ impl PlayWindowApp {
             self.save_flow.refuse(SaveRefusal::CardReadFailed);
             return false;
         };
+        let mark = crate::launcher::SaveMark::of(&sf, &resume.scene);
         let landing = self
             .session
             .resume_save(sf, &resume.scene, &self.field_live_opts);
@@ -294,6 +297,7 @@ impl PlayWindowApp {
             landing.scene()
         );
         if landing.entered_scene() {
+            self.begin_play(Some(&mark));
             self.rebuild_scene_render_state();
             self.hand_score_to_landing();
             return true;
@@ -332,6 +336,10 @@ impl PlayWindowApp {
     /// Queue one menu cue on the director (no-op with audio off), through
     /// the one UI-blip routing the page uses too (`AudioDirector::queue_ui_cue`).
     pub(super) fn fire_menu_cue(&mut self, cue: u16) {
+        #[cfg(feature = "oracles")]
+        if let Some(film) = self.film_window.as_mut() {
+            film.get_mut().cue(cue);
+        }
         if let Some(bgm) = self.session.bgm.as_mut() {
             bgm.queue_ui_cue(cue);
         }
@@ -386,14 +394,16 @@ impl PlayWindowApp {
         self.session.host.world.hold_title_rand();
         self.boot_ui = BootUiState::FrontEnd(self.session.front_end_title());
         self.start_title_bgm();
+        self.close_gate(GateRule::Seen);
     }
 
     /// The title a party wipe lands on: retail's own entry, the menu
-    /// washing in from white
-    /// (`TitleSession::for_front_end_after_wipe`), under the title theme.
+    /// washing in from white (`TitleSession::for_front_end_at`), under the
+    /// title theme.
     pub(super) fn reopen_title_after_wipe(&mut self) {
-        self.boot_ui = BootUiState::FrontEnd(self.session.front_end_title_after_wipe());
+        self.boot_ui = BootUiState::FrontEnd(self.session.front_end_title_entry());
         self.start_title_bgm();
+        self.close_gate(GateRule::Seen);
     }
 
     /// Tick the boot-UI state machine (when active) using the latest
@@ -450,6 +460,7 @@ impl PlayWindowApp {
         // be bound later.
         let pending_key = self.pending_key_name.take();
         let last_pad = self.last_pad;
+        let pad_held = self.pad;
         let mut start_attract: Option<i16> = None;
         // A New Game or a card load the front end confirmed: it runs once the
         // match has released `self.boot_ui`, behind the loading window when
@@ -470,8 +481,19 @@ impl PlayWindowApp {
         if let BootUiState::FieldMenu { sub } = &self.boot_ui {
             let start_closes_menu = sub.is_none();
             // A grid confirm the card screen refused still sounds
-            // (`SaveScreenFlow::blip_edge`).
-            self.fire_menu_cues(self.save_flow.blip_edge(pressed), start_closes_menu);
+            // (`SaveScreenFlow::blip_edge`). Its flags are the card screen's
+            // last tick, so no other screen reads them: a stale silent press
+            // would mute the root list behind a closed Load.
+            let save_open = matches!(
+                sub,
+                Some(legaia_engine_menu_runtime::field_menu_dispatch::FieldMenuSubsession::Save(_))
+            );
+            let blip_edge = if save_open {
+                self.save_flow.blip_edge(pressed)
+            } else {
+                pressed
+            };
+            self.fire_menu_cues(blip_edge, start_closes_menu);
         }
 
         let boot_ui_active = match &mut self.boot_ui {
@@ -488,13 +510,23 @@ impl PlayWindowApp {
                     live: cutscene_live,
                     aborted: false,
                 };
-                let step = front_end.step(&mut self.session.mode_seat, pressed, &mut lane);
+                let step =
+                    front_end.step(&mut self.session.mode_seat, pressed, pad_held, &mut lane);
+                // The theme fades with the card ahead of the attract movie.
+                let level = front_end.music_level();
+                if let Some(bgm) = self.session.bgm.as_mut() {
+                    bgm.front_end_level_frame(level);
+                }
                 match step {
-                    FrontEndStep::TitleOpened(_) => self.start_title_bgm(),
+                    FrontEndStep::TitleOpened(_) => {
+                        self.start_title_bgm();
+                        self.close_gate(GateRule::Seen);
+                    }
                     FrontEndStep::AttractStart(id) => start_attract = Some(id),
                     FrontEndStep::AttractEnded if lane.aborted => abort_attract = true,
                     FrontEndStep::AttractEnded => attract_finished = true,
                     FrontEndStep::Picked(TitleOutcome::NewGame) if self.run_rules_screen => {
+                        legaia_engine_render::profile::startup("title: New Game confirmed");
                         // The New Game rules screen first (the page's
                         // `play_run_rules_open`); its retail rules with the
                         // cursor on Start make one confirm the original New
@@ -517,10 +549,11 @@ impl PlayWindowApp {
                             ports,
                             entropy,
                         );
+                        legaia_engine_render::profile::startup("rules screen: opened");
                         self.boot_ui = BootUiState::RunRules;
-                        // A Start mashed through the title would confirm
-                        // the rules unseen: hold presses off for a second.
-                        self.quiet_input();
+                        // Mashing through the title must not begin a run on
+                        // rules nobody has seen.
+                        self.close_gate(GateRule::Decision);
                     }
                     FrontEndStep::Picked(TitleOutcome::NewGame) => {
                         start_load = Some(super::load_screen::LoadWork::NewGame(None));
@@ -534,6 +567,7 @@ impl PlayWindowApp {
                         self.boot_ui = BootUiState::Continue(
                             legaia_engine_session::ContinueScreen::open(self.card_ports()),
                         );
+                        self.close_gate(GateRule::Seen);
                     }
                     FrontEndStep::Picked(TitleOutcome::Options) => {
                         // The retail options screen is the pause menu's
@@ -547,6 +581,7 @@ impl PlayWindowApp {
                         ) {
                             self.reopen_title();
                         }
+                        self.close_gate(GateRule::Seen);
                     }
                     FrontEndStep::Logos | FrontEndStep::Title(_) | FrontEndStep::AttractPlaying => {
                     }
@@ -555,10 +590,17 @@ impl PlayWindowApp {
             }
             BootUiState::RunRules => {
                 use legaia_engine_session::run_rules::{RunRulesStep, step_run_rules_screen};
+                if raw_pressed != 0 {
+                    static TAKEN: std::sync::Once = std::sync::Once::new();
+                    TAKEN.call_once(|| {
+                        legaia_engine_render::profile::startup("rules screen: first press")
+                    });
+                }
                 match step_run_rules_screen(&mut self.session.host.world, raw_pressed, self.pad) {
                     RunRulesStep::Running => {}
                     RunRulesStep::Cancelled => self.reopen_title(),
                     RunRulesStep::Start { rules, source } => {
+                        legaia_engine_render::profile::startup("rules screen: begin");
                         start_load =
                             Some(super::load_screen::LoadWork::NewGame(Some((rules, source))));
                     }
@@ -584,7 +626,7 @@ impl PlayWindowApp {
                 use legaia_engine_session::ContinueStep;
                 let ports = [self.port1_card.as_ref(), self.card.as_ref()];
                 screen.carry_music(carry_music);
-                let step = screen.step(raw_pressed, ports);
+                let step = screen.step(raw_pressed, pad_held, ports);
                 // The Load's `LaunchFade` stores the live audio level each
                 // frame: the title theme swells, then fades out.
                 let level = screen.music_level();
@@ -1004,16 +1046,14 @@ impl PlayWindowApp {
                 // word `state[+0x204]`, not this host's enum: both hosts ask
                 // `title_text_phase` about `TitleSession::retail_submode`, so
                 // one table decides it (see `ui::title_draw_list`). The
-                // session's phase is still what supplies the *cursor row* and
-                // the blink, which the sub-mode word does not carry.
+                // session's phase is still what supplies the *cursor row*,
+                // which the sub-mode word does not carry.
                 let (menu_open, cursor) = match s.phase() {
                     TitlePhase::MainMenu { cursor } => (true, cursor),
                     // The attract movie owns the screen; the window
                     // renders its frames, not the title's text.
                     TitlePhase::Attract { .. } => return Vec::new(),
                     TitlePhase::Done(_) => return Vec::new(),
-                    TitlePhase::FadeIn { .. } => return Vec::new(),
-                    TitlePhase::PressStart { .. } => (false, 0),
                 };
                 let phase_id = legaia_engine_title::title_overlay::title_text_phase(
                     s.retail_submode(),
@@ -1024,49 +1064,11 @@ impl PlayWindowApp {
                 // sampling NEW GAME / CONTINUE sub-rects from the
                 // title TIM directly (retail-faithful). Suppress
                 // the dialog-font fallback for phase 2 so the rows
-                // aren't double-drawn. Earlier phases (fade /
-                // press-start) still use the dialog font for their
-                // prompt text.
+                // aren't double-drawn.
                 if phase_id == 2 && self.title_screen.is_some() {
                     return Vec::new();
                 }
-                let blink_on = match s.phase() {
-                    TitlePhase::PressStart { blink_phase } => blink_phase < s.blink_period / 2,
-                    _ => true,
-                };
-                // When the PROT 0888 title atlas is loaded, anchor the
-                // menu text to the same centred + integer-scaled 256×256
-                // stage `title_screen_sprite_draws` uses, so the menu
-                // sits between the wordmark band (ends at src y=140)
-                // and the press-start / copyright bands (start at src
-                // y=178). Without an atlas we keep the legacy
-                // (96, 100) pen so the no-disc fallback still renders.
-                let atlas_present = self.title_screen.is_some();
-                let pen = if atlas_present {
-                    let atlas_w: u32 = 256;
-                    let atlas_h: u32 = 256;
-                    let scale = (surface_w / atlas_w.max(1))
-                        .min(surface_h / atlas_h.max(1))
-                        .clamp(1, legaia_engine_ui::BOOT_UI_STAGE_MAX_SCALE)
-                        as i32;
-                    let stage_x0 = (surface_w as i32 - (atlas_w as i32) * scale) / 2;
-                    let stage_y0 = (surface_h as i32 - (atlas_h as i32) * scale) / 2;
-                    // src-y=148 sits between the wordmark and the
-                    // press-start/copyright bands; src-x=104 centres
-                    // a ~6-glyph menu row inside the 256-wide stage.
-                    (stage_x0 + 104 * scale, stage_y0 + 148 * scale)
-                } else {
-                    (96, 100)
-                };
-                legaia_engine_ui::title_draws_for(
-                    &self.font,
-                    phase_id,
-                    cursor,
-                    s.continue_enabled,
-                    blink_on,
-                    atlas_present,
-                    pen,
-                )
+                legaia_engine_ui::title_draws_for(&self.font, phase_id, cursor, (96, 100))
             }
             BootUiState::Continue(c) => {
                 // The whole screen's text half - the mode's title word and
@@ -1355,6 +1357,11 @@ impl PlayWindowApp {
             let due = c
                 .movie_clock
                 .due_frame(audio_secs, elapsed, c.frame_period.as_secs_f64());
+            #[cfg(feature = "test-control")]
+            let due = self
+                .control
+                .movie_frame
+                .map_or(due, |f| f.min(c.frames.len().saturating_sub(1)));
             c.idx = due;
             let show = due.min(c.frames.len().saturating_sub(1));
             // A frame is up for several redraws: decoded and uploaded once.
@@ -1369,10 +1376,15 @@ impl PlayWindowApp {
             // The bars beside and above the picture are black, as a movie's
             // are, not the viewers' backdrop.
             renderer.set_black_backdrop(true);
-            let _ = renderer.render(match c.uploaded.as_ref() {
+            let target = || match c.uploaded.as_ref() {
                 Some(tex) => RenderTarget::Texture(tex),
                 None => RenderTarget::Clear,
-            });
+            };
+            #[cfg(feature = "test-control")]
+            if std::mem::take(&mut self.control.shot_asked) {
+                *self.control.shot.borrow_mut() = Some(renderer.capture_rgba_settled(&target));
+            }
+            let _ = renderer.render(target());
             renderer.set_black_backdrop(false);
         }
     }

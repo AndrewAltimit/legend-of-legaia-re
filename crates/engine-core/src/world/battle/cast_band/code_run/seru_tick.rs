@@ -98,6 +98,11 @@ impl World {
                 let clock = seru::SwordieClock {
                     rate: 1,
                     speed: legaia_engine_battle_vm::battle_anim_rate::RATE_NORMAL,
+                    pass: self.toggles.battle_sm_frame_cadence.then(|| {
+                        let left = self.casting.module_cam.countdown.1;
+                        let run = self.module_frame_step().saturating_sub(1 + left);
+                        (run, left)
+                    }),
                 };
                 let mut slashes = self.casting.module_swordie;
                 let phase_in = ctx.phase;

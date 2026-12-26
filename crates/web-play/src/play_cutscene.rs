@@ -36,7 +36,7 @@ use crate::runtime::LegaiaRuntime;
 use legaia_engine_ui::{self as ui, TextDraw};
 
 impl LegaiaRuntime {
-    fn world(&self) -> Option<&legaia_engine_core::world::World> {
+    pub(crate) fn world(&self) -> Option<&legaia_engine_core::world::World> {
         self.scene_host.host().map(|h| &h.world)
     }
 }

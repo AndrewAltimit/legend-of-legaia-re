@@ -792,6 +792,9 @@ mod tests {
     /// through the host's view it is the GTE's integer matrix.
     #[test]
     fn a_spun_backdrop_goes_back_to_the_turned_gte_matrix() {
+        // The tests here only ever turn this on: on from the start, a
+        // neighbour cannot change it between the model and the view.
+        legaia_engine_camera::psx_camera::set_fixed_point(true);
         let pose = battle_pose();
         for (copy, yaw) in [
             ([1.0, 1.0, 1.0], 1494i16),

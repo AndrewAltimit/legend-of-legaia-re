@@ -382,6 +382,11 @@ fn reaction_map(h: &Hit, slot: u8) -> [u8; 5] {
     if slot < 3 {
         return [2, 3, 4, 5, 0x0B];
     }
+    // The arm that raises the Mystic Shield clears the first monster seat's
+    // run with it (PROT 0940, `0x801F7690..0x801F76C0`).
+    if slot == 3 && h.mystic {
+        return [0; 5];
+    }
     let tags = monster_tags(h);
     legaia_engine_battle_loop::clip_ladder::monster_reaction_map(&tags)
 }

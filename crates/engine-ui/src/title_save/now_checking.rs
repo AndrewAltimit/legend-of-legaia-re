@@ -42,7 +42,7 @@ pub const NOW_CHECKING_TEXT_LINE1_Y: i32 = 102;
 pub const NOW_CHECKING_TEXT_LINE2_Y: i32 = 118;
 /// Backwards-compat: left-edge positions derived from
 /// `center_x - retail_text_width / 2` for the two lines (computed
-/// at runtime in `now_checking_text_draws_for` from the actual
+/// at runtime in `card_banner_text_draws_for` from the actual
 /// font metrics). Kept as inert constants for callers that don't
 /// have a font reference handy.
 pub const NOW_CHECKING_TEXT_LINE1: (i32, i32) = (122, NOW_CHECKING_TEXT_LINE1_Y);
@@ -79,30 +79,10 @@ pub fn now_checking_panel_draws_for(
     out
 }
 
-/// Build [`TextDraw`]s for the "Now checking. Do not remove MEMORY
-/// CARD" two-line dialog text. Each line is **horizontally centered
-/// on stage x = [`DIALOG_TEXT_CENTER_X`]** matching retail's
-/// `FUN_801E3EE0(string, center_x, top_y)` renderer
-/// (`overlay_menu_801e3ee0.txt`), with the layout's left edge
-/// computed as `center_x - text_width / 2` from the actual font
-/// metrics rather than hard-coded.
-pub fn now_checking_text_draws_for(
-    font: &legaia_font::Font,
-    stage_origin: (i32, i32),
-    stage_scale: u32,
-    slide_offset: (i32, i32),
-) -> Vec<TextDraw> {
-    card_banner_text_draws_for(
-        font,
-        ("Now checking.", "Do not remove MEMORY CARD"),
-        stage_origin,
-        stage_scale,
-        slide_offset,
-    )
-}
-
 /// The two centred lines of a card-operation messagebox on the "Now
-/// checking" panel's rows (the card-read beat).
+/// checking" panel's rows (the card-read beat), each centred on
+/// [`DIALOG_TEXT_CENTER_X`] by the font's own metrics, as retail's
+/// `FUN_801E3EE0(string, center_x, top_y)` does (`overlay_menu_801e3ee0.txt`).
 pub fn card_banner_text_draws_for(
     font: &legaia_font::Font,
     lines: (&str, &str),
@@ -168,7 +148,7 @@ impl PrimHost for CentringPrims<'_> {
     /// `FUN_8003CA38` over the port's decoded string: the save UI's lines are
     /// plain ASCII, one byte a glyph.
     fn menu_text_byte_length(&self, _: u32) -> i32 {
-        self.label.len() as i32
+        self.label.chars().count() as i32
     }
     /// `FUN_80035F04`: the line's advance in the menu font.
     fn menu_text_label_width(&self, _: u32) -> i32 {
@@ -261,9 +241,15 @@ pub struct CardBannerView<'a> {
     pub work: bool,
     /// The write panel's slide timer, `0..=0x1000`.
     pub slide_t: u16,
+    /// The timer the write panel's x is drawn from: the call passes the
+    /// timer as it stood before the pass's own step.
+    pub x_t: u16,
     /// The write panel's progress timer `_DAT_801F01D0`, `0..=0x1000`
     /// (`+0x20` a frame): the fill's width and its green ramp.
     pub progress_t: u16,
+    /// The launch ramp the result line fades out on: the word `0x801EF154`
+    /// as the pass's own quad reads it, ahead of the pass's step.
+    pub fade_t: u16,
 }
 
 /// The block badge - record 3 (`No.`) and record 2 (the numeral cell
@@ -401,7 +387,7 @@ pub fn card_banner_draws_for(
     if banner.work {
         let (y, w, h, lead) = CARD_WORK_PANEL;
         let x = CARD_WORK_SLIDE_START_X
-            + (NOW_CHECKING_SLIDE_TARGET_X - CARD_WORK_SLIDE_START_X) * i32::from(banner.slide_t)
+            + (NOW_CHECKING_SLIDE_TARGET_X - CARD_WORK_SLIDE_START_X) * i32::from(banner.x_t)
                 / 0x1000;
         if let Some(rects) = rects {
             if let Some(frame) = messagebox_rect(x, y, w, h) {
@@ -599,13 +585,21 @@ pub(crate) fn confirm_dialog_frames(slide_y: i32) -> Vec<(i32, i32, i32, i32)> {
         .collect()
 }
 
+/// The write / read panel's progress tube, a stage rect.
+pub(crate) fn card_work_tube_frame(banner: &CardBannerView<'_>) -> (i32, i32, i32, i32) {
+    let (_, _, w, h) = legaia_ui_formats::title_pak::SAVE_MENU_ATLAS_PROGRESS_TUBE;
+    let x = CARD_WORK_SLIDE_START_X
+        + (NOW_CHECKING_SLIDE_TARGET_X - CARD_WORK_SLIDE_START_X) * i32::from(banner.x_t) / 0x1000;
+    (x + CARD_WORK_TUBE.0, CARD_WORK_TUBE.1, w as i32, h as i32)
+}
+
 /// The frame [`card_banner_draws_for`] boxes for `banner`: the sliding write
 /// / read panel, the damaged-data box or the result line's box.
 pub(crate) fn card_banner_frame(banner: &CardBannerView<'_>) -> Option<(i32, i32, i32, i32)> {
     if banner.work {
         let (y, w, h, _) = CARD_WORK_PANEL;
         let x = CARD_WORK_SLIDE_START_X
-            + (NOW_CHECKING_SLIDE_TARGET_X - CARD_WORK_SLIDE_START_X) * i32::from(banner.slide_t)
+            + (NOW_CHECKING_SLIDE_TARGET_X - CARD_WORK_SLIDE_START_X) * i32::from(banner.x_t)
                 / 0x1000;
         messagebox_rect(x, y, w, h)
     } else if !banner.note.is_empty() {
@@ -715,11 +709,11 @@ pub const CONFIRM_PROMPT_FREE_BLOCK: &str = "Do you wish to save?";
 /// bar, then `Yes` and `No` **stacked** in the box below it. Retail centres
 /// each line with `FUN_801E3EE0(text, x, y)` (glyphs at `x - width/2`,
 /// `y + 7`), the prompt at the dialog's centre `+26` and both option rows at
-/// centre `+4`. `cursor` selects the highlighted option (0 = Yes, 1 = No).
+/// centre `+4`. `cursor` selects the highlighted option (0 = Yes, 1 = No),
+/// `options` the two answers' words as the disc has them.
 pub fn confirm_dialog_text_draws_for(
     font: &legaia_font::Font,
-    prompt: &str,
-    cursor: u8,
+    (prompt, options): (&str, [&str; 2]),
     slide_y: i32,
     stage_origin: (i32, i32),
     stage_scale: u32,
@@ -757,28 +751,21 @@ pub fn confirm_dialog_text_draws_for(
         SAVE_SELECT_TITLE_COLOR,
     );
 
-    // Yes over No, both centred on the same x inside the small box; the
-    // picked one takes the bright menu ink, the other stays dim.
-    let dim: [f32; 4] = [
-        SAVE_SELECT_TITLE_COLOR[0] * 0.55,
-        SAVE_SELECT_TITLE_COLOR[1] * 0.55,
-        SAVE_SELECT_TITLE_COLOR[2] * 0.55,
-        1.0,
-    ];
+    // Yes over No, both centred on the same x inside the small box and both in
+    // the menu's ink: the hand alone marks the row.
     let option_center_x = CONFIRM_DIALOG_CENTER_X + CONFIRM_OPTION_CENTER_DX;
-    for (i, (opt, trail, dy)) in [
-        ("Yes", "", CONFIRM_OPTION_YES_DY),
-        ("No", CONFIRM_NO_TRAIL, CONFIRM_OPTION_NO_DY),
-    ]
-    .iter()
-    .enumerate()
-    {
-        let color = if i as u8 == cursor {
-            SAVE_SELECT_TITLE_COLOR
-        } else {
-            dim
-        };
-        emit("", opt, trail, option_center_x, slide_y + dy, color);
+    for (opt, trail, dy) in [
+        (options[0], "", CONFIRM_OPTION_YES_DY),
+        (options[1], CONFIRM_NO_TRAIL, CONFIRM_OPTION_NO_DY),
+    ] {
+        emit(
+            "",
+            opt,
+            trail,
+            option_center_x,
+            slide_y + dy,
+            SAVE_SELECT_TITLE_COLOR,
+        );
     }
     out
 }
@@ -978,8 +965,7 @@ mod messagebox_geometry_tests {
         let font = legaia_font::synthetic_for_tests();
         let draws = confirm_dialog_text_draws_for(
             &font,
-            "Do you wish to save?",
-            0,
+            ("Do you wish to save?", ["Yes", "No"]),
             CONFIRM_DIALOG_SLIDE_TARGET_Y,
             (0, 0),
             1,

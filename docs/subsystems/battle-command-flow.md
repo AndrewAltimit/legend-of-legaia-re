@@ -4,6 +4,15 @@ This page covers how the player enters commands in a battle. The command-flow st
 
 Recordings behind the rules are in the [case notes](battle-command-flow/case-notes.md). The port runs the same flow on both play hosts: round prompt, direct-commit D-pad ring, commit log, commit-confirm screen, the tutorial boxes read off the user's disc, and both boss-stage phase machines.
 
+Sections of this page:
+[At a glance](#at-a-glance),
+[Flow states](#flow-states),
+[Command surfaces](#command-surfaces),
+[Battle target picker](#battle-target-picker),
+[Port](#port),
+[The sparring-tutorial prompt machine (overlay 967)](#the-sparring-tutorial-prompt-machine-overlay-967),
+[Boss stage modules (overlays 968 / 969)](#boss-stage-modules-overlays-968--969).
+
 ## At a glance
 
 | Item | Value |
@@ -880,7 +889,7 @@ The port uses the same countdown on both paths. The completion tail ends the fig
 
 <a id="what-the-two-boss-stage-modules-do-overlays-968--969"></a>
 
-Cort's two battle forms each have a stage overlay that runs a scripted sequence: 968 stages his arrival at the start of the fight, and 969 the change to the next form when his HP runs out. Each module is one function, a phase machine on the battle context's `ctx[+0x289]` byte that controls the first monster seat (the actor the eight-slot table holds at `0x801C937C`, `DAT_801C9370[3]`). Neither is a cast module: none of the three PROT 0898 entry tables that reach the `0903..0966` band names them ([`cast-module.md`](cast-module.md)), and only the stage pager loads them.
+Cort's two battle forms each have a stage overlay that runs a scripted sequence: 968 stages his arrival at the start of the fight, and 969 his defeat when the evolved form's HP runs out. (The code and older notes call 969 the *form transition*; the fight it ends is the last one, and the field it returns to plays the epilogue.) Each module is one function, a phase machine on the battle context's `ctx[+0x289]` byte that controls the first monster seat (the actor the eight-slot table holds at `0x801C937C`, `DAT_801C9370[3]`). Neither is a cast module: none of the three PROT 0898 entry tables that reach the `0903..0966` band names them ([`cast-module.md`](cast-module.md)), and only the stage pager loads them.
 
 `see ghidra/scripts/funcs/overlay_battle_slot_b_0968_0968_801f69f4.txt` and
 `see ghidra/scripts/funcs/overlay_battle_slot_b_0969_0969_801f69d8.txt`.
@@ -957,10 +966,21 @@ at the head of cleanup state `0x50`, and the form transition's exit runs the eng
 teardown. While a module runs it controls the frame and the camera globals
 (`World::battle_cam_pose` returns its camera to both hosts), and the arrival's
 boss-name banner is drawn by both hosts through
-`battle_hud::battle_stage_banner`. Not staged: the form transition's in-image
-spawn records (offset by battle-RNG draws the engine does not carry into the
-record), the render-node words and the CD-XA stop; the form transition
-still draws its battle-RNG values, so the stream stays retail's.
+`battle_hud::battle_stage_banner`. Not staged: the render-node words and the
+CD-XA stop.
+
+<a id="light-bursts-in-the-form-transition"></a>
+
+**Spawns of entry 969.** The records are the light that breaks out of Cort's chest, and draw as draw-kind-4 parts like the arrival's:
+
+| Record | When | Where |
+|---|---|---|
+| `0x801F705C`, `0x801F709C` | phase `0`, once | the fixed point `(0, -0x200, -0x100)` (`0x801F6C3C..0x801F6C4C`), unrotated |
+| `0x801F7024` | phase `1`, every eighth pass | the seat's body trio `+0x3C`, rolled by `n * 0xC0 + rand % 512` with `n` the pass count |
+
+After each burst the module writes the fresh node's roll rate `+0x84`: `(rand % 4 + 1) * 4`, negated when a third draw is odd (`0x801F6D14..0x801F6D60`). The end of phase `2` flushes the spawn table (`jal 0x80050E74` at `0x801F6EF4`), so the rays go under the white flash. The world seats them from PROT 0969's image (`StageEffect::SpawnAt`, `World::push_stage_records`).
+
+**The wait ahead of entry 969.** `ctx[+0x6D8]` is the action SM's own countdown. The sweep's tail also increments `ctx[+0x26]`, and the cleanup state it runs in seeds the countdown with `0x96` and not `0x3C` when that byte is non-zero ([exit gates](battle-action-exit-gates.md)). The side-band alone counts it down from there, so the last blow's pose, its damage total, the target's plaque and a magic-level caption stay up for `150` vsyncs. Phase `0` then resets the element list (`FUN_801D99BC`), which removes them. A PCSX-Redux film of the killing blow reads the word at `150` on the pass that enters `0xFD` and at `0` on the pass that leaves it.
 
 The arrival's spawn records draw the crystal columns around the boss. Each opens `model_sel = -1`, but its program makes it a draw-kind-4 part. The spawn wrapper `FUN_80050ED4` places a record through `FUN_80021B04` on the boss seat's `+0x34` / `+0x44` and keeps the handle in a `0x60`-slot table at `0x801C90F0`, which `FUN_80050E74` flushes (`+0x10 |= 8` on each). Phase 1 flushes it (`0x801F6BB8`) before the drop's records go in, retiring phase 0's three. The arm calls the wrapper before its own seat stores, so the drop's records are on the floor the boss is then lifted off.
 

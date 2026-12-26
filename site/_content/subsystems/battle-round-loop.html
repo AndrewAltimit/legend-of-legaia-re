@@ -98,7 +98,7 @@
   <p>Boss battles are started by field-VM op <code>0x3E</code> with a first operand of <code>0xFF</code>. Any first operand below 100 runs the same body; 100 and up is the door warp.</p>
   <p>The op points the system entity's encounter-record slot at formation row <code>op1</code> of the scene's own table and requests the battle mode switch.</p>
     <p>Boss rows are outside the range of rows any region can roll, so only the op reaches them. Their first header byte is non-zero. The confirm routine then sets bit <code>0x80</code> in the per-battle flags byte <code>DAT_8007BD60</code>. The bit selects the boss intro and, at battle init, becomes the scripted-fight byte <code>ctx[+0x287]</code>.</p>
-  <p>There is no separate global for a boss battle id. <code>DAT_8007B7FC</code> looks like one, but it is a debug value that nothing on the disc writes.</p>
+  <p>There is no separate global for a boss battle id. <code>DAT_8007B7FC</code> looks like one, but it is a value of the debug menu.</p>
 </section>
 
 <section class="doc-section" id="bands" data-doc="live-gameplay-loop---field--battle-in-tick">

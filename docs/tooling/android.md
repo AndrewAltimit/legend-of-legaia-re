@@ -29,7 +29,8 @@ native library stored uncompressed, `zipalign -P 16`, then
 `scripts/ci/android-sign-apk.sh`. The version code is `major * 1000000 +
 minor * 1000 + patch`. `--test` builds `org.legaiaengine.app.test`, labelled
 `(test)` and debuggable, so it installs beside the release app and
-`run-as` can read its files.
+`run-as` can read its files. It is also the only build with the
+[test control server](#test-control).
 
 | Signing mode | Key | Use |
 |---|---|---|
@@ -130,9 +131,129 @@ The device's GPU is SwiftShader, a CPU renderer: the launcher and the title
 hold 60 fps, the 3D field runs at a fraction of that, so its frame rates
 say nothing about a phone.
 
+<a id="test-control"></a>
+
+## Driving a phone from the development machine
+
+A `--test` build contains a test control server: a script on the development
+machine opens scenes and fights, freezes and steps the clock, presses
+buttons, changes settings and reads back the exact picture.
+`scripts/android/phone.py` is that script. It works on a real phone, on the
+emulator, and on a desktop game.
+
+```bash
+LEGAIA_ANDROID_DEV_KEY_DIR=~/.config/legaia-android-dev-key \
+  scripts/android/build-apk.sh --test --profile release-test dev throwaway legaia-test.apk
+
+scripts/android/phone.py pair                    # what to tap on the phone
+scripts/android/phone.py pair IP:PORT CODE       # once per phone
+scripts/android/phone.py connect IP:PORT
+export LEGAIA_PHONE_SERIAL=IP:PORT
+scripts/android/phone.py install legaia-test.apk # or update, saves kept
+scripts/android/phone.py disc                    # LEGAIA_DISC_BIN into the app
+scripts/android/phone.py start
+scripts/android/phone.py do help                 # every command
+```
+
+Keep one signing key in `LEGAIA_ANDROID_DEV_KEY_DIR`: Android updates an app
+in place only when the same key signed it. The phone must be awake and
+unlocked, because an app that is not on the screen draws nothing.
+
+### What it can reach
+
+The server listens on an abstract Unix socket, which other machines cannot
+reach, and `adb forward` brings it here. It answers only the app itself, root
+and the debugging shell, so another app on the phone is turned away. The app
+gains no permission. `phone.py` names one device in every call and touches
+only `org.legaiaengine.app.test`; it refuses to install any other package.
+
+The code sits behind the cargo feature `test-control`, off by default and
+turned on only by `--test`. `scripts/ci/check-no-test-control.py` reads every
+release archive for the server's marker, and an APK also for a permission the
+manifest does not list. CI runs the same script with `--test-build` on the
+test APK, where the marker must be present.
+
+### Commands
+
+`do COMMAND key=value ..` sends one command and prints the answer.
+
+| Commands | What they do |
+|---|---|
+| `state`, `log`, `ping`, `help` | the screen, scene, tick, fight, party, GPU and driver, surface size; recent log lines; the command list |
+| `title`, `new_game`, `scene`, `launcher` | go to a screen or a scene; the first three end a movie that plays |
+| `skip_movie` | end the movie that plays, whether or not the original lets a player skip it |
+| `battle`, `cast`, `monster_cast`, `auto_battle` | start a fight by formation row or monster ids; play a spell |
+| `save`, `load`, `saves` | named copies of the game, kept apart from the player's saves |
+| `party`, `member`, `cheat`, `flag`, `rng` | who is in the party, their HP, MP and spells, the cheat menu's rows, a story flag, the random stream |
+| `shop`, `movie`, `tool`, `panel` | open a scene's shop; play a movie, held on one picture if asked; press a row of the `F12` Tools page (the minigames are there); open a page of that panel |
+| `press`, `wait` | hold pad buttons for a number of ticks; run until a screen, scene, mode or command prompt is up |
+| `freeze`, `step`, `resume` | stop the clock, run a number of ticks, let it go |
+| `options`, `option` | the settings panel's rows; a change lasts until the game ends |
+| `toggles`, `toggle` | each thing that darkens or tints the picture, by itself |
+| `shot` | the picture as a PNG |
+| `perf` | frame and processor times over a number of frames, and GPU pass times where the driver has timestamps; a phone runs at half its rate while they are taken, so ask for frame times alone |
+
+`shot` returns the presented picture, copied out of the swapchain before it
+is shown, with the touch controls and everything else on it. `shot
+source=offscreen` draws the frame again at the game's render size, without
+the touch controls, which is the one to compare between devices.
+
+While the game is frozen, two shots are the same picture. A step runs one
+tick per drawn frame unless `per_frame` says more. A movie runs by its own
+clock and cannot be stepped: `step` says so.
+
+### Suites
+
+A suite is a TOML file of cases, each a list of commands with the values
+their answers must have, and pictures that must show something, equal an
+earlier one or differ from it. The format is described in `phone.py`.
+`scripts/android/suites/starter.toml` covers the title, the New Game rules, a
+town, the world map, three fights and a summon.
+`scripts/android/suites/battle-shadows.toml` is for the ground shadows of a
+fight, still and through an attack; use it with `compare`, because a driver
+that loses colours draws them wrong the same way every time.
+`scripts/android/suites/enhancements.toml` has every picture enhancement on over
+plants, railings and trees, whose clear texels each pass has to leave out; use it
+with `compare` too.
+
+```bash
+scripts/android/phone.py run scripts/android/suites/starter.toml
+scripts/android/phone.py --out DIR --case summon run SUITE.toml
+scripts/android/phone.py compare SUITE.toml    # desktop and phone, picture by picture
+scripts/android/phone.py compare DIR DIR       # two results folders made earlier
+scripts/android/phone.py record 20 film.mp4    # Android's own screen recorder
+```
+
+`run` and `compare` start the game afresh with its clock stopped from the
+first tick, and only a suite's own steps move it. Some of what is drawn (mist, a
+fight's backdrop, a cutscene's place in its script) turns with counters that no
+scene change resets, so two machines have to count the same ticks from the
+start.
+
+The results folder holds the pictures, the state at each of them, the game's
+log and `results.json`. `compare` adds a difference picture for each pair and
+fails when more than `--limit` of the pixels differ, or when the two were not
+at the same moment of the game. A field scene differs in under 0.2% of the
+pixels, all of them on edges and texel borders, with every enhancement on or
+off; in PSX mode up to 2%, in the single texel rows a tie can round either way.
+Hint lines name each host's own keys.
+Read the difference picture before calling a pair right or wrong. The pictures
+show game content: keep them out of commits and uploads.
+
+### On the desktop
+
+```bash
+cargo build -p legaia-engine-shell --features test-control --profile dev-fast
+scripts/android/phone.py --desktop run scripts/android/suites/starter.toml
+```
+
+`--desktop` starts `play-window` in a temporary folder and ends it
+afterwards. A desktop game listens only when `LEGAIA_DIAG_CONTROL_SOCKET`
+names the socket; `--desktop --socket NAME` then talks to that running game.
+
 <a id="only-a-device-can-confirm"></a>
 
-### What needs a real device
+## What needs a real device
 
 The emulator tests cannot check:
 
@@ -225,16 +346,20 @@ delay it, so the renderer spreads the work out
   2D screens first (text, textured quad, screen overlay), then those of the 3D
   scene, then those only a battle draws with. The ambient-occlusion pass and the
   asset viewer's single-mesh pipelines are left to their first draw.
-- The launcher's window does not use the warm-up, because it draws only a few text
-  pipelines. The game's window shows a loading screen (the launcher's background
+- The launcher's window draws only a few text pipelines, so its renderer builds no
+  others. While it is on the screen and the cache still lacks some, a thread
+  builds the game's into the cache (`launcher_window::prepare`; the header says how
+  far it is). It stops at *Play* and in the background; the game goes on from what
+  it kept. The game's window shows a loading screen (the launcher's background
   and accent colour from the *Menu colours* palette, with a progress bar) until the
   pipelines it needs are built. The logos, title and save list wait for the 2D
   pipelines, a battle for all of them, and every other screen for the 3D scene's.
   The game does not advance behind the loading screen, so no game frame is changed
   or skipped.
 - The app sets `files/pipeline-cache/` as the folder for a `VkPipelineCache`
-  (`set_pipeline_cache_dir`). The cache is written after the warm-up and when a
-  renderer is dropped, so the second launch finds the compiled pipelines.
+  (`set_pipeline_cache_dir`). The cache is written after the 2D pipelines,
+  after every slow one, after the warm-up and when a renderer is dropped, so the
+  second launch finds the compiled pipelines.
 
 Shader modules are loaded the same way. Each is parsed and validated when the first
 pipeline that uses it is built, so the launcher loads only the text shader.

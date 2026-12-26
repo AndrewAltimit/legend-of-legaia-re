@@ -6,6 +6,22 @@ The machine is drawn as a 3D scene. The reels are textured cylinders, the paylin
 
 The code lives in a minigame overlay (a code module loaded into RAM for the visit). Shared locomotion, sprite and SDK helpers are documented elsewhere; this page covers the slot-specific logic, its data tables, its rendering and the Rust port.
 
+Sections of this page:
+[At a glance](#at-a-glance),
+[Entry from the field](#entry-from-the-field),
+[Reel state machine](#reel-state-machine),
+[RNG](#rng),
+[Payout / win evaluation](#payout--win-evaluation),
+[Coin economy](#coin-economy),
+[RAM state](#ram-state),
+[Key functions](#key-functions),
+[Engine port](#engine-port),
+[Rendering](#rendering),
+[Art pack (PROT 1200)](#art-pack-prot-1200),
+[Sound](#sound),
+[Open questions](#open-questions),
+[Case notes](#case-notes).
+
 ## At a glance
 
 | | |
@@ -172,9 +188,11 @@ The rules row (states `0x33..0x39`) fades to black `0x10` a frame (`FUN_80024EE4
 
 `0x38` fades back to black on the chart and restores the 640 mode; `0x39` fades in on the machine before state `1`. State `0x37` is never entered (`0x36` adds 2). The rules text's button glyphs are `0xCE` escapes, drawn as sprites by the line renderer ([`dialog-font.md`](../formats/dialog-font.md#escape-table-0x80074050)).
 
+Each arm draws the state its frame opened in and reads the buttons afterwards, so a press shows on the next frame. The rules text is drawn ahead of the fade quad and darkens with it, footer included.
+
 The not-enough-coins prompt (`0x5a`) is one 256x48 `SPRT` at `(192, 100)` off page `(768, 0)`, `uv (0, 208)`, CLUT `0x7A8D`. It takes no other input: an empty machine can only leave.
 
-Port: `SlotMachine::cash_out_input` (states, cursor arithmetic, cues, fades), `SlotMachine::screen` / `fade_level` (what a host draws), and `engine-ui::slot_cabinet::slot_menu_prims` / `slot_rules_text_draws_for` (the draws). The rules text and chart order are read by `legaia_minigame_formats::minigame_slot_scene::parse_rules`.
+Port: `SlotMachine::cash_out_input` (states, cursor arithmetic, cues, fades), `SlotMachine::frame_screen` / `frame_fade_level` (what a host draws: the state the frame opened in), and `engine-ui::slot_cabinet::slot_menu_prims` / `slot_rules_text_draws_for` (the draws). The rules text and chart order are read by `legaia_minigame_formats::minigame_slot_scene::parse_rules`.
 
 ## RNG
 
@@ -521,7 +539,7 @@ Each has a dump `overlay_slot_machine_<addr>.txt` unless marked SCUS.
 | `FUN_801d2914` | coin-readout digit renderer (screen space) |
 | `FUN_801d2aa4` | payout chart: per row the symbol icons (order table `DAT_801d3784`, page selected by the arg) + the `DAT_801d3598` payout split into tens / units via `FUN_801d32c8` |
 | `FUN_801d32c8` | single-digit glyph: one gouraud `POLY_GT4` for `(x, y, digit)`, texpage `0x1D`, CLUT `0x7B42`, `U = digit * 0x10`, 16x16, semi-transparent (GP0 word `0x2c808080`, shade `0x70` / `0x80`), into the prim buffer `_DAT_1f8003a0` (advanced `0x28`), linked via `func_0x8003d2c4`. **Confirmed** from the prim writes |
-| `FUN_801d079c` | bonus-rounds-remaining lamps: three 16x16 HUD sprites (`x = 0x230` step `0x10`, tpage `0x84`, CLUT `0x7A8D`) into `_DAT_1f8003a0`; the first `DAT_801d3cb0` draw at the bright / dim shade `DAT_801d3c9c & 1` selects, the rest neutral, then a trailing quad linked via `func_0x80059010` |
+| `FUN_801d079c` | bonus-rounds-remaining lamps, **never run**: nothing on the disc refers to it ([below](#the-unused-bonus-lamps)) |
 | `FUN_801d30f8` | attract-text column: sets `DAT_80073f20 = 0xc` (the width-table entry of byte `0x04`), walks the 14-entry pointer table `0x801d34b8` drawing each string via `func_0x80036888` at `(param1, param2)`, y `+0xd` per line |
 | `FUN_801d317c` | UI panel quad: one 168x48 `POLY_FT4` (tag `0x9000000`, colour `0x2c808080`, CLUT word `0x7b43`) at the caller's `(param1, param2)` into `_DAT_1f8003a0`, linked via `func_0x8003d2c4` |
 | `FUN_801d13c4` | effectively empty: a 3-iteration counter loop with no writes and no calls (loads the address of `DAT_801d3cc0`, never uses it) |
@@ -529,6 +547,12 @@ Each has a dump `overlay_slot_machine_<addr>.txt` unless marked SCUS.
 | `FUN_800195a8` | SCUS: the **billboard projector** |
 | `FUN_8005bac8` / `FUN_8003d368` | SCUS GTE wrappers: `RotTransPers4` / `RTPS` |
 | `FUN_801e6f70` | **not this overlay's**: the field overlay's coin-counter entry panel (PROT 0897), see [the coin-exchange counter](#the-coin-exchange-counter-is-a-field-overlay-screen) |
+
+### The unused bonus lamps
+
+`FUN_801d079c` would show the bonus rounds left as three 16x16 sprites (GP0 `0x66`) at `x = 0x230` step `0x10`, `y = 0x84`, texel `(0 or 0x10, 0xD0)`, CLUT `0x7A8D`. The first `DAT_801d3cb0` take the `+0x10` cell, shaded `0x80` or `0x90` by `DAT_801d3c9c & 1`; a draw-mode packet for page `0xC` (`FUN_80059010`) follows.
+
+No image on the disc calls it, jumps to it, branches into it, builds its address with a `lui` pair or holds it in a table word, so the machine never draws them and the port has no counterpart. The marquee carries the bonus tally instead.
 
 ## Engine port
 
@@ -930,6 +954,9 @@ The Circle at vsync 40 falls in the spin-up and stops nothing. Pinned disc-free 
 ### Film of repeated spins
 
 The [slot machine film](../tooling/minigame-film.md#the-slot-machine-film) holds a press train on both sides for `1600` vsyncs, paid lines included: every word of the machine and both generators agree on every vsync, and each reel-stop (`0x20A`) and tally (`0x209`) store lands on retail's vsync.
+
+A bonus round needs no RAM write to film. From the same state, Circle on vsync `19`, Square on `62`, Cross on `93` and Circle on `143` line up three "punch" symbols on the first spin, and `56` / `81` / `111` for the three stops line up three "kick" symbols.
+Over the rounds that follow, the port's picture is retail's to the pixel on every pass, and its cues and voices fall on retail's vsyncs. Pinned by `slot_spin_capture::a_timed_punch_line_earns_the_rounds_retail_pays`.
 
 ### Corner placement
 

@@ -108,7 +108,7 @@ fn the_handoff_phases_tick_as_retail_does() {
             });
         }};
     }
-    record!(0x8006_2004, |r, m| E::ReapplyBgmLevel {
+    record!(0x8006_2004, |r, m| E::FadeFieldBgm {
         voice_id: r.r[A0] as i16,
         level: r.r[A1] as i16,
     });

@@ -1,4 +1,5 @@
-//! `asset-viewer dialog` renders a MES dialog blob: walks the bytecode
+//! `asset-viewer dialog` renders the dialog lines of a file (a decompressed
+//! scene MAN): walks the bytecode
 //! interpreter through `DialogPlayer`, types out a page glyph-by-glyph, and
 //! blits it into a centered dialog box via the extracted font.
 
@@ -14,34 +15,21 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Window, WindowAttributes, WindowId};
 
-/// Boot the dialog runner. Loads the MES blob, picks the message at
-/// `message_index`, and hands it to a winit-driven [`DialogApp`].
+/// Boot the dialog runner. Loads the file, picks its
+/// `message_index`-th `0x1F`-led line, and hands it to a winit-driven [`DialogApp`].
 pub(crate) fn run_dialog(
     path: &Path,
     message_index: usize,
     extracted_root: &Path,
     glyphs_per_frame: u8,
 ) -> Result<()> {
-    let buf = std::fs::read(path).with_context(|| format!("read MES {}", path.display()))?;
-    // Parse the blob to confirm it's a compact MES with an offset table; we
-    // re-parse inside `DialogApp` so the interpreter borrows `buf` directly.
-    let blob = legaia_mes::parse(&buf).with_context(|| format!("parse MES {}", path.display()))?;
-    let table_len = blob
-        .offset_table
-        .as_ref()
-        .map(|t| t.len())
-        .unwrap_or_default();
-    if table_len == 0 {
+    let buf = std::fs::read(path).with_context(|| format!("read {}", path.display()))?;
+    let leads = legaia_mes::line_leads(&buf);
+    if message_index >= leads.len() {
         anyhow::bail!(
-            "MES {} has no offset table - only Compact-format blobs are renderable",
-            path.display()
-        );
-    }
-    if message_index >= table_len {
-        anyhow::bail!(
-            "message {} out of range (offset table has {} entries)",
-            message_index,
-            table_len,
+            "line {message_index} out of range ({} has {} 0x1F line leads)",
+            path.display(),
+            leads.len(),
         );
     }
 
@@ -59,7 +47,7 @@ pub(crate) fn run_dialog(
         title: format!("MES {} - message {}", path.display(), message_index),
         path_label: path.display().to_string(),
         message_index,
-        message_count: table_len,
+        leads,
         buf,
         font,
         glyphs_per_frame: glyphs_per_frame.max(1),
@@ -84,7 +72,8 @@ struct DialogApp {
     title: String,
     path_label: String,
     message_index: usize,
-    message_count: usize,
+    /// Offset of every `0x1F` line lead in `buf`.
+    leads: Vec<usize>,
     buf: Vec<u8>,
     font: Font,
     glyphs_per_frame: u8,
@@ -159,25 +148,11 @@ impl DialogApp {
     }
 
     fn build_player(&self) -> Result<legaia_mes::DialogPlayer<'_>> {
-        // `Interpreter::new_compact` borrows `&MesBlob`, which would tie the
-        // returned player's lifetime to a local. Recompute the PC from the
-        // offset table and use `Interpreter::new_at` to avoid the borrow.
-        let blob = legaia_mes::parse(&self.buf)?;
-        let table = blob.offset_table.as_ref().ok_or_else(|| {
-            anyhow::anyhow!("MES blob has no offset table - only Compact format supported")
-        })?;
-        let entry = table
+        let lead = self
+            .leads
             .get(self.message_index)
-            .copied()
-            .ok_or_else(|| anyhow::anyhow!("message index {} out of range", self.message_index))?;
-        let bytecode_off = blob
-            .bytecode_offset
-            .ok_or_else(|| anyhow::anyhow!("MES blob has no bytecode offset (not Compact?)"))?;
-        let pc = bytecode_off + entry as usize;
-        if pc >= self.buf.len() {
-            anyhow::bail!("computed pc {pc} past buffer end {}", self.buf.len());
-        }
-        let interp = legaia_mes::Interpreter::new_at(&self.buf, pc);
+            .ok_or_else(|| anyhow::anyhow!("line {} out of range", self.message_index))?;
+        let interp = legaia_mes::Interpreter::new_at(&self.buf, lead + 1);
         let mut player = legaia_mes::DialogPlayer::new(interp);
         player.set_glyphs_per_frame(self.glyphs_per_frame);
         Ok(player)
@@ -221,7 +196,7 @@ impl DialogApp {
         let header = format!(
             "MES  msg {} / {}  ({} bytes)  fr {}",
             self.message_index,
-            self.message_count,
+            self.leads.len(),
             self.buf.len(),
             self.frame_count
         );
@@ -284,7 +259,7 @@ impl DialogApp {
 
     fn jump_message(&mut self, delta: i32) {
         let next = (self.message_index as i32) + delta;
-        if next < 0 || (next as usize) >= self.message_count {
+        if next < 0 || (next as usize) >= self.leads.len() {
             return;
         }
         self.message_index = next as usize;

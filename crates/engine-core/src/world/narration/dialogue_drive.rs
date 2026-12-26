@@ -180,7 +180,9 @@ impl World {
             face_ramp_landed || (had_player_leg && !id.player_leg_in_flight());
         // A box held for its press's own frame only (`HeldBox`) is gone by
         // the next pager call: the idle state after the dispatch clears it.
-        if id.held_box.as_ref().is_some_and(|h| !h.until_next_line) {
+        if crate::world::narration::pager_draws_anew(&self.clock)
+            && id.held_box.as_ref().is_some_and(|h| !h.until_next_line)
+        {
             id.held_box = None;
         }
 
@@ -456,8 +458,14 @@ impl World {
             // (`B8 F8 85 0F`) and seats its two helpers in the same frame,
             // and walks all three at once. The record's end waits for the
             // landing, since the runner carries the leg.
-            // REF: FUN_801DE840 (0x801DE88C, 0x801DE90C..0x801DE944, 0x801DEEB0..0x801DEED8)
-            if player_leg {
+            // The face-at acquire of the player (`CC F8 85|8E|8F`) raises both
+            // bits too (`0x801E21B4..0x801E21CC`): `tunnelc` `P1[4]` (Xain)
+            // turns Vahn over `0C` frames and its next op names Xain himself
+            // (`AC 0C 07`), so his clip waits for the turn. That turn outlives
+            // the talk on the player's own tick, so the end does not wait.
+            // REF: FUN_801DE840 (0x801DE88C, 0x801DE90C..0x801DE944, 0x801DEEB0..0x801DEED8,
+            // 0x801E21B4..0x801E21CC)
+            if player_leg || id.face_ramp.is_some() {
                 let refused = b & 0x80 != 0
                     && vm::field::peek_extended(&id.bytecode, id.pc).is_some_and(|t| {
                         t == legaia_engine_scene::field_env::PLAYER_ANCHOR_TARGET
@@ -478,7 +486,7 @@ impl World {
                     )
                     .is_some();
                 let spins = b == 0x33 && id.bytecode.get(id.pc + 1) == Some(&0x0A);
-                let ends = b == 0x21 || (b & 0x7F < 0x20 && b != 0x1F);
+                let ends = player_leg && (b == 0x21 || (b & 0x7F < 0x20 && b != 0x1F));
                 if refused || own_leg || spins || ends {
                     break;
                 }
@@ -569,8 +577,13 @@ impl World {
                     // cutscene panels; this is the main NPC-talk path.
                     // The next line loads into the pager (state `4` -> `5`),
                     // which takes over a held box's rows.
+                    // A line reached in its press's own call has drawn
+                    // nothing yet: the pager's call ahead of it drew the box
+                    // the press dispatched, which stays up for that frame.
+                    let held = id.held_box.take();
+                    id.held_box = held.clone().filter(|h| dismissed && !h.until_next_line);
                     let mut panel = legaia_engine_field::inline_dialogue::HeldBox::next_line_panel(
-                        id.held_box.take(),
+                        held,
                         &id.bytecode,
                         id.pc,
                     );
@@ -2207,6 +2220,19 @@ impl World {
             || (self.leg_landed_this_frame(slot) && !self.passed_by_talker(slot))
     }
 
+    /// Whether placement `slot` carries a compass walk, a turn or a face-at
+    /// that no running record steps ([`Self::tick_field_npc_face_legs`] does),
+    /// or landed one on the current game frame.
+    ///
+    /// REF: FUN_801DE840 (0x801DE90C..0x801DE944), FUN_8003774C
+    pub(crate) fn npc_standing_leg(&self, slot: u8) -> bool {
+        let n = &self.npcs;
+        n.glide_legs.contains_key(&slot)
+            || n.rotate_legs.contains_key(&slot)
+            || n.face_legs.contains_key(&slot)
+            || self.leg_landed_this_frame(slot)
+    }
+
     /// Whether the actor walk has ticked placement `slot` ahead of the talk
     /// whose record is stepping now: placements tick in spawn order, so one
     /// spawned before the talker lands its leg ahead of the talker's dialog
@@ -2989,8 +3015,7 @@ impl World {
                 return;
             }
         }
-        let confirm = self.input.just_pressed(input::PadButton::Cross)
-            || self.input.just_pressed(input::PadButton::Circle);
+        let confirm = self.input.confirm_pressed() || self.input.cancel_pressed();
         let up = self.input.just_pressed(input::PadButton::Up);
         let down = self.input.just_pressed(input::PadButton::Down);
         // A clip the slice binds on a placement linked behind the talker takes

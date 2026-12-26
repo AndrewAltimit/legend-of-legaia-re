@@ -314,7 +314,7 @@ fn a_save_naming_a_pack_that_is_not_loaded_says_so_and_keeps_its_block() {
     assert_eq!(w.expansion_dormant_pack_id().as_deref(), Some("sample"));
     assert_eq!(
         w.expansion_toast(),
-        Some("Saved with expansion 'sample' - not loaded")
+        Some("Pack 'sample' is off. Its progress is kept.")
     );
     assert_eq!(w.expansion_save_block(), Some(block.clone()));
     // Loaded with that pack active: no notice, and the progress is adopted.
@@ -570,4 +570,67 @@ fn a_press_zone_fires_on_the_button_and_a_toast_event_shows_the_first_page() {
     // With no pack map active the button is the identity.
     w.expansion.map = None;
     assert!(!w.expansion_press_triggers());
+}
+
+/// Packs `a` and `b` (a quest each) merged in the order given.
+fn pack_set(order: [&str; 2]) -> std::sync::Arc<ExpansionPack> {
+    let files = order.map(|id| {
+        let mut f = legaia_expansion_format::PackFiles::new();
+        f.insert(
+            "pack.toml".into(),
+            format!("id = \"{id}\"\nname = \"{id}\"\nversion = \"1.0.0\"\n").into_bytes(),
+        );
+        f.insert(
+            "quests.toml".into(),
+            format!(
+                "[[quests]]\nid = \"{id}_quest\"\ntitle = \"{id}\"\nauto_start = true\n\
+                 objectives = [{{ kind = \"win_battles\", count = 3 }}]\n"
+            )
+            .into_bytes(),
+        );
+        f
+    });
+    let (merged, _) = legaia_expansion_format::stack::compose(files.into()).expect("composes");
+    std::sync::Arc::new(ExpansionPack::from_files(&merged).expect("parses"))
+}
+
+/// A save made with two packs on, played on after the player turned the first
+/// one off and on again (which moves it to the end): both are loaded, so the
+/// progress goes on and nothing says a pack is off.
+#[test]
+fn a_save_made_with_a_pack_set_goes_on_when_the_set_is_reordered() {
+    let quests =
+        |w: &World| -> Vec<String> { w.expansion.quests.progress.quests.keys().cloned().collect() };
+    let mut w = field_world(1);
+    w.activate_expansion(pack_set(["a", "b"]))
+        .expect("activates");
+    for q in ["a_quest", "b_quest"] {
+        let state = legaia_engine_expansion::quest::QuestState {
+            status: legaia_engine_expansion::quest::QuestStatus::Active,
+            objectives: vec![2],
+            completions: 0,
+            last_completed_at: 0,
+        };
+        w.expansion.quests.progress.quests.insert(q.into(), state);
+    }
+    let block = w.expansion_save_block().expect("a block");
+
+    let mut w = field_world(1);
+    w.activate_expansion(pack_set(["b", "a"]))
+        .expect("activates");
+    w.expansion_load_block(Some(&block));
+    assert_eq!(w.expansion_toast(), None);
+    assert_eq!(w.expansion_dormant_pack_id(), None);
+    assert_eq!(quests(&w), ["a_quest", "b_quest"]);
+    assert_eq!(
+        w.expansion.quests.progress.quests["a_quest"].objectives,
+        [2]
+    );
+    // Loaded first, the set turned on after: the same.
+    let mut w = field_world(1);
+    w.expansion_load_block(Some(&block));
+    w.activate_expansion(pack_set(["b", "a"]))
+        .expect("activates");
+    assert_eq!(w.expansion_toast(), None);
+    assert_eq!(quests(&w), ["a_quest", "b_quest"]);
 }

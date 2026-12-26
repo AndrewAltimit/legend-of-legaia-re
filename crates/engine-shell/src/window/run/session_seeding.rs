@@ -199,7 +199,7 @@ pub(in crate::window) enum BattleEntry {
 }
 
 impl BattleEntry {
-    pub(super) fn parse(spec: &str) -> Result<Self> {
+    pub(in crate::window) fn parse(spec: &str) -> Result<Self> {
         let t = spec.trim();
         if t.eq_ignore_ascii_case("first") {
             return Ok(Self::First);
@@ -247,7 +247,7 @@ impl BattleEntry {
 /// region roll does - so the intro, the BGM swap and the battle-load path are
 /// the ordinary ones, and what the window shows is what an organic encounter
 /// shows. Nothing here runs when `--battle` is absent.
-pub(super) fn arm_requested_battle(session: &mut NativeSession, spec: &str) {
+pub(in crate::window) fn arm_requested_battle(session: &mut NativeSession, spec: &str) {
     let entry = match BattleEntry::parse(spec) {
         Ok(e) => e,
         Err(err) => {
@@ -693,7 +693,7 @@ pub(in crate::window) fn apply_monster_cast_env(world: &mut legaia_engine_core::
 /// fog bit) then drew its sheets across the terrain through the field
 /// camera, and the terrain took the field draw path, neither of which the
 /// world map runs.
-pub(super) fn seed_new_game_party(session: &mut NativeSession) {
+pub(in crate::window) fn seed_new_game_party(session: &mut NativeSession) {
     let entered = session.host.world.mode;
     session.begin_new_game();
     if entered == legaia_engine_mode::mode::SceneMode::WorldMap {
@@ -883,6 +883,27 @@ pub(super) fn apply_capture_palette_seeds(session: &mut NativeSession) {
     {
         session.host.world.ambient.cell_source_seed =
             legaia_engine_capture::field_seeds::vram_rects_from_file(&bytes);
+    }
+}
+
+/// `LEGAIA_SEAT_ENTRY_VRAM=<file>` (the retail-compare image channel): the raw
+/// 1 MiB VRAM the launch scene was entered over. Both images of the scene take
+/// it as a door entry takes the scene before's: only where the scene's own files
+/// upload nothing (`psx_tim::Vram::carry_unwritten`).
+pub(super) fn apply_entry_vram_seed(
+    session: &mut NativeSession,
+    scene_res: &mut legaia_engine_scene::scene_resources::SceneResources,
+) {
+    let Some(prev) = std::env::var_os("LEGAIA_SEAT_ENTRY_VRAM")
+        .and_then(|p| std::fs::read(p).ok())
+        .and_then(|b| psx_tim::Vram::from_raw(&b))
+    else {
+        return;
+    };
+    let rects = &scene_res.scene_tim_rects;
+    scene_res.vram.carry_unwritten(&prev, rects);
+    if let Some(res) = session.host.resources.as_mut() {
+        res.vram.carry_unwritten(&prev, &res.scene_tim_rects);
     }
 }
 

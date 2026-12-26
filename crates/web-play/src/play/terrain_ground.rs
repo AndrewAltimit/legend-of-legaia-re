@@ -16,6 +16,48 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
+    /// The copies of the map's open-ground sheets that a view wider than 4:3
+    /// draws behind the frame (`legaia_engine_scene::ground_sheet`, which the
+    /// native window's terrain pass draws too): `[terrain index, nclip,
+    /// scale x, scale z, x, z, tilt x, tilt z, rise]` a copy, its mirroring, then
+    /// its move from the authored draw and what its height gains
+    /// (`SheetCopy::tilt`, Y-down). `vp` is the page's view
+    /// matrix, whose world is Y-up. Empty at 4:3 and off the field.
+    pub fn field_ground_sheet_copies(&self, vp: &[f32]) -> Vec<f32> {
+        let (Some(f), Some(s), Ok(vp)) = (
+            self.field.as_ref(),
+            self.scene_host.session(),
+            <&[f32; 16]>::try_from(vp),
+        ) else {
+            return Vec::new();
+        };
+        if self.page_toggles.view_widen <= 1.0
+            || s.frame_draw_mode() == legaia_engine_mode::mode::SceneMode::WorldMap
+        {
+            return Vec::new();
+        }
+        let flip = glam::Mat4::from_scale(glam::Vec3::new(1.0, -1.0, 1.0));
+        let g = &s.camera.globals.0;
+        f.ground_sheets
+            .copies(
+                [-g[6] as f32, -g[8] as f32],
+                &(glam::Mat4::from_cols_array(vp) * flip),
+            )
+            .into_iter()
+            .flat_map(|c| {
+                let word = self.play_render_nclip_mode();
+                let nclip = if c.reflected() {
+                    legaia_render_kernels::sky_fill::reflected_nclip(word)
+                } else {
+                    word
+                };
+                let ([sx, sz], [x, z]) = (c.scale, c.offset);
+                let [tx, tz, up] = c.tilt;
+                [c.draw as f32, nclip as f32, sx, sz, x, z, tx, tz, up]
+            })
+            .collect()
+    }
+
     /// Per-terrain-draw authored roll (object record `+0x0C`). See
     /// [`Self::field_terrain_rot_x`].
     pub fn field_terrain_rot_z(&self) -> Vec<u16> {
@@ -213,8 +255,24 @@ impl LegaiaRuntime {
         let floor = self
             .floor_view_cells_now(debug_camera)
             .map_or(0, |c| c.stamp());
-        self.ground_view_cells_now(debug_camera)
-            .map_or(floor, |c| (c.stamp().rotate_left(1) ^ floor).max(1))
+        let crop = self
+            .ground_view_cells_now(debug_camera)
+            .map_or(floor, |c| (c.stamp().rotate_left(1) ^ floor).max(1));
+        legaia_engine_scene::ground_apron::stamp(crop, self.ground_apron_now())
+    }
+
+    /// The continuation of open ground this frame draws
+    /// (`legaia_engine_scene::ground_apron`, the native window's
+    /// `sync_ground_crop`): none in PSX mode or at 4:3.
+    fn ground_apron_now(&self) -> Option<usize> {
+        let hf = self.field.as_ref()?.ground.as_ref()?;
+        let s = self.scene_host.session()?;
+        legaia_engine_scene::ground_apron::under(
+            hf,
+            self.page_toggles.view_widen > 1.0 && !self.page_toggles.psx_render,
+            &s.camera.globals,
+            s.host.world.presentation.clear_rgb,
+        )
     }
 
     /// Per-terrain-draw **live** mask (parallel to [`Self::field_terrain_slots`]):
@@ -254,11 +312,19 @@ impl LegaiaRuntime {
             return Vec::new();
         };
         let cells = self.floor_view_cells_now(debug_camera);
-        legaia_engine_scene::field_ground::crop_indices(
+        let mut out = legaia_engine_scene::field_ground::crop_indices(
             &hf.positions,
             &legaia_engine_scene::field_ground::render_indices(hf),
             cells.as_ref(),
-        )
+        );
+        if let Some(a) = self.ground_apron_now() {
+            out.extend(legaia_engine_scene::ground_apron::indices(
+                hf,
+                a,
+                cells.as_ref(),
+            ));
+        }
+        out
     }
 
     /// Turn retail's visible-tile crop on / off (the `retail_view_window`

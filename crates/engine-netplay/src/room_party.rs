@@ -261,7 +261,7 @@ impl NetPlay {
         self.name_seats(&mut net);
         let phase = if let Some(cfg) = net.lockstep_config() {
             let session = LockstepSession::new(ModeSim::new(net.mode.clone()), cfg);
-            Phase::Lockstep(Box::new(LockstepRun { session }))
+            Phase::Lockstep(Box::new(LockstepRun::new(session)))
         } else if me == host {
             let mut vh = ViewHost::new(&net.seats, me);
             if let Some(l) = &self.lobby {

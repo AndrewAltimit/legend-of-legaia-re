@@ -13,7 +13,7 @@ names below are the public PsyQ names.
 | `_DAT_8007AF40` | SPU register base pointer (SPU MMIO at `0x1F801C00..0x1F801E00`). |
 | `_DAT_8007AF40 + 0x180/0x182` | `MAIN_VOL_L/R`. |
 | `_DAT_8007AF40 + 0x1AA` | `SPUCNT` (control register). |
-| `_DAT_8007AF40 + 0x184/0x186` | Reverb output volume `vLOUT/vROUT` (`SpuSetReverbDepth`). |
+| `_DAT_8007AF40 + 0x184/0x186` | Reverb output volume `vLOUT/vROUT` ; retail writes it once, through `SsUtSetReverbDepth` (`FUN_80065440`). |
 | `_DAT_8007AF40 + 0x1B0/0x1B2` | CD input volume L/R (`SpuCommonAttr.cd.volume`, [the CD input](#the-cd-input-enable-volume-and-reverb-send)). |
 | `_DAT_8007AF40 + 0x1C0..0x1FE` | Reverb config block (APF1, COMB1-4, IIR_ALPHA, …). |
 | `_DAT_8007AF68` | SPU address-shift (typically `3` - the SPU 8-byte-word scale). |
@@ -37,11 +37,13 @@ names below are the public PsyQ names.
 | `FUN_80069EE0` | `_SpuAddrAlign` | Aligns + shifts an SPU address; conditionally writes to a register slot. |
 | `FUN_8006A728` | `SpuFree` | Block-table free - flips matching addr's high bit (`|= 0x80000000`), calls `FUN_8006A420` (compactor). |
 | `FUN_8006AC30` | `SpuMallocCheck` | Returns `1` if address is inside a live block. |
-| `FUN_8006A7A4 / 8006A7C8` | `SpuSetReverbVol` (3-mode wrapper) | Modes: `0` clear, `1` or, `8` write. |
-| `FUN_8006AA90` | `SpuSetReverbDepth` | Clamps `0..0x3F`, writes bits 8..13 of SPUCNT (`0x1AA`). |
-| `FUN_8006ACBC` | `SpuSetVoiceAttr` | Mask-driven dispatcher (`mask=0..9` selects defaults from `_DAT_8007AFF8 + i*0x44`). 1272 bytes. |
-| `FUN_8006B1B4` | `SpuSetReverbModeParam` | 30-attr reverb commit; writes regs `0x1C0..0x1FE`. |
-| `FUN_8006B6A8` | `SpuSetReverbWorkAreaStart` | SPU-RAM zero-fill via 0x400-byte DMA chunks. |
+| `FUN_8006A7A4` | `SpuSetNoiseVoice` | Passes register halfwords `0xCA` / `0xCB` (`NON`, `0x1F801D94`) to `FUN_8006A7C8`. |
+| `FUN_8006B684` | `SpuSetReverbVoice` | The same call with `0xCC` / `0xCD` (`EON`, `0x1F801D98`). |
+| `FUN_8006A7C8` | `_SpuSetAnyVoice` | Shared body over a 24-voice mask. Modes: `0` clear, `1` or, `8` write. |
+| `FUN_8006AA90` | `SpuSetNoiseClock` | Clamps `0..0x3F`, writes bits 8..13 of SPUCNT (`0x1AA`), the noise frequency. |
+| `FUN_8006ACBC` | `SpuSetReverbModeParam` | Mask bits: `1` mode, `2` / `4` depth left / right (`+0x184` / `+0x186`), `8` delay, `0x10` feedback. The ten mode presets are `0x44` bytes each at `0x8007AFF8`, their work-area sizes at `0x8007AFA8`; mode bit `0x100` clears the work area. 1272 bytes. |
+| `FUN_8006B1B4` | `_spu_setReverbAttr` | Commits one preset's registers, `0x1C0..0x1FE`, by a mask of 32. |
+| `FUN_8006B6A8` | `SpuClearReverbWorkArea` | Zero-fills a mode's work area through 0x400-byte DMA chunks. |
 | `FUN_8006BA50` | `SpuSetTransferStartAddr` | Clamps `<= 0x7EFF0`. |
 | `FUN_8006BAB0` | `SpuGetTransferStartAddr` | Read-back of above; saves to `_DAT_8007AF58`. |
 | `FUN_8006BB08` | `SpuSetTransferMode` | `_DAT_8007AF5C = (mode == 1)`. |
@@ -120,8 +122,8 @@ not Sony game data.
   bit](#per-voice-reverb-send-is-the-tones-mode-bit-2). `Spu::tick` mixes the wet output back into
   the master.
 - `Spu::write_reverb_mode_byte(raw)` matches the libspu byte API (1=Room, 2=StudioA, …, 9=Pipe;
-  out of range → `Off`), the engine half of `SpuSetReverbModeParam` (`FUN_8006B1B4`, the
-  30-attribute commit).
+  out of range → `Off`), the engine half of `SpuSetReverbModeParam` (`FUN_8006ACBC`, whose
+  register commit is `FUN_8006B1B4`).
 - The network runs behind the hardware's 39-tap half-band FIR (published hardware-reference
   coefficients) on both sides of 44.1 ↔ 22.05 kHz. The send is low-passed before decimation into
   the tank, and the output is zero-stuffed back up through the same kernel: the centre sample
@@ -162,9 +164,13 @@ via [`PsxSpu::reverb_registers`](../../../crates/mednafen/src/spu.rs) / `voice_r
   town, battle, summon, title, minigames. No scene or cue toggles it.
 - **The mode is `Studio C` everywhere.** The 32 reverb coefficient/address registers (`0x1F801DC0..0x1F801DFF`) are byte-identical across the corpus and match the `StudioC` libspu preset exactly (`dAPF1=0x00E3`, `dAPF2=0x00A9`, work area `0x6FE0`). [`ReverbMode::identify`](../../../crates/engine-audio/src/spu/reverb.rs) resolves the captured block to `StudioC`.
 - **The output depth is `0x3264` on both sides**, in battle and field alike. `vLOUT` / `vROUT`
-  (SPU `0x1F801D84` / `0x86`, written by `SpuSetReverbDepth`) are *outside* the 32-register preset
+  (SPU `0x1F801D84` / `0x86`, written by `FUN_80065440`) are *outside* the 32-register preset
   block, so the preset match does not cover them. `mBASE` reads `0xF204`, a work area at `0x79020`
   of size `0x6FE0`. That is Studio C's own size, an independent confirmation of the preset.
+  The writer is the sound init `FUN_8002689C`, which calls `FUN_80065440(0x32, 0x32)` once:
+  `SsUtSetReverbDepth` scales each side by `0x7FFF / 127` (`0x80065440..0x800654BC`), and
+  `0x32` gives `0x3264`. The one other route to it is the sequencer's controller-91 handler
+  `FUN_800611E4`, and no score on the disc carries that controller.
 
 The engine installs this setting once at SPU init with
 [`Spu::set_retail_reverb`](../../../crates/engine-audio/src/spu.rs), `ReverbMode::StudioC` at the

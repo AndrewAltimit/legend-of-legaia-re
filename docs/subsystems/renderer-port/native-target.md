@@ -241,6 +241,14 @@ edge its sample point lies (`prim_tri_walked`): on a battle ground cell or a bod
 quad the other half's plane read a texel or a colour step apart, an isolated pixel
 on the diagonal.
 
+<a id="a-colour-stepped-below-zero"></a>
+A Gouraud span starts from its left edge's colour, which the truncated edge puts up to a pixel
+outside the packet, so at a sliver's end a channel can step below zero or above `255`. The console
+saturates it. PCSX-Redux does not: a negative channel over black is stored at full, and over
+anything else it loses a step. The comparison look draws those
+pixels as the emulator does (`renderer::pcsx_wrap`, `prim_raw`), and the looks a player sees
+saturate as the console does. This one rule covers most of the scattered pixels on thin rays.
+
 The pixel can also reach the host from the other half's triangle alone. The widened
 halves overlap a hair, and at a quad's tip (a battle ground cell's right corner) only
 the second half's host triangle offers the pixel the first half's walk paints. Its

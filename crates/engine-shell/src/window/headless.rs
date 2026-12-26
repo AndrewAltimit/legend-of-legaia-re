@@ -67,6 +67,34 @@ impl HeadlessPlayWindow {
         Self::open_with(disc, scene, false, None, save_dir)
     }
 
+    /// Run as a game the launcher started, on the kept or saved game
+    /// `resume` when it was given one (`--resume-save`, landed as a dropped
+    /// file is): the copies it keeps go to the working directory.
+    pub fn start_from_launcher(&mut self, resume: Option<&Path>) {
+        if let Some(path) = resume {
+            self.app.insert_dropped_card(path);
+        }
+        self.app.from_launcher = true;
+        if let Some(bytes) = resume.and_then(|p| std::fs::read(p).ok()) {
+            self.app.resumes_copy(&bytes);
+        }
+    }
+
+    /// The frame's share of the crash copy (`window::mobile`).
+    pub fn keep_crash_copy(&mut self) {
+        self.app.desktop_frame();
+    }
+
+    /// The confirmed quit (`window::run`'s last step).
+    pub fn quit_game(&mut self) {
+        self.app.leave_game();
+    }
+
+    /// What the quit prompt says of the game in progress.
+    pub fn quit_note(&self) -> Option<&'static str> {
+        self.app.quit_note()
+    }
+
     /// The Tools page's *Export session* row: the running game as an
     /// `.lgsf` file in the save directory; the path, or the refusal.
     pub fn export_session(&mut self) -> std::result::Result<std::path::PathBuf, String> {
@@ -240,11 +268,83 @@ impl HeadlessPlayWindow {
         Ok(Self { app })
     }
 
+    /// Close the screen gates as for a player
+    /// (`legaia_engine_session::screen_gate`): a scripted run leaves them
+    /// open, and a headless window is one.
+    pub fn gate_as_player(&mut self) {
+        self.app.gates_when_scripted = true;
+    }
+
+    /// Whether the New Game rules screen is up.
+    pub fn run_rules_up(&self) -> bool {
+        matches!(self.app.boot_ui, BootUiState::RunRules)
+    }
+
+    /// Whether the screen that is up takes presses yet.
+    pub fn takes_presses(&self) -> bool {
+        self.app.screen_gate.is_open()
+    }
+
+    /// Whether a frame on the screen now up waits for the 2D pipelines only,
+    /// not for the scene's.
+    pub fn waits_for_2d_only(&self) -> bool {
+        super::event_handler::loading_tier(&self.app.boot_ui, false)
+            == legaia_engine_render::PipelineTier::Ui
+    }
+
     /// One display frame: hold `pad` (the word the key events maintain) and
     /// run `ticks` sim ticks, then the draw path's world-moving steps.
     pub fn display_frame(&mut self, pad: u16, ticks: u32) {
         self.ticks(pad, ticks);
         self.prep();
+    }
+
+    /// One redraw's frame body on a scripted clock: `run_frame_ticks` as if
+    /// the last frame was `dt` ago, then the draw path's world-moving steps.
+    /// Returns the sim ticks it ran. Keys come through [`Self::key`].
+    pub fn frame_after(&mut self, dt: std::time::Duration) -> u32 {
+        let most = super::event_handler::FRAME_TIME_MAX_MS;
+        let ticks = self
+            .app
+            .run_frame_after(dt.min(std::time::Duration::from_millis(most)));
+        self.prep();
+        ticks
+    }
+
+    /// Pin the world to the retail-faithful rules and pacing.
+    pub fn set_retail(&mut self) {
+        self.app.session.host.world.toggles.pin_retail();
+    }
+
+    /// The matrix the frame's 3D scene draws through, column-major.
+    pub fn scene_camera(&mut self) -> [f32; 16] {
+        let shot = self.app.resolve_cutscene_camera();
+        let overworld = self.app.session.host.world.shows_overworld();
+        self.app
+            .compute_scene_camera(4.0 / 3.0, overworld, shot)
+            .to_cols_array()
+    }
+
+    /// The keyboard handler's half of a key going down or up ([`Self::press_key`]
+    /// does both at once). `false` when no key of that name exists.
+    pub fn key(&mut self, code: &str, down: bool) -> bool {
+        let Some(key) =
+            super::launch_options::key_from_name(code.strip_prefix("Key").unwrap_or(code))
+        else {
+            return false;
+        };
+        let state = if down {
+            ElementState::Pressed
+        } else {
+            ElementState::Released
+        };
+        self.app.handle_key(key, state);
+        true
+    }
+
+    /// The window lost (`false`) or got back the keyboard focus.
+    pub fn focus(&mut self, focused: bool) {
+        self.app.focus_changed(focused);
     }
 
     /// A close request (the title bar's close, `Alt+F4`): whether the window
@@ -348,6 +448,23 @@ impl HeadlessPlayWindow {
             .gamepad
             .get_or_insert_with(super::gamepad::GamepadHost::scripted)
             .set_scripted_buttons(held, stick);
+    }
+
+    /// Let the held controller `buttons` go and press them again before the
+    /// next [`Self::controller_frame`].
+    pub fn repress_controller_buttons(&mut self, buttons: u32) {
+        if let Some(gp) = self.app.gamepad.as_mut() {
+            gp.press_scripted_buttons(buttons);
+        }
+    }
+
+    /// One display frame on the keys and controller as they stand, `ticks`
+    /// sim ticks long; the pad word its last tick read.
+    pub fn input_frame(&mut self, ticks: u32) -> u16 {
+        self.app.poll_gamepad();
+        self.app.run_sim_ticks(ticks);
+        self.prep();
+        self.app.session.host.world.input.pad()
     }
 
     /// The live binding table (keys and controller), as Key Config leaves
@@ -501,6 +618,19 @@ impl HeadlessPlayWindow {
         code: legaia_netplay::protocol::RoomCode,
     ) {
         self.app.netplay = Some(super::netplay::NetHost::joined(link, code));
+    }
+
+    /// Whether the start-up key line of a started game draws this frame.
+    pub fn startup_line_shows(&mut self) -> bool {
+        self.app.startup_hint.arm();
+        self.app.startup_line_shows(false)
+    }
+
+    /// Open or close the room screen, as `Tab` does.
+    pub fn toggle_room_screen(&mut self) {
+        if let Some(n) = self.app.netplay.as_mut() {
+            n.net.toggle_screen();
+        }
     }
 
     /// Room frames the window's room controller has stepped

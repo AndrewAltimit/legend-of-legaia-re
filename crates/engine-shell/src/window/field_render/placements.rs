@@ -229,7 +229,8 @@ impl PlayWindowApp {
                     .into_iter()
                     .filter(|p| p.flags & legaia_scene_formats::field_objects::FLAG_PLACED == 0)
                     .collect();
-                let (d, _) = field_env::resolve_env_draws(&env_tmds, &tiles, floor_lut);
+                let (mut d, _) = field_env::resolve_env_draws(&env_tmds, &tiles, floor_lut);
+                field_env::draw_first_objects(&mut d, res);
                 draws.extend(d);
             }
             if let Ok(Some(placements)) = scene.field_object_placements(index) {
@@ -444,6 +445,10 @@ impl PlayWindowApp {
         let (mut env_draws, dropped) = legaia_engine_scene::field_env::resolve_placed_env_draws(
             &env_tmds, placements, floor_lut, binds,
         );
+        // The field's grid cells, which come without binds.
+        if posed.is_none() {
+            legaia_engine_scene::field_env::draw_first_objects(&mut env_draws, res);
+        }
         // A record whose prologue parks its actor at the hide box still gets a
         // draw here: the per-frame pass skips it while it stands there
         // (`World::hidden_object_records`), and a script can seat it later

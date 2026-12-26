@@ -31,14 +31,11 @@ pub const ATLAS_HEIGHT: u32 = 256;
 ///
 /// The 256×256 source TIM is a sprite sheet that bundles every band
 /// retail might draw plus one demo-build leftover (`<DEMO>`). Retail
-/// composes the screen by drawing the wordmark + copyright bands
-/// always, the press-start band only during the PressStart phase, and
-/// skipping the `<DEMO>` band entirely. The engine port mirrors that
-/// composition - see [`band_wordmark`], [`band_press_start`],
-/// [`band_tm_copyright`], [`band_c_copyright`].
+/// composes the screen from the wordmark, the menu rows and the copyright
+/// bands, and draws neither the press-start nor the `<DEMO>` band - see
+/// [`band_wordmark`], [`band_tm_copyright`], [`band_c_copyright`].
 ///
 /// [`band_wordmark`]: TitleScreenAtlas::band_wordmark
-/// [`band_press_start`]: TitleScreenAtlas::band_press_start
 /// [`band_tm_copyright`]: TitleScreenAtlas::band_tm_copyright
 /// [`band_c_copyright`]: TitleScreenAtlas::band_c_copyright
 #[derive(Debug, Clone)]
@@ -63,13 +60,6 @@ impl TitleScreenAtlas {
     /// post-fade phase.
     pub fn band_wordmark(&self) -> (u32, u32, u32, u32) {
         title_pak::TITLE_BAND_WORDMARK
-    }
-    /// "PRESS START BUTTON" prompt label - drawn only during the
-    /// PressStart phase. Engines should suppress their font-rendered
-    /// "PRESS START" text when this band is drawn, to avoid the
-    /// duplicate text the early no-disc fallback emits.
-    pub fn band_press_start(&self) -> (u32, u32, u32, u32) {
-        title_pak::TITLE_BAND_PRESS_START
     }
     /// "TM of Sony..." copyright line - drawn in every post-fade phase.
     pub fn band_tm_copyright(&self) -> (u32, u32, u32, u32) {

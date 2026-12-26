@@ -59,6 +59,16 @@ pub const BGM_SUB_OP_ENGINE_DECRESCENDO: u8 = 0xFA;
 /// The amount the overlay decrescendos pass (`li a1,0xff`).
 pub const BGM_DECRESCENDO_AMOUNT: i16 = 0xFF;
 
+/// A store the field makes into the live audio level `_DAT_8007B910`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FieldAudioLevel {
+    /// Op `4C 4D`: `share` of the configured level in `1/0x1000`, outright or
+    /// ramped over `ticks`.
+    Script { share: i32, ticks: u16 },
+    /// The MAN loader's store of the configured level.
+    Rest,
+}
+
 /// Audio-side state: BGM selection and resume, the SFX cue / delay slots, sound-bank handshakes and the battle SFX / XA / shout cue queues.
 #[derive(Debug)]
 pub struct AudioState {
@@ -207,6 +217,9 @@ pub struct AudioState {
     /// (`0x8003D5D8`) or a mode init (`0x8001DD9C`). It installs no
     /// callback, so no poll runs behind it.
     pub(crate) field_xa_seek_parked: bool,
+    /// The last clip start found the head elsewhere: no seek-ahead ran since
+    /// the one before it ([`crate::world::World::field_xa_cue_seeks`]).
+    pub(crate) field_xa_cue_seeks: bool,
     /// The retail state a capture replays toward reads the drive word down
     /// (`retail-compare`'s scripted stills): op `36 FF FF`, the wait on a
     /// voice line's read, passes. The replay runs its frames unpriced, so it
@@ -214,7 +227,8 @@ pub struct AudioState {
     pub replay_xa_spent: bool,
     /// Vsyncs left before the seek the starter issued at stage `2` settles,
     /// under PCSX-Redux's CD timing
-    /// ([`crate::world::FIELD_XA_SEEK_SETTLE_VSYNCS`]): stage `3`'s
+    /// ([`crate::world::FIELD_XA_SEEK_SETTLE_VSYNCS`]) or on a drive that
+    /// takes time to seek: stage `3`'s
     /// `FUN_8003F2B8(1)` reads the seek still running until then.
     pub(crate) field_xa_seek_settle: u16,
     /// Hblanks left of the `CdlSeekL` a field one-shot issued with the head
@@ -518,11 +532,10 @@ pub struct AudioState {
     /// `(0xD7, 200)`; `WorldSaveState::load_full` (`legaia-engine-save-state`) installs a save's
     /// pair and `WorldSaveState::save_full` (`legaia-engine-save-state`) writes it back.
     pub levels: legaia_save::card::RetailAudioLevels,
-    /// A field script's audio duck (op `4C 4D`, `_DAT_8007B910 =
-    /// (value * _DAT_8008457C) >> 12`) as a percentage of the configured
-    /// level, waiting for the session's audio frame
-    /// ([`crate::world::World::take_field_audio_duck`]).
-    pub(crate) field_duck_pct: Option<u8>,
+    /// Stores into the live audio level the field made this tick, waiting for
+    /// the session's audio frame
+    /// ([`crate::world::World::take_field_audio_levels`]).
+    pub(crate) field_levels: Vec<FieldAudioLevel>,
 }
 
 impl AudioState {
@@ -595,6 +608,7 @@ impl AudioState {
             field_xa_busy_frames: 0,
             field_xa_seek_stage: 0,
             field_xa_seek_parked: false,
+            field_xa_cue_seeks: false,
             replay_xa_spent: false,
             field_xa_seek_settle: 0,
             field_xa_seek_left: 0,
@@ -635,7 +649,7 @@ impl AudioState {
             bgm_swap_held_call: false,
             sound_arm: None,
             levels: legaia_save::card::RetailAudioLevels::COLD_RESET,
-            field_duck_pct: None,
+            field_levels: Vec::new(),
             sfx_cue_delays: legaia_engine_system::scus_leaf_kernels::SfxCueDelays::new(
                 legaia_engine_system::scus_leaf_kernels::SFX_CUE_SLOTS,
             ),

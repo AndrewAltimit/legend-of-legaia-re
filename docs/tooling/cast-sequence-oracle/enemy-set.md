@@ -81,6 +81,14 @@ driver reads the angle from it while its rows up to the cast begin are the recor
 reads `exact` `.9999` with the angle and `.9919` without it. The change is to a harness seat and not
 to the engine.
 
+### The image at the cast begin
+
+The same image gives the driver the body pairs, the turn keys, the near-camera ghost bits and the
+effect pool. Without it the
+bodies stand where the replay's own rounds pushed them: Dark Ogre's focus stood `7` units off
+retail's through all of Power Charge, and Curse's caster turned `2` units short. Record a new
+enemy cast twice, once with `LEGAIA_RAM_AT=0`, and name the second in `--cast-ram`.
+
 ### Target byte of Call Wave
 
 `garmel_zeto_pre_call_wave_all` injects `--target 8`, which no retail pick writes for this spell.

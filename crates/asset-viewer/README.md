@@ -21,7 +21,7 @@ asset-viewer vab   <PROT_entry> --offset <H> --sample <N>
 asset-viewer seq   <file.seq> <file.vab> [--vab-offset H] [--looped]
 asset-viewer prot  <PROT.DAT> [--cdname <CDNAME.TXT>] [--scus <SCUS_942.54>]
 asset-viewer field <SCENE> [--record N] [--cycle-records] [--max-actors N]
-asset-viewer dialog <MES_blob> [--message N]    # typewriter-paced dialog box
+asset-viewer dialog <MAN_blob> [--message N]    # typewriter-paced dialog line
 asset-viewer battle-scene [--queued-action N]   # battle-action SM driver
 asset-viewer world <SCENE> [--max-actors N]     # engine-core World composite demo
 ```
@@ -126,6 +126,8 @@ Keys (the same in the `tmd` and `stage` directory walks): `N` / `P` or the
 arrows step, `PgDn` / `PgUp` step 10, `Home` / `End` go to the first and last
 item, and digits followed by `Enter` jump straight to a number (`goto`): a
 PROT index here, the 1-based position the title shows in a directory walk.
+In `prot` the step keys go on past entries with nothing to draw or play
+(`Display::is_blank`); a typed number, `Home` and `End` open any entry.
 The keys are drawn in the window, over the preview, at start and on `H` or
 `F1` (any key closes them), with the entry's full name, which the title bar
 cuts short; the font is the dialog font of the first extracted tree at or

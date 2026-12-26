@@ -95,12 +95,18 @@ impl LegaiaMinigames {
         };
         // The cash-out flow over the machine - or, on a rules page, in its
         // place - and the rules text, as the play hosts compose them.
-        let menu = usc::slot_menu_prims(c, m.screen(), m.fade_level());
-        let text = match (self.slot_font.as_ref(), c.rules.as_ref()) {
-            (Some(f), Some(r)) => usc::slot_rules_text_draws_for(f, r, m.screen(), m.fade_level()),
+        let menu = usc::slot_menu_prims(c, m.frame_screen(), m.frame_fade_level());
+        let mut text = match (self.slot_font.as_ref(), c.rules.as_ref()) {
+            (Some(f), Some(r)) => {
+                usc::slot_rules_text_draws_for(f, r, m.frame_screen(), m.frame_fade_level())
+            }
             _ => Vec::new(),
         };
-        if matches!(m.screen(), slot_scene::SlotScreen::Instructions { .. }) {
+        usc::take_fade_off_text(&mut text);
+        if matches!(
+            m.frame_screen(),
+            slot_scene::SlotScreen::Instructions { .. }
+        ) {
             let mut px = legaia_render_kernels::screen_prim_raster::rasterize_rgba(
                 &menu,
                 c.vram.as_u16(),

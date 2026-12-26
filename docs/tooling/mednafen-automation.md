@@ -540,6 +540,18 @@ being sample `0`. `scripts/mednafen/xa-start.py` does this to time a CD-XA clip 
 
 `scripts/mednafen/play-record.py STATE --pad SCRIPT --seconds N --out DIR` records the emulator's sound while a pad script plays from a library state. It writes `retail.wav`, the closing state `end.mcr` and a manifest. [Played sound](../subsystems/audio/pcm.md#played-sound) scores the engine against these.
 
+## Logging a played stretch's state
+
+`scripts/mednafen/play-words.py STATE --pad SCRIPT --seconds N --out FILE.csv` plays the same state and pad and logs what the game was doing: scene, mode, track word, swap stage, sequence volume, CD one-shot word, dialogue state, frame step and frame cost. It saves states as the emulator runs, seven to twelve a second, so a row stands within about six vsyncs of an event. `--keep VSYNC:PATH` keeps a state from the run, for `drive-timeline.py` to step frame by frame.
+
+## Timing a movie's picture against its sound
+
+`scripts/mednafen/movie-av.py ID..` plays FMV ids `0..=8` from one library state, by storing the FMV index and mode `0x1A` in its RAM, and records picture and sound together. It reports where the track starts, how far the picture trails it, the level, and the last frame shown. It needs `ffmpeg` and the `mdec` binary.
+
+## Timing a field clip's start
+
+`scripts/mednafen/field-xa-start.py FILE:CHANNEL..` calls the CD-XA clip starter `FUN_8003D53C` from a few instructions patched into a field state, records the run beside one without the call, and reports how long after the call the clip sounds. `--seek-ahead` has `FUN_80019794` park the drive's head on the file first. It needs `extracted/XA_WAV/`.
+
 ## Recording new scenarios
 
 Mednafen movie files (`.mcm`) record bit-exact controller input from

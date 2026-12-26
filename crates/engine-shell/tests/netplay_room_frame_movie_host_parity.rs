@@ -125,3 +125,49 @@ fn the_room_frame_runs_under_a_movie_on_both_hosts() {
         );
     }
 }
+
+/// Start under the room screen belongs to the screen on both hosts; it opens
+/// the pause menu again once the screen is closed.
+#[test]
+fn start_under_the_room_screen_opens_no_pause_menu_on_either_host() {
+    let Ok(disc) = std::env::var("LEGAIA_DISC_BIN") else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    let start = legaia_engine_system::input::PadButton::Start as u16;
+    let clock = SimClock::new();
+    let code = RoomCode::parse("ABC234").expect("room code");
+
+    let mut w = HeadlessPlayWindow::open(std::path::Path::new(&disc), "dolk").expect("open");
+    w.display_frame(0, 60);
+    let (near, _window_far) = room_link(&clock, 1);
+    w.join_room(near, code);
+    w.display_frame(0, 4);
+    w.display_frame(start, 1);
+    w.display_frame(0, 1);
+    assert!(!w.session().field_menu_is_open(), "window, room screen up");
+    w.toggle_room_screen();
+    w.display_frame(0, 2);
+    w.display_frame(start, 1);
+    assert!(
+        w.session().field_menu_is_open(),
+        "window, room screen closed"
+    );
+
+    let mut rt = LegaiaRuntime::new();
+    rt.load_disc(std::fs::read(&disc).expect("read disc"), String::new())
+        .expect("load_disc");
+    rt.enter_field("dolk").expect("enter_field");
+    rt.frame_ticks(60, 0, 0).expect("ticks");
+    let (near, _page_far) = room_link(&clock, 2);
+    rt.debug_join_room(near, code);
+    rt.frame_ticks(4, 0, 0).expect("ticks");
+    rt.frame_ticks(1, start, start).expect("ticks");
+    rt.frame_ticks(1, 0, 0).expect("ticks");
+    let open = |rt: &LegaiaRuntime| rt.debug_session().expect("session").field_menu_is_open();
+    assert!(!open(&rt), "page, room screen up");
+    rt.play_net_toggle_screen();
+    rt.frame_ticks(2, 0, 0).expect("ticks");
+    rt.frame_ticks(1, start, start).expect("ticks");
+    assert!(open(&rt), "page, room screen closed");
+}

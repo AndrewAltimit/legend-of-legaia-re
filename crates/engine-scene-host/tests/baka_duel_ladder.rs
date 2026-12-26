@@ -216,6 +216,21 @@ fn rung2_the_disc_bonus_tables_reach_the_per_round_score_rows() {
     // And through a live duel: the rows only move when the tables are there.
     let mut with_tables = world_with(fight().with_score_tables(tables));
     play_to_player_win(&mut with_tables);
+    // The last round is paid when its hold runs out. This duel has no strike
+    // tables, so it can be decided under the round's own banners, ahead of
+    // the cabinet's duel state.
+    use legaia_engine_minigames::baka_cabinet::{ST_PERFECT, ST_TALLY};
+    let handed_on = |w: &World| {
+        let f = w.minigames.baka_fighter.as_ref().unwrap();
+        matches!(f.cabinet().state(), ST_PERFECT | ST_TALLY)
+    };
+    for _ in 0..2_000 {
+        if handed_on(&with_tables) {
+            break;
+        }
+        step(&mut with_tables, 0);
+    }
+    assert!(handed_on(&with_tables), "the duel never reached its tally");
     let scored = with_tables
         .minigames
         .baka_fighter

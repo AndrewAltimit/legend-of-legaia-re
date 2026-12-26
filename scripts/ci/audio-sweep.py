@@ -68,10 +68,12 @@ def check(rows, baseline: dict) -> int:
             elif v < base[ch]:
                 detail = next(r for r in rows if r["label"] == label)["detail"].get(ch, "")
                 drops.append(f"{label}.{ch}: {base[ch]} -> {v}  {detail}")
+    ran = {r["label"]: r for r in rows}
     for label, chans in baseline.get("states", {}).items():
         for ch in chans:
-            if label in have and ch not in have[label]:
-                new.append(f"{label}.{ch} no longer scored")
+            # A baselined value the run no longer measures is a loss, not a skip.
+            if label in ran and ch not in have.get(label, {}):
+                drops.append(f"{label}.{ch}: no longer scored  {ran[label].get('unseeded') or ''}")
     for n in new:
         print(f"[new] {n}")
     for d in drops:

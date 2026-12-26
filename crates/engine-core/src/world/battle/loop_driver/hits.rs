@@ -1634,7 +1634,8 @@ impl World {
         // of a `--hit-trace` recording's `hits.csv` / `blocks.csv` columns.
         if std::env::var_os("LEGAIA_DIAG_BLOCKS").is_some() {
             eprintln!(
-                "block: att {attacker} tgt {target} seed {seed} a {}/{} d {}/{} ramps {}/{} spirit {} entry {block_entry} juggle {reacting} accum {} granted {granted} dability {:?} dstatus {:#x}",
+                "block: tick {} att {attacker} tgt {target} seed {seed} a {}/{} d {}/{} ramps {}/{} spirit {} entry {block_entry} juggle {reacting} accum {} granted {granted} dability {:?} dstatus {:#x}",
+                self.clock.display_frames,
                 roll.attacker.spd,
                 roll.attacker.atk,
                 roll.defender.spd,

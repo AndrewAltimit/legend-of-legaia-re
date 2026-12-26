@@ -56,7 +56,7 @@ flowchart TD
     DEQ --> IDCT["8x8 IDCT"]
     IDCT --> YUV["4:2:0 upsample<br/>BT.601 to RGBA"]
     XA --> OUT["audio output"]
-    OUT -->|"audio cursor = master clock"| DUE["frame due =<br/>position / frame period"]
+    OUT -->|"audio cursor = master clock"| DUE["frame due =<br/>(position - 0.1 s) / frame period"]
     YUV --> DUE
     DUE --> SHOW["displayed frame"]
 ```

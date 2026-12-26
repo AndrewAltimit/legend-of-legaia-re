@@ -362,6 +362,33 @@ impl StatusScreenSession {
         self
     }
 
+    /// The cue this frame's Cross sounds in place of the edge rule's `0x20`:
+    /// a page with no list, or an empty one, buzzes `0x23` (`FUN_801DA2A0`'s
+    /// step 1), and an open list answers for itself
+    /// ([`ListOrderSession::confirm_blip`](crate::list_order::ListOrderSession::confirm_blip)).
+    ///
+    /// REF: FUN_801DA2A0
+    pub fn confirm_blip(&self, pressed: u16) -> Option<crate::menu_cues::MenuBlip> {
+        if pressed & PadButton::Cross.mask() == 0 {
+            return None;
+        }
+        if let Some(list) = &self.list {
+            return Some(list.confirm_blip());
+        }
+        self.clone()
+            .tick(StatusInput::from_pad_edge(pressed))
+            .contains(&StatusEvent::Rejected)
+            .then_some(crate::menu_cues::MenuBlip::Refuse)
+    }
+
+    /// Whether this frame's directions push the cursor cue: the pager sounds
+    /// all four, an open list its own.
+    pub fn sounds_direction(&self, pressed: u16) -> bool {
+        self.list
+            .as_ref()
+            .is_none_or(|list| list.sounds_direction(pressed))
+    }
+
     /// One frame of the pager: the party picker's confirm and cancel, then
     /// the page turn. Retail's two columns of pages (`0..=3` and `5..=8`,
     /// crossed by a confirm on the Condition page) fold onto one here, since

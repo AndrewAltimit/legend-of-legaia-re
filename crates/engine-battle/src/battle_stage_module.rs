@@ -33,16 +33,15 @@
 //! Not staged here: the in-image spawn records `FUN_80050ED4` is handed, the
 //! render-node words (`record[+0x42]`, `+0x72`, `+0x78`) and the CD-XA stop
 //! `FUN_8003ED04(0)`. The records open `model_sel = -1` but are not meshless:
-//! their programs make them draw-kind-4 parts, and the world seats the
-//! arrival's from PROT 0968's own image ([`StageEffect::Spawn`],
+//! their programs make them draw-kind-4 parts, and the world seats them from
+//! the module's own image ([`StageEffect::Spawn`], [`StageEffect::SpawnAt`],
 //! [`StageEffect::KillSpawns`]).
 //! The hand-back's backdrop rebind (`ctx[+0x106C]` / `ctx[+0x1070]` slot 0
 //! := slot 1), its two SCUS move-VM effect trees and its `FUN_80058490` rect
 //! push are reported as [`StageEffect::RebindBackdrop`] /
 //! [`StageEffect::EffectTree`] / [`StageEffect::MoveImage`], which the world
-//! turns into render state both hosts read. The spawns are still reported as [`StageEffect::Spawn`]
-//! and the form transition still draws its battle-RNG values, so the RNG
-//! stream matches retail's.
+//! turns into render state both hosts read. The form transition's
+//! battle-RNG draws set each burst's roll and roll rate.
 //!
 //! Sources: `ghidra/scripts/funcs/overlay_battle_slot_b_0968_0968_801f69f4.txt`
 //! and `ghidra/scripts/funcs/overlay_battle_slot_b_0969_0969_801f69d8.txt`
@@ -83,6 +82,9 @@ pub const FORM_TRANSITION_SEAT_COLOUR: u32 = 0x2008_0200;
 pub const FORM_TRANSITION_PARTY_Z: i16 = -0x307;
 /// Seat `z` the acting party member is moved to.
 pub const FORM_TRANSITION_ACTOR_Z: i16 = -0x339;
+/// Where the form transition's two entry records stand
+/// (`0x801F6C3C..0x801F6C4C`).
+pub const TRANSITION_ENTRY_POINT: [i16; 3] = [0, -0x200, -0x100];
 /// The two alternating `TR.y` values of the transition shake.
 pub const FORM_TRANSITION_SHAKE: (i32, i32) = (0x780, 0x800);
 
@@ -178,8 +180,9 @@ pub fn battle_init_stage_override(formation_slot0_monster_id: u8) -> Option<u8> 
 /// argument of `FUN_801D8DE8(id, 1)` alongside sibling unloads that pass
 /// literal ids - so it is a UI element id, and `0x65` (the "magic level
 /// increased" banner, stored at `0x801E723C`) is the only value anything
-/// assigns. See `docs/subsystems/battle-action.md`. What this increment is
-/// *for* is unsettled; to every reader it only reads as non-zero.
+/// assigns. See `docs/subsystems/battle-action.md`. The increment makes the
+/// byte non-zero, so the cleanup it runs in seeds `ctx[+0x6D8]` with `0x96`
+/// and not `0x3C`: the wait the side-band counts out ahead of PROT 0969.
 ///
 /// Monster id `0xB5` is **Cort** (archive id 181; the spell-id collision
 /// with Lapis Wave is settled in `docs/reference/re-settled-threads.md`), so
@@ -233,6 +236,15 @@ impl StageCamera {
     }
 }
 
+/// Where a [`StageEffect::SpawnAt`] stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpawnPoint {
+    /// A fixed point of the arena.
+    Arena([i16; 3]),
+    /// The boss seat's body trio `+0x3C / +0x3E / +0x40`, its last draw's.
+    BossBody,
+}
+
 /// Something a module asks the rest of the game to do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StageEffect {
@@ -242,6 +254,16 @@ pub enum StageEffect {
     /// `FUN_80021B04` on the boss seat's `+0x34` / `+0x44`, the handle kept
     /// in the `0x801C90F0` spawn table.
     Spawn { record: u32 },
+    /// `FUN_80050ED4(at, (0, 0, roll), record, 0x1000)` - one of the form
+    /// transition's records, on a point of its own.
+    SpawnAt {
+        record: u32,
+        at: SpawnPoint,
+        roll: i16,
+        /// The roll rate the module writes to the fresh part's `+0x84`
+        /// (`0x801F6D44` / `0x801F6D60`); `None` keeps the program's own.
+        spin: Option<i16>,
+    },
     /// `FUN_80050E74` - the spawn table's flush: every part a
     /// [`StageEffect::Spawn`] seated is retired (`+0x10 |= 8`).
     KillSpawns,
@@ -604,7 +626,12 @@ pub fn form_transition_tick(
             st.countdown = 0x200;
             st.shake = 0;
             st.spawn = 0;
-            out.extend(records::TRANSITION_ENTRY.map(|record| Spawn { record }));
+            out.extend(records::TRANSITION_ENTRY.map(|record| SpawnAt {
+                record,
+                at: SpawnPoint::Arena(TRANSITION_ENTRY_POINT),
+                roll: 0,
+                spin: None,
+            }));
         }
         // 0x801F6C70: shake, bursts every eighth frame, then the flash.
         1 => {
@@ -612,13 +639,19 @@ pub fn form_transition_tick(
             let k = st.spawn;
             st.spawn = st.spawn.wrapping_add(1);
             if k & 7 == 0 {
-                // Offset draw, then the spawned node's speed and sign draws.
-                rand();
-                out.push(Spawn {
+                // The roll's draw (`0x801F6CC0..0x801F6CF8`), then the
+                // spawned node's roll rate and its sign.
+                let roll = (st.spawn as i32)
+                    .wrapping_mul(0xC0)
+                    .wrapping_add(i32::from(rand()) & 0x1FF) as i16;
+                let rate = ((rand() & 3) as i16 + 1) * 4;
+                let spin = if rand() & 1 != 0 { -rate } else { rate };
+                out.push(SpawnAt {
                     record: records::TRANSITION_BURST,
+                    at: SpawnPoint::BossBody,
+                    roll,
+                    spin: Some(spin),
                 });
-                rand();
-                rand();
             }
             st.countdown -= s;
             v.camera.tr[2] += 4 * s;
@@ -643,6 +676,8 @@ pub fn form_transition_tick(
             }
             v.ctx_243 = 1;
             v.ctx_278 = 3;
+            // `jal 0x80050E74` at `0x801F6EF4`: the rays go under the flash.
+            out.push(KillSpawns);
             out.push(Fade(TRANSITION_RELEASE));
             st.countdown += 0x80;
             v.phase = v.phase.wrapping_add(1);
@@ -694,6 +729,39 @@ mod tests {
         assert!(e.contains(&StageEffect::Fade(ARRIVAL_FLASH)));
         assert_eq!(v.phase, 1);
         assert_eq!(st.countdown, 0x80);
+    }
+
+    /// A burst every eighth call, each on the boss's body: its roll steps by
+    /// `0xC0` a call plus the first draw's low nine bits, its rate is
+    /// `4..=16` by the second draw with the third's low bit for a sign.
+    #[test]
+    fn the_form_transition_bursts_roll_by_the_battle_rng() {
+        let mut st = FormTransitionState::default();
+        let mut v = FormTransitionView::default();
+        let mut draws = [0x7FFFu16, 6, 1, 0x0203, 3, 2].into_iter();
+        let mut rand = || draws.next().expect("three draws a burst");
+        let entry = form_transition_tick(&mut st, &mut v, 1, &mut rand);
+        assert!(records::TRANSITION_ENTRY.iter().all(|&record| {
+            entry.contains(&StageEffect::SpawnAt {
+                record,
+                at: SpawnPoint::Arena(TRANSITION_ENTRY_POINT),
+                roll: 0,
+                spin: None,
+            })
+        }));
+        let mut bursts = Vec::new();
+        for _ in 0..9 {
+            for e in form_transition_tick(&mut st, &mut v, 1, &mut rand) {
+                if let StageEffect::SpawnAt { at, roll, spin, .. } = e {
+                    assert_eq!(at, SpawnPoint::BossBody);
+                    bursts.push((roll, spin));
+                }
+            }
+        }
+        assert_eq!(
+            bursts,
+            [(0xC0 + 0x1FF, Some(-12)), (9 * 0xC0 + 0x003, Some(16))]
+        );
     }
 
     #[test]

@@ -645,7 +645,7 @@ impl MenuRuntime {
     /// The quantity screen's **buy** commit: the bag add plus the purse
     /// debit (retail's bag-add helper plus the case-3 purse store), refused
     /// past the shared 99-per-id stack cap or on a short purse.
-    fn apply_quantity_buy(world: &mut World, item_id: u8, qty: u8, cost: i32) -> bool {
+    pub(super) fn apply_quantity_buy(world: &mut World, item_id: u8, qty: u8, cost: i32) -> bool {
         let owned = *world.party.inventory.get(&item_id).unwrap_or(&0);
         if world.party.money < cost
             || u32::from(owned) + u32::from(qty)
@@ -653,8 +653,9 @@ impl MenuRuntime {
         {
             return false;
         }
-        world.party.money =
-            (world.party.money - cost).clamp(0, legaia_engine_menus::shop::GOLD_CAP);
+        // The buy only subtracts (`FUN_801DB380`, `FUN_801DB7F4`): the
+        // 9,999,999 clamp is the sale's.
+        world.party.money = (world.party.money - cost).max(0);
         world.party.inventory.add(item_id, qty);
         true
     }
@@ -825,13 +826,14 @@ impl MenuRuntime {
     /// gold debit (retail `FUN_800421D4(id, 1)` + the purse store), refused
     /// past the 99-per-id stack cap the buy paths share. `false` when the
     /// refusal fired and nothing changed.
-    fn apply_recipient_bag_buy(world: &mut World, item_id: u8, cost: i32) -> bool {
+    pub(super) fn apply_recipient_bag_buy(world: &mut World, item_id: u8, cost: i32) -> bool {
         let owned = *world.party.inventory.get(&item_id).unwrap_or(&0);
         if owned >= legaia_engine_menus::shop::SHOP_HELD_CAP || world.party.money < cost {
             return false;
         }
-        world.party.money =
-            (world.party.money - cost).clamp(0, legaia_engine_menus::shop::GOLD_CAP);
+        // The buy only subtracts (`FUN_801DB380`, `FUN_801DB7F4`): the
+        // 9,999,999 clamp is the sale's.
+        world.party.money = (world.party.money - cost).max(0);
         let _ = world.party.inventory.add(item_id, 1);
         true
     }
@@ -880,8 +882,9 @@ impl MenuRuntime {
         if displaced != 0 {
             let _ = world.party.inventory.add(displaced, 1);
         }
-        world.party.money =
-            (world.party.money - cost).clamp(0, legaia_engine_menus::shop::GOLD_CAP);
+        // The buy only subtracts (`FUN_801DB380`, `FUN_801DB7F4`): the
+        // 9,999,999 clamp is the sale's.
+        world.party.money = (world.party.money - cost).max(0);
         world.refresh_party_ability_bits();
         true
     }

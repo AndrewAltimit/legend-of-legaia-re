@@ -212,9 +212,9 @@ effects:
 ./vab extract extracted/PROT/<entry>.BIN --out vab_out --wav
 ```
 
-For the music entries (the `music_01` block), the tool warns about a truncated
-header after it has extracted the real banks. This is expected, and the exit
-code is still 0.
+`list` says whether an entry holds a bank and how many samples are in it. Nearly
+every entry of the `music_01` block (`0990_music_01.BIN` and the ones after it)
+holds the bank its song plays.
 
 <a id="background-music-seq---the-wrapped-bgm-story"></a>
 

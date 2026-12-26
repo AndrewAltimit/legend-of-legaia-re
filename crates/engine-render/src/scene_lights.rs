@@ -48,14 +48,20 @@ pub fn light_view_proj(light: &ScenePointLight) -> Mat4 {
     proj * view
 }
 
-/// `mvp` with a coplanar depth lift taken out: the matrix of the draw where it
-/// stands. A lifted draw's depth row carries the lift as a surplus on its last
-/// entry (`legaia_engine_scene::coplanar_draws::depth_lifted_camera`), which a
-/// model recovered through `vp^-1` turns into a step toward the eye. The
-/// lift settles which of two sheets on one plane is seen; cast from the lifted
-/// place, a window's light on a carpet shaded the floor tile under it, on some
-/// frames and not on others. An unlifted draw, and one whose depth row is not
-/// the camera's, come back untouched.
+/// `mvp` with the camera's own depth row: the matrix of the draw where it
+/// stands, for recovering its model through `vp^-1`.
+///
+/// Two things sit in a draw's depth row that move the recovered model along
+/// the line to the eye. A coplanar depth lift is a surplus on its last entry
+/// (`legaia_engine_scene::coplanar_draws::depth_lifted_camera`): the lift
+/// settles which of two sheets on one plane is seen, and a decal's shadow cast
+/// from the lifted place shaded the floor tile under it, on some frames and not
+/// on others. The product's rounding is the other: the row is the `w` row less
+/// the near plane, so at field coordinates the last bit of `w` is worth a unit
+/// or two of place, and a wall lit off its own shadow map's plane went dark
+/// (`conc2`'s beam over the lamps). Both go when the row is written again from
+/// the draw's `w` row. A draw whose depth row is not the camera's (a pinned
+/// backdrop) comes back untouched.
 pub fn without_depth_lift(mvp: Mat4, vp: &Mat4) -> Mat4 {
     let (z, w) = (vp.row(2), vp.row(3));
     let axis = w.truncate().length_squared();
@@ -66,14 +72,45 @@ pub fn without_depth_lift(mvp: Mat4, vp: &Mat4) -> Mat4 {
     // affine model, on its product.
     let k = z.truncate().dot(w.truncate()) / axis;
     let b = z.w - k * w.w;
-    let own = mvp.w_axis.z - k * mvp.w_axis.w;
-    let surplus = own / b - 1.0;
-    // `e / (1 - e)` for the lift's `0 < e < 0.5`, over the product's rounding.
-    if !(surplus > 4e-6 && surplus < 1.0) {
+    let (dz, dw) = (mvp.row(2), mvp.row(3));
+    let off = (dz - k * dw).truncate().abs().max_element();
+    // `e / (1 - e)` for the lift's `0 < e < 0.5`, either side of the rounding.
+    let surplus = (dz.w - k * dw.w) / b - 1.0;
+    if off > 1e-4 * (1.0 + dw.truncate().abs().max_element()) || !(surplus > -0.01 && surplus < 1.0)
+    {
         return mvp;
     }
     let mut out = mvp;
-    out.w_axis.z -= own - b;
+    out.x_axis.z = k * dw.x;
+    out.y_axis.z = k * dw.y;
+    out.z_axis.z = k * dw.z;
+    out.w_axis.z = k * dw.w + b;
+    out
+}
+
+/// [`without_depth_lift`] for the place a draw is lit from. A draw pinned behind
+/// the scene (`pin_to_far_bucket`, a sky copy, a repeated ground sheet) carries a
+/// multiple of its `w` row for a depth row, which `vp^-1` turns into a place
+/// nowhere near it: Rim Elm's grass past the wall came out black at night. The
+/// camera's row follows from the `w` row under any affine model, so it is
+/// written back.
+pub fn standing_place(mvp: Mat4, vp: &Mat4) -> Mat4 {
+    let (dz, dw) = (mvp.row(2), mvp.row(3));
+    let long = dw.length_squared();
+    let share = if long > 0.0 { dz.dot(dw) / long } else { 0.0 };
+    let pinned =
+        long > 0.0 && (dz - share * dw).abs().max_element() <= 1e-6 * dw.abs().max_element();
+    let (z, w) = (vp.row(2), vp.row(3));
+    let axis = w.truncate().length_squared();
+    if !pinned || axis <= 0.0 {
+        return without_depth_lift(mvp, vp);
+    }
+    let k = z.truncate().dot(w.truncate()) / axis;
+    let mut out = mvp;
+    for c in 0..4 {
+        out.col_mut(c).z = k * dw[c];
+    }
+    out.w_axis.z += z.w - k * w.w;
     out
 }
 
@@ -127,10 +164,10 @@ mod tests {
         );
     }
 
-    /// A lifted draw casts from where it stands, and an unlifted one keeps its
-    /// matrix to the bit, across the field's scales.
+    /// A draw is lit and casts from where it stands, lifted or not, across the
+    /// field's scales; a depth row that is not the camera's is left alone.
     #[test]
-    fn a_depth_lift_comes_out_of_the_caster() {
+    fn a_draw_is_recovered_where_it_stands() {
         use legaia_engine_scene::coplanar_draws::depth_lifted_camera;
         let eye = Vec3::new(5200.0, -900.0, 7400.0);
         for far in [20_000.0, 60_000.0] {
@@ -143,7 +180,21 @@ mod tests {
             for at in [[4800.0, 0.0, 6000.0], [3000.0, -64.0, 1000.0]] {
                 let model = Mat4::from_translation(Vec3::from(at)) * Mat4::from_rotation_y(0.7);
                 let plain = vp * model;
-                assert_eq!(without_depth_lift(plain, &vp), plain);
+                let place = |m: Mat4| (vp.inverse() * m).w_axis.truncate();
+                let own = place(without_depth_lift(plain, &vp));
+                assert!((own - Vec3::from(at)).length() < 0.05, "{own} {at:?}");
+                let mut pinned = plain;
+                pinned.w_axis.z = 0.0;
+                assert_eq!(without_depth_lift(pinned, &vp), pinned);
+                let behind = [
+                    crate::pin_to_far_bucket(plain),
+                    crate::pin_to_far_bucket_layer(plain, 0),
+                    crate::pin_to_far_bucket_layer(plain, 4),
+                ];
+                for m in [plain, behind[0], behind[1], behind[2]] {
+                    let back = place(standing_place(m, &vp));
+                    assert!((back - Vec3::from(at)).length() < 0.05, "{back} {at:?}");
+                }
                 for lift in [1.0f32, 4.0] {
                     let cam = Mat4::from_cols_array(&depth_lifted_camera(
                         vp.to_cols_array(),
@@ -152,9 +203,8 @@ mod tests {
                     ));
                     let lifted = cam * model;
                     assert_ne!(lifted, plain);
-                    let back = (vp.inverse() * without_depth_lift(lifted, &vp)).w_axis;
-                    let was = (vp.inverse() * plain).w_axis;
-                    assert!((back - was).length() < 0.05 * lift, "{back} {was}");
+                    let back = place(without_depth_lift(lifted, &vp));
+                    assert!((back - Vec3::from(at)).length() < 0.05, "{back} {at:?}");
                 }
             }
         }

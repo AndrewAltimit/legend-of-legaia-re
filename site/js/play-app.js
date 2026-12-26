@@ -222,6 +222,13 @@ int packetInterp(ivec3 x, ivec3 y, ivec3 a, ivec2 p) {
 void gpuFragment() {
   g_uv = v_uv;
   g_color = v_color;
+  if (v_pkt_n == 6u) {
+    /* The quad's own texels (screen_prim::texel_bounds): a pixel centre on
+     * its edge must not read the one packed before them. */
+    g_uv = clamp(v_uv, vec2(float(v_pkt_u.x), float(v_pkt_v.x)),
+                 vec2(float(v_pkt_u.y), float(v_pkt_v.y)) + 0.99609375);
+    return;
+  }
   if (v_pkt_n != 4u) return;
   ivec2 p = ivec2(int(gl_FragCoord.x),
                   int(u_flip_y < 0.0 ? gl_FragCoord.y : u_fb_h - gl_FragCoord.y));
@@ -467,6 +474,35 @@ void main() {
     return u8;
   }
 
+  /* Each vertex's quad packet on a clean frame: the first and last texels a
+   * textured quad draws (`screen_prim::texel_bounds`, `n` =
+   * `PACKET_TEXEL_CLAMP`), nothing for an untextured one. */
+  const PACKET_TEXEL_CLAMP = 6;
+  function quadTexelBounds(vertexBytes) {
+    const vb = (vertexBytes.byteOffset & 3) ? vertexBytes.slice() : vertexBytes;
+    const f = new Float32Array(vb.buffer, vb.byteOffset, vb.byteLength >> 2);
+    const w = new Uint32Array(vb.buffer, vb.byteOffset, vb.byteLength >> 2);
+    const S = SCREEN_VERTEX_STRIDE >> 2;
+    const quads = Math.floor(f.length / (S * 4));
+    const out = new ArrayBuffer(Math.floor(f.length / S) * QUAD_PACKET_STRIDE);
+    const u8 = new Uint8Array(out), u32 = new Uint32Array(out);
+    const byte = (v) => Math.min(255, Math.max(0, v));
+    for (let q = 0; q < quads; q++) {
+      const at = q * 4 * S, to = q * 4 * QUAD_PACKET_STRIDE;
+      if ((w[at + 10] & 1) === 0) continue;
+      for (let k = 0; k < 2; k++) {
+        const o = at + 2 + k;
+        const lo = Math.floor(Math.min(f[o], f[o + S], f[o + 2 * S], f[o + 3 * S]));
+        const hi = Math.ceil(Math.max(f[o], f[o + S], f[o + 2 * S], f[o + 3 * S])) - 1;
+        u8[to + 16 + k * 4] = byte(lo);
+        u8[to + 17 + k * 4] = byte(Math.max(hi, lo));
+      }
+      u32[(to >> 2) + 9] = PACKET_TEXEL_CLAMP;
+      for (let c = 1; c < 4; c++) u8.copyWithin(to + c * QUAD_PACKET_STRIDE, to, to + QUAD_PACKET_STRIDE);
+    }
+    return u8;
+  }
+
   /* Whether two staged quads (two triangles each, `[x, y]` x 6) share
    * interior: some pair of their triangles with no separating edge normal,
    * projections that only touch counting as separated. A triangle wholly off
@@ -656,11 +692,10 @@ void main() {
       gl.bindVertexArray(this.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
       gl.bufferData(gl.ARRAY_BUFFER, vertexBytes, gl.STREAM_DRAW);
-      if (this.psxNative) {
-        gl.bindBuffer(gl.ARRAY_BUFFER, this.packetVbo);
-        gl.bufferData(gl.ARRAY_BUFFER, quadPackets(vertexBytes, gl.drawingBufferWidth), gl.STREAM_DRAW);
-      }
-      if (this.packetsBound !== !!this.psxNative) this._bindPackets(!!this.psxNative);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.packetVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, this.psxNative
+        ? quadPackets(vertexBytes, gl.drawingBufferWidth) : quadTexelBounds(vertexBytes), gl.STREAM_DRAW);
+      if (!this.packetsBound) this._bindPackets(true);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo);
       /* As much again past the indices, for the merged runs `_mergeRuns`
        * gathers out of order. */
@@ -1170,6 +1205,7 @@ void main() {
         const psx = this.psxRender && !skipDraw && !this._movieCovers() && !(this.vr && this.vr.isActive());
         /* A widened view's stage width, for the renderer's native rules. */
         this.renderer.psxWideStage = psx ? this._psxWideStage() : 0;
+        this.renderer.viewStage = !(this.vr && this.vr.isActive());
         /* The display width follows the game (the slot machine's 640-wide
          * mode), so the canvas is re-shaped on the frame it changes. */
         if (this.psxRender && typeof this.rt.play_screen_display_width === 'function'
@@ -1656,6 +1692,19 @@ void main() {
       return st;
     }
 
+    /* Take over the running scene from `old`, whose graphics context was lost
+     * and given back empty: the engine is untouched, so everything drawn is
+     * uploaded again from it and the game goes on where it stood. */
+    continueFrom(old) {
+      this.paused = old.paused;
+      this.focusPaused = old.focusPaused;
+      this.debugCamera = old.debugCamera;
+      this.cam = old.cam;
+      this._adopt(null, old.scene);
+      this._audioUp = old._audioUp;
+      this.start();
+    }
+
     /* ---------- loop ---------- */
 
     start() {
@@ -1666,7 +1715,13 @@ void main() {
         /* Ahead of the draw: resizing the canvas after one would throw its frame away. */
         const t0 = performance.now();
         if (this._quality) this._sampleQuality(t0);
-        this._frame();
+        /* An engine call the frame does not guard itself: a trap there left a
+         * dead engine under a loop that threw on every frame for good. Any
+         * other error is the page's own, and the next frame may be fine. */
+        try { this._frame(); } catch (e) {
+          if (!(e instanceof WebAssembly.RuntimeError) && !/recursive use of an object/.test(e && e.message)) throw e;
+          this._onEngineTrap('frame', e);
+        }
         this._frameCost = performance.now() - t0;
       };
       this.raf = requestAnimationFrame(tick);
@@ -1970,6 +2025,13 @@ void main() {
       return this._quality ? this._quality.stepped.filter((id) => this._qualityOff(id)) : [];
     }
 
+    /* The *Automatic quality* box: off puts everything back, on watches anew. */
+    setAutoQuality(on) {
+      if (!this._quality) return;
+      this.restoreQuality();
+      if (on) this._quality.arm();
+    }
+
     /* The note's undo: everything back, and no more steps this session. */
     restoreQuality() {
       if (!this._quality) return;
@@ -2039,6 +2101,8 @@ void main() {
       window.removeEventListener('keydown', this._onHotkey);
       window.removeEventListener('keyup', this._onShotUp);
       window.removeEventListener('blur', this._onBlur);
+      if (this._canvasInput) this._canvasInput.abort();
+      if (this._displayFilter) { this._displayFilter.dispose(); this._displayFilter = null; }
       if (this._screenPrims) { this._screenPrims.dispose(); this._screenPrims = null; }
       if (this._fogPass) { this._fogPass.dispose(); this._fogPass = null; }
       if (this._psxTarget) { this._psxTarget.dispose(); this._psxTarget = null; }

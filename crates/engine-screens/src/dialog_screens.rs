@@ -214,8 +214,11 @@ fn world_dialog_snapshot(world: &World) -> Option<DialogSnapshot> {
     let held = (world.mode != legaia_engine_mode::mode::SceneMode::Battle)
         .then(|| inline.held_box.as_ref().map(|h| &h.panel))
         .flatten();
-    let panel = inline.panel.as_ref().or(held)?;
-    dialog_snapshot_from_panel(world, panel, true)
+    inline
+        .panel
+        .as_ref()
+        .and_then(|p| dialog_snapshot_from_panel(world, p, true))
+        .or_else(|| dialog_snapshot_from_panel(world, held?, true))
 }
 
 /// The reading box's centre rect for a box `lines` rows tall at `origin`:

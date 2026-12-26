@@ -1,0 +1,12 @@
+# The Save screen's own sounds: every press of the pills, the grid and the prompt, on both sides.
+# No pictures; the recordings are `walk-film.py --audio`'s, on the library card.
+#
+#   scripts/ci/motion-films.py --set scripts/ci/film-sets/save-cues.txt \
+#       --retail captures/film-retail/save-menu-sound --cues --out target/save-cues
+#
+#   save_exit  the cancels, from the grid to the pills and out
+#   save_yes   an overwrite: the prompt, Yes, the write and the notice's press
+#   save_free  along the grid to a free block, and its prompt
+save_exit save_grid_endgame_card_conc walk 460 20-23:CIRCLE,80-83:CIRCLE,230-233:CROSS,300-303:CIRCLE,340-343:CROSS,400-403:DOWN card=playthrough-endgame-7saves.mcr
+save_yes save_grid_endgame_card_conc walk 1000 20-23:CROSS,60-63:UP,90-93:CROSS,900-903:CROSS card=playthrough-endgame-7saves.mcr
+save_free save_grid_endgame_card_conc walk 1000 20-23:RIGHT,40-43:RIGHT,60-63:RIGHT,80-83:RIGHT,100-103:DOWN,130-133:CROSS,180-183:UP,220-223:CROSS card=playthrough-endgame-7saves.mcr

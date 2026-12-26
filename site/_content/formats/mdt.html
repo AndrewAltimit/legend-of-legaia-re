@@ -100,8 +100,7 @@
   <code>scene_asset_table::move_descriptor</code> is the typed slot accessor:</p>
 <pre><code>let s = legaia_scene_formats::scene_asset_table::detect(&amp;prot_bytes)?;
 let move_descriptor = s.move_descriptor()?; // type_byte = 0x05</code></pre>
-  <p>The <code>MOVE2</code> base (<code>_DAT_8007B840</code>) is zero across every observed save state, and no Move2 payload has been observed in a retail
-  <a href="scene-bundles.html">scene bundle</a>. Inferred: only a few scenes, if any, populate it. (The <code>scene_scripted_asset_table</code>
+  <p>No <a href="scene-bundles.html">scene bundle</a> descriptor on the disc has type <code>0x0B</code>. The <code>MOVE2</code> bank (<code>_DAT_8007B840</code>) ships only in the fourteen ladder fighters of the <a href="../subsystems/minigame-baka-fighter.html">Baka Fighter</a>, PROT 1206..=1219, as the third chunk of each entry. (The <code>scene_scripted_asset_table</code>
   that once looked like its carrier was an entry-size over-read; see <a href="prot.html#readings-that-only-exist-in-an-over-read-window">PROT.DAT</a>.)</p>
 </section>
 
@@ -145,7 +144,7 @@ let move_descriptor = s.move_descriptor()?; // type_byte = 0x05</code></pre>
       <tr><td>Entry decoder</td><td><code>FUN_8001BE80</code></td><td>The per-frame data is ANM 8-byte (bone, frame) entries, decoded to a rigid transform per object - not move-VM bytecode</td><td><code>funcs/8001be80.txt</code></td></tr>
       <tr><td>Clip-bank byte match</td><td>field save state (<code>v0_1_pre_battle_tetsu</code>)</td><td>The live bank at <code>_DAT_8007B888</code> byte-matches the scene bundle's type-<code>0x05</code> payload decoded as an ANM container (<a href="anm.html">ANM</a>)</td><td>scenario manifest</td></tr>
       <tr><td>Per-scene source</td><td><code>_DAT_8007B888</code> diffs (dolk / suimon / map01 saves)</td><td>The MOVE base is refilled per scene from slot-4 of the scene's asset table</td><td><a href="../tooling/mednafen-automation.html">mednafen automation</a></td></tr>
-      <tr><td>MOVE2 base</td><td><code>_DAT_8007B840</code></td><td>Zero across every observed save state - the alternate table is rare or unused</td><td>save-state corpus</td></tr>
+      <tr><td>MOVE2 base</td><td><code>_DAT_8007B840</code></td><td>Zero in every field and battle state; filled by the Baka Fighter's fighter entries</td><td>save-state corpus</td></tr>
     </tbody>
   </table>
     </div>

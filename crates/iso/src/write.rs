@@ -67,7 +67,7 @@ const fn build_edc_lut() -> [u32; 256] {
 
 static EDC_LUT: [u32; 256] = build_edc_lut();
 
-fn edc_compute(data: &[u8]) -> u32 {
+pub fn edc_compute(data: &[u8]) -> u32 {
     let mut edc = 0u32;
     for &b in data {
         edc = (edc >> 8) ^ EDC_LUT[((edc ^ b as u32) & 0xFF) as usize];

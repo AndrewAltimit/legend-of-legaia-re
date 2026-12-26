@@ -929,8 +929,9 @@
         }
       }
       if (!b.fxMeshes.get(tmd)) return;
+      const order = rt.play_battle_fx_model_order(i);
       draws.push({ meshId, model: mats.subarray(i * 16, i * 16 + 16),
-        meanDepth: this._fxModelFar(rt, i) ? 2 : undefined });
+        meanDepth: order ? 1 + order : undefined });
     }
 
     /* The FX batch's far-corner stream: the baked parts and nodes whose
@@ -944,12 +945,7 @@
           || rt.play_battle_fx_far_vertex_count() === 0) return;
       uploadFxStream(rt, this.renderer, BATTLE_FX_FAR_MESH, 'play_battle_fx_far_');
       draws.push(Object.assign({ meshId: BATTLE_FX_FAR_MESH, model: IDENTITY_MODEL,
-        meanDepth: 2, fxFarCorner: true }, extra));
-    }
-
-    _fxModelFar(rt, i) {
-      return typeof rt.play_battle_fx_model_far_corner === 'function'
-        && rt.play_battle_fx_model_far_corner(i);
+        meanDepth: 2, fxOrder: 1 }, extra));
     }
 
     /* Upload the freshly-built battle scene: the battle VRAM (stage + flame
@@ -964,10 +960,10 @@
       this.renderer.uploadVram(vram, 'battle');
       const vramSerial = (typeof rt.play_battle_vram_serial === 'function')
         ? rt.play_battle_vram_serial() : null;
-      const up = (meshId, pos, uvs, ct, idx, flat, linkPlaces) => {
+      const up = (meshId, pos, uvs, ct, idx, flat, linkPlaces, normals) => {
         if (!pos.length || !idx.length) return 0;
         this.renderer.uploadSceneMesh(meshId, pos, uvs, ct, idx,
-          (flat && flat.length) ? flat : null, undefined, undefined, linkPlaces);
+          (flat && flat.length) ? flat : null, normals, undefined, linkPlaces);
         return meshId;
       };
       const b = {
@@ -1000,7 +996,9 @@
       b.backdrop = up(BATTLE_MESH_BASE, rt.play_battle_backdrop_positions(),
         rt.play_battle_backdrop_uvs(), rt.play_battle_backdrop_cba_tsb(),
         rt.play_battle_backdrop_indices(), rt.play_battle_backdrop_flat_rgba(),
-        walked ? rt.play_battle_backdrop_link_places() : undefined);
+        walked ? rt.play_battle_backdrop_link_places() : undefined,
+        (typeof rt.play_battle_backdrop_normals === 'function')
+          ? rt.play_battle_backdrop_normals() : undefined);
       /* Guarded against a cached WASM without the exports. */
       if (typeof rt.play_battle_backdrop_spun_positions === 'function') {
         const spun = (id) => up(id,

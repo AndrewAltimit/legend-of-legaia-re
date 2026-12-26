@@ -1,0 +1,22 @@
+  <figure class="diagram">
+    <ul class="fig-rows">
+      <li class="fig-head" aria-hidden="true"><span></span><div><span>Starts from</span><span>Produces</span><span>Accuracy</span></div></li>
+      <li><span class="fig-name">Decompilation</span><ol class="fig-flow">
+        <li><span class="fig-tag">Starts from</span><b>The executable</b><span>rewritten as source, function by function</span></li>
+        <li><span class="fig-tag">Produces</span><b>Source code</b><span>that rebuilds the game</span></li>
+        <li class="is-accent"><span class="fig-tag">Accuracy</span><b>Proved</b><span>when the source compiles to the same bytes</span></li>
+      </ol></li>
+      <li><span class="fig-name">Static recompilation</span><ol class="fig-flow">
+        <li><span class="fig-tag">Starts from</span><b>The machine code</b><span>translated whole into host code</span></li>
+        <li><span class="fig-tag">Produces</span><b>The original game</b><span>running over a model of the console</span></li>
+        <li class="is-accent"><span class="fig-tag">Accuracy</span><b>Inherited</b><span>as far as the hardware model is right</span></li>
+      </ol></li>
+      <li><span class="fig-name">Reimplementation<small>this project</small></span><ol class="fig-flow">
+        <li><span class="fig-tag">Starts from</span><b>Formats and rules</b><span>read from the disc and the disassembly</span></li>
+        <li><span class="fig-tag">Produces</span><b>A new engine</b><span>that loads the game's data from the disc</span></li>
+        <li class="is-accent"><span class="fig-tag">Accuracy</span><b>Measured</b><span>against recordings of the original</span></li>
+      </ol></li>
+    </ul>
+<!--[porting]-->    <figcaption>What each route starts from, what it produces, and what its accuracy rests on.</figcaption>
+<!--[/]--><!--[index]-->    <figcaption>What each route starts from, what it produces, and what its accuracy rests on. <a href="porting-by-reimplementation.html#three-ways">Porting by reimplementation</a> compares them in detail.</figcaption>
+<!--[/]-->  </figure>

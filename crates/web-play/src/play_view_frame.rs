@@ -44,6 +44,20 @@ impl LegaiaRuntime {
         self.options_state.render_scale.label().to_string()
     }
 
+    /// *Automatic quality* (`OptionsState::auto_quality`): whether the page's
+    /// `play-quality-ladder.js` may step the picture down.
+    pub fn set_auto_quality(&mut self, on: bool) {
+        if self.options_state.auto_quality != on {
+            self.options_state.auto_quality = on;
+            self.persist_and_apply_options();
+        }
+    }
+
+    /// Whether *Automatic quality* is on.
+    pub fn auto_quality(&self) -> bool {
+        self.options_state.auto_quality
+    }
+
     /// *Pillarbox cutscenes* (`OptionsState::pillarbox_cutscenes`).
     pub fn set_pillarbox_cutscenes(&mut self, on: bool) {
         if self.options_state.pillarbox_cutscenes != on {

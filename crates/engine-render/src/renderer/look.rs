@@ -46,20 +46,12 @@ impl Look {
 /// One thing per [`Look`].
 pub(crate) struct PerLook<T>([T; 3]);
 
-impl<T: Clone> PerLook<T> {
+impl<T> PerLook<T> {
     /// `declare` run for each look, its pipelines marked as that look's.
-    ///
-    /// The Android build shares one unspecialised set: its GPU-driver
-    /// workarounds (`pipeline_probe`, the vertex stage's Adreno structure)
-    /// were found on the whole source and hold for that one.
     pub(super) fn declare(
         pipes: &mut Pipes,
         mut declare: impl FnMut(&mut Pipes, Look) -> T,
     ) -> Self {
-        if cfg!(target_os = "android") {
-            let one = declare(pipes, Look::Instrument);
-            return PerLook([one.clone(), one.clone(), one]);
-        }
         let all = Look::ALL.map(|look| {
             pipes.set_look(Some(look));
             declare(pipes, look)
@@ -166,6 +158,34 @@ mod tests {
                     "{label}: u.psx_params{}",
                     &rest[..rest.len().min(12)]
                 );
+            }
+        }
+    }
+
+    /// Every platform builds the shaders per look. The Android build once
+    /// shared the whole source: an Adreno 830's compiler gives that vertex
+    /// stage back with corners' colours lost, a fight's shadows first.
+    #[test]
+    fn no_platform_leaves_the_looks_out() {
+        for (file, src) in [
+            ("look.rs", include_str!("look.rs")),
+            ("stage_links.rs", include_str!("stage_links.rs")),
+            ("ssao.rs", include_str!("ssao.rs")),
+            ("construct/scene.rs", include_str!("construct/scene.rs")),
+        ] {
+            let shipped = src.split("#[cfg(test)]").next().unwrap_or(src);
+            assert!(!shipped.contains("target_os"), "{file} asks the platform");
+        }
+    }
+
+    /// The clean picture is built with none of the mode's reads left, so the
+    /// compiler can drop what only the other two run.
+    #[test]
+    fn the_clean_look_reads_no_mode() {
+        for (label, src) in sources() {
+            let s = look_source(src, Look::Clean);
+            for lane in ["u.psx_params.z", "u.psx_params.w", "in.prim_n"] {
+                assert!(!s.contains(lane), "{label}: {lane}");
             }
         }
     }

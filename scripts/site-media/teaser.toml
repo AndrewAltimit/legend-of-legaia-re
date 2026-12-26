@@ -138,7 +138,7 @@ every = 2
 [[shot]]
 name = "g_newgame"
 args = ["--boot-ui"]
-pad = "420:Start,760:Start,860:Start,1090:Right,1250:Right"
+pad = "420:Start,860:Start,1090:Right,1250:Right"
 keys = "930:W,990:W,1050:W,1150:W,1200:W"
 from = 820
 to = 1540

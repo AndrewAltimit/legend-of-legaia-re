@@ -912,6 +912,7 @@ fn the_options_window_and_its_popup_match() {
             rect: (0x4000, 0x4000, 0, 0),
             choices: &[],
             cursor: 0,
+            left: false,
         };
         let what = format!("run {run} flags {f:#x}");
         // The window renderer is `FUN_801D2910(win, 0, 9)`; call either.
@@ -959,6 +960,7 @@ fn the_options_window_and_its_popup_match() {
             rect: (r.x, r.y, r.w, r.h),
             choices: &choices,
             cursor: choice as u8,
+            left: false,
         };
         let text = options_draws_for(&rig.font, &[], 0, Some(&popup), false, (r.x, r.y));
         let labels: Vec<Ev> = log

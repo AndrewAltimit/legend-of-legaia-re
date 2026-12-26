@@ -43,7 +43,7 @@ pub enum TitleOverlaySubMode {
     SlotConfirm = 0x0E,
     /// `0x0F` - PC-only placeholder.
     CardOpPrompt = 0x0F,
-    /// `0x10` - AttractIdle. The "Press Start" wait state.
+    /// `0x10` - AttractIdle. The NEW GAME / CONTINUE menu.
     /// Polls for `Start | L1 | Cross` (`pad & 0x844`) and `Up | Down`
     /// (`pad & 0x4000` / `pad & 0x1000`) to drive the cursor.
     /// Countdown decrement at `0x801DDCCC` (the pinned watchpoint

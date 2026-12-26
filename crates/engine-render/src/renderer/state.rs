@@ -96,6 +96,9 @@ pub struct Renderer {
     /// first effect draw of the frame
     /// ([`Renderer::set_stage_effect_draws`]).
     pub(super) stage_links: stage_links::StageLinkPipes,
+    /// The PCSX-Redux instrument's second draw of a Gouraud blend
+    /// (`pcsx_wrap`), built by the first frame that needs it.
+    pub(super) pcsx_wrap: std::cell::RefCell<Option<super::pcsx_wrap::WrapPass>>,
     pub(super) stage_key_target: std::cell::RefCell<Option<stage_links::StageKeyTarget>>,
     pub(super) stage_fx_from: std::cell::Cell<Option<usize>>,
     pub(super) instance: wgpu::Instance,
@@ -111,6 +114,9 @@ pub struct Renderer {
     pub(super) device: wgpu::Device,
     pub(super) queue: wgpu::Queue,
     pub(super) config: wgpu::SurfaceConfiguration,
+    /// The presented picture's copy ([`Renderer::ask_presented`]).
+    #[cfg(feature = "test-control")]
+    pub(super) presented_copy: test_control::PresentedCopy,
     /// Format every colour attachment is rendered through - the UNORM twin of
     /// [`Self::config`]'s format (see `choose_surface_format`). The shaders
     /// emit PSX framebuffer bytes, so the attachment must never re-encode
@@ -162,6 +168,7 @@ pub struct Renderer {
     /// pre-scaled by 0.25) and the fixed-function blend state does the rest.
     pub(super) scene_color_mesh_blend_pipelines: PerLook<[Pipe; 4]>,
     pub(super) scene_uniforms_bgl: wgpu::BindGroupLayout,
+    pub(super) scene_lights_bgl: wgpu::BindGroupLayout,
     pub(super) scene_uniforms_bg: std::cell::RefCell<wgpu::BindGroup>,
     pub(super) scene_uniforms_buf: std::cell::RefCell<wgpu::Buffer>,
     /// Capacity (in `MeshUniforms` slots) of [`Self::scene_uniforms_buf`].

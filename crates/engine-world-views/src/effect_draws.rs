@@ -1105,6 +1105,60 @@ pub fn drop_far_bucket_quads(
     ix.truncate(w);
 }
 
+/// The plane a node's mesh lies on in the draw frame, `(normal, distance)`
+/// with a unit normal: `None` for a mesh with any depth along its own `z`,
+/// the axis a ring or disc of the draw-kind-4 arm faces along.
+fn sheet_plane(n: &FxMeshModel) -> Option<([f32; 3], f32)> {
+    let z = n.mesh.positions.first()?[2];
+    if n.mesh.positions.iter().any(|p| p[2] != z) {
+        return None;
+    }
+    let m = &n.model;
+    let len = (m[8] * m[8] + m[9] * m[9] + m[10] * m[10]).sqrt();
+    if len <= 0.0 {
+        return None;
+    }
+    let normal = [m[8] / len, m[9] / len, m[10] / len];
+    let d = (0..3).map(|i| normal[i] * (m[12 + i] + m[8 + i] * z)).sum();
+    Some((normal, d))
+}
+
+/// Keep a clean battle frame's blended sheet over the opaque one on its
+/// plane.
+///
+/// Retail orders the two by the table: both link in one bucket and the
+/// earlier in the walk paints last. A depth buffer holds them equal but for
+/// rounding, so the blended sheet was cut into stripes: Gilium's portal (PROT
+/// 0923) lays its glow, radii `650..715`, on the plane of a black disc of
+/// `704` once the disc's cone goes flat (arm 5). The blended one comes nearer
+/// by the tessellated link's share, a scale about the eye, which moves no
+/// pixel of it.
+fn lift_blended_sheets(nodes: &mut [FxMeshModel], cam: &PartCameraPose) {
+    let blended = |n: &FxMeshModel| {
+        let semi = |ct: &[u16; 2]| ct[1] & legaia_tmd::mesh::TSB_SEMI_TRANSPARENT_BIT != 0;
+        !n.mesh.cba_tsb.is_empty() && n.mesh.cba_tsb.iter().all(semi)
+    };
+    let sheets: Vec<_> = nodes
+        .iter()
+        .map(|n| sheet_plane(n).map(|p| (p, blended(n), n.walk)))
+        .collect();
+    let nearer = cam.tessellated_link_nearer(true);
+    for (n, sheet) in nodes.iter_mut().zip(&sheets) {
+        let Some(((normal, d), true, walk)) = sheet else {
+            continue;
+        };
+        let over = sheets.iter().flatten().any(|((m, e), blends, w)| {
+            !blends
+                && w > walk
+                && (0..3).all(|i| (normal[i] - m[i]).abs() < 1.0e-4)
+                && (d - e).abs() < 0.01
+        });
+        if over && !n.tessellated {
+            n.model = mat4_mul(&nearer, &n.model);
+        }
+    }
+}
+
 /// Grow a battle's screen washes to a view `widen` times the 4:3 one.
 ///
 /// A cast washes the picture with a ring of one colour, no hole and four
@@ -1114,21 +1168,32 @@ pub fn drop_far_bucket_quads(
 /// about its own centre, on its own plane and at its own depth. A disc that
 /// leaves part of the 4:3 picture bare is a thing in the scene and stays.
 ///
+/// A flat ring square to the lens whose lit outer rim stands round the whole
+/// 4:3 picture is a tunnel's mouth, and its wall is carried on past the rim
+/// ([`carry_ring_past_rim`]).
+///
 /// For the clean view: a node on the GTE's placement keeps retail's corners.
 pub fn widen_screen_washes(draws: &mut FxModelDraws, cam: &PartCameraPose, widen: f32) {
     if widen <= 1.0 {
         return;
     }
-    for n in draws.kind4.iter_mut().filter(|n| n.gte.is_none()) {
-        let model = n.model;
-        if is_screen_wash(&n.mesh, |p| {
+    let to_eye = |model: [f32; 16]| {
+        move |p: [f32; 3]| {
             cam.eye_point(
                 std::array::from_fn(|i| {
                     model[i] * p[0] + model[4 + i] * p[1] + model[8 + i] * p[2] + model[12 + i]
                 }),
                 true,
             )
-        }) {
+        }
+    };
+    let mut carried = Vec::new();
+    for (i, n) in draws.kind4.iter_mut().enumerate() {
+        if n.gte.is_some() {
+            continue;
+        }
+        let eye = to_eye(n.model);
+        if is_screen_wash(&n.mesh, eye) {
             let count = n.mesh.positions.len() as f32;
             let centre: [f32; 3] =
                 std::array::from_fn(|k| n.mesh.positions.iter().map(|p| p[k]).sum::<f32>() / count);
@@ -1137,8 +1202,270 @@ pub fn widen_screen_washes(draws: &mut FxModelDraws, cam: &PartCameraPose, widen
             for p in &mut n.mesh.positions {
                 *p = std::array::from_fn(|k| centre[k] + (p[k] - centre[k]) * grow);
             }
+        } else if carry_ring_past_rim(&mut n.mesh, eye, widen) {
+            carried.push(i);
         }
     }
+    // Sheets that share a plane keep it: their faces would cross.
+    if let [i] = carried[..] {
+        let n = &mut draws.kind4[i];
+        let eye = to_eye(n.model);
+        bring_margin_faces_nearer(&mut n.mesh, eye);
+    }
+}
+
+/// Bring the faces of a flat sheet that lie outside the 4:3 picture as near as
+/// its corners are far from the eye.
+///
+/// A plane square to the lens recedes toward the sides of a wide view while the
+/// battle stage's shell curves in: at 21:9 the shell's foot stood in front of
+/// Swordie's wash as a dark wedge at the right edge. Each face moves whole,
+/// along its own view rays, so it covers the same pixels with the same texels.
+fn bring_margin_faces_nearer(
+    mesh: &mut legaia_tmd::mesh::VramMesh,
+    eye: impl Fn([f32; 3]) -> [f32; 3],
+) {
+    use glam::{Mat3, Vec3};
+    let Some(at) = square_to_lens(mesh, &eye) else {
+        return;
+    };
+    let origin = Vec3::from(eye([0.0; 3]));
+    let axis = |k: usize| {
+        let mut p = [0.0; 3];
+        p[k] = 1.0;
+        Vec3::from(eye(p)) - origin
+    };
+    let m = Mat3::from_cols(axis(0), axis(1), axis(2));
+    if m.determinant() == 0.0 {
+        return;
+    }
+    // The lens in the mesh's own frame.
+    let lens = m.inverse() * -origin;
+    // A face is the triangles that share corners: `face[i]` is the lowest
+    // corner of `i`'s.
+    let mut face: Vec<usize> = (0..at.len()).collect();
+    loop {
+        let mut moved = false;
+        for t in mesh.indices.as_chunks::<3>().0 {
+            let t = t.map(|i| i as usize);
+            let low = t.map(|i| face[i]).into_iter().min().unwrap_or(0);
+            for i in t {
+                moved |= face[i] != low;
+                face[i] = low;
+            }
+        }
+        if !moved {
+            break;
+        }
+    }
+    let mut boxes = std::collections::HashMap::new();
+    for (p, f) in at.iter().zip(&face) {
+        let b = boxes.entry(*f).or_insert([*p, *p]);
+        for k in 0..2 {
+            (b[0][k], b[1][k]) = (b[0][k].min(p[k]), b[1][k].max(p[k]));
+        }
+    }
+    let h = legaia_engine_field::camera_frame::BATTLE_GTE_H;
+    let corner = h.hypot(160.0f32.hypot(120.0));
+    for (p, f) in mesh.positions.iter_mut().zip(&face) {
+        let [min, max] = boxes[f];
+        if max[0] < -160.0 || min[0] > 160.0 || max[1] < -120.0 || min[1] > 120.0 {
+            let far = |k: usize| min[k].abs().max(max[k].abs());
+            let share = corner / h.hypot(far(0).hypot(far(1))).max(corner);
+            *p = lens.lerp(Vec3::from(*p), share).into();
+        }
+    }
+}
+
+/// The mesh's corners on the 4:3 picture's axes (origin at its centre), where
+/// it lies square to the lens in front of the eye.
+fn square_to_lens(
+    mesh: &legaia_tmd::mesh::VramMesh,
+    eye: impl Fn([f32; 3]) -> [f32; 3],
+) -> Option<Vec<[f32; 2]>> {
+    let h = legaia_engine_field::camera_frame::BATTLE_GTE_H;
+    let z = eye(*mesh.positions.first()?)[2];
+    if z <= 0.0 {
+        return None;
+    }
+    mesh.positions
+        .iter()
+        .map(|&p| {
+            let e = eye(p);
+            ((e[2] - z).abs() <= z * 1.0e-3).then(|| [e[0] * h / z, e[1] * h / z])
+        })
+        .collect()
+}
+
+/// The sides of a ring's lit outer rim: the edges one triangle alone holds
+/// whose two corners reach the colour level `floor`. A pack mesh repeats its corners per face, so
+/// edges are matched by position.
+fn lit_rim(mesh: &legaia_tmd::mesh::VramMesh, floor: u8) -> Vec<[usize; 2]> {
+    // `+ 0.0` makes one point of `-0.0` and `0.0`.
+    let at = |i: usize| mesh.positions[i].map(|v| (v + 0.0).to_bits());
+    let mut seen = std::collections::HashMap::new();
+    for t in mesh.indices.as_chunks::<3>().0 {
+        for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
+            let (a, b) = (a as usize, b as usize);
+            let key = if at(a) < at(b) {
+                (at(a), at(b))
+            } else {
+                (at(b), at(a))
+            };
+            seen.entry(key).or_insert(([a, b], 0)).1 += 1;
+        }
+    }
+    let level = |i: usize| mesh.colors[i].into_iter().max().unwrap_or(0);
+    seen.into_values()
+        .filter(|(e, n)| *n == 1 && e.iter().all(|&i| level(i) >= floor))
+        .map(|(e, _)| e)
+        .collect()
+}
+
+/// How far out, of the way to its rim, a disc's bands carry on past it
+/// ([`carry_ring_past_rim`]).
+const DISC_BAND: f32 = 0.2;
+
+/// Carry a flat ring's wall on past its outer rim, for a view `widen` times
+/// the 4:3 one.
+///
+/// Gimard's fire tunnel (PROT 0903 arm 3's rings, seen by arms `4..=6`) is two
+/// rings square to the lens, black at the inner rim and lit at the outer one,
+/// and the outer rim stands just past the corners of the 4:3 picture: a wide
+/// view showed it as the edges of twelve-sided panels at both sides. The copy
+/// is the ring turned inside out about that rim, so the texture runs on
+/// without a seam, in the rim's own colour. The ring itself is not touched.
+///
+/// Iota's vortex (PROT 0921 arm 5) is two textured discs on one plane, a
+/// hexagon brightest at its rim and a decagon brightest in the middle. A disc
+/// has no hole to turn out, so its bands past [`DISC_BAND`] of the way to the
+/// rim stand in for the wall.
+///
+/// Only a rim that is lit and stands round the picture is taken. Anything
+/// smaller has an edge the game shows. Returns whether the mesh was taken.
+fn carry_ring_past_rim(
+    mesh: &mut legaia_tmd::mesh::VramMesh,
+    eye: impl Fn([f32; 3]) -> [f32; 3],
+    widen: f32,
+) -> bool {
+    let Some(at) = square_to_lens(mesh, eye) else {
+        return false;
+    };
+    let lit = mesh.colors.iter().flatten().copied().max().unwrap_or(0);
+    let spans = |k: usize, by: f32| at.iter().any(|p| p[k] < -by) && at.iter().any(|p| p[k] > by);
+    if lit < 0x10 || !spans(0, 160.0) || !spans(1, 112.0) {
+        return false;
+    }
+    let mut rim = lit_rim(mesh, lit - lit / 4);
+    // A disc may fall off toward its rim, and still ends in a visible edge.
+    let falls_off = rim.is_empty();
+    if falls_off {
+        rim = lit_rim(mesh, 0x10.max(lit / 3));
+    }
+    if rim.len() < 6 {
+        return false;
+    }
+    // Every side counts each of its two corners, and so does its neighbour.
+    let count = 2.0 * rim.len() as f32;
+    let centre: [f32; 3] = std::array::from_fn(|k| {
+        rim.iter()
+            .flatten()
+            .map(|&i| mesh.positions[i][k])
+            .sum::<f32>()
+            / count
+    });
+    let mid: [f32; 2] =
+        std::array::from_fn(|k| rim.iter().flatten().map(|&i| at[i][k]).sum::<f32>() / count);
+    // One closed loop turns once about its middle. A spray of loose shards
+    // round the picture (Vera's entrance, PROT 0905) has as many lit edges,
+    // which turn back and forth.
+    let turned: f32 = rim
+        .iter()
+        .map(|e| {
+            let [a, b] = e.map(|i| (at[i][1] - mid[1]).atan2(at[i][0] - mid[0]));
+            let d = (b - a).abs();
+            d.min(std::f32::consts::TAU - d)
+        })
+        .sum();
+    if (turned - std::f32::consts::TAU).abs() > 0.5 {
+        return false;
+    }
+    // How far out a point stands, `1` on the rim: `p = u a + v b` on the side
+    // `a..b` it lies toward, and that side's line is `u + v = 1`.
+    let outward = |p: [f32; 2]| -> f32 {
+        let cross = |a: [f32; 2], b: [f32; 2]| a[0] * b[1] - a[1] * b[0];
+        let from = |q: [f32; 2]| [q[0] - mid[0], q[1] - mid[1]];
+        let p = from(p);
+        let toward = |e: &[usize; 2]| {
+            let (a, b) = (from(at[e[0]]), from(at[e[1]]));
+            let area = cross(a, b);
+            (cross(p, b) / area, cross(a, p) / area)
+        };
+        rim.iter()
+            .map(toward)
+            .max_by(|x, y| x.0.min(x.1).total_cmp(&y.0.min(y.1)))
+            .map_or(f32::INFINITY, |(u, v)| u + v)
+    };
+    // A turning rim's flat sides cross the picture's last few columns at the
+    // corners in retail's own frame, so the test stops short of those.
+    let corners = [[-1.0, -1.0], [1.0, -1.0], [-1.0, 1.0], [1.0, 1.0f32]];
+    if corners
+        .iter()
+        .any(|c| outward([c[0] * 140.0, c[1] * 105.0]) > 1.0)
+    {
+        return false;
+    }
+    let out: Vec<f32> = at.iter().map(|&p| outward(p)).collect();
+    let rim_colour = mesh.colors[rim[0][0]];
+    let hole = out.iter().copied().fold(1.0, f32::min);
+    // A thin band is a shockwave on its way out, whose edge crosses the
+    // margins: over every cast on the disc the tunnels' holes run
+    // `0.10..=0.74` of the rim and the shockwaves' (Vera, Iota's gold ring,
+    // Gilium) `0.82..=0.94`.
+    let disc = hole < 0.1;
+    if hole >= 0.78 || (falls_off && !disc) {
+        return false;
+    }
+    let (faces, _) = mesh.indices.as_chunks::<3>();
+    let mut faces = faces.to_vec();
+    let hole = if disc {
+        faces.retain(|t| t.iter().all(|&i| out[i as usize] >= DISC_BAND));
+        let inner = faces.iter().flatten().map(|&i| out[i as usize]);
+        inner.fold(1.0, f32::min)
+    } else {
+        hole
+    };
+    // A plain fan has only its hub inside the rim.
+    if hole > 0.9 {
+        return false;
+    }
+    // The copy ends just past the wide picture's corners. Carried further, a
+    // side of a hexagon stands over 512 lines tall, and the renderer drops a
+    // triangle past the GPU's size limit.
+    let reach = corners
+        .iter()
+        .map(|c| outward([c[0] * 160.0 * widen, c[1] * 120.0]))
+        .fold(1.0, f32::max)
+        * 1.05;
+    let stretch = ((reach - 1.0) / (1.0 - hole)).max(1.0);
+    let base = mesh.positions.len() as u32;
+    for (i, t) in out.iter().enumerate() {
+        // A disc's hub has no direction to go, and no face kept here names it.
+        let to = (1.0 + (1.0 - t) * stretch) / t.max(0.05);
+        let p = mesh.positions[i];
+        mesh.positions
+            .push(std::array::from_fn(|k| centre[k] + (p[k] - centre[k]) * to));
+        mesh.colors.push(rim_colour);
+    }
+    mesh.uvs.extend_from_within(..);
+    mesh.cba_tsb.extend_from_within(..);
+    mesh.normals.extend_from_within(..);
+    // Turned inside out, a face keeps its side by winding the other way.
+    for t in faces {
+        let [a, b, c] = t.map(|i| i + base);
+        mesh.indices.extend([a, c, b]);
+    }
+    true
 }
 
 /// Whether `mesh` is one flat colour, square to the lens, over every corner of
@@ -1179,6 +1506,95 @@ fn is_screen_wash(mesh: &legaia_tmd::mesh::VramMesh, eye: impl Fn([f32; 3]) -> [
                 && (s.iter().all(|&x| x >= 0.0) || s.iter().all(|&x| x <= 0.0))
         })
     })
+}
+
+/// The share of its depth one step of [`order_tied_sheets`] brings a sheet
+/// nearer by: past the rounding of two model matrices on one plane, and under
+/// a third of a table entry at the depths a cast plays at.
+const TIED_SHEET_SHARE: f32 = 1.0 / 1024.0;
+
+/// The most steps [`order_tied_sheets`] gives one sheet.
+const TIED_SHEET_STEPS: u32 = 16;
+
+/// [`TIED_SHEET_SHARE`] at depth `z`, or eight steps of the depth buffer where
+/// those are wider. A clean frame's depth is `1 - near / z` in an `f32`, whose
+/// steps just under `1` are `2^-24`: at `32768`, where Iota's vortex stands,
+/// one is 16 units of depth, and a share of `1/1024` is two of them.
+fn tied_sheet_share(z: f32) -> f32 {
+    const DEPTH_STEP: f32 = 1.0 / 16_777_216.0;
+    let resolved = 8.0 * DEPTH_STEP * z / legaia_engine_camera::projection::PSX_NEAR;
+    TIED_SHEET_SHARE.max(resolved)
+}
+
+/// Order a clean battle's flat, camera-facing nodes that stand on one plane as
+/// retail's table does.
+///
+/// Two primitives in one ordering-table entry paint the one the dispatcher
+/// walked first last ([`FxModelDraws::walked`]). A depth buffer has no such
+/// rule: on one plane the rounding of the two model matrices decides, pixel for
+/// pixel. Ozma's cast (`0xA0`) throws its stones and its smoke as flat sprites
+/// on one plane `4838` deep, the stones opaque and black on half their frames.
+/// Rounded nearer than the smoke walked ahead of it, a stone showed as a black
+/// disc in it.
+///
+/// Each sheet moves toward the eye along its own view rays, a step past every
+/// sheet it overlaps on screen that retail paints under it: one in a farther
+/// entry, or one of its own entry walked behind it. It lands on the pixels it
+/// had. A sheet that already stands a step clear of those stays put.
+fn order_tied_sheets(nodes: &mut [FxMeshModel], cam: &PartCameraPose) {
+    struct Sheet {
+        node: usize,
+        entry: i32,
+        min: [f32; 2],
+        max: [f32; 2],
+        /// Its own depth, and the one it ends on.
+        own: f32,
+        z: f32,
+    }
+    let mut sheets: Vec<Sheet> = Vec::new();
+    for (node, n) in nodes.iter().enumerate() {
+        let (mut min, mut max) = ([f32::MAX; 3], [f32::MIN; 3]);
+        for p in &n.mesh.positions {
+            let m = &n.model;
+            let d = std::array::from_fn(|i| {
+                m[i] * p[0] + m[4 + i] * p[1] + m[8 + i] * p[2] + m[12 + i]
+            });
+            for (k, c) in cam.eye_point(d, true).into_iter().enumerate() {
+                (min[k], max[k]) = (min[k].min(c), max[k].max(c));
+            }
+        }
+        if max[2] - min[2] < 1.0 && min[2] > 0.0 {
+            sheets.push(Sheet {
+                node,
+                entry: (min[2].round() as i32) >> 4,
+                min: [min[0], min[1]],
+                max: [max[0], max[1]],
+                own: min[2],
+                z: min[2],
+            });
+        }
+    }
+    // Painted first to last: a sheet's depth is final before the ones over it
+    // read it.
+    sheets.sort_by_key(|s| std::cmp::Reverse((s.entry, nodes[s.node].walk, s.node)));
+    for i in 1..sheets.len() {
+        let (under, rest) = sheets.split_at_mut(i);
+        let s = &mut rest[0];
+        let share = tied_sheet_share(s.own);
+        // The corners of two entries stand on two planes: compared as seen.
+        let seen = |c: f32, of: &Sheet| c / of.own;
+        let over = under.iter().filter(|b| {
+            (0..2).all(|k| {
+                seen(b.min[k], b) < seen(s.max[k], s) && seen(s.min[k], s) < seen(b.max[k], b)
+            })
+        });
+        let clear = over.map(|b| b.z * (1.0 - share)).fold(s.own, f32::min);
+        s.z = clear.max(s.own * (1.0 - TIED_SHEET_STEPS as f32 * share));
+        if s.z < s.own {
+            let n = &mut nodes[s.node];
+            n.model = mat4_mul(&cam.nearer_by(1.0 - s.z / s.own, true), &n.model);
+        }
+    }
 }
 
 /// Compose this frame's effect model draws. `part_cam` is the retail camera
@@ -1397,6 +1813,9 @@ fn effect_model_draws_at(
             }
         })
         .collect();
+    if let Some(cam) = part_cam.filter(|_| battle && place.is_none()) {
+        order_tied_sheets(&mut out.kind4, cam);
+    }
     out.shadows = crate::battle_draws::battle_ground_shadows_at(world, plan_of, place)
         .into_iter()
         .map(|(seat, rb, node)| FxMeshModel {
@@ -1425,6 +1844,9 @@ fn effect_model_draws_at(
             mesh: rb.mesh,
         })
         .collect();
+    if let Some(cam) = part_cam.filter(|_| battle && shared_place.is_none()) {
+        lift_blended_sheets(&mut out.kind4, cam);
+    }
     // Field frame: the models compose on the raw retail frame, so the
     // camera-relative prefix takes no flip. The overworld draws these too:
     // the render dispatcher's case-5 model arm (`FUN_8001ADA4`) makes no mode
@@ -1457,6 +1879,126 @@ fn effect_model_draws_at(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A lit twelve-sided ring round the 4:3 picture grows a wall past its
+    /// rim that covers a wide view, and keeps its own corners; a ring that
+    /// ends inside the picture, a tilted one, one dark at the rim and a
+    /// shockwave's thin band stay.
+    #[test]
+    fn a_tunnel_ring_round_the_picture_is_carried_past_its_rim() {
+        let h = legaia_engine_field::camera_frame::BATTLE_GTE_H;
+        let ring = |inner: f32, outer: f32, tilt: f32, rim: [u8; 3]| {
+            let mut m = legaia_tmd::mesh::VramMesh::default();
+            for i in 0..12 {
+                let (sin, cos) = (i as f32 * std::f32::consts::TAU / 12.0).sin_cos();
+                for (r, c) in [(inner, [0; 3]), (outer, rim)] {
+                    m.positions.push([r * cos, r * sin, h + tilt * cos]);
+                    m.colors.push(c);
+                    m.uvs.push([0, 0]);
+                    m.cba_tsb.push([0, 0]);
+                    m.normals.push([0.0; 3]);
+                }
+                let (a, b) = (2 * i, 2 * ((i + 1) % 12));
+                m.indices.extend([a, a + 1, b, b, a + 1, b + 1]);
+            }
+            m
+        };
+        let mut m = ring(90.0, 212.0, 0.0, [0x5F; 3]);
+        let (had, faces) = (m.positions.clone(), m.indices.len());
+        carry_ring_past_rim(&mut m, |p| p, 16.0 / 9.0 * 0.75);
+        assert_eq!(m.positions[..had.len()], had[..]);
+        assert_eq!(m.indices.len(), 2 * faces);
+        for (i, p) in m.positions[had.len()..].iter().enumerate() {
+            let r = p[0].hypot(p[1]);
+            // The rim's corners stay on the rim, the inner ones go out past
+            // the wide picture's corners.
+            if i % 2 == 1 {
+                assert!((r - 212.0).abs() < 0.01, "{r}");
+            } else {
+                assert!(r > 245.0 / (std::f32::consts::PI / 12.0).cos(), "{r}");
+            }
+            assert_eq!(m.colors[had.len() + i], [0x5F; 3]);
+        }
+        // The same ring's outer corners as twelve loose shards.
+        let mut shards = ring(212.0, 260.0, 0.0, [0x5F; 3]);
+        shards.colors.fill([0x5F; 3]);
+        shards.indices = (0..12)
+            .flat_map(|i| [2 * i, 2 * i + 1, 2 * i + 1])
+            .collect();
+        for i in 0..12usize {
+            let mut p = shards.positions[2 * i + 1];
+            p[0] += 9.0;
+            shards.positions.push(p);
+            shards.colors.push([0x5F; 3]);
+            shards.uvs.push([0, 0]);
+            shards.cba_tsb.push([0, 0]);
+            shards.normals.push([0.0; 3]);
+            shards.indices[3 * i + 2] = 24 + i as u32;
+        }
+        for mut keeps in [
+            shards,
+            ring(60.0, 120.0, 0.0, [0x5F; 3]),
+            ring(90.0, 212.0, 40.0, [0x5F; 3]),
+            ring(90.0, 212.0, 0.0, [0; 3]),
+            ring(212.0 * 0.82, 212.0, 0.0, [0xFE, 0xBF, 0x0F]),
+            ring(280.0 * 0.93, 280.0, 0.0, [0xBF, 0xBF, 0x5F]),
+        ] {
+            let n = keeps.positions.len();
+            carry_ring_past_rim(&mut keeps, |p| p, 4.0 / 3.0);
+            assert_eq!(keeps.positions.len(), n);
+        }
+    }
+
+    /// A disc of several bands, brightest in the middle, carries its outer
+    /// bands on past the rim of a wide view; one that ends dark at the rim
+    /// and a plain fan stay.
+    #[test]
+    fn a_textured_disc_round_the_picture_is_carried_past_its_rim() {
+        let h = legaia_engine_field::camera_frame::BATTLE_GTE_H;
+        let disc = |radii: &[f32], levels: &[u8]| {
+            let mut m = legaia_tmd::mesh::VramMesh::default();
+            for (&r, &l) in radii.iter().zip(levels) {
+                for i in 0..10 {
+                    let (sin, cos) = (i as f32 * std::f32::consts::TAU / 10.0).sin_cos();
+                    m.positions.push([r * cos, r * sin, h]);
+                    m.colors.push([l; 3]);
+                    m.uvs.push([0, 0]);
+                    m.cba_tsb.push([0, 0]);
+                    m.normals.push([0.0; 3]);
+                }
+            }
+            for band in 0..radii.len() as u32 - 1 {
+                for i in 0..10 {
+                    let (a, b) = (10 * band + i, 10 * band + (i + 1) % 10);
+                    m.indices.extend([a, a + 10, b, b, a + 10, b + 10]);
+                }
+            }
+            m
+        };
+        let radii = [0.0, 56.0, 112.0, 168.0, 223.0];
+        let mut m = disc(&radii, &[63, 55, 47, 39, 31]);
+        let (had, faces) = (m.positions.clone(), m.indices.len());
+        carry_ring_past_rim(&mut m, |p| p, 1.75);
+        assert_eq!(m.positions[..had.len()], had[..]);
+        // Three of the four bands: the hub's stays behind.
+        assert_eq!(m.indices.len(), faces + faces / 4 * 3);
+        let reach = m.indices[faces..]
+            .iter()
+            .map(|&i| m.positions[i as usize][0].hypot(m.positions[i as usize][1]))
+            .fold(0.0, f32::max);
+        assert!(
+            reach * (std::f32::consts::PI / 10.0).cos() > 305.0,
+            "{reach}"
+        );
+        for mut keeps in [
+            disc(&radii, &[63, 47, 31, 15, 0]),
+            disc(&[0.0, 223.0], &[63, 63]),
+        ] {
+            let n = keeps.positions.len();
+            carry_ring_past_rim(&mut keeps, |p| p, 1.75);
+            assert_eq!(keeps.positions.len(), n);
+        }
+    }
 
     /// Four corners past `SZ 0xFFFF` link in the table's last word; one
     /// corner back inside the range does not, and a triangle never does.
@@ -1550,6 +2092,112 @@ mod tests {
         assert!(went > 0 && stayed > 0, "{went} went, {stayed} stayed");
     }
 
+    /// Three sheets on one plane: the two that overlap stand in walk order,
+    /// the one walked first nearest, on the pixels they had. The third
+    /// overlaps neither and stays, and so does a sheet of another entry.
+    #[test]
+    fn sheets_on_one_plane_stand_in_walk_order() {
+        let cam = PartCameraPose::from_battle(&legaia_engine_camera::projection::BattleCamPose {
+            pitch: 0.0,
+            yaw: 0.0,
+            roll: 0.0,
+            tr: [0.0, 0.0, 4838.0],
+            focus: [0.0; 3],
+        });
+        let sheet = |x: f32, z: f32, walk: u64| FxMeshModel {
+            mesh: legaia_tmd::mesh::VramMesh {
+                positions: vec![
+                    [-9.0, -9.0, 0.0],
+                    [9.0, -9.0, 0.0],
+                    [-9.0, 9.0, 0.0],
+                    [9.0, 9.0, 0.0],
+                ],
+                ..Default::default()
+            },
+            model: mat4_translation([x, 0.0, z]),
+            single_sided: false,
+            far_corner: false,
+            near_buckets: false,
+            gte: None,
+            builder: None,
+            tessellated: false,
+            seat: None,
+            walk,
+        };
+        let eye = |n: &FxMeshModel| cam.eye_point(std::array::from_fn(|i| n.model[12 + i]), true);
+        let mut nodes = [
+            sheet(4.0, 0.0, 7),
+            sheet(0.0, 0.0, 3),
+            sheet(60.0, 0.0, 1),
+            sheet(2.0, 400.0, 0),
+        ];
+        let was = nodes.clone();
+        order_tied_sheets(&mut nodes, &cam);
+        let (first, last) = (eye(&nodes[1]), eye(&nodes[0]));
+        assert!(first[2] < last[2] - 1.0, "{first:?} {last:?}");
+        for (n, w) in nodes.iter().zip(&was) {
+            let (n, w) = (eye(n), eye(w));
+            assert!((n[0] / n[2] - w[0] / w[2]).abs() < 1e-5, "{n:?} {w:?}");
+        }
+        for i in [0, 2, 3] {
+            assert_eq!(nodes[i].model, was[i].model, "sheet {i}");
+        }
+
+        // Far off, where the depth buffer's own steps are tens of units, the
+        // sheets still part by several of them, and one a little nearer stays
+        // in front of the pile. The camera looks along the draw frame's `-z`
+        // or `+z`: the depth decides which.
+        let away = if eye(&sheet(0.0, 400.0, 0))[2] > eye(&sheet(0.0, 0.0, 0))[2] {
+            1.0
+        } else {
+            -1.0
+        };
+        let far = away * (32768.0 - eye(&sheet(0.0, 0.0, 0))[2]);
+        let mut nodes = [
+            sheet(0.0, far, 7),
+            sheet(0.0, far, 6),
+            sheet(0.0, far, 5),
+            sheet(0.0, far - away * 128.0, 8),
+        ];
+        order_tied_sheets(&mut nodes, &cam);
+        let near = legaia_engine_camera::projection::PSX_NEAR;
+        let depth = nodes.each_ref().map(|n| 1.0 - near / eye(n)[2]);
+        for w in depth.windows(2) {
+            assert!(w[0] - w[1] > 6.0 / 16_777_216.0, "{depth:?}");
+        }
+    }
+
+    /// A sheet's faces in the margins come nearer whole and keep their pixels;
+    /// one that reaches into the 4:3 picture stays.
+    #[test]
+    fn margin_faces_come_nearer_on_their_pixels() {
+        let was = [
+            [100.0, 0.0, 0.0],
+            [250.0, 90.0, 0.0],
+            [250.0, -90.0, 0.0],
+            [220.0, 0.0, 0.0],
+            [290.0, 90.0, 0.0],
+            [290.0, -90.0, 0.0],
+        ];
+        let mut mesh = legaia_tmd::mesh::VramMesh {
+            positions: was.to_vec(),
+            indices: (0..6).collect(),
+            ..Default::default()
+        };
+        // Drawn at 40 times the size, 40 times the plate distance off.
+        let eye = |p: [f32; 3]| [p[0] * 40.0, -p[1] * 40.0, (p[2] + 256.0) * 40.0];
+        bring_margin_faces_nearer(&mut mesh, eye);
+        for (n, w) in mesh.positions.iter().zip(&was) {
+            let (n, w) = (eye(*n), eye(*w));
+            assert!((n[0] / n[2] - w[0] / w[2]).abs() < 1e-5, "{n:?} {w:?}");
+            assert!((n[1] / n[2] - w[1] / w[2]).abs() < 1e-5, "{n:?} {w:?}");
+        }
+        assert_eq!(mesh.positions[..3], was[..3]);
+        let z: Vec<f32> = mesh.positions[3..].iter().map(|p| eye(*p)[2]).collect();
+        assert!(z.iter().all(|v| (v - z[0]).abs() < 0.1), "{z:?}");
+        assert!(z[0] < 256.0 * 40.0 * 0.9, "{z:?}");
+    }
+
     /// The far quads go, the near quad and every triangle stay.
     #[test]
     fn far_bucket_quads_are_dropped() {
@@ -1575,6 +2223,76 @@ mod tests {
         assert_eq!(mesh.indices, [4, 5, 6, 6, 5, 7, 8, 9, 10]);
     }
 
+    /// A blended sheet on an opaque one's plane comes nearer the eye along
+    /// its own rays when it stands ahead in the walk; one behind it, one on
+    /// another plane and the opaque sheet itself stay.
+    #[test]
+    fn a_blended_sheet_is_lifted_over_the_opaque_one_on_its_plane() {
+        let sheet = |walk: u64, blended: bool, z: f32, cone: f32| FxMeshModel {
+            mesh: legaia_tmd::mesh::VramMesh {
+                positions: vec![[0.0, 0.0, cone], [704.0, 0.0, 0.0], [0.0, 704.0, 0.0]],
+                uvs: vec![[0; 2]; 3],
+                cba_tsb: vec![[0, legaia_tmd::mesh::pack_tsb_semi(0, blended)]; 3],
+                indices: vec![0, 1, 2],
+                normals: vec![[0.0; 3]; 3],
+                colors: vec![[0; 3]; 3],
+            },
+            model: mat4_translation([0.0, 0.0, z]),
+            single_sided: false,
+            far_corner: false,
+            near_buckets: false,
+            gte: None,
+            builder: None,
+            tessellated: false,
+            seat: None,
+            walk,
+        };
+        let cam = PartCameraPose {
+            pitch: 0.0,
+            yaw: 0.0,
+            roll: 0.0,
+            focus: [0.0; 3],
+            tr_unit: [0.0, 0.0, 2000.0],
+            base_scale: legaia_render_kernels::gte::BATTLE_BASE_SCALE,
+        };
+        let lifted = |nodes: &[FxMeshModel]| {
+            let mut out = nodes.to_vec();
+            lift_blended_sheets(&mut out, &cam);
+            out.iter()
+                .zip(nodes)
+                .map(|(a, b)| a.model != b.model)
+                .collect::<Vec<_>>()
+        };
+        let (glow, disc) = (sheet(1, true, -384.0, 0.0), sheet(4, false, -384.0, 0.0));
+        assert_eq!(lifted(&[glow.clone(), disc.clone()]), [true, false]);
+        assert_eq!(
+            lifted(&[sheet(9, true, -384.0, 0.0), disc.clone()]),
+            [false, false],
+            "retail paints the later one first"
+        );
+        assert_eq!(lifted(&[sheet(1, true, -380.0, 0.0), disc]), [false, false]);
+        assert_eq!(
+            lifted(&[glow.clone(), sheet(4, false, -384.0, -2048.0)]),
+            [false, false],
+            "a cone is no sheet"
+        );
+        // Nearer, and on the pixels it had.
+        let mut out = vec![glow.clone(), sheet(4, false, -384.0, 0.0)];
+        lift_blended_sheets(&mut out, &cam);
+        let at = |m: &[f32; 16]| {
+            let p = [704.0f32, 0.0, 0.0];
+            cam.eye_point(
+                std::array::from_fn(|i| {
+                    m[i] * p[0] + m[4 + i] * p[1] + m[8 + i] * p[2] + m[12 + i]
+                }),
+                true,
+            )
+        };
+        let (was, now) = (at(&glow.model), at(&out[0].model));
+        assert!(now[2] < was[2] - 1.0, "{was:?} -> {now:?}");
+        assert!((now[0] / now[2] - was[0] / was[2]).abs() < 1.0e-5);
+    }
+
     /// In a fight the parts and nodes interleave by their place in the list
     /// the dispatcher walks, a node without one behind them, and the shadows
     /// close the list; elsewhere each kind stands whole.
@@ -1595,6 +2313,7 @@ mod tests {
                 shatter_row: Default::default(),
                 shatter_sweep: None,
                 object_effect_kind: 0,
+                near_buckets: false,
             },
             model: [0.0; 16],
             single_sided: false,

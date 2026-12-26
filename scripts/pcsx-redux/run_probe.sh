@@ -46,6 +46,8 @@
 #                        pair (no flag form; -memcard2 is broken in this build -
 #                        main.cc assigns argPath1 to slot 2 - so card choice
 #                        must go through the config the runner writes)
+#                        Env LEGAIA_MCD1_INSERTED=false pulls the card out of
+#                        port 1.
 #   --fast               drop -interpreter -debugger (recompiler ~10-50x
 #                        faster; Lua BPs do NOT fire in this mode - use
 #                        only for vsync-event-only probes)
@@ -411,7 +413,7 @@ if [[ "$ISOLATE_CONFIG" == "1" ]]; then
     "AutoUpdate": false,
     "Mcd1": "$_mcd1",
     "Mcd2": "$_mcd2",
-    "Mcd1Inserted": true,
+    "Mcd1Inserted": ${LEGAIA_MCD1_INSERTED:-true},
     "Mcd2Inserted": true,
     "Debug": { "Debug": $_debug, "GdbServer": false, "WebServer": false, "FirstChanceException": ${LEGAIA_PCSX_FIRST_CHANCE:-0} }
   }

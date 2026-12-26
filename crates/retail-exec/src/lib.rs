@@ -32,6 +32,7 @@ pub mod frame_runner;
 pub mod ledger;
 pub mod memcard;
 pub mod pcsx_state;
+pub mod recompiler_clock;
 
 /// Main RAM, mirrored at `0x0000_0000`, `0x8000_0000` and `0xA000_0000`.
 pub const RAM_SIZE: usize = 0x20_0000;
@@ -695,6 +696,9 @@ pub struct Cpu {
     /// so every span, interrupt and frame price reads a console's cycles
     /// (seats [`Self::console_clock`] if none is).
     pub clock_is_console: bool,
+    /// When set, a data access PCSX-Redux's recompiler makes through a host
+    /// pointer is neither charged nor counted ([`recompiler_clock`]).
+    pub recompiler: Option<Box<recompiler_clock::RecompilerBlock>>,
     /// Each interrupt taken under [`Cpu::vblank_irq`], as its `rfe` returns:
     pub irq_log: Vec<IrqSpan>,
     irq_open: Option<(u64, u32, usize)>,
@@ -1147,7 +1151,9 @@ impl Cpu {
         let r = &mut self.regs;
         let (vs, vt) = (r.r[rs], r.r[rt]);
         let ea = vs.wrapping_add(simm);
+        let free = self.recompiler.as_mut().is_some_and(|b| b.step(pc, w, ea));
         match op {
+            _ if free => {}
             0x20..=0x26 | 0x28 | 0x29 | 0x2B | 0x32 | 0x3A => self.accesses.note(ea),
             // `swl` / `swr` read the word and write it back.
             0x2A | 0x2E => {

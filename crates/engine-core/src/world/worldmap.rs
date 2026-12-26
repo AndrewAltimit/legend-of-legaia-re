@@ -159,7 +159,18 @@ impl World {
         // clip advances into the player's `pose_frame`. Without these the
         // overworld figure held its rest pose while it slid across the map.
         // REF: FUN_801D1344, FUN_801D1BA0
-        self.field_settle_clip_tail();
+        //
+        // The settle itself runs every pass, engaged or not: it glides the
+        // player onto the floor under him (`0x801D1C30..0x801D1C68`), so on
+        // a door's tile he goes on rising or sinking under the exit fade. No
+        // ledge hop is posted off the overworld's walk, whose step pair the
+        // port does not keep.
+        self.locomotion.step_delta = (0, 0);
+        self.locomotion.action_drove = false;
+        match self.player_actor_slot {
+            Some(slot) => self.step_field_vertical(usize::from(slot)),
+            None => self.field_settle_clip_tail(),
+        }
         self.tick_field_system_channel_clip_reset();
         self.tick_player_scale_ramp();
         self.npcs.looks.tick(self.ramp_pool_step());
@@ -656,15 +667,11 @@ impl World {
     /// REF: FUN_801D01B0 (speed + the clip-base slice `0x801D0424..0x801D04A4`)
     fn step_world_map_locomotion(&mut self) {
         // The overworld's frame pump is the field's `FUN_801D1344`: it drains
-        // the post-warp / post-load hold `_DAT_8007B6B4` by the frame delta
+        // the post-warp / post-load hold `_DAT_8007B6B4` by the frame step
         // ahead of every gate (`0x801D1618..0x801D1630`), and skips the pad
         // controller while it is non-zero (`0x801D16C8..0x801D16E4`) - the
         // same step `step_field_locomotion` runs in a town.
-        legaia_engine_field::field_warp_tile::drain_post_warp_hold(
-            &mut self.locomotion.warp,
-            self.move_vm.ramp_ratio.max(1),
-        );
-        self.drain_touch_hold(self.move_vm.ramp_ratio.max(1));
+        self.drain_player_holds();
         if self.pad_controller_runs() {
             self.locomotion.cost_walk = Default::default();
         }
@@ -907,8 +914,10 @@ impl World {
         // the snap the overworld figure holds its entry-plane Y and sinks
         // under (or floats over) rising terrain. Same `.MAP` floor LUT the
         // drawn continent heightfield bakes (`FUN_80019278`), so the figure
-        // stands on the rendered surface.
-        if self.locomotion.follow_terrain_height {
+        // stands on the rendered surface. Under the retail glide
+        // ([`crate::world::FieldLocomotion::vertical_settle`]) the settle
+        // behind this step owns the footing.
+        if self.locomotion.follow_terrain_height && !self.locomotion.vertical_settle {
             let (x, z) = {
                 let ms = &self.actors[slot].move_state;
                 (ms.world_x as i32, ms.world_z as i32)
@@ -929,7 +938,7 @@ impl World {
     /// resolves into a battle. The RNG comes from the world's shared
     /// deterministic source, drawn only on the trigger branch, so replays stay
     /// bit-identical. No-op without a player actor or region tracker.
-    fn live_world_map_tick(&mut self) {
+    pub(super) fn live_world_map_tick(&mut self) {
         // The region reader runs from the entity handler `FUN_801DA51C`, once
         // per actor game tick (every 3rd vsync on the overworld), so the tile
         // it compares is the one the player stands on at that tick.
@@ -940,6 +949,11 @@ impl World {
         // countdown and the reader, tile cache included, does not run.
         if self.encounters.roll_hold != 0 {
             self.encounters.roll_hold -= 1;
+            return;
+        }
+        // A screen up returns the reader before its tile resync, as on the
+        // field.
+        if self.region_reader_suspended() {
             return;
         }
         let Some(slot) = self.player_actor_slot else {
@@ -979,9 +993,16 @@ impl World {
         if self.locomotion.walk_regen_window != 0 {
             return;
         }
+        // "No encounters" (`WorldToggles::live_gameplay_loop` down) holds the
+        // roll as it does in the field: a scripted fight still opens.
+        if !self.toggles.live_gameplay_loop {
+            return;
+        }
         // The engaged / dialogue-pacing / warp gates (`0x801DA130..`): the
-        // step onto a door, a scripted walk or an open box rolls nothing.
-        if self.encounter_roll_held() {
+        // step onto a door, a scripted walk or an open box rolls nothing. A
+        // crossing taken on this same pass is still a queued event here: the
+        // host that raises the engaged bit for it drains it behind the tick.
+        if self.encounter_roll_held() || self.scene_change_in_flight() {
             return;
         }
         if let Some(mut tracker) = self.world_map.region_tracker.take() {
@@ -1097,7 +1118,8 @@ impl World {
     ) {
         // Every field scene entry (the world map enters through the same
         // path) runs retail's scene-entry top-up of the shared step counter
-        // before any tracker is seeded from it.
+        // before any tracker is seeded from it: the one a return still owes.
+        self.encounters.return_top_up_owed = false;
         self.top_up_encounter_step_counter();
         self.terrain.region_tracker = table.map(|t| {
             let mut tracker =
@@ -1219,7 +1241,14 @@ impl World {
     /// the party on Rim Elm's own overworld entrance tile and plays an aerial
     /// camera cutscene over it, so an ungated auto-engage warps to `town01` on
     /// the first tick and the fly-in never runs.
+    ///
+    /// The compare runs once a game pass, behind the player's tick, as the
+    /// system channel's does (`FUN_801DA51C`): a crossing seen between two
+    /// passes held the player before the pass that eases the camera onto him.
     fn auto_engage_world_map_portals(&mut self) {
+        if self.clock.game_tick_live && !self.clock.game_tick_fired {
+            return;
+        }
         if self.dialogue_owns_input()
             || self.encounter_owns_player()
             || self.cutscene_timeline_active()
@@ -1727,8 +1756,7 @@ impl World {
         if self.dialogue_owns_input() {
             // The inline-script runner, when active, owns dismissal.
             if self.dialog.inline.is_none()
-                && (self.input.just_pressed(input::PadButton::Cross)
-                    || self.input.just_pressed(input::PadButton::Circle))
+                && (self.input.confirm_pressed() || self.input.cancel_pressed())
             {
                 self.dialog.current = None;
                 self.pending_field_events.push(FieldEvent::DialogDismissed);

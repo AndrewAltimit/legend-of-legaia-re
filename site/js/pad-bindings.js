@@ -148,7 +148,8 @@
    * named-button handlers - and needs no call site of its own. */
   const virtualHeld = new Set();
   /* Pressed since the last poll: a tap shorter than a display frame is down
-   * and up between two polls, and is held for the one that follows. */
+   * and up between two polls, and is held for the one that follows. A button
+   * let go and pressed again between two polls is a press of its own. */
   const virtualTaps = new Set();
   window.legaiaVirtualPad = {
     press(name) {
@@ -188,6 +189,12 @@
   function gamepadButtons() {
     const out = new Set([...virtualHeld, ...virtualTaps]);
     virtualTaps.clear();
+    /* A swallowed button is let go once no controller holds it: a second
+     * controller beside the one that made the bind never held it. */
+    if (captureSwallow.size) {
+      const now = captureNow();
+      for (const name of Array.from(captureSwallow)) if (!now.has(name)) captureSwallow.delete(name);
+    }
     if (FOLD_SRC) {
       let pads = [];
       try { pads = (navigator.getGamepads && navigator.getGamepads()) || []; } catch (e) { pads = []; }
@@ -276,9 +283,10 @@
    * held / newly released since the last poll (`StandardGamepad::update`).
    * The edge half both helpers below share. Call once per display frame. */
   function pollGamepadEdges() {
+    const taps = new Set(virtualTaps);
     const now = gamepadButtons();
     const pressed = [], released = [];
-    for (const name of now) if (!gamepadHeld.has(name)) pressed.push(name);
+    for (const name of now) if (!gamepadHeld.has(name) || taps.has(name)) pressed.push(name);
     for (const name of gamepadHeld) if (!now.has(name)) released.push(name);
     gamepadHeld = now;
     return { now, pressed, released };
@@ -350,7 +358,7 @@
     for (const name of Array.from(captureSwallow)) {
       if (!name.startsWith(prefix)) continue;
       const i = parseInt(name.slice(prefix.length), 10);
-      if (held.has(i)) { vals[i] = 0; held.delete(i); } else captureSwallow.delete(name);
+      if (held.has(i)) { vals[i] = 0; held.delete(i); }
     }
   }
   function captureNow() {
@@ -360,7 +368,7 @@
     for (const gp of pads) {
       if (!gp || !gp.connected) continue;
       const prefix = gp.mapping === 'standard' ? 'Pad' : 'Raw';
-      gp.buttons.forEach((b, i) => { if (b.pressed) out.add(prefix + i); });
+      gp.buttons.forEach((b, i) => { if (b.pressed || b.value > 0.5) out.add(prefix + i); });
     }
     return out;
   }

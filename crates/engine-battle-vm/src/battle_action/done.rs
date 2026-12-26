@@ -125,11 +125,6 @@ pub(super) fn done_cleanup<H: BattleActionHost + ?Sized>(
 
     restore_action_anim_rates(host, ctx);
 
-    // The `0x51` arm ramps the live audio level `_DAT_8007B910` back up to
-    // its reference every frame (`docs/subsystems/battle-action.md` § the
-    // `_DAT_8007B910` ramps are an audio duck); the host owns the ramp, so
-    // the target is handed over once, on entry.
-    host.duck_audio_level(100);
     transition(ctx, ActionState::DoneFadeDown)
 }
 
@@ -432,6 +427,11 @@ pub(super) fn done_fade_down<H: BattleActionHost + ?Sized>(
     //
     // REF: FUN_801E7250 (the settle check this arm calls)
     // PORT: FUN_801E295C (`0x801E6044..0x801E6148`)
+
+    // Every pass opens on the way back from a duck: the live audio level
+    // `_DAT_8007B910` gains twice the step up to the configured one
+    // (`0x801E5F88..0x801E5FBC`).
+    host.duck_audio_level(100);
     if !hp_bar_drain_pending(host, ctx) && ctx.frame_timer >= 0 {
         ctx.frame_timer = ctx.frame_timer.saturating_sub(host.frame_dt());
         // Banner skip (`0x801E6078..0x801E60B4`), reached only through the

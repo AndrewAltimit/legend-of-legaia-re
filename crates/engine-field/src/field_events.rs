@@ -86,6 +86,9 @@ pub enum FieldEvent {
     /// handler is `FUN_801DC0BC` (`0x801E2DB4..0x801E2DC4`). A glide in
     /// flight stops where it stands.
     CameraRetireMovers,
+    /// The end-of-game records screen turns the camera one yaw unit a pass
+    /// (`FUN_801EDF00`: `_DAT_8007B792 += 1` ahead of each records draw).
+    CameraYawStep,
     /// Field-VM op 0x4B (multi-keyframe animation setup).
     SetupAnimation {
         count: u8,
@@ -138,13 +141,6 @@ pub enum FieldEvent {
     /// FMV path can drop the event - the field VM doesn't require any
     /// host-side response.
     FmvTrigger { fmv_id: i16 },
-    /// Emitted by `legaia_engine_core::world::World::install_scripted_encounter` when the
-    /// field VM forwards a `+0x94` record pointer (op 0x34 sub-2 capture) and
-    /// the scripted-encounter consumer is armed. `record` is the bounded
-    /// bytecode window the VM captured ( `[flag][_][_][count][ids..]`, at most
-    /// 8 bytes). Engines can drain this to log / visualize the install; the
-    /// formation is already registered + armed by the time the event surfaces.
-    ScriptedEncounter { record: Vec<u8> },
     /// Field-VM op `0x4C 0x80` (actor allocator, halt-acquire prelude).
     ///
     /// The dispatcher has already routed through the halt-acquire predicate
@@ -264,6 +260,7 @@ impl FieldEvent {
             FieldEvent::CameraSave => "CameraSave".into(),
             FieldEvent::CameraApply { .. } => "CameraApply".into(),
             FieldEvent::CameraRetireMovers => "CameraRetireMovers".into(),
+            FieldEvent::CameraYawStep => "CameraYawStep".into(),
             FieldEvent::CameraZoneArm => "CameraZoneArm".into(),
             FieldEvent::SetupAnimation {
                 count,
@@ -302,9 +299,6 @@ impl FieldEvent {
             }
             FieldEvent::ExecMove { move_id } => format!("ExecMove({move_id})"),
             FieldEvent::FmvTrigger { fmv_id } => format!("FmvTrigger({fmv_id})"),
-            FieldEvent::ScriptedEncounter { record } => {
-                format!("ScriptedEncounter({}B)", record.len())
-            }
             FieldEvent::ActorAllocate { records } => {
                 let bytes: usize = records.iter().map(|r| r.len()).sum();
                 format!("ActorAllocate(count={}, body={}B)", records.len(), bytes,)
@@ -379,6 +373,7 @@ mod tests {
                 mode: 0,
             },
             FieldEvent::CameraRetireMovers,
+            FieldEvent::CameraYawStep,
             FieldEvent::SetupAnimation {
                 count: 0,
                 base_id: 0,

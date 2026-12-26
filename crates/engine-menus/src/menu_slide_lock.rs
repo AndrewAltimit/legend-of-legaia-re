@@ -169,6 +169,11 @@ pub const SUBSCREEN_STEP_PROGRAMS: &[(u8, u8, u32, u32)] = &[
     // (0x801DC408..0x801DC41C, `[01 46]`) and out on No, cancel or the
     // commit (0x801DC4A0..0x801DC4B0 / 0x801DC66C, `[0A 44][04 46]`).
     (0x20, 1, 0x801E_4F2C, 0x801E_4F34),
+    // FUN_801DA9F8's value popup: window 47 slides in on the confirm
+    // (0x801DAC04 `[01 47]`). Both ways out set phase 1 (0x801DACE4,
+    // 0x801DAD30), which runs the settings screen's program again the frame
+    // after: it closes every window but the settings and the tab.
+    (0x17, STEP_POPUP, 0x801E_4E20, 0x801E_4E08),
 ];
 
 /// The step the Items command window stands on while Arrange has its list
@@ -178,6 +183,15 @@ pub const STEP_ARRANGE: u8 = 1;
 /// The step an apply screen (`0x0A`, `0x10`, `0x11`) stands on while the
 /// notice its use raised is up.
 pub const STEP_NOTICE: u8 = 1;
+
+/// The step the Options screen stands on while a row's value popup is up.
+pub const STEP_POPUP: u8 = 1;
+
+/// Whether the press that leaves `screen` for its base step runs the leave
+/// program a frame late, on a phase of its own that reads no pad.
+fn leaves_late(screen: MenuScreen) -> bool {
+    screen == MenuScreen::step(0x17, STEP_POPUP)
+}
 
 /// The sub-screen program addresses [`MenuWidgetScripts`] resolves for the
 /// lock: every program above.
@@ -246,9 +260,9 @@ impl MenuSlideLock {
     ///
     /// - A new sub-screen is its phase-0 frame: its entry programs run, the
     ///   pad is withheld, and the walker takes its first pass.
-    /// - A new step inside the same sub-screen ran its program on the
-    ///   previous frame's press: the program runs and the walker catches up
-    ///   that frame's pass, then this frame reads the latch as usual.
+    /// - A new step inside the same sub-screen belongs to the previous
+    ///   frame's press ([`Self::step_inside`]): one a driver did not hand over
+    ///   there is caught up first, then this frame reads the latch as usual.
     /// - Otherwise the pad reaches the screen when the latch the previous
     ///   pass left is zero; the walker then takes this frame's pass.
     ///
@@ -292,20 +306,11 @@ impl MenuSlideLock {
         self.next = None;
         match before {
             Some(b) if b.subscreen == now.subscreen => {
-                // A step inside the screen: the press ran its program last
-                // frame, before that frame's walker pass.
-                let va = if now.step == 0 {
-                    step_program(b, false)
-                } else {
-                    step_program(now, true)
-                };
-                if let Some(va) = va {
-                    run(widgets, scripts, va);
-                    widgets.step_motion(frame_delta);
-                }
-                let open = widgets.slide_latch() == 0;
-                widgets.step_motion(frame_delta);
-                open
+                // A step a driver did not hand over on its press's frame
+                // ([`Self::step_inside`]): catch that frame up first.
+                self.seen = Some(b);
+                self.step_inside(widgets, scripts, now, frame_delta);
+                self.frame(widgets, Some(scripts), Some(now), frame_delta)
             }
             _ => {
                 if before.is_none() {
@@ -333,6 +338,40 @@ impl MenuSlideLock {
                 widgets.step_motion(frame_delta);
                 false
             }
+        }
+    }
+
+    /// Whether `now` is another step of the sub-screen the lock stands on.
+    pub fn steps_inside(&self, now: MenuScreen) -> bool {
+        self.seen
+            .is_some_and(|b| b.subscreen == now.subscreen && b != now)
+    }
+
+    /// The rest of a press's frame that moved the sub-screen to the step
+    /// `now`: the step's program and the walker's pass over it. A step left
+    /// late ([`leaves_late`]) queues its program for the next frame, so its
+    /// window still stands on this one.
+    pub fn step_inside(
+        &mut self,
+        widgets: &mut MenuWidgetState,
+        scripts: &MenuWidgetScripts,
+        now: MenuScreen,
+        frame_delta: u8,
+    ) {
+        let Some(b) = self.seen.replace(now) else {
+            return;
+        };
+        self.frames = 0;
+        let va = if now.step == 0 {
+            step_program(b, false)
+        } else {
+            step_program(now, true)
+        };
+        if now.step == 0 && leaves_late(b) {
+            self.next = va.map(Queued::Follow);
+        } else if let Some(va) = va {
+            run(widgets, scripts, va);
+            widgets.step_motion(frame_delta);
         }
     }
 
@@ -481,6 +520,21 @@ mod tests {
         assert_eq!(open.iter().position(|&o| o), Some(11), "{open:?}");
         // Leaving the step closes window 46: the same wait.
         let open = frames(&mut lock, &mut w, &s, MenuScreen::at(0x20), 13);
+        assert_eq!(open.iter().position(|&o| o), Some(11), "{open:?}");
+    }
+
+    /// The press's own frame already draws the step's window one pass on its
+    /// way, and the pad comes back on the same frame as before.
+    #[test]
+    fn a_step_handed_over_on_its_press_moves_that_frame() {
+        let (mut lock, mut w, s) = (MenuSlideLock::default(), widgets(), scripts());
+        frames(&mut lock, &mut w, &s, MenuScreen::at(0x20), 20);
+        let now = MenuScreen::step(0x20, 1);
+        assert!(lock.steps_inside(now));
+        lock.step_inside(&mut w, &s, now, 1);
+        assert!(!lock.steps_inside(now), "taken once");
+        assert_ne!(w.slide_latch(), 0, "on its way");
+        let open = frames(&mut lock, &mut w, &s, now, 13);
         assert_eq!(open.iter().position(|&o| o), Some(11), "{open:?}");
     }
 

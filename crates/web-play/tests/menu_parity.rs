@@ -387,6 +387,7 @@ fn load_screen_walks_the_retail_card_flow_off_an_inserted_card() {
         rt.play_menu_take_load_scene().is_empty(),
         "the load confirm must not load on its own"
     );
+    confirm_slides_in(&mut rt);
     rt.play_menu_press(LEFT); // -> Yes
     rt.play_menu_press(CROSS);
     run_commit_beat(&mut rt);
@@ -436,6 +437,7 @@ fn save_screen_writes_the_session_into_the_inserted_card() {
         !rt.card_slot_dirty(0),
         "the prompt must not write on its own"
     );
+    confirm_slides_in(&mut rt);
     rt.play_menu_press(LEFT); // -> Yes
     rt.play_menu_press(CROSS);
     // "Saving to MEMORY CARD", then "Save successful.", then the write.
@@ -464,6 +466,13 @@ fn save_screen_writes_the_session_into_the_inserted_card() {
     assert!(escaped.is_empty(), "writes escaped block 3: {escaped:?}");
 }
 
+/// The Yes / No box's slide: no pad is read until it lands.
+fn confirm_slides_in(rt: &mut LegaiaRuntime) {
+    for _ in 0..16 {
+        rt.play_menu_input(0);
+    }
+}
+
 /// Walk a Save of the live session into free block 1 of a blank card in
 /// port 1, up to the confirmed Yes.
 fn confirm_a_save_into_a_blank_card(rt: &mut LegaiaRuntime) {
@@ -477,6 +486,7 @@ fn confirm_a_save_into_a_blank_card(rt: &mut LegaiaRuntime) {
         rt.play_menu_input(0); // "Now checking" beat
     }
     rt.play_menu_press(CROSS); // cell 0 = block 1, free
+    confirm_slides_in(rt);
     rt.play_menu_press(UP); // the prompt opens on No -> Yes
     rt.play_menu_press(CROSS);
 }
@@ -515,6 +525,7 @@ fn the_save_beat_waits_for_the_page_to_store_the_card() {
 
     // The same Save tried again, once there is room, is written again.
     rt.play_menu_press(CROSS);
+    confirm_slides_in(&mut rt);
     rt.play_menu_press(UP);
     rt.play_menu_press(CROSS);
     for _ in 0..200 {
@@ -565,6 +576,7 @@ fn a_save_never_replaces_one_another_tab_filed_in_the_picked_block() {
     // Back on the grid the save is listed, so an overwrite of it is the
     // player's own choice.
     rt.play_menu_press(CROSS);
+    confirm_slides_in(&mut rt);
     rt.play_menu_press(UP);
     rt.play_menu_press(CROSS);
     run_commit_beat(&mut rt);
@@ -806,15 +818,13 @@ fn a_backed_out_title_continue_returns_to_the_title() {
     );
     rt.boot_title_start();
     for _ in 0..240 {
-        rt.boot_title_step(0);
+        rt.boot_title_step(0, 0);
     }
-    rt.boot_title_step(0x0008); // Start: PressStart -> MainMenu, cursor on New Game
-    rt.boot_title_step(0);
-    rt.boot_title_step(0x0040); // Down: onto Continue
+    rt.boot_title_step(0x0040, 0); // Down: onto Continue
     let mut outcome = String::new();
     for _ in 0..240 {
-        rt.boot_title_step(0);
-        outcome = rt.boot_title_step(CROSS);
+        rt.boot_title_step(0, 0);
+        outcome = rt.boot_title_step(CROSS, 0);
         if !outcome.is_empty() {
             break;
         }
@@ -822,11 +832,11 @@ fn a_backed_out_title_continue_returns_to_the_title() {
     assert_eq!(outcome, "continue", "Cross on the Continue row hands off");
     assert!(rt.boot_continue_is_open(), "the save-select is up");
     assert!(!rt.play_menu_is_open(), "no pause menu stands under it");
-    // Circle backs out of the port pick.
+    // Circle backs out of the port pick, once the screen's fade is in; the
+    // pills run back before the screen closes.
     let mut step = String::new();
-    for _ in 0..8 {
-        rt.boot_continue_step(0);
-        step = rt.boot_continue_step(CIRCLE);
+    for i in 0..120 {
+        step = rt.boot_continue_step(if i == 40 { CIRCLE } else { 0 }, 0);
         if !step.is_empty() {
             break;
         }
@@ -868,15 +878,13 @@ fn a_cold_title_continue_loads_a_save_off_the_card() {
     );
     rt.boot_title_start();
     for _ in 0..240 {
-        rt.boot_title_step(0);
+        rt.boot_title_step(0, 0);
     }
-    rt.boot_title_step(0x0008); // Start: PressStart -> MainMenu, cursor on New Game
-    rt.boot_title_step(0);
-    rt.boot_title_step(0x0040); // Down: onto Continue
+    rt.boot_title_step(0x0040, 0); // Down: onto Continue
     let mut outcome = String::new();
     for _ in 0..240 {
-        rt.boot_title_step(0);
-        outcome = rt.boot_title_step(CROSS);
+        rt.boot_title_step(0, 0);
+        outcome = rt.boot_title_step(CROSS, 0);
         if !outcome.is_empty() {
             break;
         }
@@ -889,19 +897,25 @@ fn a_cold_title_continue_loads_a_save_off_the_card() {
     );
     assert_eq!(outcome, "continue", "Cross on the Continue row hands off");
     assert!(rt.boot_continue_is_open(), "the Load screen is up");
-    assert_eq!(rt.boot_continue_step(CROSS), ""); // SLOT 1
-    for _ in 0..CARD_CHECK_FRAMES {
-        rt.boot_continue_step(0);
+    for _ in 0..40 {
+        rt.boot_continue_step(0, 0); // the fade in reads no pad
     }
-    rt.boot_continue_step(CROSS); // block 1 -> "Do you wish to load?"
-    rt.boot_continue_step(LEFT);
-    let mut step = rt.boot_continue_step(CROSS);
+    assert_eq!(rt.boot_continue_step(CROSS, 0), ""); // SLOT 1
+    for _ in 0..CARD_CHECK_FRAMES {
+        rt.boot_continue_step(0, 0);
+    }
+    rt.boot_continue_step(CROSS, 0); // block 1 -> "Do you wish to load?"
+    for _ in 0..16 {
+        rt.boot_continue_step(0, 0); // the question's box slides in
+    }
+    rt.boot_continue_step(LEFT, 0);
+    let mut step = rt.boot_continue_step(CROSS, 0);
     // The read beat and its result line, with no input.
     for _ in 0..300 {
         if !step.is_empty() {
             break;
         }
-        step = rt.boot_continue_step(0);
+        step = rt.boot_continue_step(0, 0);
     }
     assert_eq!(step, "loaded", "the Load read its block");
     assert!(!rt.boot_continue_is_open(), "the screen closed");

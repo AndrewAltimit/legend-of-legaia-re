@@ -474,7 +474,12 @@ pub(super) fn run_one(
             &entry.spawned_under_flags,
         ));
         retail.scripted_headings = scripted_heading_seats(&beats, &retail.actor_facings);
+        if std::env::var_os("LEGAIA_DIAG_NO_PLACEMENT_SEATS").is_some() {
+            retail.scripted_seats.clear();
+            retail.scripted_headings.clear();
+        }
     }
+    retail.entry_flags = super::npc_census::entry_flags(&entry.label);
     let engine = match run_engine_with(opts.extracted, &retail, opts.order) {
         Ok(e) => e,
         Err(e) => {
@@ -482,6 +487,7 @@ pub(super) fn run_one(
             return report;
         }
     };
+    super::npc_census::write(&entry.label, &retail, &engine);
     // The rewound seat on the composer's own floor under the walk.
     retail.reseat_walk_rewind_on_floors(engine.walk_floors, engine.walk_older_step);
     let mut panel: Option<f64> = None;
@@ -692,11 +698,10 @@ fn card_save_dir(out_dir: Option<&Path>, label: &str, card: &Path) -> Result<Pat
 
 /// Pad edges that take `play-window --boot-ui` from a cold start to the
 /// title's Continue grid on the port-1 card: skip the publisher logos,
-/// `Cross` past "PRESS START BUTTON", `Down` onto CONTINUE, `Cross`, then
+/// `Down` onto CONTINUE once the menu has washed in, `Cross`, then
 /// `Cross` on the `SLOT 1` pill. The child is tick-locked, so the ticks are
 /// the same every run; each sits a beat after its screen takes input.
-pub const TITLE_CONTINUE_PRESSES: &str =
-    "100:Down,160:Cross,700:Cross,760:Down,820:Cross,900:Cross";
+pub const TITLE_CONTINUE_PRESSES: &str = "100:Down,160:Cross,760:Down,820:Cross,900:Cross";
 /// Tick the title Continue frame is taken at: the grid is up and still by
 /// then ([`TITLE_CONTINUE_PRESSES`]' last confirm plus the card check, see
 /// `pause_menu_drive::CARD_READ_SETTLE_TICKS`).
@@ -710,11 +715,10 @@ pub const CARD_CHECK_COUNT_LAG: u64 = 3;
 
 /// The title front-end screens short of the card grid, driven by the first
 /// edges of [`TITLE_CONTINUE_PRESSES`] and captured a beat before the next
-/// edge would leave the screen: the menu on NEW GAME (`700:Cross` past
-/// PRESS START), on CONTINUE (`760:Down`), and the pill row CONTINUE opens
+/// edge would leave the screen: the menu on NEW GAME, on CONTINUE (`760:Down`), and the pill row CONTINUE opens
 /// (`820:Cross`; `900:Cross` would read the card).
 pub fn title_screen_drive(screen: TitleScreen) -> (String, u64) {
-    const TO_MENU: &str = "100:Down,160:Cross,700:Cross";
+    const TO_MENU: &str = "100:Down,160:Cross";
     match screen {
         TitleScreen::Menu { row: 0 } => (TO_MENU.into(), 750),
         TitleScreen::Menu { .. } => (format!("{TO_MENU},760:Down"), 810),
@@ -932,6 +936,13 @@ pub(super) fn menu_image(
     // triangles' blink.
     if let Some(v) = retail.play_counter {
         env.push(("LEGAIA_SEAT_PLAY_CLOCK", v.to_string()));
+    }
+    // The map display's pointer turns from the moment the display opens.
+    if !retail.turning_parts.is_empty() {
+        env.push((
+            "LEGAIA_SEAT_TURNING_PARTS",
+            legaia_engine_capture::field_seeds::turning_parts_env(&retail.turning_parts),
+        ));
     }
     if let Some(block) = menu.prize_block {
         env.push(("LEGAIA_SEAT_PRIZE", format!("{first}:{block}")));

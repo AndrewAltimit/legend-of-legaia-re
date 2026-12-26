@@ -14,7 +14,7 @@
 
 use super::settings_panel::PanelPage;
 use super::*;
-use crate::launcher::{INTERRUPTED_SAVE, run_away};
+use crate::launcher::{INTERRUPTED_SAVE, Lineage, SaveMark, run_away};
 use crate::touch_host::{TouchHost, Ui};
 use std::time::{Duration, Instant};
 
@@ -35,6 +35,10 @@ pub(in crate::window) struct MobileWindow {
     silenced: bool,
     snapshot: Option<Vec<u8>>,
     snapshot_at: Option<Instant>,
+    /// Which play the copies are of; `None` until one is made.
+    lineage: Option<Lineage>,
+    /// The saves this session wrote and the point each was written at.
+    saves: Vec<(SaveMark, Lineage)>,
     diag_at: Option<Instant>,
     /// Frames drawn since `fps_since`, for the state line.
     fps_count: u32,
@@ -176,7 +180,10 @@ impl PlayWindowApp {
         let (had, at) = (self.mobile.snapshot.is_some(), self.mobile.snapshot_at);
         self.keep_snapshot();
         if self.mobile.snapshot_at != at || had != self.mobile.snapshot.is_some() {
-            crate::launcher::publish_crash_copy(self.mobile.snapshot.clone());
+            let copy = self.mobile.snapshot.take();
+            let kept = copy.as_deref().map(|c| self.stamped(c));
+            self.mobile.snapshot = copy;
+            crate::launcher::publish_crash_copy(kept);
         }
         // A test of the crash path: panic this many seconds in.
         static PANIC_AT: std::sync::OnceLock<Option<Instant>> = std::sync::OnceLock::new();
@@ -191,14 +198,7 @@ impl PlayWindowApp {
 
     /// Whether the running game could be written down right now.
     fn can_snapshot(&self) -> bool {
-        use legaia_engine_session::quick_save::HostScreen;
-        let s = self.quick_save_situation();
-        matches!(s.screen, HostScreen::Playing | HostScreen::PauseMenu)
-            && matches!(s.mode, SceneMode::Field | SceneMode::WorldMap)
-            && s.save_allowed
-            && !s.mid_script
-            && !s.movie
-            && !s.multiplayer
+        self.quick_save_situation().can_keep_copy()
     }
 
     /// Keep a recent copy of the game in memory while it can be taken. At the
@@ -237,6 +237,38 @@ impl PlayWindowApp {
         }
     }
 
+    /// The game goes on from the copy or save file `bytes`, read when the
+    /// window was started on it.
+    pub(in crate::window) fn resumes_copy(&mut self, bytes: &[u8]) {
+        self.mobile.lineage = Some(Lineage::resuming(bytes));
+    }
+
+    /// The session wrote `sf` to a card or the quick-save slot.
+    pub(in crate::window) fn note_save_written(&mut self, sf: &legaia_save::SaveFile, scene: &str) {
+        let at = self.mobile.lineage.get_or_insert_with(Lineage::fresh);
+        let mark = SaveMark::of(sf, scene);
+        self.mobile.saves.retain(|(m, _)| *m != mark);
+        self.mobile.saves.push((mark, at.clone()));
+    }
+
+    /// Another game takes the running one's place: a save this session wrote
+    /// (`loaded`, by its [`SaveMark`]) goes on from where it was written,
+    /// anything else (a New Game, another save) goes back to no copy.
+    pub(in crate::window) fn begin_play(&mut self, loaded: Option<&SaveMark>) {
+        let from = loaded.and_then(|m| self.mobile.saves.iter().find(|(s, _)| s == m));
+        self.mobile.lineage = Some(from.map_or_else(Lineage::fresh, |(_, at)| at.resumed()));
+        // The copy held is of the game that was replaced.
+        self.mobile.snapshot = None;
+        self.mobile.snapshot_at = None;
+    }
+
+    fn stamped(&mut self, copy: &[u8]) -> Vec<u8> {
+        self.mobile
+            .lineage
+            .get_or_insert_with(Lineage::fresh)
+            .stamp(copy)
+    }
+
     fn write_snapshot(&self) {
         let Some(bytes) = &self.mobile.snapshot else {
             return;
@@ -248,10 +280,9 @@ impl PlayWindowApp {
         }
     }
 
-    /// The line the emulator tests read: what is on the screen and what the
-    /// controls hold.
-    fn diag_state(&self) -> String {
-        let screen = match &self.boot_ui {
+    /// The screen that is up, for the state line and the test control server.
+    pub(in crate::window) fn screen_name(&self) -> &'static str {
+        match &self.boot_ui {
             BootUiState::Inactive => "game",
             BootUiState::FrontEnd(f) => match f.screen() {
                 legaia_engine_session::front_end::FrontEndScreen::Logos(_) => "logos",
@@ -262,7 +293,13 @@ impl PlayWindowApp {
             BootUiState::RunRules => "rules",
             BootUiState::GameOver(_) => "game-over",
             BootUiState::BossRush => "boss-rush",
-        };
+        }
+    }
+
+    /// The line the emulator tests read: what is on the screen and what the
+    /// controls hold.
+    fn diag_state(&self) -> String {
+        let screen = self.screen_name();
         let controllers = crate::platform::get().map_or(0, |p| p.controllers().len());
         let row = if self.hotkey_help {
             super::settings_panel::settings_rows()
@@ -300,9 +337,93 @@ impl PlayWindowApp {
         )
     }
 
-    /// The player left the game by choice: there is nothing to continue.
-    pub(in crate::window) fn forget_interrupted_save(&self) {
-        let _ = std::fs::remove_file(INTERRUPTED_SAVE);
+    /// The game as quitting now would keep it for the launcher's *Resume
+    /// game*: as it stands, or from shortly before a fight or a scene that is
+    /// running. `None` with no game on the screen, on the game-over screen
+    /// (the last save is where that goes back to), in the original-game mode
+    /// (which keeps what the player saved, as the console does) and for a
+    /// game no launcher started.
+    fn copy_on_quit(&mut self) -> Option<Vec<u8>> {
+        if !self.from_launcher
+            || crate::platform::get().is_some()
+            || self.retail_session()
+            || !self.game_on_screen()
+        {
+            return None;
+        }
+        if self.can_snapshot() {
+            use legaia_engine_save_state::WorldSaveState as _;
+            let resume = self.session.current_resume();
+            let world = &mut self.session.host.world;
+            return Some(world.save_full().write_with_resume(&resume));
+        }
+        self.mobile.snapshot.clone()
+    }
+
+    fn game_on_screen(&self) -> bool {
+        matches!(
+            self.boot_ui,
+            BootUiState::Inactive | BootUiState::FieldMenu { .. }
+        )
+    }
+
+    /// Drop the copy held in memory: the run it is of has ended.
+    pub(in crate::window) fn drop_snapshot(&mut self) {
+        self.mobile.snapshot = None;
+    }
+
+    /// What the quit prompt says about the game in progress: whether it is
+    /// kept. `None` where there is no game to lose.
+    pub(in crate::window) fn quit_note(&self) -> Option<&'static str> {
+        if !self.game_on_screen() || self.load.window.visible() {
+            return None;
+        }
+        let kept = self.from_launcher && crate::platform::get().is_none() && !self.retail_session();
+        Some(if kept && self.can_snapshot() {
+            "The launcher's Resume game goes on from here"
+        } else if kept && self.mobile.snapshot.is_some() {
+            "Resume game goes on from before this scene"
+        } else {
+            "What you have not saved will be lost"
+        })
+    }
+
+    /// The player quits, or leaves for the title: what [`Self::copy_on_quit`] keeps becomes the
+    /// launcher's [`crate::launcher::LEFT_OFF_SAVE`], in place of the crash
+    /// copy.
+    /// `false` when it could not be written; the crash copy is still there
+    /// then, and is offered instead.
+    pub(in crate::window) fn leave_game(&mut self) -> bool {
+        if let Some(copy) = self.copy_on_quit() {
+            let copy = self.stamped(&copy);
+            match crate::launcher::keep_left_off(&copy) {
+                Ok(()) => log::info!("kept the game for Resume game"),
+                Err(e) => {
+                    log::warn!("could not keep the game: {e}");
+                    return false;
+                }
+            }
+        }
+        self.forget_interrupted_save();
+        true
+    }
+
+    /// The player left the game by choice: its crash copy goes.
+    fn forget_interrupted_save(&self) {
+        if crate::platform::get().is_some() {
+            let _ = std::fs::remove_file(INTERRUPTED_SAVE);
+        } else {
+            crate::launcher::forget_crash_copy();
+        }
+    }
+
+    /// The same for a phone's game, whose launcher is this process's other
+    /// window. A game resumed and left before it took a copy of its own is
+    /// still only in the file it was resumed from.
+    pub(in crate::window) fn leave_platform_game(&self) {
+        if self.mobile.snapshot.is_some() {
+            self.forget_interrupted_save();
+        }
     }
 }
 

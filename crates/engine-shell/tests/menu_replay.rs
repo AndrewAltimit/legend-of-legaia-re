@@ -587,6 +587,8 @@ fn pad_driven_menu_ladder() {
                     // its progress bar fills (128 frames).
                     tap_button(&mut s, PadButton::Cross);
                     let prompted = matches!(sub_select_phase(&s), Some(SelectPhase::ConfirmOverwrite { cursor, .. }) if cursor == 1);
+                    // The question's box slides in before it reads the pad.
+                    idle(&mut s, 16);
                     tap_button(&mut s, PadButton::Left); // No -> Yes
                     tap_button(&mut s, PadButton::Cross);
                     idle(&mut s, 300);
@@ -710,6 +712,8 @@ fn pad_driven_menu_ladder() {
                             // away.
                             tap_button(&mut w, PadButton::Cross);
                             let prompted = matches!(sub_select_phase(&w), Some(SelectPhase::ConfirmOverwrite { cursor, .. }) if cursor == 1);
+                            // The question's box slides in before it reads the pad.
+                            idle(&mut w, 16);
                             tap_button(&mut w, PadButton::Left); // No -> Yes
                             tap_button(&mut w, PadButton::Cross);
                             // "Saving to MEMORY CARD", then "Save

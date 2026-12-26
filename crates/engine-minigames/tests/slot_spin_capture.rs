@@ -93,3 +93,58 @@ fn the_engine_lands_the_retail_spin_on_its_vsync() {
     assert_eq!(row.lcg, 0xACF1_768A);
     assert_eq!(row.rand, 0x579D_A7FF);
 }
+
+/// Three red "punch" symbols on the first spin, then the three bonus rounds
+/// they earn, against a retail film of the same presses from the same state
+/// (pad only, no RAM write). The rounds pay what the player's timing lands:
+/// `90`, `16` and `432`, each taken off the net take.
+///
+/// A row of the film stands one after the machine's frame, and a press is the
+/// machine's edge on the frame after the script raises it.
+#[test]
+fn a_timed_punch_line_earns_the_rounds_retail_pays() {
+    let payouts = SlotPayoutTable {
+        payouts: [2, 4, 6, 8, 10, 20, 30, 60, 100, 200],
+    };
+    let mut m = SlotMachine::new(payouts, SLOT_RNG_SEED, 9_999_999);
+    m.set_quick_collect(false);
+    while m.rng_state() != REST_LCG {
+        m.frame(0);
+    }
+    m.seat_rand(REST_RAND);
+
+    let press = |f: u32| match f {
+        20 | 144 => PACK_CIRCLE,
+        63 => PACK_SQUARE,
+        94 => PACK_CROSS,
+        f if f > 700 && (f - 701).is_multiple_of(30) => {
+            [PACK_CIRCLE, PACK_SQUARE, PACK_CROSS][((f - 701) / 30 % 3) as usize]
+        }
+        _ => 0,
+    };
+    // (film vsync, mode, bonus rounds left, net take) as either word moves.
+    let mut beats = Vec::new();
+    let mut last = (0, 0, 0);
+    for f in 0..1400u32 {
+        m.frame(press(f).into());
+        let row = m.frame_row();
+        let now = (row.mode, row.bonus_spins, row.net_take);
+        if now != last {
+            beats.push((f + 1, now.0, now.1, now.2));
+            last = now;
+        }
+    }
+    assert_eq!(
+        beats,
+        [
+            (21, 0, 0, 6),
+            (146, 6, 3, 6),
+            (702, 6, 3, 7),
+            (822, 6, 2, -83),
+            (972, 6, 2, -82),
+            (1092, 6, 1, -98),
+            (1242, 6, 1, -97),
+            (1362, 0, 0, -529),
+        ]
+    );
+}

@@ -20,6 +20,9 @@ retail-disc corpus state covers it:
                     the item worn in its equipment section
     party arts      every art of the executable's arts table, plus the Super Arts
     battle items    every item the battle window offers, attack items first
+    side effects    every Seru cast's side effect at each magic level it steps at
+    monster deaths  every monster a formation seats, its last HP lost on film
+    status effects  the ailment bits of the battle seats' `+0x16E`, on film
     cast modules    every slot-B cast / summon image (PROT 0903..0966)
     mode classes    every corpus class, and the pause-menu screens
     cutscenes       every partition-2 record that stages the camera over a text
@@ -57,6 +60,7 @@ import csv
 import importlib.util
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -70,7 +74,8 @@ SCENES = REPO / "data" / "gamedata" / "scenes.toml"
 FILM_SETS = REPO / "scripts" / "ci" / "film-sets"
 # The sets whose films play a battle action start to end (`gate` repeats lines
 # of the others; `field-*` hold no battle action).
-ACTION_FILM_SETS = ("seru", "enemy", "strike", "arts", "item", "reaction")
+ACTION_FILM_SETS = ("seru", "enemy", "strike", "arts", "item", "reaction",
+                    "enemy-gaps", "seru-level", "monster-reaction", "monster-death")
 PROFILE = "release-test"
 
 # Scene categories a state can stand in (the rest are cutscene, system,
@@ -132,9 +137,24 @@ PLAYER_CASTS = range(0x81, 0xA1)
 FLUTE_CASTS = {0x96: 0x98, 0x97: 0x99}
 CAST_MODULES = range(903, 967)
 PHYSICAL = "physical"
+# Pairs of the picker's per-monster switch that no fight takes: Iota's Paralyzing
+# Wave asks for 200 MP (`0x801EB6C4`) and his first record holds 160; Zora shares
+# Jette's arm, whose Clone tests for Jette's id (`0x801EB894..0x801EB90C`).
+SCRIPTED_UNREACHED = {(0x99, 0x75), (0xA9, 0xAE)}
+# The magic levels a Seru cast's side effect steps at, and the casts whose
+# module stages none (Nighto, Aluru): docs/subsystems/battle-formulas.md
+# "Seru-magic side effects".
+SIDE_EFFECT_LEVELS = (3, 5, 7, 9)
+SIDE_EFFECT_CASTS = [s for s in range(0x81, 0x96) if s not in (0x85, 0x8E)]
 # System flag 7 stands raised in every played state, so a record it blocks
 # never spawns.
 NEVER_CLEAR = 7
+
+
+# The ailment bits of a battle actor's `+0x16E` that a retail writer sets, and
+# who holds them (docs/subsystems/battle-round-loop.md).
+STATUS_BITS = {0x1: "venom", 0x2: "toxic", 0x8: "rot (left)", 0x10: "rot (right)", 0x20: "rot (up and down)",
+               0x4: "stone", 0x380: "delegated turn", 0x400: "numb", 0x1000: "curse"}
 
 
 def _load_retail_compare_driver():
@@ -229,6 +249,7 @@ def read_films():
     ap.add_argument("--item", type=lambda v: int(v, 0))
     ap.add_argument("--spirit", action="store_true")
     ap.add_argument("--caster", type=int, default=255)
+    ap.add_argument("--learned", type=int, default=0)
     for stem in ACTION_FILM_SETS:
         path = FILM_SETS / f"{stem}.txt"
         if not path.exists():
@@ -259,6 +280,41 @@ def played_clips(rec: Path) -> set[tuple[int, int]]:
                 if row.get(f"s{slot}clip", "") != "":
                     out.add((slot, int(row[f"s{slot}clip"])))
     return out
+
+
+def felled_slots(rec: Path) -> set[int]:
+    """The pool slots whose HP a recording takes from above zero to zero."""
+    out, last = set(), {}
+    with open(rec / "meta.csv", newline="") as f:
+        for row in csv.DictReader(f):
+            for slot in range(7):
+                hp = int(row.get(f"hp{slot}") or 0)
+                if hp == 0 and last.get(slot, 0) > 0:
+                    out.add(slot)
+                last[slot] = hp
+    return out
+
+
+def status_words(rec: Path, ram_of: dict) -> set[int]:
+    """The nonzero status halfwords of the battle seats in a recording's state
+    and in the RAM it kept at its cast begin."""
+    cs = ram_of.get("module")
+    if cs is None:
+        spec = importlib.util.spec_from_file_location("cast_sequence", REPO / "scripts" / "ci" / "cast-sequence.py")
+        cs = ram_of["module"] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cs)
+    state = cs.read_kv(rec / "manifest.txt").get("sstate", "")
+    if state not in ram_of:
+        ram_of[state] = cs.state_ram(state)
+    out = set()
+    for ram in [ram_of[state], *(p.read_bytes() for p in rec.glob("ram_*.bin"))]:
+        if ram is None or len(ram) < cs.RAM_TOP - cs.RAM_BASE:
+            continue
+        for slot in range(7):
+            p = cs.ram_u32(ram, 0x801C9370 + slot * 4)
+            if cs.RAM_BASE <= p < cs.RAM_TOP - 0x220 and cs.ram_u32(ram, p + 0x14C) & 0xFFFF:
+                out.add(cs.ram_u32(ram, p + 0x16C) >> 16)
+    return out - {0}
 
 
 def clip_kind(tag: int) -> str:
@@ -329,6 +385,16 @@ def cutscenes(disc, retail, scored):
     return dim, table
 
 
+def scripted_casts() -> list[tuple[int, int]]:
+    """Every `(monster, spell)` the AI picker's per-monster switch can queue,
+    off the engine's transcription of it (the monster animation sweep's
+    table), less the arms no fight reaches."""
+    src = (REPO / "crates/engine-core/tests/monster_special_anim_sweep_disc.rs").read_text()
+    table = src.split("const SCRIPTED_AI_CASTS", 1)[1].split("];", 1)[0]
+    pairs = [(int(m, 16), int(q, 16)) for m, q in re.findall(r"\(0x([0-9A-F]+), 0x([0-9A-F]+)\)", table)]
+    return [p for p in pairs if p not in SCRIPTED_UNREACHED]
+
+
 def build(census: dict, baseline: dict) -> dict:
     scenes_toml = tomllib.loads(SCENES.read_text())["scene"]
     disc = census["disc"]
@@ -378,6 +444,13 @@ def build(census: dict, baseline: dict) -> dict:
             ea.add((m["id"], sid), f'{m["id"]:3} {m["name"]}: 0x{sid:02X} {spell_name.get(sid)}',
                    rank=rows, hint=where(m["id"]))
             users[sid].append(m["id"])
+    # The picker's per-monster switch queues casts no record carries.
+    names = {m["id"]: m["name"] for m in disc["monsters"]}
+    for mid, sid in scripted_casts():
+        if (mid, sid) not in ea.items:
+            ea.add((mid, sid), f"{mid:3} {names.get(mid, '?')}: 0x{sid:02X} {spell_name.get(sid)} (scripted)",
+                   rank=sum(met[mid].values()), hint=where(mid))
+            users[sid].append(mid)
     for sid in sorted(users):
         es.add(sid, f"0x{sid:02X} {spell_name.get(sid)}", rank=len(users[sid]),
                hint="cast by " + ", ".join(str(u) for u in users[sid][:6]))
@@ -401,6 +474,19 @@ def build(census: dict, baseline: dict) -> dict:
     for i in disc["items"]:
         it.add(i["id"], f'0x{i["id"]:02X} {i["name"]} (effect class {i["class"]})',
                rank=int(i["enemy_side"]))
+
+    sfx = dims["side_effects"] = Coverage("Seru side effects by level")
+    for q in SIDE_EFFECT_CASTS:
+        for level in SIDE_EFFECT_LEVELS:
+            sfx.add((q, level), f"0x{q:02X} {spell_name.get(q)} at level {level}")
+    dead = dims["monster_deaths"] = Coverage("monster deaths")
+    for m in disc["monsters"]:
+        if met[m["id"]]:
+            dead.add(m["id"], f'{m["id"]:3} {m["name"]}', rank=sum(met[m["id"]].values()), hint=where(m["id"]))
+
+    ail = dims["status_effects"] = Coverage("status effects")
+    for bits, what in STATUS_BITS.items():
+        ail.add(bits, f"0x{bits:03X} {what}")
 
     cm = dims["cast_modules"] = Coverage("slot-B cast modules")
     module_spells = defaultdict(list)
@@ -492,9 +578,8 @@ def build(census: dict, baseline: dict) -> dict:
             if b["category"] == 3 and b["band"] == "attack":
                 ea.cover((m, PHYSICAL), lab, sco, film)
             elif b["category"] == 2:
-                # A boss's scripted cast (the picker's per-monster switch)
-                # names an id its record does not carry: the census is the
-                # only witness, so it joins the denominator when seen.
+                # A cast neither the record nor the scripted table names
+                # joins the denominator when a capture shows it.
                 if (m, q) not in ea.items:
                     name = next((x["name"] for x in disc["monsters"] if x["id"] == m), "?")
                     ea.add((m, q), f"{m:3} {name}: 0x{q:02X} {spell_name.get(q)} (scripted)")
@@ -546,7 +631,7 @@ def build(census: dict, baseline: dict) -> dict:
     # party member's `--item`), or the one its state holds (`--physical`).
     flute_spell = {item: spell for spell, item in FLUTE_CASTS.items()}
     by_label = {s["label"]: s for s in retail}
-    unread = []
+    unread, ram_of = [], {}
     for name, film in read_films():
         st = by_label.get(film.state)
         b = st and st["battle"]
@@ -555,6 +640,17 @@ def build(census: dict, baseline: dict) -> dict:
             continue
         if film.recording and "equipped" in b:
             cover_clips(b, played_clips(film.recording), film.state, False, film=name)
+        if film.recording:
+            for word in status_words(film.recording, ram_of):
+                for bits in STATUS_BITS:
+                    if word & bits:
+                        ail.cover(bits, film.state, False, film=name)
+            for slot in felled_slots(film.recording):
+                if 0 <= slot - 3 < len(b["monster_ids"]):
+                    dead.cover(b["monster_ids"][slot - 3], film.state, False, film=name)
+        if film.spell is not None and film.learned:
+            step = max((v for v in SIDE_EFFECT_LEVELS if v <= film.learned), default=None)
+            sfx.cover((film.spell, step), film.state, False, film=name)
         if film.spell is not None:
             seat = film.caster - 3
             ids = b["monster_ids"]
@@ -566,7 +662,7 @@ def build(census: dict, baseline: dict) -> dict:
         elif film.spirit:
             continue
         cover_action(b, film.state, False, film=name)
-    for d in (ea, es, pc, pa, ps, it, cm, ec, esw, pw):
+    for d in (ea, es, pc, pa, ps, it, cm, ec, esw, pw, sfx, dead, ail):
         d.has_films = True
 
     dims["cutscenes"], table = cutscenes(disc, retail, scored)

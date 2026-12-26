@@ -387,8 +387,8 @@ impl Font {
         let atlas_w = COLS * GLYPH_W;
         let atlas_h = ROWS * GLYPH_H;
         let mut atlas_rgba = vec![0u8; (atlas_w * atlas_h * 4) as usize];
-        // Built-in 5×7 ASCII bitmap font centred in each 14×15 cell. Bytes
-        // outside the printable ASCII range fall through to the unknown
+        // Built-in 5×7 bitmap font centred in each 14×15 cell. Bytes that
+        // are neither ASCII nor an accented letter fall through to the unknown
         // glyph (a hollow box) so non-ASCII text is still distinguishable
         // from missing glyphs.
         const GLYPH_PX_W: u32 = 5;
@@ -399,22 +399,11 @@ impl Font {
             let Some((ox, oy)) = Self::glyph_origin(c) else {
                 continue;
             };
-            let g = builtin::glyph(c);
-            for row in 0..GLYPH_PX_H {
-                let bits = g[row as usize];
-                for col in 0..GLYPH_PX_W {
-                    let bit = bits >> (GLYPH_PX_W - 1 - col) & 1;
-                    if bit == 0 {
-                        continue;
-                    }
-                    let x = ox + PAD_X + col;
-                    let y = oy + PAD_Y + row + builtin::descent(c);
-                    let off = ((y * atlas_w + x) * 4) as usize;
-                    atlas_rgba[off] = 255;
-                    atlas_rgba[off + 1] = 255;
-                    atlas_rgba[off + 2] = 255;
-                    atlas_rgba[off + 3] = 255;
-                }
+            for (col, row) in builtin::pixels(c) {
+                let x = ox + PAD_X + col as u32;
+                let y = (oy + PAD_Y).saturating_add_signed(row);
+                let off = ((y * atlas_w + x) * 4) as usize;
+                atlas_rgba[off..off + 4].fill(255);
             }
         }
         // Fixed-width 8 px advance for every printable char.
@@ -459,6 +448,18 @@ impl Font {
             sprite_cells: Default::default(),
             dialog_face: None,
         })
+    }
+
+    /// [`Font::from_disc_tim_and_scus`] with the accented letters of
+    /// [`latin`] built from the disc's own ([`accent_font`]), for a menu that
+    /// shows text the disc does not carry: a language's name, a folder's.
+    pub fn from_disc_with_accents(font_tim: &[u8], scus: &[u8]) -> Result<Self> {
+        let mut font = Self::from_disc_tim_and_scus(font_tim, scus)?;
+        let page = accent_font::FontPage::from_tim(font_tim)?;
+        let built = accent_font::build_accent_font(&page, &font.widths);
+        font.atlas_rgba = pack_stencil_atlas(built.page.indexed());
+        font.widths = built.widths;
+        Ok(font)
     }
 
     /// Append the `0xCE` escape sprites (controller buttons and icons,

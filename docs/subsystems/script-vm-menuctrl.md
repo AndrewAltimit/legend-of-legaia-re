@@ -29,6 +29,14 @@ flowchart LR
     HI --> NF["F: error printer<br/>(except 4C FF)"]
 ```
 
+Sections of this page:
+[How it works](#how-it-works),
+[Nibble reference](#nibble-reference),
+[Nibble 9 is the floor-height ladder, not a fade](#nibble-9-is-the-floor-height-ladder-not-a-fade),
+[Which sub-ops act on the resolved actor](#which-sub-ops-act-on-the-resolved-actor),
+[Port notes](#port-notes),
+[Evidence](#evidence).
+
 ## How it works
 
 ### 0x4C MENU_CTRL - outer-nibble dispatch
@@ -888,7 +896,10 @@ flesh corridor is six of these actors (rates 34 to 68), so the walls heave on
 their own ramps. The port's scene meshes are separate uploads of the same bytes,
 so each morph-weight frame re-uploads the posed mesh over the instances of that
 model (native `redraw_stage`, browser `play_morph_env_slots`), and
-`World::actor_slot_drawn` leaves the actor out.
+`World::actor_slot_drawn` leaves the actor out. An ambient part on
+such a model names the same table entry (`0x80021BF4..0x80021C54`) and shows the
+blend too: `juui2`'s sea floor is one, and it swells on the scene's one morph
+actor. Both hosts take that part's mesh from `World::field_part_tmd`.
 
 The blend reads `+0x6E` (`lh a3,0x6e(s4)` at `0x80021838`) before the handler's tail steps the
 ramp (`0x80021880..0x8002190C`), so the mesh a frame shows trails the live weight by one step. Both
@@ -1037,7 +1048,11 @@ the encounter step counter `_DAT_8007B5FC`:
 
 The last row is why the counter is one global rather than per-scene state:
 `FUN_8003AB2C` runs once per field scene entry (from `FUN_8003AEB0`), and a
-counter at or above 487 crosses the door untouched.
+counter at or above 487 crosses the door untouched. The return from a battle or
+a minigame is such an entry too (`0x801D6DA8`, `0x8003BAD8`, no test of the
+back-from-battle word on the way), so a counter below 487 is topped up there as
+well and moves the `rand()` stream by two draws ahead of the first field frame.
+A roll leaves `488..=1460` behind it, so a random fight's own return never does.
 
 ### Two outer nibbles are the error printer
 
@@ -1530,7 +1545,7 @@ scheduled actor; **the script never waits on it**.
 | A | `_DAT_8007BCD0` | Plain global write or ramp. |
 | B | `_DAT_8007BCD4` | Sister of A. |
 | C | `_DAT_8007BCD8` | Sister of A. |
-| D | `_DAT_8007B910` | Value `(input * _DAT_8008457C) >> 12` - a fixed-point fraction of the configured **audio** level, so `0x1000` means 100% ([battle-action-helpers.md](battle-action-helpers.md#the-_dat_8007b910-ramps-are-an-audio-duck)). Port: the session's BGM duck (`World::take_field_audio_duck`, as a percentage), ramped one unit a frame rather than over `ticks`; the MAN load's reset restores it. |
+| D | `_DAT_8007B910` | Value `(input * _DAT_8008457C) >> 12` - a fixed-point fraction of the configured **audio** level, so `0x1000` means 100% ([battle-action-helpers.md](battle-action-helpers.md#the-_dat_8007b910-ramps-are-an-audio-duck)). Outright with `ticks` zero, else a shared-pool ramp over them. Port: `World::take_field_audio_levels` into `AudioDirector::script_level`; the MAN load's reset restores it. |
 | E / F | - | No `case` arm: the inner `default:` prints `"SUB_40_ERROR"` and returns the PC the head already advanced, so the op steps 6 bytes like the rest. |
 
 **Sub-3 and sub-4 do not jump.** Each arm either calls `FUN_8003CE9C` and

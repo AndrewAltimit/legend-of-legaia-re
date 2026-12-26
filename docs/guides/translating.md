@@ -17,7 +17,8 @@ reference](../tooling/translation/index.md) has the technical details.
   program from a release ([getting started](getting-started.md)).
 - For editing outside the browser, a text editor that saves UTF-8, such as
   Notepad++, VS Code, Kate, or TextEdit in plain-text mode.
-- An emulator to play the result.
+- Something to play it in: the port (desktop or browser), which takes the pack
+  file itself, or an emulator, which needs a patched disc.
 
 ## How a translation works
 
@@ -74,9 +75,11 @@ to export, check and apply the pack.
 6. If lines were skipped, *Download skipped lines (.csv)* lists each one with
    its `key`, a `reason` and the full `message`. Correct them and check again
    ([messages](#lines-that-stay-in-english)).
-7. Press *Patch & download* to make a patched disc for your own use. You can
-   add randomizer options, and *Give translated dialog more room* if scenes
-   are too full ([details](#giving-dialog-more-room)).
+7. Play it. In the port, drop the `.yaml` on the launcher or on the play page
+   ([testing](#testing-your-translation)). For an emulator, press *Patch &
+   download* to make a patched disc for your own use. You can add randomizer
+   options, and *Give translated dialog more room* if scenes are too full
+   ([details](#giving-dialog-more-room)).
 8. To share your work, press *Make a shareable pack (.yaml, no English)*.
 
 <a id="editing-in-the-workbench"></a>
@@ -113,8 +116,9 @@ Other parts of the page:
 - *Check against my disc* runs the full check.
 
 The browser saves your edits as you type, and the page offers to continue them
-next time. Download the working pack to keep a copy. To make a patched disc,
-load your pack on the ROM patcher page.
+next time. Download the working pack to keep a copy. To try it in the port, drop
+that file on the launcher or the play page; to make a patched disc, load it on
+the ROM patcher page.
 
 <a id="path-b-on-the-command-line"></a>
 
@@ -341,7 +345,14 @@ characters that the font does not have are reported.
 
 ## Testing your translation
 
-- Start the patched disc from the beginning or from a memory-card save. An
+- The quickest way is the port. Drop the pack's `.yaml` on the desktop launcher
+  or on the [play page](https://andrewaltimit.github.io/legend-of-legaia-re/play.html).
+  It takes a working pack, finished or not, and says how many lines stay in
+  English. The F12 panel's *Scenes* page then goes straight to the scene you are
+  working on. After an edit, drop the file again.
+- The port applies a pack without *Give translated dialog more room*. To test
+  with that option, choose the patched `.bin` as your disc.
+- In an emulator, start the patched disc from the beginning or from a memory-card save. An
   emulator save state contains the text of the disc it was made on, so it
   shows the old text, or fails if the disc's layout changed.
 - Read the lines of a scene together. A text box shows up to three lines, and

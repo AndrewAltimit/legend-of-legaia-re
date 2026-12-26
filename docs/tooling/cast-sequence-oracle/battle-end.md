@@ -104,6 +104,11 @@ loop](../../subsystems/battle-round-loop.md#battle-end-retails-way---the-results
 pose pick's pass, a flee's wait on the teardown read, and the results windows taking no input. The
 mash and held films have `gimard_solo`'s lengths state for state on both sides.
 
+These are the lengths of a plain run, and `battle-end-baseline.json` holds plain runs only. A run on
+retail's own frame steps (`--retail-steps`, as `film-strict.py` films the set) loses or gains the
+steps' overrun frames, up to twelve vsyncs on `map01_gobu_wipe`, so checking one against that
+baseline reports differences that are not faults.
+
 ### How the port gets each length
 
 - **Results hold.** It runs on the frame-cost ring. The pass that commits the win pose decodes its
@@ -120,6 +125,19 @@ mash and held films have `gimard_solo`'s lengths state for state on both sides.
   the pack's chunks: a body copied byte by byte at `14` cycles a byte (`FUN_8001A8B0`'s
   six-instruction loop), a TIM's upload at `2`, fitted on `town0b`
   (`mode_entry_init::battle_return_pack_walk_cycles`).
+
+### The first field frames
+
+- **Frame step.** The first field frame runs on the battle's last step. The step byte `0x1F800393`
+  has one writer, the pacer `FUN_80016B6C`, and the field init `FUN_801D6704` stores only the floor
+  (`0x801D6990`).
+- **Random stream.** The return tops up an encounter step counter below 487 with two draws
+  ([the counter](../../subsystems/script-vm-menuctrl.md#encounter-step-counter-reroll-fun_801ddf48)).
+  The harvested states hold `1`, which the script that forced their fights wrote, so the film seats
+  the state's own word (`LEGAIA_DIAG_RETURN_STEP_COUNTER`). Without it every mist puff on
+  `ropeway` stood a frame young.
+- **Readout.** The HP readout comes up on the game frame that drains the pad hold
+  ([load hold](../../subsystems/world-map/panel-actors.md)).
 
 ### Limits
 

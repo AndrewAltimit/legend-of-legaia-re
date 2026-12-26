@@ -25,7 +25,7 @@
 <section class="doc-section" id="effects">
   <h2>Effects</h2>
   <h3>Impacts</h3>
-  <p>When an exchange books, two effects appear at the winner&rsquo;s fist on the frame the strike lands: an additive flip-book flash (eight cells along one row, seven along the next) and a stage-pack mesh that fades in and out, yawed to mirror the flash across the arena. The mesh&rsquo;s spikes start inside the flash and grow out of it through a vertex morph. A draw spawns both fighters&rsquo; pairs.</p>
+  <p>When an exchange books, two effects appear at the winner&rsquo;s fist on the frame the strike lands: an additive flip-book flash (eight cells along one row, seven along the next) that always faces the camera, and a stage-pack mesh that fades in and out, yawed to mirror the flash across the arena. The mesh&rsquo;s spikes start inside the flash and grow out of it through a vertex morph. A draw spawns both fighters&rsquo; pairs.</p>
   <h3>Afterimage of the special</h3>
   <p>The special draws two ghosts of its thrower, three and six frames behind the body. They are translucent: the colour word&rsquo;s mode byte raises the semi-transparency bit with additive blending, so each ghost is the fighter&rsquo;s texture at half, then a quarter, of its weight added over the frame. The ghost farther from the body is the fainter one. Both sort sixteen ordering-table entries deeper than they stand, so the body covers them wherever they overlap.</p>
   <p>A textured pixel blends only if bit 15 of its palette colour is set. The files store the hair and jacket colours with the bit clear, and the duel&rsquo;s loader sets it on every palette it uploads. Without that step those parts of a ghost draw as a dark solid copy.</p>

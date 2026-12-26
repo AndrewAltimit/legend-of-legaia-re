@@ -430,10 +430,11 @@ fn the_choice_sheet_lights_the_picked_side_and_swaps_the_arrows() {
             x: 0x94,
             y: 0x20,
             brightness: 0xA0,
-            glyph: None
+            glyph: None,
+            mirror: false,
         }
     );
-    assert_eq!(s[1].widget, WIDGET_ARROW_DIM);
+    assert_eq!((s[1].widget, s[1].mirror), (WIDGET_ARROW_DIM, true));
     assert_eq!((s[2].widget, s[2].brightness), (WIDGET_NEXT_GAME, 0xA0));
     assert_eq!((s[3].widget, s[3].brightness), (WIDGET_PAY_OUT, 0x40));
     assert_eq!((s[4].x, s[4].y), (0x70, 0xCC));
@@ -445,7 +446,9 @@ fn the_choice_sheet_lights_the_picked_side_and_swaps_the_arrows() {
             x: 0xAC,
             y: 0x20,
             brightness: 0x80,
-            glyph: None
+            glyph: None,
+            // Retail's second arrow points right on either row.
+            mirror: true,
         }
     );
     assert_eq!((s[2].brightness, s[3].brightness), (0x40, 0xA0));

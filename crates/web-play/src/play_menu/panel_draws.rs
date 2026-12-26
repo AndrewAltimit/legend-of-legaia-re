@@ -64,6 +64,7 @@ impl LegaiaRuntime {
                 .with_live_origins(live)
                 .with_list_columns(cols)
                 .with_goods_slots(world.map_or(3, |w| w.accessory_slots()))
+                .with_options_popup(world.and_then(|w| w.menu.widgets.options_popup_stamp()))
                 .with_layout_placed(placed)
                 .with_notice(
                     legaia_engine_ui::pause_menu::held_notice(

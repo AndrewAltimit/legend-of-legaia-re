@@ -201,6 +201,8 @@
     <li>Throw Out buzzes on a key item or any other item that cannot be discarded. Yes plays <code>0x37</code>.</li>
     <li>Yes on Incense plays <code>0x25</code>. Other Yes / No answers play <code>0x36</code>.</li>
     <li>On the Equip screen, choosing a character plays <code>0x20</code>. Best Equipment and fitting a candidate play <code>0x24</code>, or <code>0x23</code> when nothing would change. An empty Remove plays <code>0x37</code>, and the worn item's own row is silent.</li>
+    <li>On the Status screen, a confirm on the Skills page or on an empty list plays <code>0x23</code>. On Options, opening a row plays <code>0x36</code> and choosing its value plays <code>0x20</code>.</li>
+    <li>A direction sounds only where the screen reads it. Left and Right are silent on the root list, Options and every Yes / No box, and on a list they are silent once there is no page left to turn to.</li>
   </ul>
   <p>The <a href="shop.html">shop</a> and the <a href="save-screen.html">card grid</a> follow the same rule with their own cues. Engine: <code>field_menu_dispatch::pause_frame_blip</code>, which asks the open screen for its confirm cue before the generic edge cue, on both hosts.</p>
   <p>In retail a cue sounds two or three vsyncs after the press, four when the press opens the menu from the field. The port plays it on the tick of the press by default and reproduces the retail delay in its retail-faithful mode. The measured delays are on <a href="field-menu-internals.html#cue-timing">field menu internals</a>.</p>

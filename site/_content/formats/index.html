@@ -239,7 +239,7 @@
   <h2>Text</h2>
   <p>Dialog containers, the proportional font they are drawn with, and the place names the map screens show.</p>
   <ul class="subject-list">
-    <li id="mes"><a href="mes.html">MES dialog</a> <span class="tag tag-done">Confirmed</span><p>The dialog-text container, in Compact and Records variants. Message bytes are font-tile indices with two-byte escapes that splice in the hero's name, item and art names at display time.</p>
+    <li id="mes"><a href="mes.html">MES dialog</a> <span class="tag tag-done">Confirmed</span><p>The dialog-text encoding. Message bytes are font-tile indices with two-byte escapes that splice in the hero's name, item and art names at display time.</p>
       <ul>
         <li><a href="mes-pager.html">Dialogue window</a> <span class="subject-kind">Reference</span> The window that types, scrolls and pages the text: its states, its box and its timing.</li>
       </ul>
@@ -339,7 +339,7 @@
   <ul class="subject-list">
     <li><a href="field-pack.html">&ldquo;Field-pack&rdquo;</a> <span class="tag tag-done">Confirmed</span><p>The word <code>0x01059B84</code> is a DATA_FIELD chunk header in front of an ordinary pack of one scene's textures. It was once read as the magic number of a separate format.</p>
     </li>
-    <li><a href="navmesh.html">Per-scene primitive scratch buffer</a> <span class="tag tag-partial">Inferred</span><p>A RAM block once read as a navmesh. It is a per-scene scratch buffer that the renderer fills with GPU primitive data on scene entry.</p>
+    <li><a href="navmesh.html">The RAM window at 0x80108EA4</a> <span class="tag tag-done">Confirmed</span><p>A RAM block once read as a navmesh. It is ordinary heap memory.</p>
     </li>
   </ul>
 </section>

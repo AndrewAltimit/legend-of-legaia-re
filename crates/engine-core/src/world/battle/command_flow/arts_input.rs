@@ -26,8 +26,8 @@ impl World {
             down: self.input.just_pressed(PadButton::Down),
             left: self.input.just_pressed(PadButton::Left),
             right: self.input.just_pressed(PadButton::Right),
-            cross: self.input.just_pressed(PadButton::Cross),
-            circle: self.input.just_pressed(PadButton::Circle),
+            cross: self.input.confirm_pressed(),
+            circle: self.input.cancel_pressed(),
         };
         menu.input(ev, party, monsters);
 

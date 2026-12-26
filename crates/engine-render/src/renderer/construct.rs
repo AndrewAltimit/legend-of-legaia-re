@@ -144,13 +144,20 @@ impl Renderer {
     /// Fill the pipeline cache with no window: build every pipeline the game
     /// draws with ahead, on the graphics card and for the screen format a
     /// window's [`Self::pipeline_needs`] named, telling `progress` how much
-    /// is done of how much ([`Self::pipelines_built`]). Returns whether they
-    /// were built: not on another graphics card than the window's.
+    /// is done of how much ([`Self::pipelines_built`]) until it answers
+    /// `false`: the pipeline being built is then finished, what there is kept
+    /// and the rest left. Returns whether all were built: none are on another
+    /// graphics card than the window's.
     ///
-    /// A process of its own runs this while the launcher waits for *Play*:
-    /// beside the launcher's window it would hold up a resize for as long as
-    /// one pipeline compiles (`pipes::driver_lock`).
-    pub fn prepare_pipelines(needs: &str, mut progress: impl FnMut(usize, usize)) -> Result<bool> {
+    /// Runs while the launcher waits for *Play*, on a thread of its own: in a
+    /// process of its own too on a computer, because beside the launcher's
+    /// window it would hold up a resize for as long as one pipeline compiles
+    /// (`pipes::driver_lock`).
+    pub fn prepare_pipelines(
+        needs: &str,
+        mut progress: impl FnMut(usize, usize) -> bool,
+    ) -> Result<bool> {
+        crate::profile::background_thread();
         let (format, adapter) = pipes::split_needs(needs).context("unknown screen format")?;
         let parts = pollster::block_on(surface::open_offscreen(format))?;
         if parts.adapter_line != adapter {
@@ -160,9 +167,12 @@ impl Renderer {
         let r = Self::from_parts(parts, true);
         loop {
             let (built, total) = r.pipelines_built_for(PipelineTier::OtherLook);
-            progress(built, total);
+            let go_on = progress(built, total);
             if built >= total {
                 return Ok(true);
+            }
+            if !go_on {
+                return Ok(false);
             }
             std::thread::sleep(std::time::Duration::from_millis(100));
         }
@@ -296,6 +306,8 @@ impl Renderer {
         Self {
             pipe_keeper,
             fog_volume_pass: std::cell::RefCell::new(None),
+            #[cfg(feature = "test-control")]
+            presented_copy: Default::default(),
             fog_volume_active: std::cell::Cell::new(false),
             bloom_pass: std::cell::RefCell::new(None),
             bloom_on: std::cell::Cell::new(false),
@@ -318,6 +330,7 @@ impl Renderer {
             ssao_params: std::cell::Cell::new(ssao::SsaoParams::default()),
             ssao_debug: std::cell::Cell::new(false),
             stage_links,
+            pcsx_wrap: std::cell::RefCell::new(None),
             stage_key_target: std::cell::RefCell::new(None),
             stage_fx_from: std::cell::Cell::new(None),
             instance,
@@ -348,6 +361,7 @@ impl Renderer {
             scene_color_mesh_pipeline: color_mesh.pipeline,
             scene_color_mesh_blend_pipelines: color_mesh.blend_pipelines,
             scene_uniforms_bgl: scene_uniforms.bgl,
+            scene_lights_bgl: light_layer.bgl,
             scene_uniforms_bg: std::cell::RefCell::new(scene_uniforms.bg),
             scene_uniforms_buf: std::cell::RefCell::new(scene_uniforms.buf),
             scene_uniforms_capacity: std::cell::Cell::new(scene_uniforms.initial_capacity),

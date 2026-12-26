@@ -10,11 +10,10 @@
 //!   authored floor art on the same plane wins the depth test.
 //! - **Winding**: the heightfield is engine-synthesised geometry with no
 //!   retail winding to preserve, and its builder winds opposite to the scene
-//!   TMDs. Nothing notices under the both-sided passes, but the field
-//!   pass's NCLIP cull (`camera_frame::nclip_cull_mode` = 2) discards one
-//!   facing, and a ground wound against the disc meshes is the half it
-//!   discards. Every triangle is reversed here so the ground carries the
-//!   disc meshes' parity.
+//!   TMDs. Every triangle is reversed here so the ground carries the disc
+//!   meshes' parity.
+//!
+//! The ground draw itself shows both sides ([`GROUND_NCLIP`]).
 //!
 //! The winding half used to live in the native window only
 //! (`heightfield_to_vram_mesh`), so the browser play page drew the grid as
@@ -25,6 +24,54 @@
 //! [`GROUND_SINK`]: crate::coplanar_draws::GROUND_SINK
 
 use legaia_scene_formats::field_objects::WalkHeightfield;
+
+/// The nearest `SZ` a field ground cell's `(x0, z1)` corner may sit at and
+/// still link (`addi s2,t9,-0x40` / `bltz` at `0x801F6F68..0x801F6F6C`).
+pub const FIELD_CELL_NEAR_SZ: u32 = 0x40;
+
+/// The ordering-table entry `FUN_801F6D48` links a cell at, or `None` for a
+/// cell it drops. `corner_sz` is the corners' `SZ` in packet order
+/// (`(x0, z0)`, `(x1, z0)`, `(x0, z1)`, `(x1, z1)`), `depth_sorted` the cell's
+/// `0x8000` bit and `ot_shift` the byte at `0x1F8003A4`.
+///
+/// The near test reads `SZ3` after the `RTPT` of the first three corners
+/// (`mfc2 t9,SZ3` at `0x801F6F60`), so it is one corner's depth and not a
+/// mean. A sorted cell takes the farthest of the last three corners: the
+/// fourth corner's `RTPS` has shifted `(x0, z0)` out of the registers the
+/// emitter compares (`0x801F6FA0..0x801F6FD8`).
+///
+/// The hosts' mesh stage drops a cell on the mean instead
+/// (`legaia_render_kernels::prim_near_reject`). The two disagree only on cells
+/// that straddle the eye, and in the catalogued field states no such cell
+/// covers a screen pixel.
+///
+/// PORT: FUN_801F6D48, overlay_summon_render_0900_801f6d48 (near test and entry `0x801F6F60..0x801F6FE8`)
+///
+/// NOT WIRED: no host calls it. The shaders sort the cells themselves, and
+/// their near test reads the cell's mean depth in place of the one corner's.
+pub fn field_cell_ot_index(corner_sz: [u32; 4], depth_sorted: bool, ot_shift: u32) -> Option<u32> {
+    let [_, x1z0, x0z1, x1z1] = corner_sz;
+    if x0z1 < FIELD_CELL_NEAR_SZ {
+        return None;
+    }
+    Some(if depth_sorted {
+        (x1z0.max(x0z1).max(x1z1) >> 5) + 2
+    } else {
+        0x3FF6 >> ot_shift
+    })
+}
+
+/// The NCLIP word of the walk-ground draw: both sides, under the field's
+/// facing cull (`camera_frame::nclip_cull_mode`) or not.
+///
+/// `FUN_801F6D48` projects a cell's four corners, drops it on the `(x0, z1)`
+/// corner's depth ([`field_cell_ot_index`]) and links the packet (`0x801F6E94..0x801F7020`); no `NCLIP` runs, so
+/// a slope that falls away from the camera draws like any other. Culled, a
+/// raised cell behind a ridge left a hole (`rikuroa2`'s cliff top at
+/// `(96..104, 46..48)`).
+///
+/// REF: FUN_801F6D48
+pub const GROUND_NCLIP: u32 = 0;
 
 /// The heightfield's vertex positions as drawn: authored positions sunk by
 /// [`crate::coplanar_draws::GROUND_SINK`] (retail Y-down frame, so the sink
@@ -266,7 +313,26 @@ pub fn dropped_floor_ref(eye_y: f32, corners: [f32; 4]) -> f32 {
 /// shaders are the GPU twins (`field_dropped_floor_depth` in
 /// `engine-render`, `fieldDroppedFloorScale` on the play page), which recover
 /// the eye from the draw's own matrix.
+///
+/// Two cells whose reference corners lie on one level - the near and the far
+/// side of a rise - have one plane between them, and wherever the camera sees
+/// both on one ray their depths would tie and the rounding pick between them.
+/// So a [`FREE_VANTAGE_FLOOR_OWN`] share of the inverse depth stays the
+/// vertex's own, which puts the nearer cell in front. The sum is still affine
+/// in `1 / w`.
 pub fn dropped_floor_w(w: f32, eye_y: f32, vertex_y: f32, floor_y: f32, drop: f32) -> f32 {
+    let plane = dropped_plane_w(w, eye_y, vertex_y, floor_y, drop);
+    1.0 / ((1.0 - FREE_VANTAGE_FLOOR_OWN) / plane + FREE_VANTAGE_FLOOR_OWN / w)
+}
+
+/// The share of a dropped cell's inverse depth that stays its own
+/// ([`dropped_floor_w`]): far under what would take back the drop, and far
+/// over what a depth buffer rounds off.
+pub const FREE_VANTAGE_FLOOR_OWN: f32 = 1.0 / 512.0;
+
+/// The plane's own depth along the ray, the larger part of
+/// [`dropped_floor_w`].
+pub fn dropped_plane_w(w: f32, eye_y: f32, vertex_y: f32, floor_y: f32, drop: f32) -> f32 {
     let toward = if floor_y > eye_y {
         1.0
     } else if floor_y < eye_y {
@@ -421,6 +487,7 @@ mod tests {
 
     fn grid() -> WalkHeightfield {
         WalkHeightfield {
+            aprons: Vec::new(),
             positions: vec![
                 [0.0, 0.0, 0.0],
                 [128.0, 0.0, 0.0],
@@ -550,7 +617,7 @@ mod tests {
     #[test]
     fn dropped_floor_is_the_parallel_plane_along_the_ray() {
         let w = 1000.0;
-        let flat = |eye: f32, drop: f32| dropped_floor_w(w, eye, 0.0, 0.0, drop);
+        let flat = |eye: f32, drop: f32| dropped_plane_w(w, eye, 0.0, 0.0, drop);
         assert_eq!(flat(-500.0, 0.0), w);
         assert_eq!(flat(-500.0, 50.0), 1100.0);
         assert_eq!(flat(500.0, 50.0), 1100.0);
@@ -578,16 +645,37 @@ mod tests {
         assert_eq!(dropped_floor_ref(300.0, corners), -32.0);
         let w = 1000.0;
         let drop = FREE_VANTAGE_FLOOR_DROP;
-        let low = dropped_floor_w(w, -300.0, 0.0, 0.0, drop);
-        let high = dropped_floor_w(w, -300.0, -32.0, 0.0, drop);
+        let low = dropped_plane_w(w, -300.0, 0.0, 0.0, drop);
+        let high = dropped_plane_w(w, -300.0, -32.0, 0.0, drop);
         assert_eq!(low, w * 308.0 / 300.0);
         assert_eq!(high, w * 308.0 / 268.0);
         // Over a flat cell the two rules agree.
         assert_eq!(
-            dropped_floor_w(w, -300.0, 0.0, dropped_floor_ref(-300.0, [0.0; 4]), drop),
+            dropped_plane_w(w, -300.0, 0.0, dropped_floor_ref(-300.0, [0.0; 4]), drop),
             low
         );
         // A cliff-high vertex above the eye goes to the back.
+        assert!(dropped_plane_w(w, -300.0, -384.0, 0.0, drop) > 100.0 * w);
         assert!(dropped_floor_w(w, -300.0, -384.0, 0.0, drop) > 100.0 * w);
+    }
+
+    /// The near and the far side of a rise hang off one level, so along one
+    /// ray their planes are the same plane: the nearer side stands in front,
+    /// by more than a depth buffer rounds off, and the drop keeps its hold on
+    /// a decal and a buried mesh.
+    #[test]
+    fn the_near_side_of_a_rise_stands_in_front_of_the_far_side() {
+        let drop = FREE_VANTAGE_FLOOR_DROP;
+        // One ray from an eye 300 above the floor, falling 1 in 4: it meets
+        // the near side 40 above the floor and the far side 10 above it.
+        let depth = |height: f32| (300.0 - height) * 4.0;
+        let near = dropped_floor_w(depth(40.0), -300.0, -40.0, 0.0, drop);
+        let far = dropped_floor_w(depth(10.0), -300.0, -10.0, 0.0, drop);
+        let plane = |h: f32| dropped_plane_w(depth(h), -300.0, -h, 0.0, drop);
+        assert!((plane(40.0) - plane(10.0)).abs() < 1e-3, "one plane");
+        assert!(far - near > 1e-4 * near, "{near} against {far}");
+        let floor = dropped_floor_w(1000.0, -300.0, 0.0, 0.0, drop);
+        assert!(floor > dropped_plane_w(1000.0, -300.0, 0.0, 0.0, 7.0));
+        assert!(floor < dropped_plane_w(1000.0, -300.0, 0.0, 0.0, 9.0));
     }
 }

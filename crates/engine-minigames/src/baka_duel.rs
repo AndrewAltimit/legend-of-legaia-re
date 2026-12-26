@@ -188,6 +188,8 @@ pub struct DuelCamera {
     /// ([`Self::latch`]).
     drawn: RetailCamGlobals,
     glide: Option<CameraRelGlide>,
+    /// The live glide sits its first tick out ([`Self::hold_glide_a_frame`]).
+    glide_waits: bool,
     /// The round setup armed the spin and cabinet state `0x35` has not yet
     /// turned it past a full turn.
     sweeping: bool,
@@ -199,6 +201,7 @@ impl Default for DuelCamera {
             globals: ROUND_SETUP_CAMERA,
             drawn: ROUND_SETUP_CAMERA,
             glide: None,
+            glide_waits: false,
             sweeping: false,
         };
         c.round_setup();
@@ -284,6 +287,7 @@ impl DuelCamera {
             globals: DUEL_CAMERA,
             drawn: DUEL_CAMERA,
             glide: None,
+            glide_waits: false,
             sweeping: false,
         }
     }
@@ -317,6 +321,14 @@ impl DuelCamera {
     pub fn arm_glide(&mut self, record: &[i16; 20]) {
         let n = normalize_camera_relative_params(record, &self.globals.camera_snapshot());
         self.glide = Some(CameraRelGlide::from_normalized(&n));
+        self.glide_waits = false;
+    }
+
+    /// The glide just armed first moves on the next frame: its actor joined
+    /// the pool behind the walk that spawned it
+    /// (`BakaFight::spawns_behind_the_walk`).
+    pub fn hold_glide_a_frame(&mut self) {
+        self.glide_waits = self.glide.is_some();
     }
 
     /// One frame of the live glide. The spin is not here: it is state
@@ -324,6 +336,9 @@ impl DuelCamera {
     /// holds that state.
     pub fn tick(&mut self, frame_step: i32) {
         let dt = frame_step.max(0);
+        if std::mem::take(&mut self.glide_waits) {
+            return;
+        }
         if let Some(glide) = self.glide.as_mut() {
             let done = glide.tick(&mut self.globals, dt.min(255) as u8).finished;
             if done {
@@ -409,6 +424,19 @@ impl DuelCamera {
         self.view().eye_space(p)[2] * DUEL_WORLD_SCALE
     }
 
+    /// How many of the arena's four walls the epilogue draws under this
+    /// frame's view: `FUN_801D6D60`'s depth test on each wall's origin.
+    /// Three under the duel's camera, two once a special's glide has turned
+    /// it.
+    ///
+    /// REF: FUN_801D6D60
+    pub fn walls_drawn(&self) -> u32 {
+        WALL_PLACEMENTS
+            .iter()
+            .filter(|(pos, _)| self.eye_depth(pos.map(f32::from)) >= WALL_CULL_DEPTH)
+            .count() as u32
+    }
+
     /// The column-major view-projection a host multiplies a raw (Y-down)
     /// world vertex by: [`FieldCameraView::vp`] times the Y negation it
     /// expects of a model matrix. Both hosts upload exactly this.
@@ -419,6 +447,26 @@ impl DuelCamera {
         )
     }
 }
+
+// ---------------------------------------------------------------- arena
+
+/// A stage model's placement: origin and yaw.
+pub type StagePlacement = ([i16; 3], i16);
+
+/// Where the epilogue places stage model `0`: four copies, the model origin
+/// and the yaw (`FUN_801D6D60` calls at `0x801D2108` / `0x801D2130` /
+/// `0x801D215C` / `0x801D2184`).
+pub const WALL_PLACEMENTS: [StagePlacement; 4] = [
+    ([0, 0x64, 0x640], 0),
+    ([0x640, 0x64, 0], 0x400),
+    ([-0x640, 0x64, 0], -0x400),
+    ([0, 0x64, -0x640], 0x800),
+];
+
+/// `FUN_801D6D60` draws a wall only when its origin's eye depth is past
+/// this (`slti v0,v0,0x2711` at `0x801D6D98`) - the camera-side wall drops
+/// out.
+pub const WALL_CULL_DEPTH: f32 = 10001.0;
 
 // ---------------------------------------------------------------- motion
 

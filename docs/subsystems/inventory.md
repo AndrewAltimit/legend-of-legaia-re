@@ -96,7 +96,7 @@ Thirteen SCUS functions touch the array in all.
 
 ## The active window
 
-The helpers never see "256 slots". They see `[start, end)` in three `gp`-relative halfwords. `FUN_8004313C` is the only function in `SCUS_942.54` that writes them (11 call sites; an overlay writer has not been excluded). It picks the window from the party roster: member count at `0x80084594`, roster id bytes at `0x80084598`.
+The helpers never see "256 slots". They see `[start, end)` in three `gp`-relative halfwords. `FUN_8004313C` is the only function in `SCUS_942.54` that writes them (11 call sites), and a sweep of the based overlay images over the `gp`, `lui` and base-register forms finds loads only. It picks the window from the party roster: member count at `0x80084594`, roster id bytes at `0x80084598`.
 
 | Members (`0x80084594`) | Story flag 20 | First roster byte | Window installed |
 |---|---|---|---|

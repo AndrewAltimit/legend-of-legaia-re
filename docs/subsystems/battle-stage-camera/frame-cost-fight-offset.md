@@ -69,7 +69,16 @@ The frames of a battle's end lie on the same thresholds. The grounded table pric
 
 Filmed with the grounded table, both garmel films read `.997` against `.986` and the three gimard ends `1.000` against `.992`. `ropeway_noa_javelin_kill` falls to `.981` from `.994`, though the table also prices the end's read starts and the results sequencer's passes ([the end's reads](frame-cost-grounded.md#a-battle-ends-reads-and-its-results-frame)): its Done band `0x51` runs a pass more than retail's and its results hold is a vsync off.
 
-On the fitted line what is left there is the exit fade, which enters on step `2` and lasts `66` vsyncs for retail's `65`. Its length depends on the step alone: the phase counter rises by the frame step to `67`, and retail's rises from `5` at three a frame until its ring falls to `2`. A fade that fell on retail's frame would end on retail's vsync. Grade `capture`.
+With the table, `rugi_flee`'s run band runs retail's `23` passes over retail's `62` vsyncs and enters `0x66` on step `2`.
+
+The exit fade `0xE4` behind it lasts `195` vsyncs on retail and `213` with every pass on the fitted line. No single pass is dear: each reads about `50` hblanks over retail's. The line's intercept holds the action machine, the separation driver and the effect walker, which do not run [behind the end signal](frame-cost-grounded.md#a-battle-ends-reads-and-its-results-frame).
+On PCSX-Redux's timing the exit's passes are therefore priced on the grounded table whatever prices the fight (`WorldToggles::battle_escape_exit_table`, on; `LEGAIA_BATTLE_ESCAPE_EXIT_TABLE=0` lowers it), and the fade lasts `200` vsyncs. The five left come from its entry pass, still on step `3`, and from later passes a few hblanks dear. On the console's timing, which play uses, the fade lasts `210`; the recording is PCSX-Redux's, so that figure has nothing of its own clock to be read against.
+
+The same subtraction taken off the fitted line at every battle end lowers `ropeway_noa_javelin_kill` (results hold `257` vsyncs for retail's `255`, image `.968` from `.999`), because the line's offset differs by fight, so only the escape is moved.
+
+A few hblanks of work too many, just under the second blank at `514`, carry a pass over it and add that blank's handler. Fissure, Poisonous Bubbles and Gimard's kill part the same way ([films that fall](frame-cost-case-notes.md#films-that-fall-with-the-table)). The blank itself stands: of the recordings' ring entries, `238` to `282` fall in each two-hblank bin from `502` to `513`, `12` to `57` in each from `514` to `525`, and `255` and up from `528`. Grade `capture`.
+
+On `ropeway_noa_javelin_kill` what is left on the fitted line is the exit fade, which enters on step `2` and lasts `66` vsyncs for retail's `65`. Its length depends on the step alone: the phase counter rises by the frame step to `67`, and retail's rises from `5` at three a frame until its ring falls to `2`. A fade that fell on retail's frame would end on retail's vsync. Grade `capture`.
 
 ## The per-path term at the battle ends
 
@@ -200,4 +209,4 @@ Some strikes are low for other reasons. Medusa's strike, Windhash, Spoon's Hyper
 
 ## Next step
 
-The unit prices are settled in the grounded table. What keeps it opt-in is the battle-end gate, which reads `24` rows under its baseline with it, and the passes at a threshold. A move-VM part is priced by its own path ([paths of a part](frame-cost-grounded.md#a-parts-paths)); an acting seat's tick is still a mean ([the terms](frame-cost-grounded.md#effect-of-a-single-pass)).
+The unit prices are settled in the grounded table. What keeps it opt-in is the battle-end gate, which reads `25` rows under its baseline with it, and the passes at a threshold. A move-VM part is priced by its own path ([paths of a part](frame-cost-grounded.md#a-parts-paths)); an acting seat's tick is still a mean ([the terms](frame-cost-grounded.md#effect-of-a-single-pass)).

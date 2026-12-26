@@ -78,6 +78,7 @@ impl BakaCabinet {
                         0x80
                     },
                     glyph: None,
+                    mirror: false,
                 });
                 f.title_card = Some(self.intro_timer);
                 self.intro_timer += step;
@@ -100,6 +101,7 @@ impl BakaCabinet {
                         y: PRESS_START_PEN.1,
                         brightness: 0x100,
                         glyph: None,
+                        mirror: false,
                     });
                     f.title_card = Some(self.intro_timer);
                 }
@@ -555,6 +557,7 @@ impl BakaCabinet {
                 y: i32::from(d.y),
                 brightness: d.brightness,
                 glyph: None,
+                mirror: false,
             }));
         }
 

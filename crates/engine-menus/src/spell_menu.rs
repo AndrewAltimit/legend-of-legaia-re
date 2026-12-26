@@ -50,7 +50,7 @@
 //! / FUN_80035394 (MP-cost kernel) / FUN_800402f4 (field applier)
 
 use legaia_engine_battle::spells::{SpellCatalog, SpellEffect, SpellOutcome};
-use legaia_engine_system::input::PadButton;
+use legaia_engine_system::input::{InputState, PadButton};
 use legaia_engine_system::menu_input::{CursorNav, NavButtons, menu_cursor_nav};
 
 /// Rows per page of the retail Magic-screen spell list (the capture-pinned
@@ -606,13 +606,6 @@ impl SpellMenuSession {
         )
     }
 
-    fn step(cursor: u8, dir: i8, n: usize) -> u8 {
-        if n == 0 {
-            return 0;
-        }
-        ((cursor as i8 + dir).rem_euclid(n as i8)) as u8
-    }
-
     /// The cue this frame's `pressed` edge sounds in place of the picker's:
     /// [`MenuBlip::Use`](crate::menu_cues::MenuBlip::Use) when the cast
     /// commits, [`MenuBlip::Refuse`](crate::menu_cues::MenuBlip::Refuse) when
@@ -637,6 +630,29 @@ impl SpellMenuSession {
             SpellMenuEvent::InvalidConfirm { .. } => Some(MenuBlip::Refuse),
             _ => None,
         })
+    }
+
+    /// Whether this frame's directions push the cursor cue `0x21`: the caster
+    /// and target pickers read Up and Down, the spell list is the list
+    /// kernel's, and the group cast's picker has no rows.
+    ///
+    /// REF: FUN_801D8F10, FUN_801D9280, FUN_801D9594
+    pub fn sounds_direction(&self, pressed: u16) -> bool {
+        use crate::menu_cues::picker_sounds_direction;
+        match self.phase {
+            SpellMenuPhase::CharSelect { .. } | SpellMenuPhase::TargetSelect { .. } => {
+                picker_sounds_direction(pressed)
+            }
+            SpellMenuPhase::SpellSelect { cursor, .. } => {
+                crate::pause_screens::list_kernel_sounds_direction(
+                    usize::from(cursor),
+                    self.current_spell_rows().len(),
+                    pressed,
+                    SPELL_LIST_PAGE_ROWS,
+                )
+            }
+            SpellMenuPhase::GroupConfirm { .. } | SpellMenuPhase::Done(_) => false,
+        }
     }
 
     pub fn tick(&mut self, input: SpellMenuInput) -> Vec<SpellMenuEvent> {
@@ -702,24 +718,24 @@ impl SpellMenuSession {
                 }
                 let rows = self.current_spell_rows();
                 let n = rows.len();
-                let mut new_cursor = cursor;
-                if input.up {
-                    new_cursor = Self::step(cursor, -1, n);
-                } else if input.down {
-                    new_cursor = Self::step(cursor, 1, n);
-                } else if n > SPELL_LIST_PAGE_ROWS {
-                    // Left/Right flip list pages (12 rows per page - the
-                    // retail list-page layout; clamped at the ends).
-                    if input.left {
-                        new_cursor = cursor.saturating_sub(SPELL_LIST_PAGE_ROWS as u8);
-                    } else if input.right {
-                        new_cursor = (cursor as usize + SPELL_LIST_PAGE_ROWS).min(n - 1) as u8;
-                    }
-                } else if input.left {
-                    new_cursor = Self::step(cursor, -1, n);
-                } else if input.right {
-                    new_cursor = Self::step(cursor, 1, n);
-                }
+                // The list kernel's own rule: Up and Down wrap inside the
+                // page, Left and Right turn it.
+                let pad = InputState::mask_of(
+                    [
+                        (input.up, PadButton::Up),
+                        (input.down, PadButton::Down),
+                        (input.left, PadButton::Left),
+                        (input.right, PadButton::Right),
+                    ]
+                    .into_iter()
+                    .filter_map(|(on, b)| on.then_some(b)),
+                );
+                let new_cursor = crate::pause_screens::list_kernel_navigate_rows(
+                    usize::from(cursor),
+                    n,
+                    pad,
+                    SPELL_LIST_PAGE_ROWS,
+                ) as u8;
                 if new_cursor != cursor {
                     self.phase = SpellMenuPhase::SpellSelect {
                         caster,
@@ -1212,6 +1228,33 @@ mod tests {
                 cursor: 0
             }
         ));
+    }
+
+    /// Down on the last row of a page returns to the page's top, and a list
+    /// of one page has no page to turn.
+    #[test]
+    fn the_spell_list_wraps_inside_its_page() {
+        let mut party = party();
+        let row = party[1].spells[0];
+        party[1].spells = vec![row; SPELL_LIST_PAGE_ROWS + 3];
+        let mut s = SpellMenuSession::new(party, targets(), SpellCatalog::vanilla());
+        let press = |s: &mut SpellMenuSession, b: PadButton| {
+            let _ = s.tick(SpellMenuInput::from_pad_edge(b.mask()));
+            match s.phase() {
+                SpellMenuPhase::SpellSelect { cursor, .. } => usize::from(*cursor),
+                _ => usize::MAX,
+            }
+        };
+        press(&mut s, PadButton::Down);
+        press(&mut s, PadButton::Cross);
+        for row in 1..SPELL_LIST_PAGE_ROWS {
+            assert_eq!(press(&mut s, PadButton::Down), row);
+        }
+        assert_eq!(press(&mut s, PadButton::Down), 0);
+        assert_eq!(press(&mut s, PadButton::Right), SPELL_LIST_PAGE_ROWS);
+        assert_eq!(press(&mut s, PadButton::Up), SPELL_LIST_PAGE_ROWS + 2);
+        assert_eq!(press(&mut s, PadButton::Right), SPELL_LIST_PAGE_ROWS + 2);
+        assert_eq!(press(&mut s, PadButton::Left), 2);
     }
 
     #[test]

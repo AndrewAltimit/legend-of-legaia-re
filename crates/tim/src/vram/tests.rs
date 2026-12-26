@@ -181,6 +181,25 @@ fn prim_has_texture_data_drops_empty_pages() {
     assert!(vram_wide.prim_has_texture_data(cba, tsb, &uvs));
 }
 
+/// An upload's zero words are four index-0 texels each, drawn in palette entry
+/// 0; only a page nothing wrote is missing. `nilboa`'s sky dome takes two
+/// panels from such a patch, and dropping them leaves a hole in the sky.
+#[test]
+fn a_page_uploaded_as_zeros_is_texture_data() {
+    let tsb = 0x0001;
+    let cba = 64 << 6;
+    let uvs = [(0, 0), (16, 16), (0, 16)];
+    let mut vram = Vram::new();
+    vram.write_words(0, 64, 16, 1, &[0x3D88; 16]);
+    assert!(!vram.region_written(64, 0, 5, 17));
+    assert!(!vram.prim_has_texture_data(cba, tsb, &uvs));
+    vram.write_words(64, 0, 16, 32, &[0; 512]);
+    assert!(vram.region_written(64, 0, 5, 17));
+    assert!(vram.prim_has_texture_data(cba, tsb, &uvs));
+    // Another page nobody wrote stays missing.
+    assert!(!vram.prim_has_texture_data(cba, 0x0002, &uvs));
+}
+
 #[test]
 fn prim_texture_status_classifies_each_failure_mode() {
     // Texture page at tpage_x=64, tpage_y=0 (TSB low nibble = 1, depth 4bpp).

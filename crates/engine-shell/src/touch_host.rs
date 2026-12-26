@@ -331,6 +331,14 @@ impl TouchHost {
         self.shape.size.0 > 0 && self.visibility.shown(self.rules)
     }
 
+    /// Where Select and Start begin when they are up at the window's foot
+    /// ([`Layout::foot`]), in window pixels.
+    pub fn foot(&self) -> Option<f32> {
+        self.shown()
+            .then(|| self.layout.foot(self.shape.size.1 as f32))
+            .flatten()
+    }
+
     /// The window columns the controls cover on each side while they are up.
     pub fn side_columns(&self) -> (f32, f32) {
         if self.shown() {

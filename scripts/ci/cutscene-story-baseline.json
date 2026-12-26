@@ -1,0 +1,274 @@
+{
+  "films": {
+    "attack_house": {
+      "recording": "ab7d886558fa",
+      "ops": 84,
+      "made": 82,
+      "last": 0,
+      "widest": 0,
+      "camera": 0,
+      "vsyncs": 8999,
+      "scenes": 1
+    },
+    "attack_wall": {
+      "recording": "dcb124c6ee53",
+      "ops": 55,
+      "made": 49,
+      "last": -6,
+      "widest": 6,
+      "camera": 2485,
+      "vsyncs": 4084,
+      "scenes": 0
+    },
+    "bylon_mist": {
+      "recording": "d87af6aabf49",
+      "ops": 100,
+      "made": 20,
+      "last": 0,
+      "widest": 1,
+      "camera": 0,
+      "vsyncs": 4999,
+      "scenes": 1
+    },
+    "conc3_ceremony": {
+      "recording": "1c8c3770a2ea",
+      "ops": 209,
+      "made": 138,
+      "last": 3,
+      "widest": 8,
+      "camera": 2341,
+      "vsyncs": 7999,
+      "scenes": 1
+    },
+    "credits_edbylon": {
+      "recording": "3f9641b82c3f",
+      "ops": 406,
+      "made": 195,
+      "last": 0,
+      "widest": 3,
+      "camera": 257,
+      "vsyncs": 7479,
+      "scenes": 1
+    },
+    "credits_edson": {
+      "recording": "60b612324cf1",
+      "ops": 151,
+      "made": 132,
+      "last": 1,
+      "widest": 32,
+      "camera": 0,
+      "vsyncs": 8869,
+      "scenes": 1
+    },
+    "credits_walkaway": {
+      "recording": "3be2a6e74571",
+      "ops": 425,
+      "made": 216,
+      "last": 2,
+      "widest": 5,
+      "camera": 1388,
+      "vsyncs": 8172,
+      "scenes": 1
+    },
+    "dream_noa": {
+      "recording": "f54951f7aad5",
+      "ops": 132,
+      "made": 79,
+      "last": 0,
+      "widest": 0,
+      "camera": 4,
+      "vsyncs": 4758,
+      "scenes": 1
+    },
+    "genesis_map01": {
+      "recording": "e17a41f1d0dc",
+      "ops": 87,
+      "made": 44,
+      "last": 0,
+      "widest": 95,
+      "camera": 213,
+      "vsyncs": 3814,
+      "scenes": 1
+    },
+    "genesis_vozz_gala": {
+      "recording": "43b98675c2e9",
+      "ops": 36,
+      "made": 8,
+      "last": 0,
+      "widest": 1,
+      "camera": 22,
+      "vsyncs": 4999,
+      "scenes": 1
+    },
+    "genesis_vozz_touch": {
+      "recording": "aa2b288b04e7",
+      "ops": 110,
+      "made": 51,
+      "last": -5,
+      "widest": 87,
+      "camera": 1145,
+      "vsyncs": 4687,
+      "scenes": 1
+    },
+    "juui1_vortex": {
+      "recording": "f254af417004",
+      "ops": 161,
+      "made": 105,
+      "last": 0,
+      "widest": 8,
+      "camera": 481,
+      "vsyncs": 5759,
+      "scenes": 1
+    },
+    "kor5_raise": {
+      "recording": "628ee0fa0fed",
+      "ops": 112,
+      "made": 77,
+      "last": -1,
+      "widest": 1,
+      "camera": 3,
+      "vsyncs": 4999,
+      "scenes": 1
+    },
+    "op_newgame": {
+      "recording": "17430ebb9c3a",
+      "ops": 224,
+      "made": 141,
+      "last": 0,
+      "widest": 3,
+      "camera": 614,
+      "vsyncs": 8509,
+      "scenes": 1
+    },
+    "op_town01": {
+      "recording": "8963008ac4a2",
+      "ops": 123,
+      "made": 22,
+      "last": -1,
+      "widest": 1,
+      "camera": 364,
+      "vsyncs": 3743,
+      "scenes": 0
+    },
+    "rugi_flyin": {
+      "recording": "e712f2079eb3",
+      "ops": 84,
+      "made": 35,
+      "last": -7,
+      "widest": 10,
+      "camera": 363,
+      "vsyncs": 3999,
+      "scenes": 1
+    },
+    "son_doman": {
+      "recording": "a71e24a9b322",
+      "ops": 110,
+      "made": 35,
+      "last": -2,
+      "widest": 3,
+      "camera": 453,
+      "vsyncs": 3814,
+      "scenes": 0
+    },
+    "songi_pre": {
+      "recording": "065e877db58a",
+      "ops": 81,
+      "made": 30,
+      "last": 2,
+      "widest": 2,
+      "camera": 3,
+      "vsyncs": 1393,
+      "scenes": 1
+    },
+    "town0d_arrival": {
+      "recording": "8a9fbf69b233",
+      "ops": 96,
+      "made": 22,
+      "last": 0,
+      "widest": 1,
+      "camera": 0,
+      "vsyncs": 5999,
+      "scenes": 1
+    },
+    "town0e_epilogue": {
+      "recording": "d253d3ba500c",
+      "ops": 165,
+      "made": 124,
+      "last": 0,
+      "widest": 1,
+      "camera": 0,
+      "vsyncs": 5999,
+      "scenes": 1
+    },
+    "urudre1_house": {
+      "recording": "631616a11046",
+      "ops": 54,
+      "made": 14,
+      "last": 0,
+      "widest": 1,
+      "camera": 0,
+      "vsyncs": 5999,
+      "scenes": 1
+    },
+    "urudre2_jette": {
+      "recording": "1be28e43989a",
+      "ops": 170,
+      "made": 127,
+      "last": 0,
+      "widest": 1,
+      "camera": 1123,
+      "vsyncs": 6999,
+      "scenes": 1
+    },
+    "urudre3_zopu": {
+      "recording": "1f176de0a14f",
+      "ops": 173,
+      "made": 123,
+      "last": -10,
+      "widest": 10,
+      "camera": 379,
+      "vsyncs": 7999,
+      "scenes": 1
+    },
+    "vozz_ozma": {
+      "recording": "5842360c5610",
+      "ops": 147,
+      "made": 26,
+      "last": 0,
+      "widest": 1,
+      "camera": 0,
+      "vsyncs": 3758,
+      "scenes": 1
+    },
+    "zeto_defeat": {
+      "recording": "2887f60d4854",
+      "ops": 144,
+      "made": 45,
+      "last": 2,
+      "widest": 2,
+      "camera": 1133,
+      "vsyncs": 3461,
+      "scenes": 0
+    },
+    "zeto_pre": {
+      "recording": "a396c5d06581",
+      "ops": 90,
+      "made": 52,
+      "last": 3,
+      "widest": 3,
+      "camera": 87,
+      "vsyncs": 2344,
+      "scenes": 1
+    },
+    "zeto_rising": {
+      "recording": "fbc82dec3f52",
+      "ops": 64,
+      "made": 26,
+      "last": 0,
+      "widest": 1,
+      "camera": 0,
+      "vsyncs": 1064,
+      "scenes": 1
+    }
+  }
+}

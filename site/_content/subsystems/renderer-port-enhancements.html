@@ -70,6 +70,15 @@
   <p>Culls that only decide what is drawn widen with the view: the visible-tile window's draw copy, the move-FX quad reject, the overworld sky band, the intro's tile and particle rejects, the expansion maps' particle and beam boxes, and the Baka duel floor mask. Culls that feed game state, rand order or the frame-cost model keep their 4:3 answer.</p>
   <p>Fog sheets the 4:3 test frees carry on draw-only past the old edge, and each sheet the spawner seats gives each side one of its own. The sides therefore hold as much fog as the middle wherever the walk region goes on, while the spawner's live count and random stream keep retail's values.</p>
   <p>Ground the wider view gains draws only where it joins the 4:3 view's ground without a gap, so a cliff a scene's script hides does not hang in the sky at the side.</p>
+  <h3 id="widescreen-open-ground">Open ground past a town</h3>
+  <p>Some maps end their open ground with flat sheets laid off the floor grid. Rim Elm&rsquo;s grass east of its wall is one sheet of <code>512 x 1792</code> units. A 4:3 picture stays inside it, but a wide one shows the clear colour past its end. <code>engine-scene::ground_sheet</code> repeats such a sheet round the piece of floor it borders:</p>
+  <ul class="bullets">
+    <li>A sheet is flat, fills its own rectangle, measures at least <code>512</code> units a side and lies off the grid within eight cells of it. A room&rsquo;s floor lies on the grid and is never taken for one.</li>
+    <li>Every other copy is mirrored, so the shading baked into the sheet meets itself at each seam.</li>
+    <li>The copies draw behind the whole frame, and only beside the ground the camera looks at, so a room elsewhere on the map keeps its black surround.</li>
+    <li>A 4:3 view, PSX mode and the overworld draw none of them.</li>
+  </ul>
+  <p>A map whose ground ends without such a sheet has nothing to repeat. At 16:9 the banks of <code>suimon</code> end in the scene&rsquo;s grey clear colour, the forests (<code>vell</code>, <code>vozz</code>, <code>retona</code>, <code>deene</code>) in near black at their borders, and a corner of <code>balden</code>&rsquo;s street shows black.</p>
   <h3 id="widescreen-psx-mode">Widescreen in PSX mode</h3>
   <p>Under PSX mode a widened frame is a wider stage at the same pixel scale (426 pixels at 16:9), on both hosts. The vertex snap, the pixel centre and the primitive corners the fragment stage rebuilds its UVs and colours from all read that width, and a pillarboxed shot's inset.</p>
   <p>The GTE's own values stay retail's: the eye-space <code>x</code> read back from the narrowed projection, <code>SX</code> around its centre 160, the register limits and the GPU's polygon-size limit. Every corner therefore lands on its 4:3 pixel plus half the widening.</p>

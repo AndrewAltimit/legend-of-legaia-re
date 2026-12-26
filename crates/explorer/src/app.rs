@@ -2693,7 +2693,7 @@ impl App {
             Tab::Textures => Some(a.tims.len()),
             Tab::Model => Some(a.tmds.len()),
             Tab::Audio => Some(a.vabs.len() + a.seqs.len()),
-            Tab::Text => Some(a.mes.len() + a.dialog.len()),
+            Tab::Text => Some(a.dialog.len()),
             Tab::Script => Some(a.scripts.len()),
             _ => None,
         };
@@ -2796,7 +2796,6 @@ impl App {
             tmds: a.tmds.len(),
             vabs: a.vabs.len(),
             seqs: a.seqs.len(),
-            mes: a.mes.len(),
             dialog: a.dialog.len(),
             lzs: a.tim_sections.len(),
         };
@@ -2948,7 +2947,6 @@ impl App {
                     (a.tmds.len(), "TMD"),
                     (a.vabs.len(), "VAB"),
                     (a.seqs.len(), "SEQ"),
-                    (a.mes.len(), "MES"),
                     (a.tim_sections.len(), "LZS sections"),
                 ]
                 .into_iter()
@@ -3748,7 +3746,7 @@ impl App {
     }
 
     fn text(&mut self, ui: &mut egui::Ui, lib: &crate::Library, a: &Analysis) {
-        if a.mes.is_empty() && a.dialog.is_empty() {
+        if a.dialog.is_empty() {
             ui.label("This entry has no dialog text.");
             return;
         }
@@ -3767,7 +3765,7 @@ impl App {
         let dialog_shown: Vec<String> = a.dialog.iter().map(|l| shown_text(&l.text)).collect();
         // The find field sits above the scrolling text, so it stays in
         // reach however far the lines are scrolled.
-        let total_lines = a.dialog.len() + a.mes.iter().map(|m| m.messages.len()).sum::<usize>();
+        let total_lines = a.dialog.len();
         let mut copied: Option<(String, usize)> = None;
         ui.horizontal(|ui| {
             if ui
@@ -3782,11 +3780,6 @@ impl App {
                 let lines: Vec<&str> = dialog_shown
                     .iter()
                     .map(String::as_str)
-                    .chain(
-                        a.mes
-                            .iter()
-                            .flat_map(|m| m.messages.iter().map(String::as_str)),
-                    )
                     .filter(|l| line_matches(l, &terms))
                     .collect();
                 copied = Some((lines.join("\n"), lines.len()));
@@ -3811,12 +3804,7 @@ impl App {
                 let shown = dialog_shown
                     .iter()
                     .filter(|l| line_matches(l, &terms))
-                    .count()
-                    + a.mes
-                        .iter()
-                        .flat_map(|m| m.messages.iter())
-                        .filter(|s| line_matches(s, &terms))
-                        .count();
+                    .count();
                 ui.label(format!("{shown} of {total_lines}"));
             }
         });
@@ -3829,113 +3817,59 @@ impl App {
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                if !a.dialog.is_empty() {
-                    // The button leads: after the heading and the markup
-                    // note it sat past the pane's edge at the minimum width.
-                    ui.horizontal(|ui| {
-                        if ui
-                            .small_button("Save text...")
-                            .on_hover_text(EXPORT_KEY_HINT)
-                            .clicked()
-                            || std::mem::take(&mut key)
-                        {
-                            let name = format!("{}_dialog.txt", lib.stem(a.index));
-                            if let Some(out) = self.export_target(&name, "txt") {
-                                let body: String = a
-                                    .dialog
-                                    .iter()
-                                    .map(|l| {
-                                        let space = if l.from_man { "man" } else { "raw" };
-                                        format!("{space}:0x{:X}\t{}\n", l.offset, l.text)
-                                    })
-                                    .collect();
-                                let res = export::bytes(body.as_bytes(), &out);
-                                self.report("text", res, &out);
-                            }
-                        }
-                        ui.label(RichText::new(count_noun(a.dialog.len(), "dialog line")).strong());
-                        ui.checkbox(&mut self.text_item_names, "Item names")
-                            .on_hover_text(
-                                "Show the item-name tokens ({c2:77}) as the item's name, read \
-                             from the disc. Save text keeps the tokens either way.",
-                            );
-                        const MARKUP: &str =
-                            "language-pack markup: | = line break, {c1:00} = a name";
-                        ui.add(egui::Label::new(RichText::new(MARKUP).weak()).truncate())
-                            .on_hover_text(MARKUP);
-                    });
-                    let mut any = false;
-                    egui::Grid::new("dialog")
-                        .striped(true)
-                        .num_columns(2)
-                        .show(ui, |ui| {
-                            for (l, text) in a
+                // The button leads: after the heading and the markup
+                // note it sat past the pane's edge at the minimum width.
+                ui.horizontal(|ui| {
+                    if ui
+                        .small_button("Save text...")
+                        .on_hover_text(EXPORT_KEY_HINT)
+                        .clicked()
+                        || std::mem::take(&mut key)
+                    {
+                        let name = format!("{}_dialog.txt", lib.stem(a.index));
+                        if let Some(out) = self.export_target(&name, "txt") {
+                            let body: String = a
                                 .dialog
                                 .iter()
-                                .zip(&dialog_shown)
-                                .filter(|(_, t)| line_matches(t, &terms))
-                            {
-                                any = true;
-                                let space = if l.from_man { "man" } else { "raw" };
-                                ui.monospace(format!("{space}:0x{:05X}", l.offset));
-                                ui.label(text.replace('|', "\n"));
-                                ui.end_row();
-                            }
-                        });
-                    if !any {
-                        ui.label(RichText::new("No dialog line holds those words.").weak());
+                                .map(|l| {
+                                    let space = if l.from_man { "man" } else { "raw" };
+                                    format!("{space}:0x{:X}\t{}\n", l.offset, l.text)
+                                })
+                                .collect();
+                            let res = export::bytes(body.as_bytes(), &out);
+                            self.report("text", res, &out);
+                        }
                     }
-                    ui.separator();
-                }
-                for (k, m) in a.mes.iter().enumerate() {
-                    let place = match m.chunk {
-                        Some(c) => format!("chunk {c}"),
-                        None => "whole entry".into(),
-                    };
-                    ui.horizontal(|ui| {
-                        ui.label(
-                            RichText::new(format!(
-                                "MES {k}: {} layout, {place}, 0x{:X}",
-                                m.format, m.offset
-                            ))
-                            .strong(),
+                    ui.label(RichText::new(count_noun(a.dialog.len(), "dialog line")).strong());
+                    ui.checkbox(&mut self.text_item_names, "Item names")
+                        .on_hover_text(
+                            "Show the item-name tokens ({c2:77}) as the item's name, read \
+                             from the disc. Save text keeps the tokens either way.",
                         );
-                        if ui.small_button("Save text...").clicked() || std::mem::take(&mut key) {
-                            let name = format!("{}_mes{k}.txt", lib.stem(a.index));
-                            if let Some(out) = self.export_target(&name, "txt") {
-                                let body: String = m
-                                    .messages
-                                    .iter()
-                                    .enumerate()
-                                    .map(|(i, s)| format!("[{i}]\n{s}\n\n"))
-                                    .collect();
-                                let res = export::bytes(body.as_bytes(), &out);
-                                self.report("text", res, &out);
-                            }
+                    const MARKUP: &str = "language-pack markup: | = line break, {c1:00} = a name";
+                    ui.add(egui::Label::new(RichText::new(MARKUP).weak()).truncate())
+                        .on_hover_text(MARKUP);
+                });
+                let mut any = false;
+                egui::Grid::new("dialog")
+                    .striped(true)
+                    .num_columns(2)
+                    .show(ui, |ui| {
+                        for (l, text) in a
+                            .dialog
+                            .iter()
+                            .zip(&dialog_shown)
+                            .filter(|(_, t)| line_matches(t, &terms))
+                        {
+                            any = true;
+                            let space = if l.from_man { "man" } else { "raw" };
+                            ui.monospace(format!("{space}:0x{:05X}", l.offset));
+                            ui.label(text.replace('|', "\n"));
+                            ui.end_row();
                         }
                     });
-                    if m.messages.is_empty() {
-                        ui.label(if m.records > 0 {
-                            format!(
-                                "{} records, none carrying a 0x1F-led text segment.",
-                                m.records
-                            )
-                        } else {
-                            "No messages decode from this blob.".to_string()
-                        });
-                    }
-                    for (i, s) in m
-                        .messages
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, s)| line_matches(s, &terms))
-                    {
-                        ui.horizontal_wrapped(|ui| {
-                            ui.monospace(format!("{i:3}"));
-                            ui.label(RichText::new(s).monospace());
-                        });
-                    }
-                    ui.separator();
+                if !any {
+                    ui.label(RichText::new("No dialog line holds those words.").weak());
                 }
             });
     }

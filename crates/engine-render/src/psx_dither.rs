@@ -34,3 +34,51 @@ pub fn dither_rgb(rgb: [f32; 3], x: u32, y: u32) -> [f32; 3] {
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::shaders::*;
+
+    /// The shader's packed cells are this matrix, and the PCSX-Redux table is
+    /// `7 - coeff` of its `applyDither`.
+    #[test]
+    fn the_shader_s_packed_cells_are_the_matrix() {
+        let cells = |name: &str| -> Vec<i32> {
+            let body = PSX_BLEND_WGSL.split(&format!("fn {name}(")).nth(1).unwrap();
+            let words = body.split("vec2<u32>(").nth(1).unwrap();
+            words[..words.find(')').unwrap()]
+                .split(", ")
+                .flat_map(|w| {
+                    let w = w.trim_start_matches("0x").trim_end_matches('u');
+                    let w = u32::from_str_radix(w, 16).unwrap();
+                    (0..8).map(move |i| ((w >> (4 * i)) & 15) as i32)
+                })
+                .collect()
+        };
+        let gpu: Vec<i32> = cells("psx_gpu_dither_offset")
+            .iter()
+            .map(|c| c - 4)
+            .collect();
+        assert_eq!(gpu, DITHER_MATRIX);
+        let coeff = [7, 0, 6, 1, 2, 5, 3, 4, 1, 6, 0, 7, 4, 3, 5, 2];
+        assert_eq!(cells("psx_pcsx_dither_offset"), coeff.map(|c| 7 - c));
+    }
+
+    /// No stage indexes two constant tables of one size: an Adreno 830's
+    /// compiler reads one through the other.
+    #[test]
+    fn a_shader_holds_one_table_at_most() {
+        for (label, src) in [
+            ("vram mesh", compose_scene_lit_shader(VRAM_MESH_SHADER_SRC)),
+            (
+                "colour mesh",
+                compose_scene_lit_shader(COLOR_MESH_SHADER_SRC),
+            ),
+            ("text", text_shader_src()),
+            ("screen overlay", screen_overlay_shader_src()),
+        ] {
+            assert!(src.matches("array<f32, 16>(").count() <= 1, "{label}");
+        }
+    }
+}

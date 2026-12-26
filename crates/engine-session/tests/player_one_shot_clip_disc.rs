@@ -129,7 +129,15 @@ fn drive_noa_intro(mut each: impl FnMut(Sample) -> bool) -> Option<()> {
         if session.host.world.name_entry_active() {
             // One press every eighth frame: the call after the Select press
             // reads no pad, so presses on consecutive frames would lose the Up.
-            let edge = if f % 8 != 0 {
+            // The window reads none while it slides in or out either.
+            let still = session
+                .host
+                .world
+                .party
+                .name_entry
+                .as_ref()
+                .is_some_and(|e| e.takes_input());
+            let edge = if f % 8 != 0 || !still {
                 0
             } else {
                 let p = [PadButton::Cross, PadButton::Up, PadButton::Cross]

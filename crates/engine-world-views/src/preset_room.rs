@@ -88,7 +88,13 @@ fn sight_lines(
 ) -> impl Iterator<Item = ([f32; 3], [f32; 3])> {
     let eye = back.eye();
     let depth = back.tr_eye[2] - retail.tr_eye[2];
-    let shown = retail.tr_eye[2] / back.tr_eye[2].max(1.0);
+    // Of a focus behind the lens (`dohaty`'s approach) the share says nothing:
+    // what such a shot looks at stands far ahead, where the frames meet.
+    let shown = if retail.tr_eye[2] > 0.0 {
+        retail.tr_eye[2] / back.tr_eye[2].max(1.0)
+    } else {
+        1.0
+    };
     let inv = camera_rotation_inverse(back.pitch, back.yaw, back.roll);
     let h = back.h.max(1.0);
     (0..GRID[0] * GRID[1]).map(move |k| {
@@ -193,5 +199,30 @@ mod tests {
         // The retail preset measures nothing.
         cam.distance = CameraDistance::Retail;
         assert_eq!(cam.blended_distance_scale(), 1.0);
+    }
+
+    /// A shot with its focus behind the lens is measured over its picture too.
+    #[test]
+    fn a_negative_depth_measures_the_picture() {
+        let (w, mut cam) = seat();
+        cam.zone.active = true;
+        cam.globals.0[5] = -7040;
+        let retail = crate::camera_view::follow_view_with_knobs(
+            &cam,
+            &w,
+            legaia_engine_field::camera::DrawLead::NONE,
+            1.0,
+            0.0,
+            0.0,
+            1.0,
+        )
+        .unwrap();
+        let far = crate::camera_view::field_follow_view(&cam, &w).unwrap();
+        let back = far.tr_eye[2] - retail.tr_eye[2];
+        assert!(back > 0.0);
+        assert_eq!(room(&w, &cam, &FieldOccluders::default()), Some(1.0));
+        // A wall just behind the lens, twice as wide as the picture there.
+        let wall = board(&w, &cam, back * 0.95, back);
+        assert_eq!(room(&w, &cam, &wall), Some(0.0));
     }
 }

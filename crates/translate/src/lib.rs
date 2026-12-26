@@ -22,6 +22,8 @@
 //! - [`pack`] - the YAML schema ([`pack::LanguagePack`]) + coverage stats.
 //! - [`export`] - disc -> pack (SCUS name tables, scene-bundle MAN dialog,
 //!   raw event-script text, overlay UI menu strings).
+//! - [`language`] - a language's name for a player, and which one a disc's
+//!   texts are in.
 //! - [`ui`] - the pinned menu / battle overlay UI-string pools + their scanner.
 //! - [`import`] - pack -> patched disc via [`legaia_disc_patch::disc::DiscPatcher`],
 //!   with per-entry encodability / budget / provenance diagnostics, and a
@@ -47,6 +49,7 @@ pub mod diff;
 pub mod export;
 pub mod fit;
 pub mod import;
+pub mod language;
 pub mod lift;
 pub mod markup;
 pub mod monster_names;

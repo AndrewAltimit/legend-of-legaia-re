@@ -81,7 +81,7 @@ rule a pixel difference comes from.
 | `smaa`, `fxaa`, `taa`, `sharpen_vivid`, `bilinear`, `xbr` | one post pass or texture filter that is off by default |
 | `taa_quality`, `taa_performance` | temporal AA upscaling the 3D half from `1 / 1.5` and `1 / 2` of the shown size |
 | `bloom`, `fog`, `sharpen`, `grade_vivid`, `no_precise` | one enhancement on its own (`no_precise` is retail's 8-way movement decode, `free_angle_movement = false`) |
-| `sharp_bilinear`, `scanlines`, `crt`, `lcd` | a display filter. Neither capture holds it: the window's sweep reads its frame before the filter's present pass, and the page's filter canvas is not among the layers the pair stacks, so these modes pair the frame under the filter |
+| `sharp_bilinear`, `scanlines`, `crt`, `lcd` | a display filter. Neither capture holds it: the window's sweep reads its frame before the filter's present pass, and the page's filter canvas is not among the layers the pair stacks, so these modes pair the frame under the filter. A PSX frame shown between two whole scales is presented the same way, and the menu overlay it already holds is not stacked again |
 | `wide169`, `wide219` | the enhanced defaults in a wide view, with the Original UI layout |
 | `wide169_large`, `wide219_large` | the same with the Wide Large UI layout, so the battle HUD, dialogue windows, pause menu and shops pair under its rules |
 | `wide169_pillar` | adds *Pillarbox cutscenes*, for a scene that a script frames (`door_beat`, the endings) |

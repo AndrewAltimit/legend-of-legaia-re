@@ -223,6 +223,31 @@ impl Renderer {
             .poll(wgpu::PollType::wait_indefinitely())
             .context("poll device for the captured frame")?;
 
+        let mut rgba = self.read_texture(&tex, width, height, self.view_format)?;
+        // The frame as the window presents it (`fs_scanout15`).
+        if self.scanout_15bit() {
+            for px in rgba.as_chunks_mut::<4>().0 {
+                for c in &mut px[..3] {
+                    *c = psx_blend::scanout15(*c);
+                }
+            }
+        }
+        Ok(CaptureImage {
+            rgba,
+            width,
+            height,
+        })
+    }
+
+    /// `tex`'s bytes as tightly packed RGBA8. The texture carries
+    /// `COPY_SRC` and holds `width` x `height` texels of `format`.
+    pub(in crate::renderer) fn read_texture(
+        &self,
+        tex: &wgpu::Texture,
+        width: u32,
+        height: u32,
+        format: wgpu::TextureFormat,
+    ) -> Result<Vec<u8>> {
         // copy_texture_to_buffer requires bytes_per_row aligned to 256.
         let bpp = 4u32;
         let unpadded = width * bpp;
@@ -241,7 +266,7 @@ impl Renderer {
             });
         enc.copy_texture_to_buffer(
             wgpu::TexelCopyTextureInfo {
-                texture: &tex,
+                texture: tex,
                 mip_level: 0,
                 origin: wgpu::Origin3d::ZERO,
                 aspect: wgpu::TextureAspect::All,
@@ -280,7 +305,7 @@ impl Renderer {
         // Swizzle BGRA->RGBA when the surface uses a Bgra format (typical on
         // desktop swapchains); Rgba formats pass through unchanged.
         let bgra = matches!(
-            self.view_format,
+            format,
             wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb
         );
         let mut rgba = Vec::with_capacity((unpadded as usize) * (height as usize));
@@ -297,18 +322,6 @@ impl Renderer {
         }
         drop(data);
         buf.unmap();
-        // The frame as the window presents it (`fs_scanout15`).
-        if self.scanout_15bit() {
-            for px in rgba.as_chunks_mut::<4>().0 {
-                for c in &mut px[..3] {
-                    *c = psx_blend::scanout15(*c);
-                }
-            }
-        }
-        Ok(CaptureImage {
-            rgba,
-            width,
-            height,
-        })
+        Ok(rgba)
     }
 }

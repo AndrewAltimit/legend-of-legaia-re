@@ -115,13 +115,14 @@ pub struct WorldToggles {
     /// round trip: the step-driven random-encounter roll.
     ///
     /// When `false` the Field branch of [`crate::world::World::tick`] runs the field VM +
-    /// locomotion but never rolls an encounter. When `true` it also drives
+    /// locomotion but never rolls an encounter, and neither does the overworld's region
+    /// reader. When `true` it also drives
     /// [`crate::world::World::live_field_tick`] - per-step roll, transition countdown, and
     /// the automatic `Field -> Battle` flip resolving a real formation.
     ///
     /// The **battle side is not gated by this flag.** Once the world is in
     /// [`legaia_engine_mode::mode::SceneMode::Battle`] - however it got there: this roll, a field
-    /// carrier's scripted `3E FF` fight, a world-map region encounter, or a
+    /// carrier's scripted `3E FF` fight, a world-map entity's contact, or a
     /// direct [`crate::world::World::enter_battle`] - [`crate::world::World::tick`] always drives
     /// [`crate::world::World::live_battle_tick`], because a battle that cannot resolve is a
     /// soft-lock. Retail has no "loop enabled" concept either
@@ -397,6 +398,12 @@ pub struct WorldToggles {
     /// in place of the handler's mean. PCSX-Redux's timing only. The native
     /// session lowers it from `LEGAIA_BATTLE_SCORE_BLANK_COST=0`.
     pub battle_score_blank_cost: bool,
+    /// On by default, read by the grounded table alone: the score calc of
+    /// the blank a battle frame opens on holds the frame's start, which
+    /// brings its own blanks forward (`grounded_cost::with_scored_interrupts`).
+    /// The native session lowers it from
+    /// `LEGAIA_BATTLE_SCORE_OPENING_BLANK=0`.
+    pub battle_score_opening_blank: bool,
     /// On by default, read by the grounded table alone: the pass on which
     /// the battle seek-ahead selector sends its seek pays the three
     /// commands' waits (`grounded_cost::SELECTOR_SEEK_CYCLES`). PCSX-Redux's
@@ -517,6 +524,14 @@ pub struct WorldToggles {
     /// arts' and enemy casts' step agreement, no film falling past `.01`.
     /// The session sets it either way from `LEGAIA_BATTLE_LEAF_BUILDS`.
     pub battle_leaf_builds: bool,
+    /// On PCSX-Redux's battle timing, price the passes of a granted flee's
+    /// exit on the grounded table whatever prices the fight
+    /// (`grounded_cost::EndFrame::Escape`). Behind the end signal retail runs
+    /// neither the action machine, the separation driver nor the effect
+    /// walker, which the fitted line's intercept holds: it priced every pass
+    /// of the exit about `50` hblanks over, on step `3` where retail runs
+    /// `2`. `LEGAIA_BATTLE_ESCAPE_EXIT_TABLE=0` / `=1` in a native session.
+    pub battle_escape_exit_table: bool,
     /// Under [`Self::battle_census_retail_culls`], the census priced on the
     /// retail interpreter's own frames (`frame_clock::regrounded_leaf_frame_work`):
     /// the grid at its walk's cycles, a shadow packet at its builder's and each
@@ -720,6 +735,15 @@ pub struct WorldToggles {
     /// leaves it alone; the native session takes
     /// `LEGAIA_FIELD_COST_EXACT_PATHS=0` / `=1` over the default.
     pub field_cost_exact_paths: bool,
+    /// Under [`Self::derived_frame_cost`], price a kingdom overworld's
+    /// (`map01..map03`) frame by path rather than at its states' means: each
+    /// ground cell by the exit `FUN_801F89B8` takes on it, the sweep's cells
+    /// as the field's, and every sweep, placed-object and model primitive
+    /// through PROT 0901's leaf bank with the curvature table's bend. On by
+    /// default; a timing model like [`Self::field_cost_placed_walk`], so
+    /// [`Self::pin_retail`] leaves it alone; the native session takes
+    /// `LEGAIA_FIELD_COST_OVERWORLD_PATHS=0` / `=1` over the default.
+    pub field_cost_overworld_paths: bool,
     /// Under [`Self::derived_frame_cost`], price the actor tick passes by
     /// what each entry runs, rather than at class means over a count of the
     /// live channels: every script actor and placed object by its cull,
@@ -1021,6 +1045,11 @@ pub struct WorldToggles {
     /// alone; the native session takes `LEGAIA_FIELD_COST_PLACED_STATIC_ARM=0`
     /// / `=1` over the default.
     pub field_cost_placed_static_arm: bool,
+    /// Price the scene's CLUT-walk actors' draw-list entries, by whether each
+    /// copies its cell on the frame. A timing model, so [`Self::pin_retail`]
+    /// leaves it alone; the native session takes
+    /// `LEGAIA_FIELD_COST_CLUT_WALK=0` / `=1` over the default.
+    pub field_cost_clut_walk: bool,
     /// Under [`Self::field_cost_exact_paths`], price two more steps by their
     /// branches: an in-box decoration cell whose record the window drops
     /// ([`ViewCells::decoration_drop_cycles`](legaia_engine_scene::field_view_window::ViewCells::decoration_drop_cycles))
@@ -1037,6 +1066,11 @@ pub struct WorldToggles {
     /// [`Self::pin_retail`] leaves it alone; the native session takes
     /// `LEGAIA_FIELD_COST_PLAIN_PART_VM=0` / `=1` over the default.
     pub field_cost_plain_part_vm: bool,
+    /// Under [`Self::field_cost_box`], price the option picker's own window
+    /// beside the dialogue box: its frame and its rows. On by default; a
+    /// timing model, so [`Self::pin_retail`] leaves it alone; the native
+    /// session takes `LEGAIA_FIELD_COST_PICKER=0` / `=1` over the default.
+    pub field_cost_picker: bool,
     /// Under the score's note term, charge the flush `FUN_80065BAC` a voice
     /// a keyed tone (a layered note's extra tones with its note-ons) rather
     /// than a voice a note-on: `koin1b` `P2[5]`'s section start keys nine
@@ -1051,6 +1085,26 @@ pub struct WorldToggles {
     /// `0`) and moves three cutscene films off retail's steps. The native session
     /// takes `LEGAIA_FIELD_COST_OTHER_MEASURED=0` / `=1` over the default.
     pub field_cost_other_measured: bool,
+    /// Under [`Self::field_cost_tick_paths`], price an actor's motion program
+    /// where it holds one rather than as a share of a placed walker's mean.
+    /// A timing model, so [`Self::pin_retail`] leaves it alone; the native
+    /// session takes `LEGAIA_FIELD_COST_MOTION_PROGRAMS=0` / `=1` over the
+    /// default.
+    pub field_cost_motion_programs: bool,
+    /// Under [`Self::field_cost_sprite_near`], price a move-VM sprite part by
+    /// the path it takes - its on-screen probe over the spawner's cull radius
+    /// `0x7F` and its quad's leaf - rather than at a drawn part's mean, and
+    /// probe the ring parts over the same radius. A timing model, so
+    /// [`Self::pin_retail`] leaves it alone; the native session takes
+    /// `LEGAIA_FIELD_COST_SPRITE_PATHS=0` / `=1` over the default.
+    pub field_cost_sprite_paths: bool,
+    /// Under [`Self::derived_frame_cost`], price a field frame on the clock
+    /// of PCSX-Redux's recompiler, which the walk films run on, rather than
+    /// its interpreter's: the accesses it does not charge come off each
+    /// part's cycles, and a vblank costs what that core measures. A timing
+    /// model, so [`Self::pin_retail`] leaves it alone; the native session
+    /// takes `LEGAIA_FIELD_COST_RECOMPILER_CORE=0` / `=1` over the default.
+    pub field_cost_recompiler_core: bool,
     /// Under [`Self::field_cost_vsync_return`], count a field frame's length
     /// from the `VSync` return too: a frame whose price plus the return's
     /// offset reaches the vblank that ends its step runs a vsync longer.
@@ -1568,6 +1622,7 @@ impl WorldToggles {
             battle_grounded_frame_cost: false,
             battle_sideband_sector_cost: true,
             battle_score_blank_cost: true,
+            battle_score_opening_blank: true,
             battle_selector_seek_cost: true,
             battle_census_retail_culls: true,
             battle_floor_walk_whole: true,
@@ -1585,6 +1640,7 @@ impl WorldToggles {
             battle_leaf_hud: false,
             battle_leaf_part_walk: false,
             battle_leaf_builds: true,
+            battle_escape_exit_table: true,
             battle_leaf_regrounded: false,
             battle_far_arm_parts: false,
             battle_cd_timing: legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux,
@@ -1605,6 +1661,7 @@ impl WorldToggles {
             field_vram_carry: true,
             field_cost_prim_outcomes: true,
             field_cost_exact_paths: true,
+            field_cost_overworld_paths: true,
             field_cost_tick_paths: true,
             field_cost_hud: true,
             field_cost_box: true,
@@ -1638,10 +1695,15 @@ impl WorldToggles {
             field_cost_static_arm_paths: true,
             field_cost_placed_live: true,
             field_cost_placed_static_arm: false,
+            field_cost_clut_walk: true,
             field_cost_cell_branches: false,
-            field_cost_plain_part_vm: false,
+            field_cost_plain_part_vm: true,
+            field_cost_picker: true,
             field_cost_score_flush_voices: true,
             field_cost_other_measured: false,
+            field_cost_recompiler_core: false,
+            field_cost_motion_programs: false,
+            field_cost_sprite_paths: false,
             field_cost_wall_from_return: true,
             world_map_frame_cost: true,
             fishing_frame_cost: true,

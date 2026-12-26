@@ -102,7 +102,13 @@ The `--retail-parts` recording of `battle_doman_freed_water_crystals_mid_cast` a
 
 ## PROT 0943 (Curse)
 
-The cast seats its effect on every party member. Arm 2 seats two records on each party seat (`0x801F6C9C..0x801F6D30`, `capture_arm_party_records`). Its gate drains the bare frame step and its seeds are literals.
+The module holds two bodies.
+
+- **The party-wide cast (`0xB5`).** The cast seats its effect on every party member. Arm 2 seats two records on each party seat (`0x801F6C9C..0x801F6D30`, `capture_arm_party_records`). Its gate drains the bare frame step and its seeds are literals.
+- **Curse on one member (`0x40`, `0x801F6EF4`).** Five arms with their own shots, hides and records (`cast_module_camera::curse_camera`).
+  - Arm 0 hides every seat but the caster and frames her from the front; arm 1 seats the record `0x801F7770` and pulls back.
+  - Arm 2 cuts to the target alone; arm 3 marks it, tints it with `0x3FF003FF`, seats the record `0x801F77D0` and widens the shot. Arm 4 shows every seat again.
+  - No arm stores a heading: the caster keeps the one the action's seed gave it. Grade `disassembly` + `capture` (`retockin_skull_knight_curse`).
 
 ## PROT 0956 (Paralyzing Wave and Water Hazard)
 

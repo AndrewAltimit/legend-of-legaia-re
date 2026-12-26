@@ -225,7 +225,7 @@ fn the_front_end_takes_the_wide_canvas_or_skip() {
             .collect()
     };
     for _ in 0..30 {
-        rt.boot_continue_step(0);
+        rt.boot_continue_step(0, 0);
     }
     rt.set_ui_layout_session("original");
     let original = quads(&rt, 1920, 1080);

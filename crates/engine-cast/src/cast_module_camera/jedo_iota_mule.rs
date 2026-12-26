@@ -551,14 +551,20 @@ pub fn mule_backdrop_origin(pitch: i32, yaw: i32, tr_x: i32, tr_y: i32) -> (u8, 
 }
 
 impl ModuleCamState {
-    /// A pass that left PROT 0929 on arm 1 or 2 closes: arm 0's own, then arm
-    /// 1's first. Arm 0's one-frame cut lands in the camera walker behind both
-    /// and stores the origin over the push arm 1's pass made
-    /// (`0x801F6D60..0x801F6D90`): the `0x9B` recording's anchor still reads
-    /// `0` with the band timer at `119`, and `-4` at `118`.
-    pub fn land_mule_cut(&mut self) {
-        if self.mule_cut_passes < 2 {
-            self.mule_cut_passes += 1;
+    /// A pass of `step` vsyncs that left PROT 0929 on arm 1 or 2 closes.
+    /// While arm 0's one-frame cut lives, the camera walker behind the pass
+    /// stores the origin over the push an arm-1 pass made
+    /// (`0x801F6D60..0x801F6D90`). The cut dies once an angle's leftover
+    /// travel falls below zero (`bgez` at `0x8002151C`): on arm 0's own pass
+    /// at step `2` or more, and a pass later at step `1`, where the first
+    /// takes the leftover to zero. The step-`1` recording's anchor still reads
+    /// `0` with the band timer at `119`, and `-4` at `118`; the step-`2` ones
+    /// read `-8` behind arm 1's first pass.
+    ///
+    /// REF: FUN_8002149C
+    pub fn land_mule_cut(&mut self, step: u8) {
+        if self.mule_cut_vsyncs < 2 {
+            self.mule_cut_vsyncs = self.mule_cut_vsyncs.saturating_add(step.max(1));
             self.ramp = 0;
         }
     }

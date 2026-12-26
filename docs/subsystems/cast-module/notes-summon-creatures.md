@@ -42,7 +42,9 @@ A **pre-hit** is the module's own non-lethal hit ahead of the fold: the summon b
 - PROT 0933's stages no reaction (`0x801F7D2C..0x801F7D3C`).
 - PROT 0928's stages a flinch at rate `0` (`0x801F81C8`), whose cues arm `0xF`'s pass then skips by running the row's cue cursor `+0x1F6` off its eight-slot track (`0x801F8360`).
 
-Neither of the last two therefore sounds a cue before the kill. The `0x10` / `0x12` mode the wrapper is called with is read only on the monster branch, so a summon roll ignores it.
+Neither of the last two therefore sounds a cue before the kill.
+
+Ozma's closing hit stages the knockdown `+0x1F1` on every living target (`0x801F9024..0x801F9044`). The other summon modules take the flinch for a survivor whose record carries no get-up clip, so PROT 0934 is the one that lays such a monster down, with the knockdown's sound cues (`CastFxState::module_fold_knocks_down`). The `0x10` / `0x12` mode the wrapper is called with is read only on the monster branch, so a summon roll ignores it.
 
 Each of Mushura's and Zenoir's rolls also adds to the readout's value window `0x801F6980` through the finisher, and the module replaces the raw roll there with the amount it applied. Every Mushura roll keeps the readout flag down until arm `0xC`'s pass raises it, which opens the [value rows](../battle-hud.md).
 

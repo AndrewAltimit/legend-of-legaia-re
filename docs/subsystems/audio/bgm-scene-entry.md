@@ -52,12 +52,14 @@ operand's high byte is `0xFF` (`lbu v1,0x1(s6)` over the little-endian halfword,
 `0x801E01DC..0x801E0208`; the shipped operands are `0..=8` and `0xFFFF`). The scene map-init
 `FUN_8003AEB0` zeroes it on every entry (`0x8003B4F8`).
 
-The battle intro `FUN_801CF5BC` reads it twice:
+The battle intro `FUN_801CF5BC` reads it at four points:
 
 | Phase | Set `N >= 0` | Set `-1` |
 |---|---|---|
+| Phase 0 (`0x801CF678..0x801CF6A0`) | fades the field track over `100` vsyncs (`FUN_80062004`), heard only for `N > 0` | leaves the field track playing |
 | Phase 2 | loads battle bundle `0x36F + N` (`0x370` for `N = 0` when `DAT_8007B64B` is set) | loads nothing |
-| Completion arm | stops the field voice and starts the battle sequence | leaves the field track playing |
+| Six vsyncs ahead of the end (`0x801CF898..0x801CF8B4`) | keys the field track off (`FUN_80026740`) | leaves the field track playing |
+| Completion arm | releases the field slot and starts the battle sequence | leaves the field track playing |
 
 A `-1` fight therefore keeps the track its event started with sub-op `9` just before, and the
 track word `0x8007BAC8` names that track for the whole fight. Gaza on `korb3` and the first Nivora
@@ -108,8 +110,13 @@ Two conditions apply to that replay:
 ## Music at the start of a fight
 
 With sound set `0`, the field track stops as the transition begins, only the battle-start cue
-plays for over two seconds, and the theme starts with the fight. A set above `0` leaves the field
-track playing until the theme attaches, and `-1` plays it through.
+plays for over two seconds, and the theme starts with the fight. A set above `0` fades the field
+track as the spin starts and cuts it at the end, and `-1` plays it through.
+
+The fade is a decrescendo of the halved audio level over `100` vsyncs, one step a vsync. On `garmel`
+(set `4`, Zeto; `scripts/mednafen/play-words.py garmel_zeto_threshold`) the sequence volume runs from
+`107` to `7` between vsyncs `1875` and `1975` and the track is off by `2017`, where the game mode
+reads `0x14`.
 
 The table comes from `autorun_battle_harvest.lua` with `LEGAIA_AUDIO_LOG=1`, which logs both sound
 sources per vsync through a walked fight: `teien_field_run` into a set-`0` fight, counted from the
@@ -136,6 +143,8 @@ Phase 2 only reads the bundle: its `FUN_800567A8` is the debug print of `battle 
   its display capture, which fills the rest of the window.
 - The same call queues the sustained teardown of the init's own mode init `FUN_8001DCF8(0xA)`
   (`jal` at `0x801CE974`, ahead of the voice loop).
+- `World::tick_battle_intro` raises the fade of a set above `0` on the intro's first tick
+  (`BGM_SUB_OP_ENGINE_DECRESCENDO`) and the key-off (sub-op `3`) six ticks ahead of its end.
 - A walked roll stores mode `8` a game frame after it rolls, as a scripted fight's op `3E` does,
   so the window opens a frame step after the roll
   ([cutscene](../cutscene/battle-intro.md#the-mode-8-window)).
@@ -165,6 +174,15 @@ own branch (`0x801D6B30..0x801D6B80`):
    `VSync` (`0x801D72D4..0x801D7320`). Stage 4 closes the battle source, and the field's track
    loads from its head. A start that the entry script's install slice issues on the return loads
    here too ([the install slice](bgm-swap.md#a-door-keeps-its-music-only-behind-sub-op-6)).
+
+A fight under sound set `-1` ran on the field's own source, which the return word does not close,
+so its score plays on through the load. The poller runs behind the entry script's install slice
+and reads its last word alone. `korb3`'s slice behind Gaza's marker `0x41D` starts `2062` and then
+parks, so nothing is loaded and Gaza's theme sounds until the field's first frame. `nilboa`'s
+slice behind the first Nivora duel (marker `0x477`) starts `2004` and `2054` and then parks. The
+second duel's record starts no track, and the retail state inside it plays `2028`, the first duel's.
+On such a return the port drops the starts ahead of the slice's last one (`keep_last_start`), with
+the load held or instant.
 
 The length of the load depends on the scene, so the offsets change from fight to fight and the
 order does not ([two measured returns](case-notes.md#battle-returns)).
@@ -226,6 +244,8 @@ score](#the-return-closes-the-battle-score-before-the-fields-track-loads) does. 
 - The entry script of a venue may park the track word under a marker its door raised. The poller
   latches a parked word without a read, which takes `55` vsyncs off the load. The init's warp arm does
   not close the field source (`0x801D6A68`), so a track that was playing there plays on.
+  Nothing closes the minigame's score behind a park either: it ramps down to volume `1` and stays there
+  until the next track's walk closes its source (`0x8002474C..0x80024760`).
 
 | Exit | Mode `2` | Field track |
 |---|---|---|

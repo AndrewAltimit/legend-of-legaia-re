@@ -271,11 +271,25 @@ struct Bench {
     draws_max: (usize, usize),
 }
 
+thread_local! {
+    /// Set on a thread whose work no frame waits for ([`background_thread`]).
+    static BACKGROUND: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Leave this thread's steps out of the [`startup`] times: it works beside
+/// the launch they follow.
+pub(crate) fn background_thread() {
+    BACKGROUND.set(true);
+}
+
 /// One step of process startup or scene entry: its time since the previous
 /// call and since the first, as a `[startup]` line on stderr while the
 /// profiler is on, and always as a debug log line (the Android host has no
 /// stderr; its log keeps debug lines from the engine's crates).
 pub fn startup(step: &'static str) {
+    if BACKGROUND.get() {
+        return;
+    }
     static CLOCK: Mutex<Option<(Instant, Instant)>> = Mutex::new(None);
     let now = Instant::now();
     let Ok(mut c) = CLOCK.lock() else { return };

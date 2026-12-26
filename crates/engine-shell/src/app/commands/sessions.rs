@@ -172,7 +172,6 @@ fn title_input_for(c: char) -> legaia_engine_title::title::TitleInput {
     match c {
         's' => i.start = true,
         'c' => i.cross = true,
-        'o' => i.circle = true,
         'U' => i.up = true,
         'D' => i.down = true,
         _ => {}
@@ -180,15 +179,13 @@ fn title_input_for(c: char) -> legaia_engine_title::title::TitleInput {
     i
 }
 
-pub(crate) fn cmd_title(script: &str, no_save: bool, fade_frames: u16) -> Result<()> {
+pub(crate) fn cmd_title(script: &str, no_save: bool) -> Result<()> {
     use legaia_engine_title::title::{TitleEvent, TitleSession};
     let mut s = if no_save {
         TitleSession::without_save_data()
     } else {
         TitleSession::new()
     };
-    s.fade_in_frames = fade_frames;
-    s.skip_fade_in();
     println!("title: starting (no_save={no_save})");
     for (i, ch) in script.chars().enumerate() {
         if s.is_done() {
@@ -198,12 +195,10 @@ pub(crate) fn cmd_title(script: &str, no_save: bool, fade_frames: u16) -> Result
         for e in evs {
             match e {
                 TitleEvent::CursorMoved { row } => println!("  tick {i}: cursor → {row}"),
-                TitleEvent::StartPressed => println!("  tick {i}: start pressed"),
                 TitleEvent::MenuConfirmed { row } => println!("  tick {i}: confirmed row {row}"),
                 TitleEvent::NewGameSelected => println!("  tick {i}: NewGame"),
                 TitleEvent::ContinueSelected => println!("  tick {i}: Continue"),
                 TitleEvent::OptionsSelected => println!("  tick {i}: Options"),
-                TitleEvent::FadeInDone => println!("  tick {i}: fade-in done"),
                 TitleEvent::AttractTimeout => println!("  tick {i}: attract countdown fired"),
             }
         }

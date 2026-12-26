@@ -55,6 +55,18 @@ to the round start match retail's count on the Queen Bee, `vozz_genesis_tree_son
 `noaru` fight. How far each recording follows retail's draws, and what differs, is in the [case
 notes](case-notes.md#opening-rand-streams). Grade `disassembly` + `capture`.
 
+The passes a formation banner (`Pre-emptive`, `Ambushed`) holds are priced too
+(`World::price_opening_pass`): retail's pacer measures every pass, whatever the driver waits on. The
+name timer counts vsyncs, so a price moves the number of passes under a banner and not its length.
+
+The field's actor-pool parts take no pass from the moment the intro owns the frame. The intro's init
+re-seeds the lists (`FUN_801CE8CC`, through `FUN_8001E1B4`), so an overworld's ambient parts, which
+draw `rand()` words on their ticks, draw none between the intro's seeding and the formation roll. On
+four random fights (`map01`, `map02`, `map03`, `karisto`; `captures/film-retail/w91-fight-walk`) the
+port's stream then equals retail's draw for draw through the intro. From the load's end to the Begin
+prompt retail takes `159`, `160`, `159` and `160` vsyncs and the port `157`, `158`, `158` and `158`,
+`157` in each on the console's timing. Grade `disassembly` + `capture`.
+
 The port measures some of these costs and does not price them:
 
 - The spin-up's work is the constant `575` (Songi alone, whose frame clamps). So are the scatter's

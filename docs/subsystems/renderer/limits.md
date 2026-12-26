@@ -96,7 +96,7 @@ capture's emulator's.
 
 A field frame that shows more than retail's picture - widescreen, a distance
 preset, a re-aimed view (`field_view_window::long_reach`) - also keeps an
-oversize primitive that runs far ahead of the eye, with a corner at `SZ` `1024`
+oversize primitive that runs far ahead of the eye, with a corner at `SZ` `800`
 or more (`prim_near_reject::keep_long`, `LONG_REACH_SZ`). The walls of
 `juui1`'s tunnel are long panels that
 start behind the eye, so their near corners are garbled. Retail skips them, and

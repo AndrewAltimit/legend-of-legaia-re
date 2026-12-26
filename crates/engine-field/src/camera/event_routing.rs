@@ -259,6 +259,12 @@ impl Camera {
                     self.mover = None;
                     applied += 1;
                 }
+                // The yaw word itself (`globals` axis 1), one unit on.
+                FieldEvent::CameraYawStep => {
+                    self.globals.0[1] = i32::from((self.globals.0[1] as i16).wrapping_add(1));
+                    self.yaw = self.globals.0[1] as f32 * std::f32::consts::TAU / 4096.0;
+                    applied += 1;
+                }
                 // Op-`0x46` `VIEW_WINDOW`, both forms. Retail writes the same
                 // four scratchpad bytes `0x1F8003E8..EB` from either arm
                 // (`0x801DF2AC..0x801DF350` in the field overlay), and they

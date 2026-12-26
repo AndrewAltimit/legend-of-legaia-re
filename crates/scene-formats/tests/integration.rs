@@ -12,6 +12,7 @@ mod field_op_census_real;
 mod field_pack_real;
 mod inn_costs_disc;
 mod man_section_corpus;
+mod mes_section_corpus;
 mod ocean_real;
 mod prescript_move_stager_records_real;
 mod scene_destinations_p2_disc;

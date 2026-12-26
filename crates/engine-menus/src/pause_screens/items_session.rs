@@ -449,6 +449,38 @@ impl PauseItemsSession {
         }
     }
 
+    /// Whether this frame's directions push the cursor cue `0x21`: the
+    /// command window, the Yes / No boxes and the target panel are the row
+    /// picker (Up and Down; no rows at all on an all-party panel), the lists
+    /// the list kernel.
+    ///
+    /// REF: FUN_801D7C00, FUN_801D7FF8, FUN_801D8308, FUN_801D8734
+    pub fn sounds_direction(&self, pressed: u16) -> bool {
+        use crate::menu_cues::picker_sounds_direction;
+        match self.inner.state {
+            InventoryUseState::AllPartyConfirm { .. } => return false,
+            InventoryUseState::TargetSelect { .. } => return picker_sounds_direction(pressed),
+            _ => {}
+        }
+        match self.focus {
+            PauseItemsFocus::List | PauseItemsFocus::ThrowOutList => {
+                list_kernel_sounds_direction(self.cursor, self.rows.len(), pressed, LIST_PAGE_ROWS)
+            }
+            PauseItemsFocus::SpecialRoute => match self.special_use.as_deref() {
+                Some(sp) if sp.phase == SpecialUsePhase::PickDestination => {
+                    list_kernel_sounds_direction(
+                        sp.cursor,
+                        sp.landmarks.len(),
+                        pressed,
+                        LIST_PAGE_ROWS,
+                    )
+                }
+                _ => picker_sounds_direction(pressed),
+            },
+            _ => picker_sounds_direction(pressed),
+        }
+    }
+
     /// Whether the kind-4 kernel refuses a confirm on list row `row`: its row
     /// word carries the disabled bit (`0x80032D04`), which the Use list reads
     /// off the content-id-3 build (plus the live Incense gate) and the Throw

@@ -40,6 +40,17 @@
 --   fxspawn.csv  with LEGAIA_FX_SPAWNS=1 (breakpoint core): every effect-pool
 --                spawn (FUN_801DFDF0 / FUN_801DFDF8) and prototype seat
 --                (FUN_80050ED4), a0..a3, ra and the rand() seed word.
+--   keyon.csv    with LEGAIA_VOICE_LOG=1 (breakpoint core): one row per voice
+--                of every KON write FUN_8006B854(1, mask), read behind the
+--                flush's register writes: libsnd's note record
+--                0x801CDB50 + v*0x36 (owner +0x10, `0x21` a cue; note +0x0E,
+--                program +0x14, tone +0x16, VAB slot +0x18) and the shadow
+--                registers 0x801CE080 + v*16 (levels, pitch, start, ADSR).
+--   seq.csv      with LEGAIA_VOICE_LOG=1: a row on each change of an open
+--                sequence's volume +0x58, tempo +0x94 or flags +0x98, of the
+--                duck level 0x8007B6EC, of the track word 0x8007BAC8 or of
+--                the cue cursors: the one-shot voice's gp+0x4BC (`cursor`)
+--                and the battle ring's ctx[+0x09] (`ring`).
 --   randcall.csv with LEGAIA_RAND_CALLERS=1 (breakpoint core): every rand()
 --                draw (FUN_80056798) with its ra and the seed it steps from
 --   sfxcall.csv  with LEGAIA_SFX_CALLERS=1 (breakpoint core): every call
@@ -626,6 +637,51 @@ probe.cast_sfx = {
     prev = { -1, -1, -1, -1 },
     csv = nil,
 }
+-- LEGAIA_VOICE_LOG: keyon.csv and seq.csv (see the header).
+probe.voice_log = { on = probe.getenv_num("LEGAIA_VOICE_LOG", 0) ~= 0, prev = "" }
+function probe.voice_log.arm(tou32)
+    local L = probe.voice_log
+    if not L.on then return end
+    L.keys = probe.csv_open(probe.out_path("keyon.csv"),
+        "vsync,voice,owner,vab,prog,tone,note,l,r,pitch,start,adsr1,adsr2,rev")
+    L.seq = probe.csv_open(probe.out_path("seq.csv"), "vsync,track,duck,cursor,ring,seqs")
+    probe.arm_breakpoint(0x8006B854, "Exec", 4, "voicelog", function()
+        local n = PCSX.getRegisters().GPR.n
+        local mask = bit.band(tou32(n.a1), 0xFFFFFF)
+        if tou32(n.a0) ~= 1 or mask == 0 then return end
+        local eon = probe.read_u16(0x801CDB4C) + probe.read_u16(0x801CDB4E) * 0x10000
+        for v = 0, 23 do
+            if bit.band(mask, bit.lshift(1, v)) ~= 0 then
+                local q, r = 0x801CDB50 + v * 0x36, 0x801CE080 + v * 16
+                L.keys:row("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%04x,%04x,%d", probe.cast_elapsed or 0, v,
+                    probe.read_u16(q + 0x10), probe.read_u16(q + 0x18), probe.read_u16(q + 0x14),
+                    probe.read_u16(q + 0x16), probe.read_u16(q + 0x0E), probe.read_u16(r), probe.read_u16(r + 2),
+                    probe.read_u16(r + 4), probe.read_u16(r + 6), probe.read_u16(r + 8), probe.read_u16(r + 10),
+                    bit.band(eon, bit.lshift(1, v)) ~= 0 and 1 or 0)
+            end
+        end
+    end)
+end
+function probe.voice_log.sample(elapsed)
+    local L = probe.voice_log
+    if L.seq == nil then return end
+    local open, out = probe.read_u16(0x801CD2B8), {}
+    local ctx = probe.read_u32(CTX_PTR)
+    local ring = ctx >= 0x80000000 and ctx < 0x80200000 and probe.read_u8(ctx + 9) or -1
+    for k = 0, 15 do
+        local rec = probe.read_u32(0x801CD2C0 + 4 * k)
+        if bit.band(open, bit.lshift(1, k)) ~= 0 and rec >= 0x80000000 and rec < 0x80200000 then
+            out[#out + 1] = string.format("%d:%d:%d:%x", k, probe.read_u16(rec + 0x58), probe.read_u32(rec + 0x94),
+                probe.read_u16(rec + 0x98))
+        end
+    end
+    local row = string.format("%d,%d,%d,%d,%s", probe.read_u16(0x8007BAC8), probe.read_u8(0x8007B6EC),
+        probe.read_u8(0x8007B7D4), ring, table.concat(out, " "))
+    if row ~= L.prev then
+        L.seq:row("%d,%s", elapsed, row)
+        L.prev = row
+    end
+end
 local injected, cast_seen, done_seen = false, false, false
 local inject_vsync, cast_vsync, done_vsync = -1, -1, -1
 local forced_row = false
@@ -998,6 +1054,7 @@ probe.run({
                     s16(a + 0x34), s16(a + 0x36), s16(a + 0x38), s16(a + 0x46), n, table.concat(objs, " "))
             end)
         end
+        probe.voice_log.arm(tou32)
         if probe.getenv_num("LEGAIA_SFX_CALLERS", 0) ~= 0 then
             -- Who fills the cue ring: the producer FUN_80035B50 / its
             -- replace FUN_80035BD0, the battle router FUN_8004FE5C and the
@@ -1353,6 +1410,7 @@ probe.run({
     on_capture = function(c, elapsed)
         probe.cast_elapsed = elapsed
         last_elapsed = elapsed
+        probe.voice_log.sample(elapsed)
         local cx = ctxp()
         local cs = actor(CASTER_SEAT == 255 and 0 or CASTER_SEAT)
         probe.pad_release(probe.BTN.CROSS)
@@ -1638,6 +1696,7 @@ probe.run({
         if body then body:close() end
         if cam then cam:close() end
         if probe.cast_sfx.csv then probe.cast_sfx.csv:close() end
+        if probe.voice_log.keys then probe.voice_log.keys:close(); probe.voice_log.seq:close() end
         if probe.cast_parts then probe.cast_parts:close() end
         if probe.cast_seats.csv then probe.cast_seats.csv:close() end
         local fh = io.open(probe.out_path("done.txt"), "w")

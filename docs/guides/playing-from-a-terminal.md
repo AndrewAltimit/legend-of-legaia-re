@@ -351,8 +351,10 @@ extraction writes it, and `font-extract --disc` makes it again.
 | A number, then `Enter` | Jump to that PROT index. The window title shows what is typed; `Esc` cancels it. |
 | `Esc` | Quit |
 
-Each entry's format is detected and its first viewable part is shown. Entry
-names come from the `CDNAME.TXT` beside `PROT.DAT`, or from `--cdname`. `tmd`
+Each entry's format is detected and its first viewable part is shown. The step
+keys pass over the entries with nothing to show, which are about two in three;
+a typed number opens any of them. Entry names come from the `CDNAME.TXT` beside
+`PROT.DAT`, or from `--cdname`. `tmd`
 and `stage` use the same keys when you give them a folder, and a typed number
 is the position shown in the title.
 

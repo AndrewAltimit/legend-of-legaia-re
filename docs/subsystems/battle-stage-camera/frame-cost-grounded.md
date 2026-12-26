@@ -114,7 +114,7 @@ table's error now is.
 <a id="what-the-interrupts-carry"></a>
 ## Interrupt costs
 
-Four costs that come with a frame's interrupts can decide a rung on their own, and the table
+Five costs that come with a frame's interrupts can decide a rung on their own, and the table
 prices each where it lands. Only the grounded pricing reads them.
 
 <a id="a-side-band-slots-sectors"></a>
@@ -122,8 +122,8 @@ prices each where it lands. Only the grounded pricing reads them.
 
 The turn pick's side-band read is two slots of `33` sectors ([the side-band
 stage](../battle-action-exit-gates.md#the-side-band-stage-sets-the-bands-length)). On PCSX-Redux a
-slot's first sector lands `7_229_850` cycles after its `CdlReadN`, `12.8` vsyncs, and the rest one
-every `0.4`, so a slot's stage is half quiet and half a sector every other hundred hblanks. Each
+slot's first sector lands `0.8` vsyncs after its `CdlReadN`, inside the pass that sent it, the
+second at `7_229_850` cycles (`12.8` vsyncs) and the rest one every `0.4`, so a slot's stage is half quiet and half a sector every other hundred hblanks. Each
 sector's data-ready interrupt runs the response dispatcher `FUN_8005DAB0` into the read poller
 `FUN_8003EF14`: `3498` cycles from the exception to the dispatcher's exit on every one of `2311`
 such interrupts of two `--cd-trace` recordings, `3771` with its return on the interpreter.
@@ -161,6 +161,20 @@ unchanged.
 A frame takes a burst or not by its own phase against the score, so a film whose passes stand a
 vsync off retail's puts the burst on another frame. Seven recordings' lone bursts land on retail's
 own frames ([case notes](frame-cost-case-notes.md#score-bursts)). Grade `capture` + `disassembly`.
+
+<a id="the-opening-blanks-calc"></a>
+### The opening blank's calc
+
+A frame's window does not start at its opening blank. The pacer waits in `FUN_8005FB84`, which
+stores the horizontal count the window is measured from on its way out
+(`0x8005FCA4..0x8005FCB0`), after that blank's handler has run. A burst the handler keys there is
+no part of the frame's own time, but it holds the frame's start back, so the blanks behind it land
+that much earlier in the window and a frame a few hblanks short of one reaches it.
+
+The table brings a frame's blanks forward by the opening blank's calc over a quiet one
+(`GroundedWorld::open_score`, `WorldToggles::battle_score_opening_blank`, on;
+`LEGAIA_BATTLE_SCORE_OPENING_BLANK=0` leaves them in place). Over the arts films it moves one, Tough
+Love, from `.9598` to `1.0000`. Grade `disassembly` + `capture`.
 
 <a id="the-seek-ahead-selectors-seek"></a>
 ### Seek of the seek-ahead selector
@@ -318,7 +332,7 @@ that work lands on the next priced one. Every figure is the interpreter's (`reta
 ## Film scores
 
 On retail's own trajectory the grounded table cuts the per-fight offset by a third to a half.
-Filmed plain, no set scores lower with it, but [`21` of `850`
+Filmed plain, no set scores lower with it, but [`20` of `850`
 films](frame-cost-case-notes.md#films-that-fall-with-the-table) fall past `.01` and the battle-end
 gate reads [`25` rows under its baseline](frame-cost-case-notes.md#battle-end-films) and `8` over
 it, so the table stays opt-in. The scores and what parts each film are in the [case

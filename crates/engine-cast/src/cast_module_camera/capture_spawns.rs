@@ -1001,7 +1001,10 @@ pub fn capture_director_seats_all(prot_entry: u32, body: Option<u32>) -> bool {
             body,
             Some(crate::cast_module_ticks::WATER_COLUMN_TICK | super::JUGGER_POWER_BODY)
         ),
-        943 => body == Some(crate::cast_arm_ticks::CURSE_MP_DRAIN_TICK),
+        943 => matches!(
+            body,
+            Some(crate::cast_arm_ticks::CURSE_MP_DRAIN_TICK | super::CURSE_BODY)
+        ),
         956 => matches!(
             body,
             Some(crate::cast_arm_ticks::WATER_HAZARD_TICK | super::PARALYZING_WAVE_BODY)
@@ -1056,7 +1059,10 @@ pub fn capture_spawns_per_arm(prot_entry: u32, body: Option<u32>) -> bool {
             body,
             Some(crate::cast_module_ticks::WATER_COLUMN_TICK | super::JUGGER_POWER_BODY)
         ),
-        943 => body == Some(crate::cast_arm_ticks::CURSE_MP_DRAIN_TICK),
+        943 => matches!(
+            body,
+            Some(crate::cast_arm_ticks::CURSE_MP_DRAIN_TICK | super::CURSE_BODY)
+        ),
         956 => matches!(
             body,
             Some(crate::cast_arm_ticks::WATER_HAZARD_TICK | super::PARALYZING_WAVE_BODY)
@@ -1275,7 +1281,8 @@ pub fn capture_arm_spawns_for(prot_entry: u32, phase: u8, action: u8) -> &'stati
         (940, 0) if action == GLARE_ACTION => &E940_GLARE_0,
         (940, _) if action == GLARE_ACTION => &[],
         (940, _) if matches!(action, 0x50 | 0xAE) => &[],
-        // PROT 0943's per-arm tables are Lapis Wave's.
+        // PROT 0943's per-arm tables are Lapis Wave's; Curse (`0x40`) seats
+        // its two records through its director.
         (943, _) if action != 0xB5 => &[],
         // PROT 0956's per-arm tables are Water Hazard's.
         (956, _) if action != 0x71 => &[],

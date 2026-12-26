@@ -472,6 +472,17 @@ impl PlayWindowApp {
                 .is_some_and(|m| m.waiting.is_none())
     }
 
+    /// The pad bits the multiplayer screens keep from the field: every one
+    /// under a menu or the room screen, the action buttons in a field prop
+    /// hunt.
+    pub(in crate::window) fn multiplayer_pad_taken(&self) -> u16 {
+        match &self.netplay {
+            Some(nh) => !nh.net.world_pad_filter(),
+            None if self.netplay_menu_up() => u16::MAX,
+            None => 0,
+        }
+    }
+
     /// Whether the player walks a scene now: no title, menu or movie, and
     /// none of the opening's scripted scenes or its name entry.
     fn field_is_the_players(&self) -> bool {

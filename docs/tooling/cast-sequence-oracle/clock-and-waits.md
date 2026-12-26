@@ -130,6 +130,14 @@ fight opens on step `3` in the engine where the recording runs `2`, so seven pas
 twenty-one vsyncs there
 ([the opening step](enemy-set.md#the-enemy-set-on-the-plain-seat-and-what-holds-it)).
 
+The summon band's `0x32` has the same seat. The engine holds it on the module's length
+(`battle_action::summon_invoke_drive_vsyncs`), which gives the `14`, `15` and `16` vsyncs most
+recordings read. In some recordings the drive answers one pass later: `18` vsyncs at step `3` where
+the others hold `15`. The driver seats the recording's own span (`LEGAIA_SEAT_SUMMON_READ`,
+`CastFxState::summon_read_seat`). A pass more moves every idling body one pass on, and
+`FUN_80051078` can then push a caster off a neighbour by another amount. A harness seat, which no
+play path sets.
+
 A monster cast reached through the state's pad drive stages the clip the drive's replay picked, and
 the picker stores its clip bytes under draws the replay does not share. The seed therefore carries
 the capture's queue for a monster cast (`q` on `LEGAIA_BATTLE_DRIVE`), and the drive holds `+0x1E0`
@@ -171,6 +179,12 @@ for a four-slot one. The driver therefore seats the recording drive's seek on th
 path sets. It matters where the byte outlasts the band head, the four-slot bases `0x9A..=0xA0` (Ozma's
 arm 2 lets go late by the modelled seek, and the band's fall to black stands that much further on
 through arm 3).
+
+The slots themselves do not take the same time in every recording. In fights other than the
+lone-caster set, four of them take `119` to `133` vsyncs, and the arm that polls the byte runs a pass
+more or less to match (Mule's arm 1 is `19` to `22` passes long). The driver measures the stage from
+the row that raises it to the row it falls on and seats that (`LEGAIA_SEAT_SIDEBAND_STAGE`,
+`CastFxState::sideband_stage_seat`), also a harness seat only.
 
 <a id="a-fight-that-opens-on-an-ambush"></a>
 

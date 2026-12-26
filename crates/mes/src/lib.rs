@@ -1,18 +1,12 @@
-//! Parser for Legaia MES (asset type `0x04`) blobs.
+//! The byte encoding of Legaia's dialog text (MES), and the walkers over it.
 //!
-//! # Container layout
+//! # No container
 //!
-//! Two distinct on-disc layouts have been observed:
-//!
-//! - [`Format::Compact`] starts with magic `0x00000404` (LE bytes
-//!   `04 04 00 00`), followed by header / runtime-patched pointers, an
-//!   i16 array, a `(count + page_count + total_size)` triple, then a u24
-//!   LE offset table, then bytecode at the end. Used for short message
-//!   sets (~4 KB and below).
-//!
-//! - [`Format::Records`] has no fixed magic. It's a stream of
-//!   variable-stride records marked by recurring `0x44 0x78` markers.
-//!   Used for large NPC-dialog sets (~14 KB+ in the captured sample).
+//! The asset dispatcher has a `MES` type (`0x04`), but every scene bundle
+//! that carries one carries the same 40-byte placeholder
+//! ([`EMPTY_SECTION_LEN`]: `04 04` and zeros), and nothing reads the pointer
+//! its arm stores. Dialog text lives inline in the scene's MAN scripts as
+//! `0x1F`-led, `0x00`-ended lines in the encoding below.
 //!
 //! # Bytecode encoding
 //!
@@ -41,8 +35,7 @@
 //!   likely page-break / wait-for-input markers. Surface them so callers
 //!   can route to whichever behaviour matches their renderer.
 //!
-//! Use [`parse`] for container detection + structural parse, and
-//! [`iter_tokens`] to stream the bytecode.
+//! Use [`iter_tokens`] to stream the bytecode.
 
 #![forbid(unsafe_code)]
 
@@ -50,171 +43,28 @@ pub mod dialog_box;
 pub mod interp;
 pub mod picker;
 pub use dialog_box::{DialogBox, Dispatch, LINES_PER_BOX, pack_box, pack_boxes, pack_page};
-pub use interp::{
-    DialogPlayer, EventStats, Interpreter, MesEvent, PlayerState, SubstituteKind,
-    extract_all_messages, extract_message,
-};
+pub use interp::{DialogPlayer, EventStats, Interpreter, MesEvent, PlayerState, SubstituteKind};
 pub use picker::{
     Picker, PickerOption, parse_picker_at, picker_box_rect, picker_cursor_clamps,
     picker_slide_start, scan_pickers,
 };
 
-use anyhow::{Result, bail};
 use serde::Serialize;
 
-/// On-disc magic for [`Format::Compact`] (u32 LE = `0x00000404`).
-pub const COMPACT_MAGIC: u32 = 0x0000_0404;
+/// Decoded size of the type-`0x04` section every scene bundle that has one
+/// carries.
+pub const EMPTY_SECTION_LEN: usize = 40;
 
-/// Recurring 2-byte marker that delimits records in [`Format::Records`].
-pub const RECORD_MARKER: [u8; 2] = [0x44, 0x78];
-
-/// Two distinct MES blob layouts observed in real RAM captures.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Format {
-    /// Header + offset table + bytecode region. Starts with magic
-    /// `0x00000404`. Smaller blobs (~4 KB).
-    Compact,
-    /// Variable-stride records marked by `0x44 0x78`. No fixed magic.
-    /// Larger blobs (~14 KB+).
-    Records,
+/// Whether `buf` is the empty MES section: `04 04`, then zeros to
+/// [`EMPTY_SECTION_LEN`].
+pub fn is_empty_section(buf: &[u8]) -> bool {
+    buf.len() == EMPTY_SECTION_LEN && buf[..2] == [4, 4] && buf[2..].iter().all(|&b| b == 0)
 }
 
-impl Format {
-    pub fn name(self) -> &'static str {
-        match self {
-            Format::Compact => "compact",
-            Format::Records => "records",
-        }
-    }
-}
-
-/// Detect which on-disc format a blob uses. Returns `None` if the
-/// buffer matches neither pattern.
-pub fn detect_format(buf: &[u8]) -> Option<Format> {
-    if buf.len() >= 4 {
-        let m = u32::from_le_bytes([buf[0], buf[1], buf[2], buf[3]]);
-        if m == COMPACT_MAGIC {
-            return Some(Format::Compact);
-        }
-    }
-    let marker_hits = (0..buf.len().saturating_sub(2))
-        .filter(|&i| buf[i..i + 2] == RECORD_MARKER)
-        .count();
-    if marker_hits >= 4 {
-        Some(Format::Records)
-    } else {
-        None
-    }
-}
-
-/// 16-byte runtime header inside a [`Format::Compact`] blob at offset
-/// `0x28`. Runtime patches these on load - for static parsing we just
-/// expose the raw values.
-#[derive(Debug, Clone, Copy, Serialize)]
-pub struct RuntimeHeader {
-    pub back_ptr: u32,
-    pub forward_ptr: u32,
-    pub expanded_size: u32,
-    pub count: u32,
-}
-
-/// One detected record-marker boundary in a [`Format::Records`] blob.
-#[derive(Debug, Clone, Copy, Serialize)]
-pub struct RecordBoundary {
-    pub offset: usize,
-}
-
-/// Parsed MES blob (whatever we can statically pull).
-#[derive(Debug, Clone, Serialize)]
-pub struct MesBlob {
-    pub format: Format,
-    pub size: usize,
-    pub runtime_header: Option<RuntimeHeader>,
-    pub offset_table: Option<Vec<u32>>,
-    pub bytecode_offset: Option<usize>,
-    pub records: Option<Vec<RecordBoundary>>,
-}
-
-/// Header layout constants for [`Format::Compact`].
-pub mod compact {
-    pub const RUNTIME_HDR_OFFSET: usize = 0x28;
-    pub const I16_ARRAY_OFFSET: usize = 0x38;
-    pub const PRE_TABLE_HDR_OFFSET: usize = 0x58;
-    pub const OFFSET_TABLE_OFFSET: usize = 0x62;
-    pub const OFFSET_TABLE_END: usize = 0xC8;
-}
-
-/// Detect format and parse what we can. Always returns `Ok` with whatever
-/// fields could be filled - the structure is partial by design.
-pub fn parse(buf: &[u8]) -> Result<MesBlob> {
-    let format = detect_format(buf).ok_or_else(|| {
-        anyhow::anyhow!(
-            "buffer doesn't match any known MES format (first 4 bytes: {:02X?})",
-            buf.get(0..4).unwrap_or(&[])
-        )
-    })?;
-    match format {
-        Format::Compact => parse_compact(buf),
-        Format::Records => parse_records(buf),
-    }
-}
-
-fn parse_compact(buf: &[u8]) -> Result<MesBlob> {
-    if buf.len() < compact::OFFSET_TABLE_END {
-        bail!(
-            "compact MES blob too small: need >= {} bytes, got {}",
-            compact::OFFSET_TABLE_END,
-            buf.len()
-        );
-    }
-    let runtime_header = RuntimeHeader {
-        back_ptr: u32_at(buf, compact::RUNTIME_HDR_OFFSET),
-        forward_ptr: u32_at(buf, compact::RUNTIME_HDR_OFFSET + 4),
-        expanded_size: u32_at(buf, compact::RUNTIME_HDR_OFFSET + 8),
-        count: u32_at(buf, compact::RUNTIME_HDR_OFFSET + 12),
-    };
-    let mut offset_table = Vec::new();
-    let mut i = compact::OFFSET_TABLE_OFFSET;
-    while i + 3 <= compact::OFFSET_TABLE_END.min(buf.len()) {
-        offset_table.push(u24_at(buf, i));
-        i += 3;
-    }
-    Ok(MesBlob {
-        format: Format::Compact,
-        size: buf.len(),
-        runtime_header: Some(runtime_header),
-        offset_table: Some(offset_table),
-        bytecode_offset: Some(compact::OFFSET_TABLE_END),
-        records: None,
-    })
-}
-
-fn parse_records(buf: &[u8]) -> Result<MesBlob> {
-    let mut records = Vec::new();
-    let mut i = 0usize;
-    while i + 2 <= buf.len() {
-        if buf[i..i + 2] == RECORD_MARKER {
-            records.push(RecordBoundary { offset: i });
-        }
-        i += 1;
-    }
-    Ok(MesBlob {
-        format: Format::Records,
-        size: buf.len(),
-        runtime_header: None,
-        offset_table: None,
-        bytecode_offset: None,
-        records: Some(records),
-    })
-}
-
-fn u32_at(buf: &[u8], off: usize) -> u32 {
-    u32::from_le_bytes([buf[off], buf[off + 1], buf[off + 2], buf[off + 3]])
-}
-
-fn u24_at(buf: &[u8], off: usize) -> u32 {
-    u32::from_le_bytes([buf[off], buf[off + 1], buf[off + 2], 0])
+/// Offsets of the `0x1F` line leads in `buf`. A lead is a plain byte value,
+/// so a buffer that is not all dialog has coincidental ones.
+pub fn line_leads(buf: &[u8]) -> Vec<usize> {
+    (0..buf.len()).filter(|&i| buf[i] == 0x1F).collect()
 }
 
 /// One logical operation in a MES bytecode stream. Encoding mirrors the
@@ -445,69 +295,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn detects_compact_by_magic() {
-        let mut buf = vec![0u8; 256];
-        buf[0..4].copy_from_slice(&COMPACT_MAGIC.to_le_bytes());
-        assert_eq!(detect_format(&buf), Some(Format::Compact));
-    }
-
-    #[test]
-    fn detects_records_by_marker_count() {
-        let mut buf = vec![0xAAu8; 256];
-        for i in (10..200).step_by(40) {
-            buf[i] = 0x44;
-            buf[i + 1] = 0x78;
-        }
-        assert_eq!(detect_format(&buf), Some(Format::Records));
-    }
-
-    #[test]
-    fn returns_none_for_random_data() {
-        // Use 0x99 as a fill byte. 0xAA happens to be in the 0xA0..0xBF
-        // glyph range and *also* contains no `0x44 0x78` markers, so the
-        // old test passed; 0x99 is in the Control range but the detector
-        // only cares about magic/marker count, not token semantics.
-        let buf = [0x99u8; 128];
-        assert_eq!(detect_format(&buf), None);
-    }
-
-    #[test]
-    fn compact_parses_runtime_header_and_offset_table() {
-        let mut buf = vec![0u8; 512];
-        buf[0..4].copy_from_slice(&COMPACT_MAGIC.to_le_bytes());
-        buf[0x28..0x2C].copy_from_slice(&0x12345678u32.to_le_bytes());
-        buf[0x2C..0x30].copy_from_slice(&0xDEADBEEFu32.to_le_bytes());
-        buf[0x30..0x34].copy_from_slice(&0x00001CD4u32.to_le_bytes());
-        buf[0x34..0x38].copy_from_slice(&100u32.to_le_bytes());
-        buf[0x62] = 0xAA;
-        buf[0x63] = 0xBB;
-        buf[0x64] = 0xCC;
-
-        let parsed = parse(&buf).expect("parse");
-        assert_eq!(parsed.format, Format::Compact);
-        let rh = parsed.runtime_header.unwrap();
-        assert_eq!(rh.back_ptr, 0x12345678);
-        assert_eq!(rh.forward_ptr, 0xDEADBEEF);
-        assert_eq!(rh.expanded_size, 0x1CD4);
-        assert_eq!(rh.count, 100);
-        let table = parsed.offset_table.unwrap();
-        assert_eq!(table[0], 0x00CCBBAA);
-        assert_eq!(parsed.bytecode_offset, Some(compact::OFFSET_TABLE_END));
-    }
-
-    #[test]
-    fn records_collects_all_marker_offsets() {
-        let mut buf = vec![0u8; 256];
-        let want = [10, 50, 100, 150, 200];
-        for &off in &want {
-            buf[off] = RECORD_MARKER[0];
-            buf[off + 1] = RECORD_MARKER[1];
-        }
-        let parsed = parse(&buf).expect("parse");
-        assert_eq!(parsed.format, Format::Records);
-        let recs = parsed.records.unwrap();
-        let got: Vec<usize> = recs.iter().map(|r| r.offset).collect();
-        assert_eq!(got, want);
+    fn empty_section_is_the_magic_and_zeros() {
+        let mut buf = [0u8; EMPTY_SECTION_LEN];
+        assert!(!is_empty_section(&buf));
+        buf[..2].copy_from_slice(&[4, 4]);
+        assert!(is_empty_section(&buf));
+        assert!(!is_empty_section(&buf[..39]));
+        buf[0x28 - 1] = 1;
+        assert!(!is_empty_section(&buf));
     }
 
     // --- Token classification ---------------------------------------------
@@ -694,10 +489,8 @@ mod tests {
 
     // --- Adversarial-input fuzz -------------------------------------------
 
-    /// `detect_format` / `parse` / `iter_tokens` run against arbitrary
-    /// LZS-decoded PROT bytes by the asset scanner and web viewer. Random
-    /// soup of every length 0..512, plus a copy forced to carry the compact
-    /// magic, must never panic.
+    /// `iter_tokens` runs against arbitrary decoded bytes. Random soup of
+    /// every length 0..512 must never panic.
     #[test]
     fn parsers_never_panic_on_random_bytes() {
         for seed in 0u64..400 {
@@ -710,20 +503,11 @@ mod tests {
                 x ^= x << 17;
                 buf.push(x as u8);
             }
-            let _ = detect_format(&buf);
-            let _ = parse(&buf);
+            let _ = is_empty_section(&buf);
             // Walk tokens from a few start offsets - the iterator must
             // terminate (every token advances pos by >= 1) and never index OOB.
             for &start in &[0usize, buf.len() / 2, buf.len().saturating_sub(1)] {
                 let _: Vec<_> = iter_tokens(&buf, start).collect();
-            }
-            // Force the compact magic so the compact path runs on junk too.
-            if buf.len() >= 4 {
-                let mut compact = buf.clone();
-                compact[0..4].copy_from_slice(&COMPACT_MAGIC.to_le_bytes());
-                let _ = parse(&compact);
-                let _ = extract_all_messages(&compact);
-                let _ = extract_message(&compact, 0);
             }
         }
     }

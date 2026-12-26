@@ -177,3 +177,31 @@ fn the_summon_creatures_range_test_reads_its_cast_record_size() {
     world.casting.capture_spell = Some(0x01);
     assert_eq!(world.creature_size_class(), 0);
 }
+
+/// The range poll a summon's own tick feeds reads the cast record's size too.
+/// The tick held the stager off the band while it ran, so the poll inside it
+/// read size `0`: Gimard met a size-15 victim one pass late, and the hit and
+/// everything after it drew the next pass's `rand()` words.
+#[test]
+fn a_summon_ticks_own_range_poll_reads_the_creatures_size() {
+    let mut world = module_code_world();
+    let mut victim = legaia_engine_battle::monster_catalog::MonsterDef::new(28, "Vera", 900, 0);
+    victim.size_class = 15;
+    world.tables.monster_catalog.insert(victim);
+    world.actors[1].battle_monster_id = Some(28);
+    world.actors[1].battle.seat = Some((-243, -650));
+    world.actors[0].battle.active_target = 1;
+    let mut gimard = legaia_engine_battle::monster_catalog::MonsterDef::new(10, "Gimard", 192, 0);
+    gimard.size_class = 18;
+    world.tables.summon_creatures.insert(0x81, gimard);
+    world.arm_summon_stager(0, 0x81);
+    world.casting.summon_actor_slot = Some(9);
+    world.actors[9].active = true;
+    // The recording's pose on the pass that hits: 255 units, inside
+    // `(18 + 15) * 3 / 5 * 16 = 304` and outside the size-0 `15 * 16 = 240`.
+    world.actors[9].move_state.world_x = -212;
+    world.actors[9].move_state.world_z = -903;
+    world.casting.module_phase = 11;
+    world.summon_stager_tick();
+    assert_eq!(world.casting.module_cam.creature_in_range, Some(true));
+}

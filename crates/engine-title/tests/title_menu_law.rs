@@ -11,12 +11,7 @@ use legaia_engine_title::title_overlay::{
 };
 
 fn at_menu() -> TitleSession {
-    let mut s = TitleSession::new();
-    s.skip_fade_in();
-    s.tick(TitleInput {
-        start: true,
-        ..Default::default()
-    });
+    let s = TitleSession::new();
     assert!(matches!(s.phase(), TitlePhase::MainMenu { .. }));
     s
 }

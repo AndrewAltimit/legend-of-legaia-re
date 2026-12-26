@@ -174,10 +174,11 @@
     <li><strong>Down only, and session only.</strong> Nothing steps back up on its own, and the state ends with the page.</li>
     <li><strong>It never writes an option.</strong> A rung is view-side state over the player&rsquo;s option, and the boxes keep reading what the player chose.</li>
     <li><strong>A player&rsquo;s choice wins.</strong> Touching a rung&rsquo;s box or key takes that rung out of the ladder. &ldquo;Put it back&rdquo; on the note, or Reset to defaults, restores everything and disarms it for the session.</li>
+    <li><strong>It is a setting.</strong> <em>Automatic quality</em> is the window&rsquo;s row, on by default and remembered. Off puts back whatever is off and takes no more steps.</li>
     <li><strong>Retail is exempt.</strong> While <em>No enhancements</em> or PSX rasterisation holds, no rung steps and one already stepped stops counting.</li>
     <li><strong>It says so.</strong> A note under the picture names what is off for as long as it is off.</li>
   </ul>
-  <p>MSAA is not a rung: it is fixed when a context is created, and it is the smallest of the measured costs, so the context keeps it. <code>?autoquality=0</code> leaves the ladder unarmed. The native window has no ladder.</p>
+  <p>MSAA is not a rung: it is fixed when a context is created, and it is the smallest of the measured costs, so the context keeps it. <code>?autoquality=0</code> leaves the ladder unarmed. The native window has the same rules, judged by the graphics card&rsquo;s own time.</p>
   <p>A capped page does not stall on a slow GPU the way an uncapped bench run does: the browser holds back <code>requestAnimationFrame</code> while frames are pending, so cost spreads evenly and the main thread stays free for the audio pump. Below 15 fps the world itself runs slow, since a display frame runs at most four ticks and drops the rest.</p>
 </section>
 
@@ -186,7 +187,7 @@
   <p>The play page and the native window are two programs over one engine. A screen can be added to one and forgotten in the other, and nothing in a code change says so.</p>
   <p>Every screen&rsquo;s geometry is a draw-list builder in <code>engine-ui</code>, and a host <em>has</em> that screen exactly when it calls the builder. So the feature surface can be derived from source, and a gate fails when a builder reaches the native window but not this crate. One-host cases live in a waiver file, each with a reason, validated in both directions so it cannot decay into a stale list.</p>
   <p><strong>A screen can be fully wired and connected to nothing.</strong> The gate answers &ldquo;does this host call the builder&rdquo;; it cannot answer &ldquo;does this host feed it the same model&rdquo;. The options screen was drawn on <a href="../reference/glossary.html#t-host">both hosts</a> with the gate green while one of them rebuilt its session from defaults on every open and dropped the result on close.</p>
-  <p>Every difference found so far between the two is closed, except that DLSS is native-only and the native window has no <a href="#quality-step-down">quality step-down</a>. The table lists each area that once differed and how it was settled.</p>
+  <p>Every difference found so far between the two is closed, except that DLSS is native-only. The table lists each area that once differed and how it was settled.</p>
   <details class="disclosure">
     <summary>Areas that differed, and how each was closed</summary>
     <div class="disclosure-body">
@@ -283,16 +284,28 @@
   <p>The first entry of a visit also builds the renderer, which is most of its time. The page starts that work while a title screen reads no input: the first second of the New Game rules, the card check and the card load. A later entry that takes under half a second is made in one call, with no window. So is every entry in an automated browser, unless the page is opened with <code>?load-window=1</code>.</p>
 </section>
 
+<section class="doc-section" id="kept-game">
+  <h2>The kept game and lost graphics</h2>
+  <p>A phone&rsquo;s browser drops a tab in the background without asking, so the page keeps a copy of the running game (<code>play-kept-game.js</code>), as the desktop keeps <code>interrupted.lgsf</code>. The engine takes the copy (<code>play_interrupted_copy</code>) on the field or the world map, outside a fight, a script, a movie or an online room. The page asks for one every twenty seconds, when the tab is hidden and on <code>pagehide</code>, and stores it in the browser beside the saves. Two tabs keep a copy each: a tab holds a Web Lock on its game&rsquo;s copy, and a title offers only the copies no tab is playing.</p>
+  <ul class="bullets">
+    <li>Only a game that was started or loaded is kept, not a scene opened from the picker.</li>
+    <li>The title screen offers the copy. <em>Back to title</em> and a party wipe forget it, and starting another game over an unanswered copy moves it to the saves list first. A copy that is continued counts as unanswered until its game runs.</li>
+    <li>When an ironman run&rsquo;s party falls, the page deletes its copies of that run (<code>play_fallen_run</code>), as the run&rsquo;s card saves are erased.</li>
+    <li>After an engine trap (a crash inside the WebAssembly module) the page rebuilds the engine and loads the same copy, so the game goes back a few seconds. After a third trap in a row only the scene comes back.</li>
+  </ul>
+  <p id="lost-graphics-context">A browser can also take the WebGL context away, from a background tab or after a graphics driver reset. The page stops the view on <code>webglcontextlost</code>. On <code>webglcontextrestored</code> it builds a new view on the same canvas and uploads the scene again from the engine, which lost nothing (<code>PlayView::continueFrom</code>). A fight comes back in the turn it was in.</p>
+</section>
+
 <section class="doc-section" id="input">
   <h2>Touch pad and the bug report</h2>
   <p id="the-touch-pad-touch-padjs"><strong>The touch pad</strong> (<code>touch-pad.js</code>) is an on-screen PSX pad over the picture: a D-pad, the four face buttons, the shoulders and Select / Start.</p>
   <p>Where it sits depends on the layout:</p>
   <ul class="bullets">
     <li><strong>A phone held upright, out of fullscreen.</strong> It sits in a band under the picture instead, where it covers neither the party&rsquo;s HP readout nor the scene.</li>
-    <li><strong>The title and its screens</strong> (the New Game rules, Continue, Options). Out of fullscreen it takes that band in every layout, clear of their tabs, help line and key hint. In fullscreen it takes the letterbox (down both sides of a wide screen, under the picture on a tall one), with the rules screen&rsquo;s Back / Begin bar.</li>
+    <li><strong>The title and its screens</strong> (the New Game rules, Continue, Options). Out of fullscreen it takes that band in every layout, clear of their tabs, help line and key hint. On a tablet on its side the picture gives up the band&rsquo;s height, and on a short upright phone the band is smaller. In fullscreen it takes the letterbox (down both sides of a wide screen, under the picture on a tall one), with the rules screen&rsquo;s Back / Begin bar.</li>
   </ul>
   <p>It does not keep an input path of its own. Each pressed button is held through a virtual source in <code>pad-bindings.js</code> that joins the controller poll, so every reader of a controller press - the field tick, the menus, the title card - takes a touch press with no call site and no binding table of its own.</p>
-  <p>The D-pad is one surface read by angle from its centre, with a dead zone in the middle and about a 45-degree wedge per diagonal, so a thumb rolls between directions without lifting.</p>
+  <p>The D-pad is one surface read by angle from its centre, with a dead zone in the middle and about a 45-degree wedge per diagonal, so a thumb rolls between directions without lifting. A button let go and pressed again between two display frames is a press of its own, so quick taps on a slow frame each count.</p>
   <p>It shows by default where the only pointer is coarse (a phone or tablet), and elsewhere on the first touch of the picture. The <em>Touch pad</em> button toggles it on any device and remembers the choice, and hiding it releases whatever it held. An upright phone has it under the picture, one on its side in the columns beside it. Once it is pressed, prompts name its buttons instead of keys.</p>
   <p><strong>The key hint.</strong> The page lays one line over the picture&rsquo;s foot: the title&rsquo;s keys, how to skip the opening while the skip would work, and the walking keys for the first seconds a visit walks free. It is hidden while the on-screen pad is up.</p>
   <p><strong>A hidden tab</strong> gets no display frames, so the game stands still, and the page holds the sound with it. The music picks up on the same sample.</p>

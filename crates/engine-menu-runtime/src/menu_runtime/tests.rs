@@ -563,6 +563,20 @@ fn shop_buy_flow_drives_through_tick_and_grants_item() {
     assert!(runtime.shop_session.is_some(), "still shopping");
 }
 
+/// A purchase only subtracts (`FUN_801DB380`, `FUN_801DB7F4`): a purse past
+/// the sale's 9,999,999 clamp, which battle spoils can reach, pays the price
+/// and nothing more, by every way a shop sells.
+#[test]
+fn a_purchase_does_not_clamp_a_full_purse() {
+    let full = legaia_engine_core::world::BATTLE_GOLD_CAP;
+    let mut world = world_with_party(1);
+    world.party.money = full;
+    assert!(MenuRuntime::apply_quantity_buy(&mut world, 10, 2, 200));
+    assert_eq!(world.party.money, full - 200);
+    assert!(MenuRuntime::apply_recipient_bag_buy(&mut world, 10, 4200));
+    assert_eq!(world.party.money, full - 4400);
+}
+
 /// Retail keeps one page and row pair for both shop lists and a row of its
 /// own for the picker: the buy list is found where it was left, unless the
 /// sell list was opened in between (filmed at Retock's Items Shop).

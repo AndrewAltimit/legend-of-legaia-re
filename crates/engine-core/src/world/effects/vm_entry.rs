@@ -394,6 +394,7 @@ impl World {
         let pre_cursor = ctx.turn_cursor;
         let pre_element = (ctx.action_ui_element, ctx.message_id);
         let pre_commit = CommitCtxStores::of(&ctx);
+        let pre_staged = ctx.follow_up_pending;
         let mut host = BattleHostImpl { world: self };
         let out = legaia_engine_battle_vm::battle_action::step(&mut host, &mut ctx);
         // One host path does write the context: the summon stager's strike
@@ -428,7 +429,13 @@ impl World {
             self.battle_ctx.action_ui_element,
             self.battle_ctx.message_id,
         );
+        // The Seru module's stager call stores its percent into `0x801F6960`,
+        // a word of its own and not the context's.
+        let host_staged = self.battle_ctx.follow_up_pending;
         self.battle_ctx = ctx;
+        if host_staged != pre_staged && self.battle_ctx.follow_up_pending == pre_staged {
+            self.battle_ctx.follow_up_pending = host_staged;
+        }
         if host_element.0 != pre_element.0 && self.battle_ctx.action_ui_element == pre_element.0 {
             self.battle_ctx.action_ui_element = host_element.0;
         }

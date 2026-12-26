@@ -110,6 +110,7 @@ pub fn name_entry_view<'a>(
         char_index: entry.char_index,
         line: entry.line as u8,
         hand_bob: (0, 0),
+        slide_y: entry.slide.offset_y(),
     }
 }
 
@@ -404,6 +405,21 @@ pub fn field_window_stage_draws(
         ));
     }
     stage
+}
+
+/// The atlas icons of [`field_window_stage_draws`]' records screen, in surface
+/// pixels.
+pub fn field_window_sprites(
+    world: &World,
+    chrome: Option<&SaveMenuAtlasRects>,
+    surface_w: u32,
+    surface_h: u32,
+) -> Vec<legaia_engine_ui::SpriteDraw> {
+    let (Some(pen), Some(rects)) = (world.soft_reset_records_pen(), chrome) else {
+        return Vec::new();
+    };
+    let (origin, scale) = legaia_engine_ui::pause_menu::stage_transform(surface_w, surface_h);
+    crate::dev_menu::records_sprites_for_world(world, rects, pen, origin, scale)
 }
 
 /// The clock of a scripted countdown (field-VM op `4C D3`: `chitei2`'s

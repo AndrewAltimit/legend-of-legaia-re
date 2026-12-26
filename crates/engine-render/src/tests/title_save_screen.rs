@@ -19,12 +19,12 @@ use legaia_engine_ui::SaveSelectRow;
 use legaia_engine_ui::SlotGridCell;
 use legaia_engine_ui::SlotInfoMember;
 use legaia_engine_ui::SlotInfoView;
+use legaia_engine_ui::card_banner_text_draws_for;
 use legaia_engine_ui::dialog_advance_hand_sprite;
 use legaia_engine_ui::dialog_option_hand_sprite;
 use legaia_engine_ui::dialog_window_chrome_draws_for;
 use legaia_engine_ui::menu_window_chrome_draws_for;
 use legaia_engine_ui::now_checking_panel_draws_for;
-use legaia_engine_ui::now_checking_text_draws_for;
 use legaia_engine_ui::save_select_chrome_draws_for;
 use legaia_engine_ui::save_select_cursor_draw_for;
 use legaia_engine_ui::save_select_draws_for;
@@ -37,46 +37,13 @@ use legaia_engine_ui::slot_preview_grid_draws_at;
 use legaia_engine_ui::title_draws_for;
 
 #[test]
-fn title_phase_2_renders_three_rows() {
+fn the_font_stands_in_for_the_title_rows_only() {
     let font = legaia_font::synthetic_for_tests();
-    let draws = title_draws_for(&font, 2, 0, true, true, false, (96, 100));
-    // At least three rows (NEW GAME / CONTINUE / OPTIONS) plus a cursor.
-    assert!(!draws.is_empty());
-}
-
-#[test]
-fn title_phase_1_blink_off_is_empty() {
-    let font = legaia_font::synthetic_for_tests();
-    let draws = title_draws_for(&font, 1, 0, true, false, false, (96, 100));
-    // blink off → no glyphs.
-    assert!(draws.is_empty());
-}
-
-#[test]
-fn title_continue_dimmed_when_disabled() {
-    let font = legaia_font::synthetic_for_tests();
-    let draws = title_draws_for(&font, 2, 0, false, true, false, (96, 100));
-    // dim color is [0.45,0.45,0.45]; gold is [1.0,0.85,0.3]; white is [1,1,1].
-    let any_dim = draws.iter().any(|d| d.color[0] < 0.5 && d.color[3] >= 0.99);
-    assert!(any_dim);
-}
-
-#[test]
-fn title_phase_1_press_start_suppressed_with_atlas() {
-    let font = legaia_font::synthetic_for_tests();
-    // Without atlas: blink_on emits the font-rendered "PRESS START".
-    let without = title_draws_for(&font, 1, 0, true, true, false, (96, 100));
-    assert!(
-        !without.is_empty(),
-        "phase 1 with blink should emit text when no atlas"
-    );
-    // With atlas: the title TIM's "PRESS START BUTTON" band covers
-    // it, so the font overlay stays empty.
-    let with_atlas = title_draws_for(&font, 1, 0, true, true, true, (96, 100));
-    assert!(
-        with_atlas.is_empty(),
-        "phase 1 must not emit font text when title atlas is uploaded"
-    );
+    let draws = title_draws_for(&font, 2, 0, (96, 100));
+    // The row the cursor is not on is dim.
+    assert!(draws.iter().any(|d| d.color[0] < 0.5));
+    assert!(draws.iter().any(|d| d.color[0] == 1.0));
+    assert!(title_draws_for(&font, 1, 0, (96, 100)).is_empty());
 }
 
 #[test]
@@ -590,7 +557,13 @@ fn now_checking_panel_draws_a_9_slice_frame_at_centered_pos() {
 #[test]
 fn now_checking_text_emits_two_lines_at_distinct_y() {
     let font = legaia_font::synthetic_for_tests();
-    let draws = now_checking_text_draws_for(&font, (0, 0), 1, (0, 0));
+    let draws = card_banner_text_draws_for(
+        &font,
+        ("Now checking.", "Do not remove MEMORY CARD"),
+        (0, 0),
+        1,
+        (0, 0),
+    );
     // Two text lines → expect glyphs at two distinct y positions.
     let ys: std::collections::HashSet<i32> = draws.iter().map(|d| d.dst.1).collect();
     assert!(
@@ -730,6 +703,7 @@ const VAHN: [SlotInfoMember<'static>; 1] = [SlotInfoMember {
 
 fn one_member_info() -> SlotInfoView<'static> {
     SlotInfoView {
+        labels: ["Old Filename", "Time "],
         slot_no: 1,
         location: "Drake Kingdom",
         location_valid: true,
@@ -813,6 +787,7 @@ fn slot_info_panel_columns_and_tiers_follow_the_summary() {
         },
     ];
     let info = SlotInfoView {
+        labels: ["Old Filename", "Time "],
         members: &members,
         ..one_member_info()
     };
@@ -856,6 +831,7 @@ fn slot_info_panel_with_an_invalid_location_draws_only_the_badge() {
     let rects = pinned_save_menu_rects();
     let font = legaia_font::synthetic_for_tests();
     let info = SlotInfoView {
+        labels: ["Old Filename", "Time "],
         location_valid: false,
         ..one_member_info()
     };

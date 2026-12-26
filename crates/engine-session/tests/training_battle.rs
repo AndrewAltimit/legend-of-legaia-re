@@ -1,8 +1,8 @@
 //! Disc-gated: the opening Rim Elm training fight is reachable end-to-end.
 //!
 //! Cold-boots into Rim Elm (`town01`), seeds the training opponent's real
-//! stats from the disc monster archive (PROT 867), installs the scripted
-//! training encounter through the engine's scripted-encounter seam, and drives
+//! stats from the disc monster archive (PROT 867), installs the training
+//! formation record as the forced next encounter, and drives
 //! the live loop until it flips `Field -> Battle` with the genuine monster
 //! (id `0x4F`, "Tetsu") in the enemy slot.
 //!
@@ -22,7 +22,7 @@ use legaia_engine_mode::mode::SceneMode;
 use legaia_engine_session::native::NativeSession;
 use legaia_engine_session::session::{BootConfig, FieldLiveOpts};
 use legaia_scene_formats::encounter_record::{
-    RIM_ELM_TRAINING_FORMATION_ID, RIM_ELM_TRAINING_OPPONENT_ID,
+    EncounterRecord, RIM_ELM_TRAINING_FORMATION_ID, RIM_ELM_TRAINING_OPPONENT_ID,
 };
 
 const SCENE: &str = "town01";
@@ -89,15 +89,11 @@ fn training_encounter_reaches_battle_with_real_monster() {
     assert_eq!(tetsu.hp, 999, "training opponent (Tetsu) HP is 999");
     session.host.world.set_monster_catalog(catalog);
 
-    // Install the training encounter through the scripted-encounter seam: arm
-    // the consumer, then forward the record window overlaying the arm opcode
-    // (`[opcode][op1][op2][count=1][id]`).
-    session.host.world.arm_scripted_encounter(true);
-    let window = [0x37u8, 0x00, 0x00, 0x01, RIM_ELM_TRAINING_OPPONENT_ID];
+    // Install the training formation as the forced next encounter.
     let formation_id = session
         .host
         .world
-        .install_scripted_encounter(&window)
+        .install_encounter_from_record(SCENE, &EncounterRecord::rim_elm_training())
         .expect("non-empty record installs a formation");
     {
         let formation = session

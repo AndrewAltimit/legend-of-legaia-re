@@ -162,6 +162,9 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
     /// module image's length off the disc's copy; disc-free, the long read.
     fn summon_invoke_drive_vsyncs(&self, slot: u8) -> u8 {
         use legaia_engine_battle_vm::battle_action as ba;
+        if let Some(seat) = self.world.casting.summon_read_seat {
+            return seat;
+        }
         self.world
             .actors
             .get(usize::from(slot))
@@ -408,6 +411,12 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
         self.world.begin_counterattack(counterer, attacker)
     }
     fn seed_entry(&mut self, actor: u8) {
+        // `jal 0x801D99BC` at `0x801E2CF4` wipes the element list on every
+        // action's seed, ahead of the category tests: a Run raises no plaque
+        // and wipes the last action's all the same. Left standing, a flee's
+        // frames were priced for `70` packets retail does not link.
+        // REF: FUN_801D99BC
+        self.world.battle.drop_closed_action_hud();
         self.world.seed_capture_gauges(actor);
         // `0x801E2CE4..0x801E2CE8`: the shout selector's last pick starts
         // every action over.
@@ -1011,9 +1020,12 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
         }
     }
     fn duck_audio_level(&mut self, target_pct: u8) {
+        // The Done band's arm adds twice the step (`0x801E5FA4`), the
+        // others take it off once.
+        let up = target_pct == 100;
+        let step = self.world.battle_sm_frame_dt().clamp(0, 127) as u8;
         self.world
-            .pending_battle_events
-            .push(BattleEvent::DuckAudioLevel { target_pct });
+            .ramp_audio_level(target_pct, step << u8::from(up), up);
     }
 
     fn rest_audio_level(&mut self) {

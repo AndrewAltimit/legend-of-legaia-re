@@ -217,7 +217,7 @@ four-minute run does.
 
 ## Played sound
 
-The channels above record a state that stands still. `scripts/ci/played-sound-films.py` scores what a player hears while something happens: a door that swaps the track, a walk, a talk, a fight's start and end, a chest, a level-up, the credits and the minigames. `scripts/mednafen/play-record.py` makes the recordings, with a pad script played into mednafen as a movie, and the engine films the same state under the same pad script. The set is `scripts/ci/film-sets/played-sound.txt`.
+The channels above record a state that stands still. `scripts/ci/played-sound-films.py` scores what a player hears while something happens: a door that swaps the track, a walk, a talk, a fight's start and end, a chest, a level-up, the pause menu, the New Game scene, the whole credits and the minigames. `scripts/mednafen/play-record.py` makes the recordings, with a pad script played into mednafen as a movie, and the engine films the same state under the same pad script. The set is `scripts/ci/film-sets/played-sound.txt`.
 
 Each film gives five figures:
 
@@ -228,6 +228,14 @@ Each film gives five figures:
 - Clipped: samples at the SPU's clamp, retail then engine. It is printed and not held, because retail's own mix reaches the clamp in fights and minigames.
 
 A fight or a minigame plays by its own random draws once a button is pressed. Its cue times part from the recording's, so its Within is low while its level still agrees. Read Within on the field films and Level on the others.
+
+A film that plays through scene loads carries `follow` at the end of its line: retail reads the disc for seconds there and the engine does not, so each second is searched about the lag of the last one that fitted. `opening` is that film. The engine is `1.8` s ahead of mednafen past its first scene change and `4.2` s past its second, and past each load the two mixes agree again. Most of the lag is the picture's and not the sound's: in `opstati` mednafen's frames wait on the GPU and run four vsyncs where the engine's run three, so the change's fade starts about `110` vsyncs later in the song and covers other notes. On retail's own frame steps the first fade's seconds agree. `--verbose` prints the lag of every second.
+
+The recordings are mednafen's, so the engine's field reads and voice lines run on mednafen's drive (`LEGAIA_FIELD_CD_TIMING`, which the script defaults to `mednafen`). `voiced_zeto` is the film of a voice line: Zeto's entrance in `garmel`, from the track swap ahead of it to the fight behind it. The line starts and ends on retail's vsync, its level and the score's behind it stand within `0.2` dB, and the score fades under the [transition into the fight](bgm-scene-entry.md#the-battle-music-timeline). `scripts/mednafen/play-words.py` logs the track word, the swap's stage, the sequence volume and the drive word of such a stretch.
+
+A field film reads its voice clips and jingles off the disc (`LEGAIA_DISC_BIN`), as the window does.
+
+A cue that takes a voice still sounding cuts it within one sample, and a loud one pops. Retail's recordings hold the same pops, some larger than any the engine makes, so a jump in the waveform is a fault only where retail's cue at that instant has none.
 
 The set runs with retail's load times. `LEGAIA_DIAG_WALK_PORT_LOADS=1` with `LEGAIA_RC_PORT_PAD=1` films the field rows as the default mode plays them, with instant doors. The next track then starts earlier than in the recording, so the per-second figures of a film with a door no longer pair; listen to those for clicks and gaps.
 

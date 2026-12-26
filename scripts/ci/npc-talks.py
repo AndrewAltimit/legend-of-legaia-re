@@ -56,6 +56,10 @@ import lane_guards
 REPO = Path(__file__).resolve().parents[2]
 SET = REPO / "scripts/ci/film-sets/npc-talks.txt"
 CACHE = REPO / "captures/film-retail/npc-talks"
+# Talks `CACHE` holds no recording of: a recorder that opened the walk-region
+# box inside the ground pass left the placement culled, and nobody answered.
+# New recordings go here.
+CACHE_MORE = REPO / "captures/film-retail/npc-talks-region"
 BASELINE = REPO / "scripts/ci/npc-talks-baseline.json"
 MANIFEST = REPO / "scripts/scenarios.toml"
 LIBRARY = REPO / "saves/library"
@@ -254,6 +258,33 @@ def lag(rt, et, end, window=48, reach=SETTLE):
     return None
 
 
+def paced(rt, et, end, reach=SETTLE):
+    """The furthest apart (engine minus retail) the two tracks stand on any
+    pose, where both take the same poses in the same order and each within
+    `reach` vsyncs of the other; `None` where they do not. `lag` wants one
+    shift for the whole window, which a frame that falls a step late in the
+    middle of a walk does not leave."""
+    def stands(track):
+        out = []
+        for v, r in track:
+            if v <= end and (not out or out[-1][1] != pose(r)):
+                out.append((v, pose(r)))
+        return out
+    # The engine writes a row for the vsync ahead of the recording's first.
+    a, b = stands(rt), stands([x for i, x in enumerate(et) if i + 1 == len(et) or et[i + 1][0] > rt[0][0]] if rt else [])
+    n = min(len(a), len(b))
+    if not n or any(x[1] != y[1] for x, y in zip(a, b)) or any(v <= end - reach for v, _ in a[n:] + b[n:]):
+        return None
+    apart = [y[0] - x[0] for x, y in list(zip(a, b))[1:]] or [0]
+    far = max(apart, key=abs)
+    return far if abs(far) <= reach else None
+
+
+def shift(rt, et, end):
+    d = lag(rt, et, end)
+    return paced(rt, et, end) if d is None else d
+
+
 def parked(r):
     return r["x"] >= PARK and r["z"] >= PARK
 
@@ -330,7 +361,7 @@ def compare(cache, out, label, flat):
     # The talker likewise: a walk or turn it is still in at the end reads a
     # value short on the side that runs behind.
     if a and b and pose(a) != pose(b):
-        d = lag(talker_r, talker_e, end)
+        d = shift(talker_r, talker_e, end)
         cut_short = all(x[:n] == y[:n] for x, y in (row["heading"], row["clip"]) for n in [min(len(x), len(y))])
         if d is not None and cut_short:
             lags.append([flat, d])
@@ -343,7 +374,7 @@ def compare(cache, out, label, flat):
             continue
         moved = len({(r["x"], r["z"]) for _, r in tr}) > 1
         if pose(a) != pose(b):
-            d = lag(tr, et.get(f, []), end)
+            d = shift(tr, et.get(f, []), end)
             if d is not None:
                 lags.append([f, d])
                 continue
@@ -353,6 +384,19 @@ def compare(cache, out, label, flat):
     row["rng"] = next((r["vsync"] for r, e in zip(rp, ep[1:]) if int(str(r["rng"]), 16) != int(str(e["rng"]), 16)), None) \
         if "rng" in rp[0] else None
     return row
+
+
+def walks(cache, out, label, flat, talker=False):
+    """`{flat: vsyncs apart or None}` for every bystander that walked or
+    turned during a talk (and for the one pressed at, with `talker`): its
+    whole path, pose by pose, on films seated on retail's random words and
+    frame steps."""
+    rp = read(cache / label / f"{flat}.p.csv")
+    rt = actor_tracks([r for r in read(cache / label / f"{flat}.a.csv") if r["flags"] != ""], "vsync")
+    et = actor_tracks(read(out / label / f"{flat}.actors.csv"), "tick")
+    end = min([rp[-1]["vsync"]] + [r["vsync"] for r in rp if r["mode"] != 3 or r["scene"] != rp[0]["scene"]]) - SETTLE
+    return {f: paced(tr, et[f], end) for f, tr in rt.items()
+            if (talker or f != flat) and f in et and not any(parked(r) for _, r in tr) and len({pose(r)[::2] + pose(r)[3:] for _, r in tr}) > 1}
 
 
 def verdict(r):
@@ -418,6 +462,12 @@ def self_test():
     late = [(v + 2, r) for v, r in track]
     assert lag(track, track, 70) == 0 and lag(track, late, 70) == 2
     assert lag(track, [(v, dict(r, clip=2)) for v, r in track], 70) is None
+    # A frame a step late half way leaves no one shift, and the same path.
+    slip = [(v + (2 if v > 41 else 0), r) for v, r in track]
+    assert lag(track, slip, 60) is None
+    assert paced(track, slip, 60) == 2
+    assert paced(track, [(v + 9 * (v > 41), r) for v, r in track], 60) is None
+    assert paced(track, [(v, dict(r, x=int(v > 41))) for v, r in track], 60) is None
     apart = dict(same, heading=[[1, 2, 1], [1, 2]], recording="a", open=0, close=0)
     assert summary(apart)["fault"] == ["heading"]
     assert summary(dict(apart, cause={"heading": "rand"}))["fault"] == []
@@ -436,12 +486,14 @@ def main():
     ap.add_argument("--record", action="store_true")
     ap.add_argument("--iso", default=os.environ.get("LEGAIA_DISC_BIN"))
     ap.add_argument("--set", default=str(SET))
-    ap.add_argument("--cache", type=Path, default=CACHE)
+    ap.add_argument("--cache", type=Path, help="one cache in place of the two under captures/film-retail")
     ap.add_argument("--baseline", type=Path, default=BASELINE)
     ap.add_argument("--out", type=Path, default=REPO / "target/npc-talks")
     ap.add_argument("--only", default="", help="labels, or label:flat, comma-separated")
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--no-engine", action="store_true", help="score the engine films already in --out")
+    ap.add_argument("--walks", action="store_true",
+                    help="film every talk on retail's random words and steps, and compare the whole path of each bystander")
     ap.add_argument("--propose", type=Path)
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--self-test", action="store_true")
@@ -452,10 +504,12 @@ def main():
         return plan()
     only = [s for s in a.only.split(",") if s]
     todo = [(l, f) for l, f in talks(a.set) if not only or l in only or f"{l}:{f}" in only]
-    cache, out = a.cache.resolve(), a.out.resolve()
+    caches = [c.resolve() for c in ([a.cache] if a.cache else [CACHE, CACHE_MORE])]
+    out = a.out.resolve()
     if a.record:
-        record(todo, cache, a.iso)
-    have = [(l, f) for l, f in todo if (cache / l / f"{f}.poke").is_file()]
+        record([(l, f) for l, f in todo if not any((c / l / f"{f}.poke").is_file() for c in caches)], caches[-1], a.iso)
+    kept = {(l, f): c for l, f in todo for c in reversed(caches) if (c / l / f"{f}.poke").is_file()}
+    have = [t for t in todo if t in kept]
     if not have:
         print("[skip] no recording of the set on this machine")
         return 0
@@ -463,13 +517,26 @@ def main():
     if not a.no_engine:
         lane_guards.require_oracles(exe, "npc-talks")
         with cf.ThreadPoolExecutor(a.jobs) as ex:
-            for err in ex.map(film, [(l, f, cache, out, exe) for l, f in have]):
+            for err in ex.map(film, [(l, f, kept[l, f], out, exe) for l, f in have]):
                 if err:
                     print("[no film]", err)
+    if a.walks:
+        seated = out / "seat-rand+step"
+        if not a.no_engine:
+            with cf.ThreadPoolExecutor(a.jobs) as ex:
+                list(ex.map(lambda t: film((*t, kept[t], seated, exe), SEATS["rand+step"]), have))
+        paths = {(l, f, w): d for l, f in have if (seated / l / f"{f}.actors.csv").is_file()
+                 for w, d in walks(kept[l, f], seated, l, f).items()}
+        for (l, f, w), d in sorted(paths.items()):
+            if d is None:
+                print(f"{l}:{f}: placement {w} takes another path")
+        apart = [abs(d) for d in paths.values() if d is not None]
+        print(f"{len(paths)} paths, {len(apart)} the same pose by pose, {sum(d <= 1 for d in apart)} of them within a vsync")
+        return 0
     rows = {}
     for l, f in have:
         if (out / l / f"{f}.actors.csv").is_file():
-            rows[f"{l}:{f}"] = compare(cache, out, l, f)
+            rows[f"{l}:{f}"] = compare(kept[l, f], out, l, f)
     apart = [(l, f) for l, f in have if f"{l}:{f}" in rows and verdict(rows[f"{l}:{f}"])]
     for cause, seats in SEATS.items():
         seated = out / f"seat-{cause}"
@@ -477,10 +544,10 @@ def main():
         todo_here = [t for t in apart if "PRESS" not in seats or 0 < abs(raced[t]) <= RACE]
         if not a.no_engine:
             with cf.ThreadPoolExecutor(a.jobs) as ex:
-                list(ex.map(lambda t: film((*t, cache, seated, exe), seats, raced[t] if "PRESS" in seats else 0), todo_here))
+                list(ex.map(lambda t: film((*t, kept[t], seated, exe), seats, raced[t] if "PRESS" in seats else 0), todo_here))
         for l, f in todo_here:
             if (seated / l / f"{f}.actors.csv").is_file():
-                r, still = rows[f"{l}:{f}"], verdict(compare(cache, seated, l, f))
+                r, still = rows[f"{l}:{f}"], verdict(compare(kept[l, f], seated, l, f))
                 # A talk that no longer opens says nothing of the other parts.
                 for k in verdict(r) if "opens" not in still else []:
                     if k not in still:

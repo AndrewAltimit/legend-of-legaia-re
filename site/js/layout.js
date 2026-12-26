@@ -124,6 +124,7 @@ const NAV = [
     /* Written for a general reader: how a game gets ported this way, not how
        this game works, so they sit with the guides and not the tools. */
     items: [
+      { href: 'tooling/method-overview.html', text: 'The method from end to end', key: 'tooling/method-overview' },
       { href: 'tooling/decomp-recomp-reimplementation.html', text: 'Decomp, recomp, reimplementation', key: 'tooling/decomp-recomp-reimplementation' },
       { href: 'tooling/porting-by-reimplementation.html', text: 'Porting by reimplementation', key: 'tooling/porting-by-reimplementation' },
       { href: 'tooling/porting-by-reimplementation-example.html', text: 'Porting by reimplementation: one routine, end to end', key: 'tooling/porting-by-reimplementation-example', indent: true, kind: 'more' },

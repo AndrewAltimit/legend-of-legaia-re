@@ -161,13 +161,12 @@ fn on_caster(records: &[u32], out: &mut [Option<ModuleSpawn>]) {
 }
 
 /// Records at the point `pos` on zero angles, the run split across the
-/// pass's two spawn lists (the charge list first).
+/// pass's two spawn lists. The host seats the pass list first, so the run
+/// starts there: the parts then stand in the module's own call order, which
+/// is the order the dispatcher links them in.
 fn at_point(records: &[u32], pos: [i16; 3], arm: &mut CaptureCamArm) {
-    let (charge, pass) = records.split_at(records.len().min(arm.charge_spawns.len()));
-    for (o, &r) in arm.charge_spawns.iter_mut().zip(charge) {
-        *o = Some(seat(r, pos, [0; 3]));
-    }
-    for (o, &r) in arm.pass_spawns.iter_mut().zip(pass) {
+    let seats = arm.pass_spawns.iter_mut().chain(&mut arm.charge_spawns);
+    for (o, &r) in seats.zip(records) {
         *o = Some(seat(r, pos, [0; 3]));
     }
 }
@@ -427,18 +426,20 @@ mod tests {
         assert_eq!(a11.first_monster_record_1c, Some(0x16));
     }
 
-    /// Arm 2's ten records and arm `0x0E`'s twelve all go in.
+    /// Arm 2's ten records and arm `0x0E`'s twelve all go in, in call order.
     #[test]
     fn the_record_runs_fit_the_pass() {
         let mut st = ModuleCamState::default();
         st.countdown.0 = 0;
         let a2 = genocidal_cannon_camera(&mut st, 2, seats());
-        let n = |a: &CaptureCamArm| {
-            a.charge_spawns.iter().flatten().count() + a.pass_spawns.iter().flatten().count()
+        let seated = |a: &CaptureCamArm| -> Vec<_> {
+            let lists = a.pass_spawns.iter().chain(&a.charge_spawns);
+            lists.flatten().map(|s| s.record).collect()
         };
-        assert_eq!(n(&a2), ARM2_RECORDS.len());
+        // In the order the module calls the seater, which the host keeps.
+        assert_eq!(seated(&a2), ARM2_RECORDS.map(SpawnRecord::Module));
         st.countdown.0 = 0;
         let ae = genocidal_cannon_camera(&mut st, 0x0E, seats());
-        assert_eq!(n(&ae), ARM_E_RECORDS.len());
+        assert_eq!(seated(&ae), ARM_E_RECORDS.map(SpawnRecord::Module));
     }
 }

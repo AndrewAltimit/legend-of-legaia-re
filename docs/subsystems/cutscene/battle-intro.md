@@ -77,7 +77,8 @@ This state machine is the encounter session's `Transition` phase:
 |---|---|
 | phase-2 `LoadBattleBgm` | nothing: retail's phase 2 prints `battle bgm %d` and reads the bundle. The track attaches at completion ([timeline](../audio/bgm-scene-entry.md#the-battle-music-timeline)) |
 | phase-0 `SetAudioCue` | pushed to `World::audio.battle_sfx_cues`, the queue both hosts drain into their SFX scheduler each frame; the last cue of the tick (retail's slot-0 overwrite) plays on the spin's first frame |
-| `ReapplyBgmLevel` | a no-op: the BGM director already plays at its configured level and the world models no field-mode duck |
+| `FadeFieldBgm` | the field track fades over `100` vsyncs, for a sound set above `0` (set `0` keyed it off at the init) |
+| `StopFieldBgmVoice` | the field track is keyed off, six vsyncs ahead of the end |
 | mesh assembly, bundle read, load waits | surfaced on `World::battle.intro_effects` for a host that owns those reads |
 
 While the transition runs, the field's placements stand still: the init's list rebuild leaves no
@@ -117,8 +118,10 @@ fades toward black by its progress on the dispatcher's depth-cue bank.
 
 In its late phase the swirl hands the band to the shatter renderer, which draws each quad as its
 two triangles, spun about their own centroids and pushed apart. The port runs the band through the
-same shatter kernel (`render-kernels::shatter`) with no deformation row, because the call stages
-none. That is an inference from its arguments, not yet held by the differential. The film scores
+same shatter kernel (`render-kernels::shatter`) with no deformation row, as the call does
+(`disassembly`): `a3` is `(clock - 0x3C) * 4`, which never reaches the flag half at bit 16, and the
+caller zeroes the burst centre `0x1F800354..0x1F80035A` and the offsets `0x1F8003BC..0x1F8003C4`
+ahead of the `jal 0x80029888` (`0x801D1C94..0x801D1CB8`). The film scores
 are in the [case notes](case-notes.md#swirl-films).
 
 The spin-up ring models only the case-0 annulus of the multi-shape generator `FUN_80028158`.

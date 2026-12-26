@@ -158,10 +158,16 @@ pub fn orb_direct(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats) -> 
                     }
                     // The swing and the shot sit ahead of the countdown test
                     // (`bgtz` at `0x801F7F94`), so the pass that leaves makes
-                    // both, for its whole step.
+                    // both, for its whole step. The shot aims at the whole
+                    // pass's yaw; the drift is this tick's, since the host
+                    // adds the owed ticks' and arms the shot again over them
+                    // (`World::drift_rest_of_pass`).
                     10 => {
                         let ticks = 1 + i32::from(st.countdown.1);
-                        orb_swing(st, ORB_SWING_PER_TICK * ticks, 0)
+                        ArmDirection {
+                            drift: drift(0, ORB_SWING_PER_TICK, 0, 0).drift,
+                            ..orb_swing(st, ORB_SWING_PER_TICK * ticks, 0)
+                        }
                     }
                     _ => ArmDirection::PASS,
                 }
@@ -237,11 +243,12 @@ mod tests {
         let s = d.shot.expect("arm 10 re-arms");
         assert_eq!((s.angles[1], s.tr[2], s.frames), (0x604, 0x1200, 0x80));
         assert_eq!(d.drift.map(|d| d.yaw), Some(4));
-        // The leaving pass swings for the tick it leaves on and those owed.
+        // The leaving pass aims past the tick it leaves on and those owed, and
+        // drifts its own.
         st.countdown.1 = 1;
         st.body_pass_now = true;
         let left = orb_direct(&mut st, 0xFF, seats);
-        assert_eq!(left.drift.map(|d| d.yaw), Some(8));
+        assert_eq!(left.drift.map(|d| d.yaw), Some(4));
         assert_eq!(left.shot.map(|s| s.angles[1]), Some(0x608));
     }
 }

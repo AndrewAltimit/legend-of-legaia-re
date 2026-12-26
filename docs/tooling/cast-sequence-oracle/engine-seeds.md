@@ -33,6 +33,23 @@ film that records nothing without the pin is recorded again with it, and `engine
 film directory keeps that choice for the next run. The pin is not used for every strike film that
 has one, because the films that reach their gate without it score higher that way.
 
+<a id="the-capture-left-in-the-party-pages"></a>
+
+## The field capture in the party's pages
+
+The battle intro lands the field it captured at VRAM `(320, 256)`, `320 x 232`, and clears four rows
+above it (`FUN_801CE8CC`, `LoadImage` at `0x801CEC4C`;
+[field capture](../../subsystems/battle-stage-camera/intro.md#where-the-capture-lands-in-the-page)).
+The battle's atlases load over it. A party member's covers the left half of its page, so the right
+halves (`x` `352`, `416` and `480`, `32` halfwords each) keep the field for the whole battle. A face
+whose corner texel stands at `u = 128`, or steps to `u = -1`, reads it.
+
+The replay's battle did not begin on the recording's field, so those texels are clear in the port and
+the face loses a pixel. The driver reads the three strips off the recording's own state
+(`state_capture_residue`) and the child stands them ahead of its battle uploads
+(`LEGAIA_SEAT_VRAM_RESIDUE`), so whatever the port uploads there wins. A harness seat. Grade
+`disassembly` + `capture`.
+
 <a id="the-scroller-seeds"></a>
 
 ## Scroller seeds
@@ -97,6 +114,14 @@ A film plays a short fight of its own before it records: up to the cast's inject
 gate (the action state at which a `--physical` film starts recording). The seats in this section
 remove what that fight leaves behind.
 
+### Dohati's gauge at the cast
+
+Dohati's body, size class and radius follow his Spirit gauge
+([Dohati's arm](../../subsystems/battle.md)). The bar seed carries the save state's gauge
+(`:g`), and the turns a recording plays before its cast fill it further: a state on `8` begins
+its cast on `16`, `0x148` of scale larger. The driver replaces the seed with the gauge `+0x170`
+in the RAM image at the cast begin. A recording with no image keeps the state's gauge.
+
 ### Body pairs at the inject
 
 At a film's inject the combatants are placed on the recording's ground at the cast begin. In
@@ -129,7 +154,9 @@ Retail's near-camera ghost pass tests a body against the camera of the previous 
 film has no previous pass, so the driver gives the engine the recording's camera
 (`LEGAIA_DIAG_FILM_GHOST_POSE`, `retail_ghost_pose` in `cast-sequence.py`), with its focus moved
 by the action seed's recentre `FUN_801EFE44`. Without it a member beside the camera was drawn
-solid on the film's first frames.
+solid on the film's first frames. The camera worked back this way is off by whatever the body
+separation pushed the seat the shift is read from, so a recording with a RAM image at its cast
+begin gives the ghost bits themselves instead (`LEGAIA_FILM_GHOSTS`, `state_ghosts`).
 
 ### Ailments at the gate
 
@@ -172,7 +199,9 @@ The same seat covers three related cases:
   The replay's gate pass eases the lanes on its own step, where the state's RAM eased them on
   retail's.
 - **A spell film**, which has no gate. The decay-arm seats are set at its cast begin, advanced
-  from the state by `0x20` times the step of every pass between (`cast_tint_blends`).
+  from the state by `0x20` times the step of every pass between (`cast_tint_blends`). A recording
+  that kept its RAM at the cast begin (`LEGAIA_RAM_AT=0`) is read there instead, because the rounds
+  it plays first raise flashes that the state does not hold.
 
 | State | State's blend | Without the seat | `exact`, with / without |
 |---|---|---|---|

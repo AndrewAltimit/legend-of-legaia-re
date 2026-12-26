@@ -251,7 +251,11 @@ fn str_av_decode_recovers_synced_audio_and_video() {
         assert!(f >= last, "{path}: video clock went backwards");
         last = f;
     }
-    let final_frame = due_video_frame(Some(video_dur), 0.0, fp);
+    let final_frame = due_video_frame(
+        Some(video_dur + legaia_engine_system::movie::cutscene::MOVIE_PICTURE_LAG_SECS),
+        0.0,
+        fp,
+    );
     assert!(
         final_frame >= av.frames.len() - 1,
         "{path}: clock at video end ({final_frame}) didn't reach last frame ({})",

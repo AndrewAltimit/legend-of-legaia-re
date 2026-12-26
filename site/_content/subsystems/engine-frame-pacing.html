@@ -101,7 +101,7 @@
     <summary><h4 id="knob-battle-grounded">Grounded battle frame cost</h4><p class="knob-what">Prices a battle frame as one table of retail's own routines, each on its own path</p><ul class="knob-facts"><li><b>Default</b> off</li><li><b>Switch</b> <code>LEGAIA_BATTLE_GROUNDED_FRAME_COST=1</code></li></ul></summary>
     <div class="knob-body">
   <p>Prices a battle frame as one additive table of retail's own routines, each priced on the path the frame takes through it. The table covers a primitive's leaf pass and the edge it leaves the off-screen test at, a draw's objects, angles, clip morph and decode path, the fixed routines by action state and actors, the interrupts as a step at each vertical blank (<a href="battle-frame-cost-case-notes.html#the-grounded-table">battle frame cost: the grounded table</a>).</p>
-  <p>Its work figure is within a hblank or two of the retail interpreter's, and no film set scores lower with it. It is off because <code>21</code> of <code>850</code> films drop by more than <code>.01</code> and the battle-end gate fails on five films.</p>
+  <p>Its work figure is within a hblank or two of the retail interpreter's, and no film set scores lower with it. It is off because <code>20</code> of <code>850</code> films drop by more than <code>.01</code> and the battle-end gate fails on five films.</p>
     <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.battle_grounded_frame_cost</code>. <strong>Off</strong> on both hosts. <code>LEGAIA_BATTLE_GROUNDED_FRAME_COST=1</code> turns it on, and it prices PCSX-Redux's battle timing alone (a player's session runs on a console's). It takes precedence over the derived pricing when both are on.</p>
     </div>
@@ -242,6 +242,8 @@
       <tr><td><code>battle_walker_census_frame</code><br><code>LEGAIA_BATTLE_WALKER_CENSUS_FRAME=1</code></td><td>The effect walk priced on the frame the census counted (the grounded pricing always does)</td><td>off</td></tr>
       <tr><td><code>battle_sideband_sector_cost</code><br><code>LEGAIA_BATTLE_SIDEBAND_SECTOR_COST=0</code></td><td>Under the grounded battle frame cost, a turn pick's side-band read priced on the pass that issues it and sector by sector where its sectors land (<a href="battle-frame-cost-case-notes.html#the-grounded-table">why</a>)</td><td>on</td></tr>
       <tr><td><code>battle_score_blank_cost</code><br><code>LEGAIA_BATTLE_SCORE_BLANK_COST=0</code></td><td>Under the grounded battle frame cost, each vertical blank a frame spans charged the notes the score keys in it (<a href="battle-frame-cost-case-notes.html#the-grounded-table">why</a>)</td><td>on</td></tr>
+      <tr><td><code>battle_score_opening_blank</code><br><code>LEGAIA_BATTLE_SCORE_OPENING_BLANK=0</code></td><td>Under the grounded battle frame cost, the notes keyed in the blank a frame opens on hold its start, which brings its own blanks forward (<a href="battle-frame-cost-case-notes.html#the-grounded-table">why</a>)</td><td>on</td></tr>
+      <tr><td><code>battle_escape_exit_table</code><br><code>LEGAIA_BATTLE_ESCAPE_EXIT_TABLE=0</code></td><td>On PCSX-Redux's timing, a granted flee's exit on the grounded table</td><td>on</td></tr>
       <tr><td><code>battle_selector_seek_cost</code><br><code>LEGAIA_BATTLE_SELECTOR_SEEK_COST=0</code></td><td>Under the grounded battle frame cost, the voice seek-ahead's three drive commands charged to the pass that sends them (<a href="battle-frame-cost-case-notes.html#the-grounded-table">why</a>)</td><td>on</td></tr>
       <tr><td><code>battle_burst_spawn_order</code><br><code>LEGAIA_BATTLE_BURST_SPAWN_ORDER=0</code></td><td>A hit's spark burst seated ahead of the frame's effect walk, in retail's draw order</td><td>on</td></tr>
       <tr><td><code>battle_poly_window_count</code><br><code>LEGAIA_BATTLE_POLY_SOURCE=window</code></td><td>Diagnostic: the polygon cost reads the window's drawn table, not the census</td><td>off</td></tr>
@@ -257,6 +259,7 @@
       <tr><td><code>pager_frame_phase</code><br><code>LEGAIA_PAGER_FRAME_PHASE</code></td><td>The dialog pager's calls run on the game frames</td><td>on</td></tr>
       <tr><td><code>field_cost_clut_fades</code><br><code>LEGAIA_FIELD_COST_CLUT_FADES</code></td><td>Each live <code>4C 61</code> CLUT cross-fade's job in its frame's price</td><td>on</td></tr>
       <tr><td><code>field_cost_clut_fade_arm</code><br><code>LEGAIA_FIELD_COST_CLUT_FADE_ARM</code></td><td>A cross-fade's set-up call on the frame the op spawns it</td><td>on</td></tr>
+      <tr><td><code>field_cost_clut_walk</code><br><code>LEGAIA_FIELD_COST_CLUT_WALK</code></td><td>Each CLUT walker's draw entry, by whether it copies its cell on the frame</td><td>on</td></tr>
       <tr><td><code>field_cost_bgm_reattach</code><br><code>LEGAIA_FIELD_COST_BGM_REATTACH</code></td><td>The swap poller's stage-6 re-attach on the frame after a track's install</td><td>on</td></tr>
       <tr><td><code>field_cost_irq_count</code><br><code>LEGAIA_FIELD_COST_IRQ_COUNT</code></td><td>A frame's interrupts by the vblanks it spans</td><td>on</td></tr>
       <tr><td><code>field_cost_vsync_return</code><br><code>LEGAIA_FIELD_COST_VSYNC_RETURN</code></td><td>A frame's vblanks counted from its <code>VSync</code> return</td><td>on</td></tr>
@@ -267,7 +270,12 @@
       <tr><td><code>field_cost_cell_branches</code><br><code>LEGAIA_FIELD_COST_CELL_BRANCHES</code></td><td>Dropped decoration cells and depth-sorted ground cells by their branches</td><td>off</td></tr>
       <tr><td><code>field_cost_score_flush_voices</code><br><code>LEGAIA_FIELD_COST_SCORE_FLUSH_VOICES</code></td><td>The score's flush charged a voice a keyed tone</td><td>on</td></tr>
       <tr><td><code>field_cost_other_measured</code><br><code>LEGAIA_FIELD_COST_OTHER_MEASURED</code></td><td>The work outside the passes at its measured <code>5.5</code> hblanks</td><td>off</td></tr>
-      <tr><td><code>field_cost_plain_part_vm</code><br><code>LEGAIA_FIELD_COST_PLAIN_PART_VM</code></td><td>A plain part's tick by its wait or passes, a child charged where it spawns</td><td>off</td></tr>
+      <tr><td><code>field_cost_sprite_paths</code><br><code>LEGAIA_FIELD_COST_SPRITE_PATHS</code></td><td>A move-VM sprite part by its on-screen probe and its quad's leaf</td><td>off</td></tr>
+      <tr><td><code>field_cost_motion_programs</code><br><code>LEGAIA_FIELD_COST_MOTION_PROGRAMS</code></td><td>An actor's motion program by the op it stands on</td><td>off</td></tr>
+      <tr><td><code>field_cost_recompiler_core</code><br><code>LEGAIA_FIELD_COST_RECOMPILER_CORE</code></td><td>The frame on the clock of PCSX-Redux's recompiler, which the films run on</td><td>off</td></tr>
+      <tr><td><code>field_cost_plain_part_vm</code><br><code>LEGAIA_FIELD_COST_PLAIN_PART_VM</code></td><td>A plain part's tick by its wait or passes, a child charged where it spawns</td><td>on</td></tr>
+      <tr><td><code>field_cost_picker</code><br><code>LEGAIA_FIELD_COST_PICKER</code></td><td>The option picker's own window beside the dialogue box</td><td>on</td></tr>
+      <tr><td><code>field_cost_overworld_paths</code><br><code>LEGAIA_FIELD_COST_OVERWORLD_PATHS</code></td><td>A kingdom overworld's ground, sweep and models by their own emitter's and leaf bank's paths</td><td>on</td></tr>
       <tr><td><code>field_cost_default_arm_vm</code><br><code>LEGAIA_FIELD_COST_DEFAULT_ARM_VM</code></td><td>A default-arm part's tick by its wait and its move-VM passes</td><td>on</td></tr>
       <tr><td><code>field_cost_clip_quads</code><br><code>LEGAIA_FIELD_COST_CLIP_QUADS</code></td><td>A clip-arm model's quads priced apart from its triangles</td><td>on</td></tr>
       <tr><td><code>field_cost_score_notes</code><br><code>LEGAIA_FIELD_COST_SCORE_NOTES</code></td><td>The music score's note-ons in the vblanks a frame spans</td><td>on</td></tr>

@@ -261,19 +261,35 @@ body.xw-preview .touch-pad { display: none; }
     left: 6px; right: 6px; top: 8px; bottom: auto; transform: none; justify-content: space-between; pointer-events: none; }
   .play-screen:not(:fullscreen) .play-canvas-wrap > .touch-pad .tp-small { padding: 0.5rem 0.8rem; }
 }
+/* The pad's band under the picture: its height with the gap over it, and the
+   width of the D-pad in it. A short phone held upright gets a smaller one, so
+   that the rules screen's Back and Begin fit between it and the picture. */
+.play-screen { --pad-band: 212px; --pad-key: 148px; }
+@media (orientation: portrait) and (max-width: 620px) and (max-height: 575px) {
+  .play-screen { --pad-band: 184px; --pad-key: 122px; }
+}
 /* A phone held upright: the picture is too small to share with the pad, whose
    shoulder buttons covered the party's HP readout and whose D-pad and face
    buttons covered a third of the scene. The pad moves into a band under the
    picture, START and SELECT between the shoulders; a landscape screen and
    fullscreen keep it over the picture. */
 @media (orientation: portrait) and (max-width: 620px) {
-  .play-screen:not(:fullscreen) .play-canvas-wrap:has(> .touch-pad:not(.is-hidden)) { margin-bottom: 212px; }
-  .play-screen:not(:fullscreen) .touch-pad { inset: auto 0 auto 0; top: calc(100% + 8px); height: 200px; }
+  .play-screen:not(:fullscreen) .play-canvas-wrap:has(> .touch-pad:not(.is-hidden)) { margin-bottom: var(--pad-band); }
+  .play-screen:not(:fullscreen) .touch-pad { inset: auto 0 auto 0; top: calc(100% + 8px); height: calc(var(--pad-band) - 12px); }
   .play-screen:not(:fullscreen) .play-canvas-wrap > .touch-pad .tp-btn.tp-shoulder { top: 3%; bottom: auto; }
-  .play-screen:not(:fullscreen) .touch-pad .tp-dpad { width: 148px; bottom: 3%; }
-  .play-screen:not(:fullscreen) .touch-pad .tp-face { width: 152px; bottom: 3%; }
+  .play-screen:not(:fullscreen) .touch-pad .tp-dpad { width: var(--pad-key); bottom: 3%; }
+  .play-screen:not(:fullscreen) .touch-pad .tp-face { width: calc(var(--pad-key) + 4px); bottom: 3%; }
   .play-screen:not(:fullscreen) .touch-pad .tp-middle { bottom: auto; top: 3%; }
   .play-screen:not(:fullscreen) .touch-pad .tp-small { padding: 0.45rem 0.7rem; }
+}
+@media (orientation: portrait) and (max-width: 374px) {
+  .play-screen:not(:fullscreen) .touch-pad .tp-small { padding: 0.45rem 0.45rem; }
+  .play-screen:not(:fullscreen) .touch-pad .tp-middle { gap: 0.4rem; }
+}
+/* Taking the focus brings the pad's band into view with the picture, not the
+   picture alone with the D-pad's foot below the screen. */
+@media (orientation: portrait) {
+  .play-screen:not(:fullscreen) .play-canvas-wrap:has(> .touch-pad:not(.is-hidden)) > .play-canvas { scroll-margin-bottom: calc(var(--pad-band) - 2px + var(--rules-bar, 0px)); }
 }
 /* The title and the screens it hands off to (the New Game rules, Continue,
    Options) draw their tabs along the top and their help and key hint along the
@@ -283,12 +299,22 @@ body.xw-preview .touch-pad { display: none; }
    the picture, and a band under it is off the screen: there the title's pad
    takes the columns beside the picture and no more. */
 @media not all and (max-width: 980px) and (min-aspect-ratio: 8/5) {
-  .play-screen:not(:fullscreen) .play-canvas-wrap.pad-band:has(> .touch-pad:not(.is-hidden)) { margin-bottom: 212px; }
-  .play-screen:not(:fullscreen) .pad-band > .touch-pad { inset: auto 0 auto 0; top: calc(100% + 8px); height: 200px; }
-  .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-dpad { width: 148px; bottom: 3%; }
-  .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-face { width: 152px; bottom: 3%; }
+  .play-screen:not(:fullscreen) .play-canvas-wrap.pad-band:has(> .touch-pad:not(.is-hidden)) { margin-bottom: var(--pad-band); }
+  .play-screen:not(:fullscreen) .pad-band > .touch-pad { inset: auto 0 auto 0; top: calc(100% + 8px); height: calc(var(--pad-band) - 12px); }
+  .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-dpad { width: var(--pad-key); bottom: 3%; }
+  .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-face { width: calc(var(--pad-key) + 4px); bottom: 3%; }
   .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-middle { bottom: auto; top: 3%; }
   .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-small { padding: 0.45rem 0.7rem; }
+}
+/* A tablet on its side has no columns for the pad and a picture that reaches
+   its foot: the title's picture gives up the band's height. */
+@media (orientation: landscape) {
+  .play-screen:not(:fullscreen) .play-canvas-wrap.pad-band:has(> .touch-pad:not(.is-hidden)) > .play-canvas { scroll-margin-bottom: calc(var(--pad-band) - 2px + var(--rules-bar, 0px)); }
+}
+@media (orientation: landscape) and (min-width: 981px), (orientation: landscape) and (max-aspect-ratio: 8/5) {
+  .play-screen:not(:fullscreen) .play-canvas-wrap.pad-band:has(> .touch-pad:not(.is-hidden)) {
+    margin-inline: auto;
+    max-width: max(320px, calc((100dvh - var(--topbar-h) - var(--pad-band) - var(--rules-bar, 0px) - 0.5rem) * var(--play-aspect, 4 / 3))); }
 }
 @media (max-width: 980px) and (min-aspect-ratio: 8/5) {
   .play-screen:not(:fullscreen) .pad-band > .touch-pad {
@@ -302,6 +328,39 @@ body.xw-preview .touch-pad { display: none; }
   .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-l1 { left: calc(10px + (var(--tp-col) - 6px) / 2); }
   .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-r2 { right: 4px; }
   .play-screen:not(:fullscreen) .pad-band > .touch-pad .tp-r1 { right: calc(10px + (var(--tp-col) - 6px) / 2); }
+}
+/* The rules screen's Back / Begin bar with the pad up (`with-touch-hint`).
+   Under the pad's band it was off the screen on every phone. Where the pad has
+   the band under the picture, the bar goes between the two, and the band moves
+   down by the bar's height; a screen with the height for it keeps the touch
+   hint. On a phone on its side the two buttons take the corners SELECT and
+   START sit in, which that screen has no other use for: SELECT does nothing
+   there, and START is Begin. */
+@media not all and (max-width: 980px) and (min-aspect-ratio: 8/5) {
+  .play-screen:not(:fullscreen):has(> .with-touch-hint) { --rules-bar: 46px; }
+  .play-screen:not(:fullscreen):has(> .with-touch-hint) > .play-canvas-wrap.pad-band:has(> .touch-pad:not(.is-hidden)) { margin-bottom: 0; }
+  .play-screen:not(:fullscreen):has(> .with-touch-hint) > .pad-band > .touch-pad { top: calc(100% + 8px + var(--rules-bar)); }
+  .play-screen:not(:fullscreen) > .play-rules-buttons.with-touch-hint {
+    height: var(--rules-bar); margin: 0 0 var(--pad-band); padding-top: 6px; box-sizing: border-box;
+    align-content: flex-start; row-gap: 4px; }
+  .play-screen:not(:fullscreen) > .with-touch-hint button { height: 40px; min-width: 6.5em; }
+}
+@media (max-height: 619px) {
+  .play-screen > .with-touch-hint > .play-rules-touch-hint { display: none; }
+}
+@media (min-height: 620px) and (max-aspect-ratio: 8/5) {
+  .play-screen:not(:fullscreen):has(> .with-touch-hint) { --rules-bar: 88px; }
+  .play-screen > .with-touch-hint > .play-rules-touch-hint { height: 36px; line-height: 18px; font-size: 13px; }
+}
+@media (max-width: 980px) and (min-aspect-ratio: 8/5) {
+  .play-screen:not(:fullscreen):has(> .with-touch-hint) { position: relative; }
+  .play-screen:not(:fullscreen):has(> .with-touch-hint) .touch-pad .tp-middle { display: none; }
+  .play-screen:not(:fullscreen) > .play-rules-buttons.with-touch-hint {
+    position: absolute; z-index: 5; margin: 0; top: 6px;
+    left: calc(50% - 50vw + 10px); right: calc(50% - 50vw + 10px);
+    justify-content: space-between; pointer-events: none; }
+  .play-screen:not(:fullscreen) > .with-touch-hint button { height: 40px; pointer-events: auto; }
+  .play-screen:not(:fullscreen) > .with-touch-hint > .play-rules-touch-hint { display: none; }
 }
 /* Fullscreen keeps the picture's shape in the middle of the screen, so the
    title's pad, and any screen's once the letterbox has room for it (`pad-room`,
@@ -342,9 +401,9 @@ body.xw-preview .touch-pad { display: none; }
     flex-direction: column; align-items: stretch; gap: 6px; }
 }
 @media (max-aspect-ratio: 3/5) {
-  .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad { inset: auto 0 auto 0; top: calc(100% + 8px); height: 200px; }
-  .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad .tp-dpad { width: 148px; bottom: 3%; }
-  .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad .tp-face { width: 152px; bottom: 3%; }
+  .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad { inset: auto 0 auto 0; top: calc(100% + 8px); height: calc(var(--pad-band) - 12px); }
+  .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad .tp-dpad { width: var(--pad-key); bottom: 3%; }
+  .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad .tp-face { width: calc(var(--pad-key) + 4px); bottom: 3%; }
   .play-screen:fullscreen :is(.pad-band, .pad-room) > .touch-pad .tp-middle { bottom: auto; top: 3%; }
 }
 body.xw-preview .play-canvas { height: 100%; aspect-ratio: auto; }
@@ -367,6 +426,19 @@ body.xw-preview .play-canvas { height: 100%; aspect-ratio: auto; }
   white-space: pre-wrap; word-break: break-word;
 }
 .play-dialog.is-hidden { display: none; }
+/* The game a closed or dropped tab ended (js/play-kept-game.js), offered over
+   the top of the title card, which is black there. */
+.play-kept-game {
+  position: absolute; z-index: 5; left: 3%; right: 3%; top: 3%; max-height: 60%; overflow-y: auto;
+  display: grid; gap: 0.5rem;
+  padding: 0.45rem 0.7rem; border: 1px solid var(--accent); background: rgba(8, 12, 30, 0.92); color: #e8ecf8;
+  font-size: 0.85rem;
+}
+.play-kept-game[hidden] { display: none; }
+.play-kept-game > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4rem 0.6rem; }
+.play-kept-game button { font: inherit; padding: 0.3rem 0.8rem; border: 1px solid #c8a040; border-radius: 4px;
+  background: rgba(8, 12, 30, 0.88); color: #f0d070; cursor: pointer; }
+@media (pointer: coarse) { .play-kept-game button { min-height: 44px; } }
 /* The hotkey notice line ("Ground fog: off"), bottom-left like the native
    window's: host chrome, not game surface. */
 .play-notice {
@@ -561,14 +633,17 @@ body.xw-preview .play-key-hint, body.play-showcase .play-key-hint { display: non
 /* Visual enhancements panel: one row per presentation toggle - control,
    name, the shared hotkey (engine-session::hotkeys), a retail / enhancement
    tag and a one-line description. */
-.play-visuals {
+.play-visuals, .play-battle-tools {
   margin-top: 0.6rem; border: 1px solid var(--border); background: var(--bg-card);
   padding: 0.45rem 0.7rem 0.6rem;
 }
-.play-visuals > summary {
+.play-visuals > summary, .play-battle-tools > summary {
   cursor: pointer; font-family: var(--font-mono); font-size: 0.8rem;
   color: var(--text); font-weight: 600;
 }
+.play-battle-tools .play-btn-row { align-items: center; }
+.play-battle-tools .play-btn-row :is(label:not(.play-dev-menu), summary) { font-size: 0.8rem; color: var(--text-muted); }
+.play-battle-tools .play-btn-row a { font-size: 0.8rem; }
 .play-vis-intro { font-size: 0.78rem; color: var(--text-muted); margin: 0.45rem 0; line-height: 1.5; }
 .play-vis-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.5rem; }
 .play-vis-actions button, .play-vis-desc button {
@@ -743,7 +818,7 @@ div.play-vis-head { cursor: default; }
       <button class="play-dock-btn" type="button" data-panel="saves" aria-expanded="false" aria-controls="play-saves-card"
               title="Export the running session, or import a .lgsf / memory-card save.">Saves</button>
       <button class="play-dock-btn" type="button" data-panel="expansion" aria-expanded="false" aria-controls="play-expansion-card"
-              title="Your mods: install and enable an expansion pack (experimental, incomplete), or play a disc patch (.ppf). Dropping either anywhere on the page works too.">Mods</button>
+              title="Your mods: install and enable an expansion pack (experimental, incomplete), play in another language, or play a disc patch. Dropping a file anywhere on the page works too.">Mods</button>
       <button class="play-dock-btn" type="button" data-panel="keys" aria-expanded="false" aria-controls="play-keys-card"
               title="The keyboard and controller bindings, the stick dead zone and the key reset.">Controls</button>
     </div>
@@ -783,15 +858,26 @@ div.play-vis-head { cursor: default; }
                   title="Leave the running game for the title card, where New Game and Continue play with the pack now enabled (or with none).">Back to title</button>
         </div>
         <div class="play-save-status" id="expansion-status" aria-live="polite">Load a disc first. Off by default. Expansion packs are experimental and incomplete: enabling one adds its maps and custom game modes to the Scenes list, and New Game and Continue play with it.</div>
-        <h4>Disc patch</h4>
-        <label class="play-save-import">Play a disc patch (.ppf: a randomizer seed, a translation, a texture edit)
-          <input type="file" id="disc-patch-import" accept=".ppf">
+        <h4>Language or disc patch</h4>
+        <label class="play-save-import">Language
+          <select id="play-language" title="Community translations, put over your USA disc while you play. Nothing is written.">
+            <option value="">Your disc's own</option>
+            <option value="de">Deutsch</option>
+            <option value="es">Español</option>
+            <option value="fr">Français</option>
+            <option value="it">Italiano</option>
+            <option value="pl">Polski</option>
+            <option value="pt-BR">Português do Brasil</option>
+          </select>
+        </label>
+        <label class="play-save-import">Play a patch file (.ppf or .xdelta: a translation, a randomizer seed; or a language pack, .yaml)
+          <input type="file" id="disc-patch-import" accept=".ppf,.xdelta,.xdelta3,.vcdiff,.yaml,.yml">
         </label>
         <div class="play-btn-row">
           <button id="disc-patch-remove" type="button" disabled
                   title="Play your disc without the patch again (the disc reloads).">Remove patch</button>
         </div>
-        <div class="play-save-status" id="disc-patch-status" aria-live="polite">No patch. A patch is laid over your disc as it is read: nothing is written, and it is gone when you leave the page. It stacks with an expansion pack. <a href="guides/installing-mods.html#disc-patches">About disc patches</a>.</div>
+        <div class="play-save-status" id="disc-patch-status" aria-live="polite">None. It is laid over your disc as it is read: nothing is written, and it is gone when you leave the page. It stacks with an expansion pack. <a href="guides/installing-mods.html#disc-patches">About disc patches</a>.</div>
       </div>
 
       <div class="play-card play-keys-card" id="play-keys-card" data-panel="keys" hidden>
@@ -879,6 +965,7 @@ div.play-vis-head { cursor: default; }
             <canvas id="play-menu-canvas" class="play-menu-overlay" width="960" height="720"></canvas>
             <div class="play-focus-veil" id="play-veil">Click to take the controls</div>
             <div class="play-dialog is-hidden" id="play-dialog"></div>
+            <div class="play-kept-game" id="play-kept-game" role="status" hidden></div>
             <div class="play-notice is-hidden" id="play-notice" role="status" aria-live="polite"></div>
             <div class="play-key-hint is-hidden" id="play-key-hint"></div>
           </div>
@@ -901,7 +988,7 @@ div.play-vis-head { cursor: default; }
           <button id="play-recenter" type="button">Reset camera</button>
           <button id="play-title-bar" type="button" disabled
                   title="Leave the running game for the title card (New Game, Continue, Options). Progress since your last save is lost.">Back to title</button>
-          <button id="play-fullscreen" class="btn-accent" type="button" title="Present the viewport full screen (F11; Esc to exit)">&#9974; Fullscreen</button>
+          <button id="play-fullscreen" class="btn-accent" type="button" title="Present the viewport full screen (F11; Esc to exit)">Fullscreen</button>
           <button id="play-touch-pad" type="button" aria-pressed="false"
                   title="Show or hide the on-screen pad (D-pad, face buttons, shoulders, Start and Select) for a touch screen. Shown by default on a phone or tablet; remembered.">Touch pad</button>
           <label class="play-volume" title="Master volume, 0-100%: the whole mix, music, sound effects, voices and movies (the desktop's Master volume row, same scale and default, persisted with the other options). Music volume and Sound effects volume below set the two buses.">
@@ -1152,6 +1239,11 @@ div.play-vis-head { cursor: default; }
               <details class="play-vis-more"><summary>More about this setting</summary><p>Window draws at the page's own size. Native is the PS1's 240 lines at the chosen aspect (426x240 at 16:9), and 2x, 3x and 4x are whole multiples of it. PlayStation pixel look always draws its native 240 lines.</p></details>
             </li>
             <li class="play-vis-row">
+              <label class="play-vis-head"><input type="checkbox" id="play-auto-quality" checked> <span class="play-vis-name">Automatic quality</span>
+                <span class="play-vis-tag is-enh">Display</span></label>
+              <p class="play-vis-desc">Where the picture runs slow for a while, turns the heaviest effects off until you close the page. Your settings stay as they are.</p>
+            </li>
+            <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-pillarbox-cutscenes"> <span class="play-vis-name">Pillarbox cutscenes</span>
                 <span class="play-vis-tag is-enh">Display</span></label>
               <p class="play-vis-desc">Plays scripted scenes at 4:3 with black bars while the rest of the game stays widened. Off by default.</p>
@@ -1211,6 +1303,7 @@ div.play-vis-head { cursor: default; }
         </details>
         <details class="play-battle-tools" id="play-gameplay-tweaks">
           <summary>Gameplay tweaks</summary>
+          <p class="play-vis-intro">Changes to the rules, controls and pacing. The options guide explains each one: <a href="guides/playing-and-viewing-options.html#opt-camera-motion">camera and motion</a>, <a href="guides/playing-and-viewing-options.html#opt-play">play</a>, <a href="guides/playing-and-viewing-options.html#opt-tweaks">gameplay tweaks</a>.</p>
           <div class="play-btn-row">
             <label class="play-dev-menu"
                    title="Smooth motion: the field and battle cameras, your character's walk, the townsfolk and cutscene walkers, and the L1 map screen move every frame; the original steps them 15 to 30 times a second (the desktop launcher's Smooth motion row; play-window --no-smooth-motion turns it off). Presentation only - the game plays the same. No enhancements holds it off. Remembered for your next visit.">
@@ -1288,6 +1381,7 @@ div.play-vis-head { cursor: default; }
         </details>
         <details class="play-battle-tools" id="play-battle-tuning">
           <summary>Battle tuning</summary>
+          <p class="play-vis-intro">Multipliers for rewards, enemies and AP. Each starts at the original game's value (<a href="guides/playing-and-viewing-options.html#opt-tuning">what each one does</a>).</p>
           <div class="play-btn-row">
             <label title="Multiplies every monster's EXP reward (the patcher's --exp-scale; play-window --exp-rate). 1x is retail; No enhancements holds it at 1x.">
               EXP rate
@@ -1374,6 +1468,7 @@ div.play-vis-head { cursor: default; }
         </details>
         <details class="play-battle-tools" id="play-battle-tools">
           <summary>Battle tools</summary>
+          <p class="play-vis-intro">Start a fight or a minigame from here, choose who fights, and other controls for testing (<a href="guides/playing-and-viewing-options.html#panel-tools">the Tools page</a> of the guide describes most of them).</p>
           <div class="play-btn-row">
             <label title="Present-party composition in battle order, the native --party flag: names (vahn, noa, gala, terra) or roster indices, comma-separated. Members without stats are seeded from the disc's new-game template. terra is seated as the original seats her: in battle only, last, as the computer-controlled companion beside one or two others (noa,terra), by raising her companion flag; she never joins the field party.">
               Party <input type="text" id="play-party" size="14" placeholder="vahn,noa,gala">
@@ -1463,6 +1558,7 @@ div.play-vis-head { cursor: default; }
         </details>
         <details class="play-battle-tools" id="play-cheats">
           <summary>Cheats</summary>
+          <p class="play-vis-intro">What each cheat does is in <a href="guides/playing-and-viewing.html#cheats">the guide</a>. They change the running game, so save first if you want to go back.</p>
           <div class="play-btn-row">
             <label title="Set every party member to this level. Raising grants the experience that reaches it, so the stat gains are each character's own retail growth; lowering rebuilds the character from its New Game stats plus the growth for the levels it keeps (stat-up items are lost).">
               Level <input type="number" id="play-cheat-level" min="1" max="99" size="3" placeholder="20">
@@ -1750,6 +1846,7 @@ div.play-vis-head { cursor: default; }
 <script src="js/webgl-stage-keys.js"></script>
 <script src="js/webgl-psx-target.js"></script>
 <script src="js/play-quality-ladder.js"></script>
+<script src="js/play-kept-game.js"></script>
 <script src="js/pad-bindings.js"></script>
 <script src="js/touch-pad.js"></script>
 <script src="js/field-actors.js"></script>
@@ -1974,6 +2071,31 @@ div.play-vis-head { cursor: default; }
   });
   /* For the web benches (frame-bench-web, movie-timeline-web): a fresh title. */
   window.__playBootNewGame = bootNewGameTitle;
+  /* The running game, kept against a closed or dropped tab, a copy to each
+   * tab's game (js/play-kept-game.js). A page embedded in another keeps none. */
+  const ownPage = new URLSearchParams(location.search);
+  const keptGame = ownPage.get('embed') === '1' || ownPage.get('xwpreview') === '1' ? null
+    : window.LegaiaKeptGame.install({
+      el: document.getElementById('play-kept-game'),
+      runtime: () => runtime,
+      describe: (bytes) => {
+        const sum = JSON.parse(wasm.save_summary_json(bytes));
+        return { place: sum.location || '', scene: sum.scene || '', party: sum.party || [], money: sum.money, run: sum.run || '' };
+      },
+      resume: (bytes, landed) => {
+        try { runtime.import_save(bytes); } catch (err) {
+          saveMsg(`The kept game did not load: ${err.message || err}`, true);
+          return false;
+        }
+        resumeLoadedSave(landed);
+        return true;
+      },
+      fell: () => {
+        saveMsg('This ironman run is over: its party has fallen.', true);
+        bootNewGameTitle();
+      },
+    });
+
   /* Back to title, in the expansion panel and in the row under the picture.
    * Leaving a running game drops everything since the last save, so it asks
    * first; from the title or its screens it just restarts the title. */
@@ -1981,6 +2103,7 @@ div.play-vis-head { cursor: default; }
     if (!runtime) return;
     if (!cancelBootTitle && view
         && !window.confirm('Leave the running game for the title card? Progress since your last save is lost.')) return;
+    if (view && keptGame) keptGame.forget();
     bootNewGameTitle();
   }
   for (const id of ['play-back-to-title', 'play-title-bar']) {
@@ -2126,22 +2249,29 @@ div.play-vis-head { cursor: default; }
       : null;
     baseDisc = file;
     const blob = file instanceof Blob ? file : file && file.blob;
-    if (!discPatch || !window.LegaiaDiscPatch) return loadDisc(file);
+    /* Another patch, or none, may be chosen while this one is applied. */
+    const own = discPatch;
+    if (!own || !window.LegaiaDiscPatch) return loadDisc(file);
     if (!(blob instanceof Blob)) {
-      discPatchMsg(`${discPatch.name} was not applied: this disc source cannot take a patch.`, true);
+      discPatchMsg(`${own.name} was not applied: this disc source cannot take a patch.`, true);
       return loadDisc(file);
     }
-    statusEl.textContent = `Applying ${discPatch.name}…`;
-    let patched;
+    statusEl.textContent = `Applying ${own.name}…`;
+    let patched, note;
     try {
-      patched = await window.LegaiaDiscPatch.apply(blob, discPatch.patch);
+      ({ blob: patched, note } = await window.LegaiaDiscPatch.apply(blob, own.patch, (pct) => {
+        statusEl.textContent = `Applying ${own.name}… ${pct}%`;
+      }));
     } catch (e) {
-      discPatchMsg(`${discPatch.name} was not applied: ${e && e.message ? e.message : e}`, true);
+      if (discPatch !== own) return undefined;
+      discPatchMsg(`${own.name} was not applied: ${e && e.message ? e.message : e}`, true);
       discPatch = null;
+      statusEl.textContent = '';
       renderModsLine();
       return loadDisc(file);
     }
-    discPatchMsg(`Playing with ${discPatch.name}${discPatch.patch.description ? ` (${discPatch.patch.description})` : ''}, laid over ${file.name || 'your disc'}. Remove patch goes back to the disc as it is.`);
+    if (discPatch !== own) return undefined;
+    discPatchMsg(`Playing with ${own.name}${own.patch.description ? ` (${own.patch.description})` : ''}, laid over ${file.name || 'your disc'}. ${note ? `${note} ` : ''}Remove patch goes back to the disc as it is.`);
     return loadDisc(new File([patched], file.name || 'disc.bin'));
   }
 
@@ -2378,9 +2508,10 @@ div.play-vis-head { cursor: default; }
     expansionBytes = bytes;
     const p = info.pack;
     const by = p.authors && p.authors.length ? ` by ${p.authors.join(', ')}` : '';
-    const warn = info.warnings && info.warnings.length ? ` (${info.warnings.length} warning(s))` : '';
+    const warn = info.warnings && info.warnings.length
+      ? ` It plays. For its author: \`asset expansion validate\` lists ${info.warnings.length} warning${info.warnings.length === 1 ? '' : 's'}.` : '';
     const restored = partyRestored && !info.party_needed ? ' The original party is back: enter the game again.' : '';
-    expansionMsg(`On: ${setLabel || `${p.name} ${p.version}`}${by}${warn}${restored} - experimental and incomplete, still changing. Its maps and custom game modes are added to the Scenes list, New Game and Continue play with it, and Select in the pause menu opens its Journal. Disable turns it off.`);
+    expansionMsg(`On: ${setLabel || `${p.name} ${p.version}`}${by}. Experimental and incomplete, still changing.${restored} Its maps and custom game modes are added to the Scenes list, New Game and Continue play with it, and Select in the pause menu opens its Journal. Disable turns it off.${warn}`);
     expansionShow(info);
   }
 
@@ -2595,6 +2726,7 @@ div.play-vis-head { cursor: default; }
   const discPatchInput = document.getElementById('disc-patch-import');
   const discPatchRemove = document.getElementById('disc-patch-remove');
   const discPatchStatus = document.getElementById('disc-patch-status');
+  const languageSelect = document.getElementById('play-language');
   const modsLine = document.getElementById('play-mods-line');
 
   function discPatchMsg(text, bad) {
@@ -2612,24 +2744,28 @@ div.play-vis-head { cursor: default; }
     if (discPatch) parts.push(`disc patch ${discPatch.name}`);
     modsLine.textContent = parts.length ? `Active: ${parts.join(' + ')}.` : 'No mods: the game as it shipped.';
     discPatchRemove.disabled = !discPatch;
+    languageSelect.value = discPatch ? discPatch.language : '';
   }
   window.__playRenderModsLine = renderModsLine;
 
   /* A patch picked or dropped: parse it, then reload the disc under it when
    * one is up (asking first if a game is running). */
-  async function setDiscPatch(bytes, name) {
+  async function setDiscPatch(bytes, name, language) {
+    const file = language ? `${language}.yaml` : name;
     let patch;
     try {
-      patch = window.LegaiaDiscPatch.parse(bytes);
+      patch = window.LegaiaDiscPatch.read(file, bytes);
     } catch (e) {
-      discPatchMsg(`${name} is not a disc patch this page can play: ${e && e.message ? e.message : e}`, true);
+      discPatchMsg(`${name} was not applied: ${e && e.message ? e.message : e}.`, true);
+      renderModsLine();
       return;
     }
     if (baseDisc && view && !window.confirm(`Restart on your disc with ${name}? The running game ends (export a save first to keep it).`)) {
       discPatchMsg(`${name} was not applied.`);
+      renderModsLine();
       return;
     }
-    discPatch = { name, patch };
+    discPatch = { name, patch, language: language || '' };
     renderModsLine();
     if (baseDisc) {
       await load(baseDisc);
@@ -2644,15 +2780,36 @@ div.play-vis-head { cursor: default; }
     if (f) await setDiscPatch(new Uint8Array(await f.arrayBuffer()), f.name);
   });
 
-  discPatchRemove.addEventListener('click', async () => {
+  /* A language off the list: the same pack the ROM patcher page offers. */
+  languageSelect.addEventListener('change', async () => {
+    const code = languageSelect.value;
+    if (!code) { await removeDiscPatch(); return; }
+    const name = languageSelect.selectedOptions[0].textContent;
+    discPatchMsg(`Fetching ${name}…`);
+    let bytes;
+    try {
+      const res = await fetch(new URL(`lang/${code}.yaml`, document.baseURI));
+      if (!res.ok) throw new Error(`the server answered ${res.status}`);
+      bytes = new Uint8Array(await res.arrayBuffer());
+    } catch (e) {
+      discPatchMsg(`${name} did not load: ${e && e.message ? e.message : e}.`, true);
+      renderModsLine();
+      return;
+    }
+    await setDiscPatch(bytes, name, code);
+  });
+
+  discPatchRemove.addEventListener('click', () => removeDiscPatch());
+
+  async function removeDiscPatch() {
     if (!discPatch) return;
-    if (baseDisc && view && !window.confirm('Restart on your disc without the patch? The running game ends (export a save first to keep it).')) return;
+    if (baseDisc && view && !window.confirm('Restart on your disc without the patch? The running game ends (export a save first to keep it).')) { renderModsLine(); return; }
     const name = discPatch.name;
     discPatch = null;
     renderModsLine();
     discPatchMsg(`Removed ${name}: the disc as it is.`);
     if (baseDisc) await load(baseDisc);
-  });
+  }
 
   /* Drop a mod, a save or a disc anywhere on the page: routed by what it
    * is, as the launcher routes a drop on its window. The expansion card's
@@ -2777,13 +2934,15 @@ div.play-vis-head { cursor: default; }
     /* A picked scene cancels a New Game in flight - its logos, title card,
      * opening chain, movie and title theme - before the scene starts. */
     supersedeStarts();
+    if (keptGame) keptGame.pause();
     active = label;
     const row = scenes.find((s) => s.label === label);
     return enterWith(label, (v) => v.enter(label), { place: (row && row.display) || '' });
   }
 
-  /* Land the save a Load / import parked in the engine. */
-  function resumeLoadedSave() {
+  /* Land the save a Load / import parked in the engine; `landed` runs once
+   * its game does. */
+  function resumeLoadedSave(landed) {
     if (!runtime) return;
     /* A save imported from the bar while the boot title is still up replaces
      * that New Game. (The title's own Continue finishes the title first, so
@@ -2795,7 +2954,11 @@ div.play-vis-head { cursor: default; }
       const r = v.resumeSave();
       if (r.landing === 'nowhere') throw new Error('no scene could be entered for this save');
       return r.state;
-    }, { place, steps: (v) => v.resumeSteps(), reason: 'The scene of this save did not load.' }), expansionRefresh);
+    }, { place, steps: (v) => v.resumeSteps(), reason: 'The scene of this save did not load.' }), () => {
+      if (landed) landed();
+      if (keptGame) keptGame.begin();
+      expansionRefresh();
+    });
   }
 
   /* A New Game: the engine seeds the slate and enters the opening. */
@@ -2803,6 +2966,7 @@ div.play-vis-head { cursor: default; }
     if (!runtime) return;
     whenEntered(enterWith('the opening', (v) => v.newGame().state,
       { steps: (v) => v.newGameSteps(), reason: 'The opening scene did not load.' }), () => {
+      if (keptGame) keptGame.begin();
       /* A run with rules (difficulty, New Game+, seed ...) says so. */
       let summary = '';
       try { summary = typeof runtime.play_run_summary === 'function' ? runtime.play_run_summary() : ''; } catch (e) { summary = ''; }
@@ -2879,6 +3043,7 @@ div.play-vis-head { cursor: default; }
          * this hook was an engine invention and is gone. */
         onQuit: () => {
           try { view.stop(); } catch (e) {}
+          if (keptGame) keptGame.forget();
           /* The same title outcome the boot title takes: Continue lands
            * the loaded save, New Game takes the engine's seeded slate - a
            * party wipe must not carry the wiped run into the new game. */
@@ -2913,6 +3078,40 @@ div.play-vis-head { cursor: default; }
       }
     }
   }
+
+  /* A lost graphics context: a phone takes it from a tab in the background,
+   * and a driver reset or a sleeping laptop takes it from any. The browser
+   * gives it back empty, and only when the loss was answered with
+   * `preventDefault`. The engine holds the whole game, so a new view uploads
+   * the scene from it. The game stands still meanwhile. */
+  let contextLost = false;
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    contextLost = true;
+    prewarmedRenderer = null;
+    if (!view) return;
+    view.stop();
+    statusEl.textContent = 'The browser took the graphics away. The game goes on as soon as it gives them back.';
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    if (!contextLost) return;
+    contextLost = false;
+    if (!view) return;
+    const old = view;
+    const running = !cancelBootTitle && !!old.scene;
+    view = null;
+    try {
+      old.dispose();
+      ensureView();
+      if (running) {
+        view.continueFrom(old);
+        statusEl.textContent = runningStatus(active || old.scene);
+      }
+    } catch (err) {
+      console.warn('graphics restore failed', err);
+      statusEl.textContent = `The graphics did not come back: ${err.message || err}. Reload the page; the title offers your game.`;
+    }
+  });
 
   /* A scene is entered: name it, and start the view on it. */
   function sceneEntered(label, st) {
@@ -2957,6 +3156,13 @@ div.play-vis-head { cursor: default; }
     }
     try {
       ensureView();
+      /* Presses made while the entry held the page arrive after it: they are
+       * not the scene's. Not an automated browser's, which are its script. */
+      const entered = view;
+      if (!navigator.webdriver) {
+        entered.holdPad(true);
+        requestAnimationFrame(() => requestAnimationFrame(() => entered.holdPad(false)));
+      }
       const t0 = performance.now();
       const st = run(view);
       lastEntryMs = performance.now() - t0;
@@ -3047,7 +3253,10 @@ div.play-vis-head { cursor: default; }
     const padMaskOf = window.legaiaPadMaskOf || ((keys) => {
       let m = 0; for (const k of keys) m |= (PAD && PAD[k]) || 0; return m;
     });
-    try { runtime.boot_title_start(); } catch (e) { console.warn('boot title', e); then('new_game'); return; }
+    /* A failed load hands back to a title that is already up. */
+    const back = !!(how && how.noLogos);
+    try { if (back) runtime.boot_title_return(); else runtime.boot_title_start(); }
+    catch (e) { console.warn('boot title', e); then('new_game'); return; }
     if (!runtime.boot_title_is_active()) { then('new_game'); return; }   /* no disc art path */
     /* Publisher logos: the boot stage AHEAD of the title card (PROT 0895's own
      * sequencer - SCEA, Contrail, PROKION, each with its own fade). The engine
@@ -3058,10 +3267,8 @@ div.play-vis-head { cursor: default; }
     /* The title a party wipe lands on plays none: retail's wipe arm goes to
      * CARD INIT and the title tick, not back through the boot sequencer, and
      * the engine has just opened that title on its menu rows under the white
-     * entry wash (`FrontEnd::title_after_wipe`). Starting the logos here put
-     * them over it, and the title that followed them was the boot's own:
-     * Press Start, no wash. The native window's `reopen_title_after_wipe`
-     * opens the title alone. */
+     * entry wash (`FrontEnd::title_entry`). The native window's
+     * `reopen_title_after_wipe` opens the title alone too. */
     /* Nor does the title a failed load comes back to. */
     let logos = false;
     if (!afterWipe && !(how && how.noLogos)) {
@@ -3108,10 +3315,7 @@ div.play-vis-head { cursor: default; }
         }
       } catch (e) { console.warn('title bgm', e); }
     };
-    /* The post-wipe title opens on its rows, with no Press Start to give. */
-    const TITLE_PROMPT = afterWipe
-      ? 'Up/Down to choose, Z to confirm.'
-      : 'Press Start (Enter). Up/Down to choose, Z to confirm.';
+    const TITLE_PROMPT = 'Up/Down to choose, Z to confirm.';
     if (!logos) startTitleBgm();
     showStage();
     if (!view && window.legaiaFrontEndShape) {
@@ -3167,17 +3371,16 @@ div.play-vis-head { cursor: default; }
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
       e.preventDefault();
       titleHeld.add(e.code);
-      /* The rules screen repeats a held direction itself, on the values a
-       * hold may walk; the browser's own repeat would flip its switches. */
-      if (e.repeat && handoff === 'rules') return;
+      /* The title, Continue and the rules screen repeat a held direction
+       * themselves; the browser's own repeat on top would step them twice as
+       * often. It steps the options list only, and a held confirm is one
+       * press everywhere, as in the native window. */
+      if (e.repeat && (handoff !== 'options' || !(padMaskOf([e.code]) & 0xF0))) return;
       pulse.add(e.code);
     };
     const titleHeld = new Set();
-    /* Keys and buttons held through the quiet window below, out of the pad
-     * until let go. */
-    const quietHeld = new Set();
-    const onKeyUp = (e) => { titleHeld.delete(e.code); quietHeld.delete(e.code); };
-    const onBlur = () => { titleHeld.clear(); quietHeld.clear(); };
+    const onKeyUp = (e) => { titleHeld.delete(e.code); };
+    const onBlur = () => { titleHeld.clear(); };
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
@@ -3259,6 +3462,9 @@ div.play-vis-head { cursor: default; }
     const rulesTaps = [];
     const wrapEl = menuCanvas.parentElement;
     wrapEl.classList.add('pad-band');
+    /* The band is part of what the focus above brings into view, and the
+     * layout keys on the class. */
+    if (wrapEl.querySelector('.touch-pad:not(.is-hidden)')) canvas.scrollIntoView({ block: 'nearest' });
     const onRulesTap = (e) => {
       if (handoff !== 'rules') return;
       const t = e.target;
@@ -3301,6 +3507,10 @@ div.play-vis-head { cursor: default; }
       /* Under the canvas, not over it: the touch pad's buttons own its
        * edges. */
       wrapEl.after(rulesButtons);
+      /* The bar takes height: keep it and the pad on the screen with the
+       * picture. The class is what the layout keys on, so it goes on now. */
+      syncRulesButtons(true);
+      if (rulesButtons.classList.contains('with-touch-hint')) canvas.scrollIntoView({ block: 'nearest' });
     };
     const teardownTitle = () => {
       if (torn) return;
@@ -3309,6 +3519,7 @@ div.play-vis-head { cursor: default; }
       bootTitleRAF = 0;
       syncSeedBox(false);
       syncRulesButtons(false);
+      if (keptGame) keptGame.offer(false);
       wrapEl.classList.remove('pad-band');
       setKeyHint('');
       wrapEl.removeEventListener('pointerdown', onRulesTap);
@@ -3372,24 +3583,22 @@ div.play-vis-head { cursor: default; }
      * up to thirty. A press is held until a tick runs to take it. */
     let titleLast = 0;
     let titleEdge = 0;
-    /* The front end's quiet window (`play_input_quiet_ms`, the native
-     * window's `QUIET_INPUT`): for a second after the title starts off a
-     * disc load, and after NEW GAME opens the rules screen, every press is
-     * dropped - keys, controllers, the rules screen's taps - so a player
-     * mashing Start through the boot does not begin a run on a rules screen
-     * they never saw. A party wipe's title has nothing to mash through, and
-     * an automated browser's presses are its script (`?input-quiet` arms it
+    /* Presses made before a screen could be seen are not for it: the
+     * engine's screen gate, the native window's too (`play_screen_gate_*`,
+     * `legaia_engine_session::screen_gate`). Closed as each screen of the
+     * front end comes up; after NEW GAME opens the rules screen it takes no
+     * confirm - key, controller, touch, click - until the mashing stops. An
+     * automated browser's presses are its script (`?input-gate` closes it
      * there for a check). */
-    const quietMs = (() => {
-      if (navigator.webdriver && !new URLSearchParams(location.search).has('input-quiet')) return 0;
-      try { return typeof runtime.play_input_quiet_ms === 'function' ? runtime.play_input_quiet_ms() : 1000; }
-      catch (e) { return 1000; }
-    })();
-    let quietUntil = afterWipe ? 0 : performance.now() + quietMs;
+    const gated = typeof runtime.play_screen_gate_step === 'function'
+      && (!navigator.webdriver || new URLSearchParams(location.search).has('input-gate'));
+    const closeGate = (rule) => { if (gated) runtime.play_screen_gate_close(rule); };
+    closeGate(afterWipe ? 'seen' : 'loaded');
     /* The first scene entry also builds the renderer. Its context and programs
-     * are started while a screen of the title reads no input - the rules
-     * screen's quiet second, the card check, the card load - so the entry
-     * finds them ready: a hitch there moves nothing the player steers. */
+     * are started while a screen of the title stands still - the rules
+     * screen once it has been painted, the card check, the card load - so
+     * the entry finds them ready: a hitch there moves nothing the player
+     * steers. */
     const loadWindowOn = !!window.LegaiaPlayLoading && window.LegaiaPlayLoading.allowed(runtime);
     let warmed = false;
     const warmFirstLoad = (busy) => {
@@ -3401,6 +3610,12 @@ div.play-vis-head { cursor: default; }
       }
       if (!prewarmedRenderer) prewarmFirstEntry(runtime, true);
     };
+    /* The atlases the screens behind the title's rows draw off, ahead of the
+     * first of them: built with it, they came between the press and the
+     * picture. */
+    (window.requestIdleCallback || ((f) => setTimeout(f, 200)))(() => {
+      if (!torn) { ensureFont(); ensureChrome(); }
+    });
     const titleTicks = () => {
       const now = performance.now();
       const dt = titleLast ? now - titleLast : 0;
@@ -3425,32 +3640,19 @@ div.play-vis-head { cursor: default; }
       }
     };
     const framePass = () => {
+      if (keptGame) keptGame.offer(!handoff);
       /* A gamepad's press edges reach the title card the way a key's do. */
       if (window.legaiaPollGamepad) window.legaiaPollGamepad(titleHeld, pulse);
-      if (quietUntil && performance.now() < quietUntil) {
-        /* A key or button still held when the window ends stays out until
-         * it is let go and pressed again, as natively (the window's
-         * `GamepadHost::swallow_held` and its held-key latch): the poll
-         * re-asserts a held button every frame and a key's auto-repeat
-         * re-adds it, so without `quietHeld` a direction held through the
-         * window walked the rules screen's rows the frame it ended. */
-        for (const k of titleHeld) quietHeld.add(k);
-        pulse.clear();
-        titleHeld.clear();
-        rulesTaps.length = 0;
-      } else {
-        quietUntil = 0;
-        /* A controller button is let go when the poll stops re-asserting
-         * it; a key when its keyup lands (`onKeyUp`). */
-        for (const k of quietHeld) {
-          if (k.startsWith('Gamepad:') && !titleHeld.has(k)) { quietHeld.delete(k); continue; }
-          titleHeld.delete(k);
-          pulse.delete(k);
-        }
-      }
-      titleEdge |= padMaskOf(pulse);
+      const pressed = padMaskOf(pulse);
+      titleEdge |= pressed;
       pulse.clear();
       const ticks = titleTicks();
+      let heldWord = padMaskOf(titleHeld);
+      if (gated) {
+        const takes = runtime.play_screen_gate_step(heldWord | titleEdge, pressed, ticks);
+        titleEdge &= takes;
+        heldWord &= takes;
+      }
       const edge = ticks > 0 ? titleEdge : 0;
       if (ticks > 0) titleEdge = 0;
       /* Nearest-neighbour, as the in-game overlay (`play-view-overlay.js`)
@@ -3512,6 +3714,7 @@ div.play-vis-head { cursor: default; }
         }
         if (done) {
           logos = false;
+          closeGate('seen');
           if (frontShape && frontShape.displayH > 240) { frontShape._applyNativeResolution(); fitPixelExact(); }
           startTitleBgm();
           statusEl.textContent = TITLE_PROMPT;
@@ -3551,9 +3754,10 @@ div.play-vis-head { cursor: default; }
         /* Options closed, or Continue backed out without loading: retail
          * returns to the title card. */
         handoff = '';
-        try { runtime.boot_title_start(); } catch (e) { return finish('new_game'); }
+        try { runtime.boot_title_return(); } catch (e) { return finish('new_game'); }
         screenChanged = true;
-        statusEl.textContent = 'Press Start (Enter). Up/Down to choose, Z to confirm.';
+        closeGate('seen');
+        statusEl.textContent = TITLE_PROMPT;
       };
       if (handoff === 'rules') {
         /* The New Game rules screen (`play_run_rules_step` /
@@ -3563,11 +3767,12 @@ div.play-vis-head { cursor: default; }
          * 'start' stages the run; `play_new_game` then starts it. */
         let step = '';
         for (let i = 0; i < ticks && !step; i++) {
-          try { step = runtime.play_run_rules_step(i === 0 ? edge : 0, padMaskOf(titleHeld)); } catch (e) { return finish('new_game'); }
+          try { step = runtime.play_run_rules_step(i === 0 ? edge : 0, heldWord); } catch (e) { return finish('new_game'); }
         }
         /* Taps and the Begin / Back buttons, queued by their handlers. */
         while (!step && rulesTaps.length) {
           const t = rulesTaps.shift();
+          if (gated && !runtime.play_screen_gate_tap()) continue;
           try {
             step = t.button
               ? runtime.play_run_rules_button(t.button === 'begin')
@@ -3612,7 +3817,7 @@ div.play-vis-head { cursor: default; }
         }
         let step = '';
         for (let i = 0; i < ticks && !step; i++) {
-          try { step = runtime.boot_continue_step(i === 0 ? edge : 0); } catch (e) { return finish('new_game'); }
+          try { step = runtime.boot_continue_step(i === 0 ? edge : 0, heldWord); } catch (e) { return finish('new_game'); }
         }
         let md = null;
         try { md = JSON.parse(runtime.boot_continue_draws_json(menuCanvas.width, menuCanvas.height)); }
@@ -3652,7 +3857,7 @@ div.play-vis-head { cursor: default; }
       let outcome = '';
       {
         try {
-          for (let i = 0; i < ticks && !outcome; i++) outcome = runtime.boot_title_step(i === 0 ? edge : 0);
+          for (let i = 0; i < ticks && !outcome; i++) outcome = runtime.boot_title_step(i === 0 ? edge : 0, heldWord);
         } catch (e) { return finish('new_game'); }
       }
       /* Draw the card: black backdrop, title bands, then any text stand-in. */
@@ -3704,6 +3909,7 @@ div.play-vis-head { cursor: default; }
       if (outcome === 'continue' || outcome === 'options') {
         handoff = outcome;
         screenChanged = true;
+        closeGate('seen');
         statusEl.textContent = outcome === 'continue'
           ? 'Pick a memory-card port, then a save block. Z confirms, X backs out.'
           : 'Options. Up/Down picks a row, Z opens it, X returns to the title.';
@@ -3718,8 +3924,13 @@ div.play-vis-head { cursor: default; }
         if (opened) {
           handoff = 'rules';
           screenChanged = true;
-          quietUntil = performance.now() + quietMs;
-          warmFirstLoad();
+          rulesTaps.length = 0;
+          closeGate('decision');
+          /* Once the screen has been painted: the warm-up's first steps can
+           * hold the page for longer than a player waits. */
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            if (!torn && handoff === 'rules') warmFirstLoad();
+          }));
           statusEl.textContent = 'New Game rules. Q/E switch tabs, Up/Down picks a row, Left/Right changes it, Z confirms, V resets the tab, Enter begins, X returns to the title. Z on the seed opens its editor, where the keyboard types. On a touch screen, tap a tab or a row, tap left or right of a value to change it, and use Begin and Back.';
           return;
         }
@@ -3777,9 +3988,22 @@ div.play-vis-head { cursor: default; }
         return;
       }
 
-      const st = view.recover(fresh, label);
+      /* The fresh engine holds a new game. A game that was being kept goes on
+       * from its last copy; without one, or once the copy itself traps, only
+       * the scene comes back. */
+      const kept = keptGame && recoveryTimes.length <= 2 ? keptGame.latest() : null;
+      let st = view.recover(fresh, label);
+      if (kept) {
+        fresh.import_save(kept.bytes);
+        st = view.resumeSave().state;
+        if (st && st.scene) active = st.scene;
+      } else if (keptGame) {
+        keptGame.pause();
+      }
       window.__playState = st;
-      statusEl.textContent = `Recovered. Running ${label}. Click the canvas to continue.`;
+      const back = kept ? ` Your game went back ${kept.ago}, to the last copy the page kept.` : '';
+      statusEl.textContent = `Recovered from an engine error.${back} Running ${active || label}. Click the canvas to continue.`;
+      if (kept) window.__playShowNotice(`Engine error: went back ${kept.ago}`);
     } catch (e) {
       view.stop();
       statusEl.textContent = `Recovery failed: ${e.message || e}. Please reload the page.`;
@@ -3804,7 +4028,7 @@ div.play-vis-head { cursor: default; }
    * readout that did not change must not cost that. */
   /* The key hint on the picture. The status line says the same above the
    * stage, which the page has scrolled past once the picture is in view: a
-   * first-time player on PRESS START BUTTON had no key named anywhere on
+   * first-time player on the title had no key named anywhere on
    * screen. Keys are the bound ones, or the controller's buttons once one was
    * pressed last. The walking line is for the first steps of a visit and goes
    * after `WALK_HINT_MS` of showing. */
@@ -5043,6 +5267,7 @@ div.play-vis-head { cursor: default; }
   }
   const textureFilterEl = document.getElementById('play-texture-filter');
   const integerScaleEl = document.getElementById('play-integer-scale');
+  const autoQualityEl = document.getElementById('play-auto-quality');
   const viewAspectEl = document.getElementById('play-view-aspect');
   const renderScaleEl = document.getElementById('play-render-scale');
   const pillarboxEl = document.getElementById('play-pillarbox-cutscenes');
@@ -5222,6 +5447,7 @@ div.play-vis-head { cursor: default; }
         }
         if (typeof rt.set_texture_filter === 'function') rt.set_texture_filter(textureFilterEl.value);
         if (typeof rt.set_integer_scale === 'function') rt.set_integer_scale(!!integerScaleEl.checked);
+        if (typeof rt.set_auto_quality === 'function') rt.set_auto_quality(!!autoQualityEl.checked);
       } catch (e) {}
     }
     /* PlayStation pixel look is a remembered launch switch (the launcher's PSX
@@ -5324,7 +5550,7 @@ div.play-vis-head { cursor: default; }
     canvas.focus();
   });
   window.__playArmQualityLadder = () => {
-    view.armQualityLadder(() => retailModeEl.checked || psxRenderEl.checked, (steps, stepped) => {
+    view.armQualityLadder(() => retailModeEl.checked || psxRenderEl.checked || !autoQualityEl.checked, (steps, stepped) => {
       showQualitySteps(steps);
       if (stepped && window.__playShowNotice) window.__playShowNotice('Quality lowered to hold the frame rate');
     });
@@ -5354,6 +5580,7 @@ div.play-vis-head { cursor: default; }
         }
         if (typeof rt.occlusion_fade === 'function') seeThroughEl.checked = !!rt.occlusion_fade();
         if (typeof rt.integer_scale === 'function') integerScaleEl.checked = !!rt.integer_scale();
+        if (typeof rt.auto_quality === 'function') autoQualityEl.checked = !!rt.auto_quality();
         if (typeof rt.view_aspect === 'function') {
           viewAspectEl.value = rt.view_aspect();
           renderScaleEl.value = rt.render_scale();
@@ -5379,6 +5606,12 @@ div.play-vis-head { cursor: default; }
   }
   psxRenderEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
   integerScaleEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
+  /* Off puts back what was turned off; on starts watching again. */
+  autoQualityEl.addEventListener('change', () => {
+    applyRenderToggles();
+    if (view) view.setAutoQuality(!!autoQualityEl.checked);
+    canvas.focus();
+  });
   viewAspectEl.addEventListener('change', () => { applyViewShape(); fitPixelExact(); canvas.focus(); });
   renderScaleEl.addEventListener('change', () => { applyViewShape(); fitPixelExact(); canvas.focus(); });
   pillarboxEl.addEventListener('change', () => { applyViewShape(); canvas.focus(); });
@@ -6512,7 +6745,7 @@ div.play-vis-head { cursor: default; }
   ['fullscreenchange', 'webkitfullscreenchange'].forEach((evt) => {
     document.addEventListener(evt, () => {
       const on = !!fsElement();
-      fsBtn.textContent = on ? '✖ Exit fullscreen' : '⛶ Fullscreen';
+      fsBtn.textContent = on ? 'Exit fullscreen' : 'Fullscreen';
       /* Keyboard play only works while the canvas holds focus, and entering
        * fullscreen moves focus to the wrap. */
       if (on) canvas.focus();

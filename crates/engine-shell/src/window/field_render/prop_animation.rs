@@ -4,6 +4,15 @@
 
 use super::*;
 
+/// One env-pack mesh staged with its morph: each half beside the uploaded
+/// mesh it stands in for.
+pub(in crate::window) struct MorphedSlotMesh {
+    /// Index into `PlayWindowApp::meshes`.
+    pub textured: Option<(usize, legaia_tmd::mesh::VramMesh)>,
+    /// Index into `PlayWindowApp::color_meshes`.
+    pub color: Option<(usize, legaia_tmd::mesh::ColorMesh)>,
+}
+
 impl PlayWindowApp {
     /// Rebuild + re-upload the env-pack meshes whose VDF morph deltas moved
     /// this frame (the world's dirty set: retail op-`0x0A` ambient morph
@@ -14,9 +23,7 @@ impl PlayWindowApp {
     /// untouched.
     ///
     /// REF: FUN_8001C604
-    pub(in crate::window) fn take_field_morph_rebuilds(
-        &mut self,
-    ) -> Vec<(usize, legaia_tmd::mesh::VramMesh)> {
+    pub(in crate::window) fn take_field_morph_rebuilds(&mut self) -> Vec<MorphedSlotMesh> {
         self.take_object_morph_rebuilds();
         let dirty = self.session.host.world.take_morph_dirty_slots();
         // An upload leaves every mesh at rest. A mid-scene one (a scripted
@@ -34,44 +41,59 @@ impl PlayWindowApp {
         slots.dedup();
         let mut rebuilds = Vec::new();
         for slot in slots {
-            let Some(Some(mesh_idx)) = self.field_pack_mesh_idx.get(slot).copied() else {
-                continue;
-            };
+            let halves = self.pack_slot_halves(slot);
             // No live lane: the slot draws its rest pose. `FUN_8001C604`
             // stages the rest vertices afresh on every draw and adds each
             // lane by its weight (`0x8001C680..0x8001C6A0`), so a drained
             // envelope or a dropped gate shows the authored mesh. A slot
             // that carries a morphed upload is re-staged at rest rather
             // than left on its last live state.
-            let keep_rest = self.field_morph_live.contains_key(&mesh_idx);
+            let keep_rest = (halves.0).is_some_and(|m| self.field_morph_live.contains_key(&m))
+                || (halves.1).is_some_and(|m| self.field_morph_color_live.contains_key(&m));
             let world = &self.session.host.world;
-            if let Some(vmesh) = self.build_morphed_slot_mesh(slot, mesh_idx, keep_rest, |g, n| {
-                world.current_morph_deltas(slot, g, n)
-            }) {
-                rebuilds.push((mesh_idx, vmesh));
-            }
+            rebuilds.extend(
+                self.build_morphed_slot_mesh(slot, halves, keep_rest, |g, n| {
+                    world.current_morph_deltas(slot, g, n)
+                }),
+            );
         }
         rebuilds
     }
 
+    /// The uploaded meshes of env-pack slot `slot`: the textured half's index
+    /// and the untextured half's.
+    fn pack_slot_halves(&self, slot: usize) -> (Option<usize>, Option<usize>) {
+        let at = |v: &[Option<usize>]| v.get(slot).copied().flatten();
+        (
+            at(&self.field_pack_mesh_idx),
+            at(&self.field_pack_color_meshes),
+        )
+    }
+
     /// Stage one env-pack slot's TMD with `deltas(group, n_verts)` onto a
-    /// cloned TMD (rest pose untouched) and build its VRAM mesh. `None` when
-    /// no group carries deltas and `keep_rest` is clear, or the build has no
-    /// drawable prims.
+    /// cloned TMD (rest pose untouched) and build the two halves it draws.
+    /// Both come off the one staged copy, as retail's dispatcher walks one
+    /// vertex pool for textured and untextured prims alike: `urudre2`'s
+    /// flower pot opens a flat-coloured bowl round its textured flowers.
+    /// `None` when no group carries deltas and `keep_rest` is clear, or the
+    /// build has no drawable prims.
     fn build_morphed_slot_mesh(
         &self,
         slot: usize,
-        mesh_idx: usize,
+        halves: (Option<usize>, Option<usize>),
         keep_rest: bool,
         deltas: impl Fn(u32, usize) -> Option<Vec<[i16; 3]>>,
-    ) -> Option<legaia_tmd::mesh::VramMesh> {
+    ) -> Option<MorphedSlotMesh> {
+        if halves == (None, None) {
+            return None;
+        }
         let vram = self.cpu_vram_base.as_ref()?;
         // The env-pack TMD the slot's mesh was uploaded from; the upload's
         // own source is the same TMD.
         let (tmd, raw) = self
             .field_stager_tmds
             .get(slot)
-            .or_else(|| self.scene_tmd_data.get(mesh_idx))?;
+            .or_else(|| self.scene_tmd_data.get(halves.0?))?;
         // The staged copy is kept per source TMD (`morph_tmd_scratch`), and
         // only its vertices change: each build restages them from the rest
         // pose, so it equals a fresh clone with the deltas added.
@@ -100,17 +122,21 @@ impl PlayWindowApp {
         if !any && !keep_rest {
             return None;
         }
-        let mut vmesh =
-            legaia_tmd::mesh::tmd_to_vram_mesh_filtered(morphed, raw, |cba, tsb, uvs| {
-                vram.prim_has_texture_data(cba, tsb, uvs)
-            });
-        if vmesh.indices.is_empty() {
-            return None;
-        }
-        // Keep enhanced lighting's emissive tags through the morph
-        // (the Genesis Tree is a VDF-morphed terrain mesh).
-        legaia_render_kernels::scene_lighting::tag_emissive_vram_mesh(raw, &mut vmesh, vram);
-        Some(vmesh)
+        let textured = halves.0.and_then(|at| {
+            let mut vmesh =
+                legaia_tmd::mesh::tmd_to_vram_mesh_filtered(morphed, raw, |cba, tsb, uvs| {
+                    vram.prim_has_texture_data(cba, tsb, uvs)
+                });
+            // Keep enhanced lighting's emissive tags through the morph
+            // (the Genesis Tree is a VDF-morphed terrain mesh).
+            legaia_render_kernels::scene_lighting::tag_emissive_vram_mesh(raw, &mut vmesh, vram);
+            (!vmesh.indices.is_empty()).then_some((at, vmesh))
+        });
+        let color = halves.1.and_then(|at| {
+            let cmesh = legaia_tmd::mesh::tmd_to_color_mesh(morphed, raw);
+            (!cmesh.is_empty()).then_some((at, cmesh))
+        });
+        (textured.is_some() || color.is_some()).then_some(MorphedSlotMesh { textured, color })
     }
 
     /// Re-stage the per-object meshes of shared morph slots into
@@ -129,33 +155,42 @@ impl PlayWindowApp {
         // The world's per-record dirty set: drained, since the lane set
         // itself keys the meshes.
         let _ = self.session.host.world.take_object_morph_dirty();
-        if self.session.host.world.npcs.morphs.is_empty() && self.field_morph_obj.is_empty() {
+        if self.session.host.world.npcs.morphs.is_empty()
+            && self.field_morph_obj.is_empty()
+            && self.field_morph_color_obj.is_empty()
+        {
             return;
         }
         let splits = self.session.host.world.object_morph_splits();
         self.field_morph_obj.clear();
+        self.field_morph_color_obj.clear();
         for (record, slot) in splits {
-            let Some(Some(mesh_idx)) = self.field_pack_mesh_idx.get(slot).copied() else {
-                continue;
-            };
+            let halves = self.pack_slot_halves(slot);
             let world = &self.session.host.world;
             let Some(lanes) = world.object_own_morph_lanes(record, slot) else {
                 continue;
             };
             let sig = lane_set_key(&lanes);
-            self.field_morph_obj.insert((record, mesh_idx), sig);
-            if self.field_morph_sig.contains_key(&(mesh_idx, sig))
-                || self
-                    .pending_object_morphs
-                    .iter()
-                    .any(|(k, _)| *k == (mesh_idx, sig))
-            {
+            if let Some(m) = halves.0 {
+                self.field_morph_obj.insert((record, m), sig);
+            }
+            if let Some(m) = halves.1 {
+                self.field_morph_color_obj.insert((record, m), sig);
+            }
+            let held = (halves.0).is_none_or(|m| self.field_morph_sig.contains_key(&(m, sig)))
+                && (halves.1).is_none_or(|m| self.field_morph_color_sig.contains_key(&(m, sig)));
+            let queued = |(s, m): &(u64, MorphedSlotMesh)| {
+                *s == sig
+                    && (m.textured.as_ref().is_some_and(|t| Some(t.0) == halves.0)
+                        || m.color.as_ref().is_some_and(|c| Some(c.0) == halves.1))
+            };
+            if held || self.pending_object_morphs.iter().any(queued) {
                 continue;
             }
-            if let Some(vmesh) = self.build_morphed_slot_mesh(slot, mesh_idx, true, |g, n| {
+            if let Some(m) = self.build_morphed_slot_mesh(slot, halves, true, |g, n| {
                 Some(world.staged_lane_deltas(&lanes, g, n))
             }) {
-                self.pending_object_morphs.push(((mesh_idx, sig), vmesh));
+                self.pending_object_morphs.push((sig, m));
             }
         }
     }

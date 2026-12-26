@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; translation</div>
   <h1>Translation / language packs</h1>
-  <p class="lede">A language pack is a YAML file with a translation of the game's text: item and spell names, menus and dialogue. You edit it in any text editor and apply it to your own USA disc. This page is the reference for the pack format, the commands and the space limits. If you are new to this, start with the guide, <a href="../guides/translating.html">translating the game</a>.</p>
+  <p class="lede">A language pack is a YAML file with a translation of the game's text: item and spell names, menus and dialogue. You edit it in any text editor and apply it to a copy of your own USA disc, or play it directly: the port's launcher and play page take the <code>.yaml</code> without a patched disc (<a href="../guides/installing-mods.html#translations">how</a>). This page is the reference for the pack format, the commands and the space limits. If you are new to this, start with the guide, <a href="../guides/translating.html">translating the game</a>.</p>
 </header>
 
 <section class="doc-section" id="workflow">
@@ -158,11 +158,12 @@ sections:
         <li>The SCUS name pools are 4-byte aligned, so each budget also claims the 0..3 zero bytes after the terminator (checked to be zero, and never past another string). That is about 1.5 extra bytes on average, and the tightest tables need it.</li>
         <li>Duplicate PROT TOC entries over the same disc bytes are deduplicated by LBA.</li>
         <li><code>ui_menu</code> pools are pinned by VA windows in the menu (PROT 0899), battle (PROT 0898) and field (PROT 0897) overlays; see <a href="../subsystems/field-menu.html">field menu</a>. Short writes zero-fill the old span. A window that mixes labels with debug formats reads each string token-aware (a <code>{c1:00}</code> name token is not a terminator) and keeps only UI-shaped text.</li>
-        <li>The port draws the game's own strings on three screens, so a translation of them appears both in the original game and in the port:
+        <li>The port draws the game's own strings on these screens, so a translation of them appears both in the original game and in the port:
           <ul class="bullets">
             <li>the pause menu (labels, Options rows, shop strings, the Throw Out / Door of Light / Incense confirms, Yes / No, the spell level-up and art-learned notices);</li>
             <li>the battle screen (command chips, banners, steal captions, the victory report and the loss line);</li>
-            <li>the name-entry screen.</li>
+            <li>the save and load screens (the card check, the prompts and answers, the results, the slot captions);</li>
+            <li>the name-entry screen, and the field's code lock, flag window, coin counter and tile-board prompts.</li>
           </ul>
           Its readers follow a moved label through the code that forms its address and keep accent-cell bytes.</li>
         <li>The two notice templates are patched by their renderers: the spell sentence must open with its <code>{c3:..}</code> token, and the art line must keep its <code>{c1:..}</code> and <code>{c5:..}</code> tokens; import refuses a translation that breaks either.</li>

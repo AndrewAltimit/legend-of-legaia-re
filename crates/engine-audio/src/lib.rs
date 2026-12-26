@@ -31,6 +31,7 @@ pub mod host_resample;
 pub mod mix_pump;
 pub mod note_trace;
 pub mod pcm_bus;
+pub mod score_clock;
 pub mod seq_calc;
 pub mod seq_events;
 pub mod seq_slots;
@@ -443,6 +444,9 @@ pub struct StreamResampler {
     /// parity oracle measures at. Desktop hosts set it from their volume
     /// setting ([`AudioSink::set_master_volume`]).
     master_gain: f32,
+    /// The score's step with the host's game ticks
+    /// ([`AudioSink::follow_game`]); follows nothing by default.
+    score_clock: score_clock::ScoreClock,
     /// Cached previous sample (one frame, stereo).
     prev: (i16, i16),
     /// Cached current sample.
@@ -535,6 +539,7 @@ impl StreamResampler {
             muted: false,
             held: false,
             master_gain: 1.0,
+            score_clock: Default::default(),
             prev: (0, 0),
             cur: (0, 0),
             host_resampler: (device_rate != SPU_INTERNAL_RATE)
@@ -553,6 +558,15 @@ impl StreamResampler {
             .map(|s| (s.next_event(), s.pump_wait()))
     }
 
+    /// Put the attached score back on its first event ([`Sequencer::restart`]),
+    /// its voices keyed off. A harness seat (the cast film's voice log, which
+    /// then runs it to a state's bar); no play path calls it.
+    pub fn restart_score(&mut self) {
+        if let Some(seq) = self.sequencer.as_mut() {
+            seq.restart(&mut self.spu);
+        }
+    }
+
     /// Pull one output frame at the device sample rate, through
     /// [`host_resample`] from the SPU's 44.1 kHz. XA streams are summed
     /// into the SPU output at SPU rate, then the whole sum is resampled.
@@ -562,17 +576,24 @@ impl StreamResampler {
         if self.held {
             return (0, 0);
         }
+        let Some(stall_gain) = self.score_clock.gain() else {
+            return (0, 0);
+        };
         // Advance the SPU as many ticks as needed to push `phase` into [0,1).
         while self.phase >= 1.0 {
             // Advance fade one step per SPU tick.
             self.advance_fade();
             // Tick sequencer unless paused. Sample-clocked: one SPU sample
-            // per call, locked to the audio clock with no drift.
+            // per call, locked to the audio clock with no drift - or none, or
+            // two, where the score has parted from the host's game ticks.
+            let run = self.score_clock.sample();
             if !self.sequencer_paused
                 && self.switch_fade.is_none()
                 && let Some(seq) = self.sequencer.as_mut()
             {
-                seq.tick_sample(&mut self.spu);
+                for _ in 0..run {
+                    seq.tick_sample(&mut self.spu);
+                }
             }
             self.prev = self.cur;
             // This sample's CD input: the XA stream, if one is attached.
@@ -653,6 +674,11 @@ impl StreamResampler {
                     .clamp(i16::MIN as f32, i16::MAX as f32) as i16
             };
             (scale(l), scale(r))
+        };
+        let (l, r) = if stall_gain == 1.0 {
+            (l, r)
+        } else {
+            apply_fade((l, r), stall_gain)
         };
         // Master mute: everything above still ran (sequencer, SPU, XA
         // cursor, fades), so unmute picks up mid-stream with no state loss.
@@ -751,6 +777,7 @@ impl StreamResampler {
         seq.adopt_tail_records(&self.tails, &self.spu);
         self.tails = sequencer::TailRecords::none();
         self.sequencer = Some(seq);
+        self.score_clock.restart();
     }
 
     /// End a [`Self::fade_to_silence`] now, wherever its ramp stands. A
@@ -858,6 +885,7 @@ impl StreamResampler {
     fn replay_sequencer(&mut self) {
         if let Some(seq) = self.sequencer.as_mut() {
             seq.replay();
+            self.score_clock.restart();
         }
     }
 

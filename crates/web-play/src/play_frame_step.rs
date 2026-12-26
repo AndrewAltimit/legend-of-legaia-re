@@ -9,6 +9,7 @@
 //! answers "how many ticks does this frame run" for both.
 
 use crate::runtime::LegaiaRuntime;
+use legaia_engine_audio::AudioSink as _;
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
@@ -18,13 +19,22 @@ impl LegaiaRuntime {
     /// [`legaia_engine_field::frame_step::MAX_BACKLOG_TICKS`]; a longer gap is
     /// dropped, not carried.
     pub fn play_drain_sim_steps(&mut self, elapsed_ms: f64) -> u32 {
-        self.sim_stepper.drain(elapsed_ms / 1000.0)
+        let ticks = self.sim_stepper.drain(elapsed_ms / 1000.0);
+        // The score keeps step with the game (`engine-audio`'s
+        // `score_clock`). The mix runs on this thread and so stops with it.
+        if let Some(out) = self.page_output() {
+            out.follow_game(ticks, false);
+        }
+        ticks
     }
 
     /// Drop the undrained backlog - the page is paused or single-stepping,
     /// and the gap must not come back as catch-up ticks.
     pub fn play_resync_sim_clock(&mut self) {
         self.sim_stepper.resync();
+        if let Some(out) = self.page_output() {
+            out.let_go_of_game();
+        }
     }
 
     /// Whether the loaded disc is a PAL one (French, German, Italian or
@@ -51,6 +61,19 @@ impl LegaiaRuntime {
 }
 
 impl LegaiaRuntime {
+    /// The output the page's director plays through.
+    fn page_output(&self) -> Option<&crate::play_sfx::PageSink> {
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.audio_out.as_deref()
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let s = self.scene_host.session()?;
+            s.bgm.as_ref().map(|d| d.audio().as_ref())
+        }
+    }
+
     /// Put the sim and the music on the clock the PAL speed option asks
     /// for: 50 Hz on a PAL disc with it on, 60 Hz otherwise. The stepper is
     /// re-rated only on a change; a playing score moves over at its next

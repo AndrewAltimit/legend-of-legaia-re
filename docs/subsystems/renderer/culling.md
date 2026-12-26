@@ -28,6 +28,11 @@ scale; under the drag / tilt / zoom knobs or `F3` the map is drawn whole and
 the actor cull goes off with the crop
 ([engine.md](../engine/fidelity.md#the-visible-tile-crop-follows-the-framing)).
 
+With a free player, a camera focus outside the latched region box turns the crop off and the map is
+drawn whole. Under a scripted shot, or while a script holds the player, the crop stays on and may
+leave nothing to draw, as in retail
+([camera before the first shot](../cutscene/timeline-port.md#camera-before-the-first-shot)).
+
 <a id="the-clip-volume-holds-the-whole-scene"></a>
 
 ## Clip volume
@@ -294,6 +299,17 @@ field and battle only, never under the debug orbit. The battle floor takes no su
 ([a tile behind the eye](../battle-stage-camera/background.md#a-tile-behind-the-eye)). The native renderer
 stages it with `Renderer::set_prim_near_reject`, the play page with
 `TmdRenderer.setPrimNear`.
+
+An actor that draws ten buckets nearer (`+0x10 & 0x80800000`) has a higher floor on the
+field. `FUN_8001ADA4` lowers the ordering-table base by `0x28` for its draw
+(`0x8001B204..0x8001B21C`), and the leaf links at `base + (OTZ & 0xFFFC)`
+(`0x80043D74..0x80043D78`), so a primitive under `OTZ = 0x28` goes into a slot in front of
+the table's first. The packet is built, and `DrawOTag` never reaches it. The Muscle Dome's arena
+shows it: the ring's fence carries the bit, and on the winner's shot one of its panels stands
+beside the lens at `OTZ = 25`. The RAM image holds that packet at slot `0x800A3030` while the
+table starts at `0x800A3040`, and the recording shows no fence there. The port holds such a draw to
+`prim_near_reject::NEAR_BASE_OTZ` on both hosts, in every mode. Grade `disassembly` + `capture`.
+The battle table was not read for the same case, so battle draws keep the leaf's own floor.
 
 Each corner's depth floors to an integer within `1/64` of a unit
 (`prim_near_reject::SZ_FLOAT_SLACK`, the same constant in the WGSL and GLSL).

@@ -521,11 +521,8 @@ impl World {
         self.reprice_field_frame_in_flight();
         self.settle_frame_vblanks();
         self.charge_score_vblank();
+        self.seat_field_pad_sample(false);
         self.stretch_frame_for_xa_start();
-        let cadence = match self.seated_frame {
-            Some(_) => self.clock.actor_vsync_accum.max(1),
-            None => self.clock.game_frame_wait(),
-        };
         let actor_tick_fired =
             self.opens_game_frame(self.clock.actor_vsync_accum) && runs_master_driver;
         if actor_tick_fired {
@@ -534,6 +531,7 @@ impl World {
             // opens on the step the one before resolved
             // (`FrameClock::open_costed_game_frame`).
             self.price_field_frame();
+            self.open_on_battle_step();
             if let Some(seat) = self.seated_frame {
                 self.clock.frame_step = seat.step;
                 self.clock.next_frame_step = None;
@@ -541,7 +539,7 @@ impl World {
             }
             self.clock.open_costed_game_frame();
             self.delay_frame_for_opening_score();
-            self.seat_field_pad_sample();
+            self.seat_field_pad_sample(true);
         }
         self.clock.game_tick_fired = actor_tick_fired;
         self.clock_clut_walk(runs_master_driver, actor_tick_fired);
@@ -655,8 +653,15 @@ impl World {
             // first field frame after it ran up to 600 of their passes at
             // once, every `rand()` op among them. The dance hall's tree is
             // its own (`World::stage_dance_ambient`) and does tick.
-            // REF: FUN_8001E1B4
-            let walks = self.field_lists_walk();
+            //
+            // The battle intro runs over the field's mode here, and its init
+            // makes the same re-seed (`FUN_801CE8CC` -> `FUN_8001DCF8` ->
+            // `FUN_8001E1B4`). Banked under it, the overworld's emitters drew
+            // on through the whole window (`map03`'s three words a pass,
+            // `141` of them) where retail's stream stands at the intro's
+            // seeding, so the formation roll took other words.
+            // REF: FUN_8001E1B4, FUN_801CE8CC
+            let walks = self.field_lists_walk() && !self.battle_intro_owns_frame();
             if !self.ambient.fx.is_empty() && walks {
                 self.ambient.pending_game_ticks = (self.ambient.pending_game_ticks + 1).min(600);
             }
@@ -671,7 +676,10 @@ impl World {
             // expiries plus any marked by the scene-transition sweep or a
             // `FUN_8003CF40` retire since the last tick.
             // REF: FUN_8002519C
-            self.tick_handler_actors(cadence);
+            // The handlers scale by `DAT_1F800393`, the step this frame opened
+            // on: a frame before it that overran its own step moves none of
+            // them further.
+            self.tick_handler_actors(self.clock.frame_step.max(1));
             self.tick_actors();
             // Actor-VM glides (op 0x09 `MotionAt` -> `start_motion`): one
             // motion-VM pursue step per game tick toward the recorded target.
@@ -940,9 +948,7 @@ impl World {
                     self.drive_inline_dialogue();
                     None
                 } else if self.dialog.current.is_some() {
-                    if self.input.just_pressed(input::PadButton::Cross)
-                        || self.input.just_pressed(input::PadButton::Circle)
-                    {
+                    if self.input.confirm_pressed() || self.input.cancel_pressed() {
                         self.dialog.current = None;
                         self.pending_field_events
                             .push(legaia_engine_field::field_events::FieldEvent::DialogDismissed);

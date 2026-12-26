@@ -156,6 +156,11 @@ No shipped play reaches these two.
 
 The handler `FUN_801D1358` runs with its award routine over whole songs for every dancer.
 
+- Below the song's states the handler runs whole and only the award answers nothing. The port
+  stepped the clips alone there, so a dancer the lesson sent back to its count-in danced on to her
+  clip's end instead of idling at once.
+- A chain closes when the cursor's count equals the lane's. The port also closed one whose cursor had
+  passed a lane that dropped.
 - Only the latch and the move clip limit a dancer's presses. The port allowed one press a beat, so
   rivals scored about a fifth low (a hands-off qualifier's two rivals `245` / `208` against `295`
   / `253`).

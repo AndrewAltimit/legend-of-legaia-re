@@ -619,6 +619,23 @@ fn a_picker_commit_on_a_next_line_continuation_keeps_the_prompt_box_up() {
     );
 }
 
+/// A box the commit leaves for its own frame stands for the whole game frame,
+/// two or three vsyncs, and goes as the next one opens.
+#[test]
+fn a_box_held_for_its_presss_frame_lasts_the_game_frame() {
+    let mut world = World::new();
+    world.start_inline_dialogue(held_box_script(0x1F));
+    commit_first_option(&mut world);
+    let held = |w: &World| w.dialog.inline.as_ref().unwrap().held_box.is_some();
+    assert!(held(&world));
+    world.clock.game_tick_live = true;
+    for (fired, up) in [(false, true), (false, true), (true, false)] {
+        world.clock.game_tick_fired = fired;
+        world.step_inline_dialogue(false, false, false);
+        assert_eq!(held(&world), up, "game frame opened: {fired}");
+    }
+}
+
 /// The reply to a `0x24` commit types beneath the prompt's rows: the held
 /// box's window goes on, with the prompt in the slot above the new line
 /// (pager state `4` -> `5`), as a `0x24` turn inside one record does.
@@ -834,6 +851,27 @@ fn a_picker_commit_on_a_teardown_continuation_draws_the_box_for_one_frame() {
     commit_first_option(&mut world);
     let held = world.dialog.inline.as_ref().unwrap().held_box.as_ref();
     assert!(held.is_some_and(|h| !h.until_next_line));
+    world.step_inline_dialogue(false, false, false);
+    assert!(world.dialog.inline.as_ref().unwrap().held_box.is_none());
+}
+
+/// A branch whose first byte is its reply's line loads that line in the
+/// commit's own call, behind the pager's draw: the frame shows the prompt's
+/// box, not an empty one. `koin1`'s token counter closes its fourth option
+/// this way, the box up on vsync `425` and the reply's first glyph on `428`.
+#[test]
+fn a_reply_reached_in_the_commits_own_call_leaves_the_prompt_box_up_for_the_frame() {
+    let mut script = held_box_script(0x25);
+    for at in [5, 7] {
+        script[at] += 3; // past the branch's wait
+    }
+    let mut world = World::new();
+    world.start_inline_dialogue(script);
+    commit_first_option(&mut world);
+    let id = world.dialog.inline.as_ref().unwrap();
+    assert!(id.panel.as_ref().is_some_and(|p| p.page_bytes().is_empty()));
+    let held = id.held_box.as_ref().expect("the prompt's box");
+    assert_eq!(held.panel.page_bytes(), b"Hi");
     world.step_inline_dialogue(false, false, false);
     assert!(world.dialog.inline.as_ref().unwrap().held_box.is_none());
 }
@@ -1058,4 +1096,53 @@ fn a_speaker_ahead_of_its_talk_proxy_starts_a_game_frame_later() {
     };
     assert_eq!(start_frame(7), 12, "the speaker's visit had passed");
     assert_eq!(start_frame(3), 10, "the speaker's visit was still to come");
+}
+
+/// `tunnelc` `P1[4]`'s shape (`CC F8 85 0C 00 0C`, then an op naming the
+/// talker): the acquire of the player raises the caller's halt beside the
+/// player's, so an op aimed at the talker waits for the player's turn, and
+/// one aimed at nobody runs on.
+#[test]
+fn an_op_on_the_talker_waits_for_the_players_turn() {
+    use legaia_engine_field::field_channels::FieldChannel;
+    use legaia_engine_vm::field::FieldCtx;
+    let frames_to_box = |op: &[u8]| {
+        let mut world = World::new();
+        world.spawn_actor(0);
+        world.player_actor_slot = Some(0);
+        world.actors[0].move_state.world_x = 2368;
+        world.actors[0].move_state.world_z = 2496;
+        world.field_vm.channels = vec![FieldChannel {
+            placement_index: 4,
+            ctx: FieldCtx {
+                script_id: 0x0C,
+                ..FieldCtx::default()
+            },
+            record_offset: 0,
+            pc: 0,
+            done: false,
+            object_bind: false,
+        }];
+        world.npcs.positions.insert(4, (3136, 3136));
+        world.clock.game_tick_live = true;
+        world.clock.frame_step = 2;
+        world.clock.display_frame_step = 1;
+        let mut body = vec![0xCC, 0xF8, 0x85, 0x0C, 0x00, 0x0C];
+        body.extend_from_slice(op);
+        body.extend_from_slice(&[0x1F, b'K', 0x00]);
+        world.start_inline_dialogue_with_prologue(body, 0, 6);
+        world.dialog.inline.as_mut().unwrap().npc_slot = Some(4);
+        for frame in 0..40 {
+            world.clock.game_tick_fired = true;
+            world.step_inline_dialogue(false, false, false);
+            world.frame += 1;
+            if world.dialog.inline.as_ref().unwrap().panel.is_some() {
+                return frame;
+            }
+        }
+        panic!("no box");
+    };
+    assert_eq!(frames_to_box(&[0x25]), 0, "a plain op runs on");
+    // Six visits spend the budget; the landing's own pass still holds.
+    assert_eq!(frames_to_box(&[0xAC, 0x0C, 0x07]), 6);
 }

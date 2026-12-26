@@ -352,15 +352,15 @@ median `435` (retail `444`) and run `91` frames at `6.09` vsyncs (retail `90`, `
 
 A scene change out of a movie reads the field overlay (PROT 0897) back over the movie player's
 before its init runs, so the init's counter zero stands `42` vsyncs into mode `2`, as on a battle
-return, where a door's stands `3` or `4` in. Two PCSX-Redux films agree on it. The rest of those two
-loads is longer than a door's reads account for:
+return, where a door's stands `3` or `4` in. Two PCSX-Redux films agree on it. The reads a
+door has already made account for the rest ([doors out of a movie](credits-hold.md#a-door-on-a-seeking-drive)):
 
 | Movie's scene change | Mode-`2` vsyncs | From the zero |
 |---|---|---|
 | `town01` -> `town0b` (`MV2.STR`) | `339` | `297` |
 | `garmel` -> `map01` | `391` | `349` |
 
-What the extra hundred or so vsyncs are spent on is open. The screen is black through all of it, and play skips the load
+The screen is black through all of it, and play skips the load
 unless the load holds are on.
 
 ## Departure chunk reads
@@ -378,13 +378,23 @@ after a scene entry. The hop left `map02` inside that window; a departure taken 
 idle. On `korout_field_door_hop` retail's state 1 waits from vsync `9` to the chunk read at `17`;
 the engine's spends seven vsyncs there.
 
-`opurud` -> `map01` in the opening (`129` sectors, step `3` then `2`) reads one frame short of the
-rule: retail hands off at vsync `8410` and the port, on retail's own frame steps, at `8412`. The
-rule times the read at `64.04` vsyncs and the port counts whole ones, `65`. State 3's poll `64`
-vsyncs after the read was issued finds one vsync left, so the hand-off waits a frame. Retail's poll
-finds the read done, which it can only do about ten hblanks later in its frame than the frame that
-issued the read. The port does not track where in a frame an actor ticks. Grade `inferred` for the
-position in the frame, `capture` for the rest.
+`opurud` -> `map01` in the opening (`129` sectors, step `3` then `2`) is the door that shows which
+sector the drive waits on. Counted from the vsync of the issuing frame
+([`autorun_departure_read_phase.lua`](../../../scripts/pcsx-redux/autorun_departure_read_phase.lua)):
+
+| Vsync | Event | Driver's sectors left |
+|---|---|---|
+| `8343.09` | state 2 issues the read; `CdlReadN` at `.11` | `129` |
+| `8343.92` | first sector | `129` to `128` |
+| `8355.92` | second sector, `12.8` vsyncs after the command | `128` to `127` |
+| `8406.74` | last sector; `CdlPause` goes out | `1` to `0` |
+| `8406.76` | the pause completes, the driver is idle | `0` |
+| `8407.10` | state 3's poll finds the read done | |
+| `8409.09` | state 4 hands off; mode `0x02` reads at `8410` | |
+
+The issue and the poll sit `51_681` and `56_141` cycles into their frames, a hundredth of a vsync
+apart, so where an actor ticks in its frame plays no part. The read is done a third of a vsync
+ahead of the poll. Grade `disassembly` + `capture`.
 
 ## Battle return times
 

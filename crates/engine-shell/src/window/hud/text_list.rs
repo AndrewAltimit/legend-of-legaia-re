@@ -82,10 +82,12 @@ impl PlayWindowApp {
                 .close_prompt
                 .is_some_and(|t| t.elapsed() <= QUIT_CONFIRM_WINDOW)
         {
-            rows.push((
-                "Close the window again to quit (unsaved progress is lost)",
-                ink.heading,
-            ));
+            rows.push(("Close the window again to quit", ink.heading));
+        }
+        if !rows.is_empty()
+            && let Some(note) = self.quit_note()
+        {
+            rows.push((note, ink.heading));
         }
         // The notice hides behind the help panel's plate while the panel
         // is up (the panel shows every state anyway).
@@ -105,17 +107,7 @@ impl PlayWindowApp {
         // when the title is left. On the title it gives its row to a timed
         // line: a second row would sit on the copyright lines.
         let startup_line;
-        if !self.hotkey_help
-            && !self.multiplayer_screen_up()
-            && self.session.host.world.mode != SceneMode::Expansion
-            && self.boot_ui.logos_session().is_none()
-            && self.startup_hint.live()
-            && (self.boot_ui.title_session().is_none() || rows.is_empty())
-            && (self.boot_ui.title_session().is_some()
-                || self.startup_hint.visible(std::time::Instant::now()))
-            // Last, so its clock runs on behind the rules.
-            && self.session.host.world.run_rules.setup.is_none()
-        {
+        if self.startup_line_shows(!rows.is_empty()) {
             // The controller's buttons once one was pressed last.
             let key = |b| {
                 self.mapping
@@ -132,6 +124,9 @@ impl PlayWindowApp {
                     crate::window::app_state::title_hint_line(&key("Start"), &key("Cross"))
                 }
                 None => crate::window::app_state::startup_hint_line(&key("Cross"), &key("Circle")),
+                Some(crate::window::mobile::TOUCH_STYLE) => {
+                    crate::window::app_state::startup_hint_line_touch(&key("Cross"), &key("Circle"))
+                }
                 Some(_) => crate::window::app_state::startup_hint_line_pad(
                     &key("Cross"),
                     &key("Circle"),
@@ -196,6 +191,13 @@ impl PlayWindowApp {
         if matches!(self.boot_ui, BootUiState::FieldMenu { .. }) {
             let (origin, scale) = self.save_select_stage(w, h);
             y += origin.1.max(0) / scale.max(1) as i32;
+        }
+        // On-screen buttons at the window's foot take those rows as well.
+        if let Some(foot) = self.mobile.touch.foot() {
+            let (origin, scale) = self.save_select_stage(w, h);
+            let presented = (self.win.renderer.as_ref()).map_or(h, |r| r.presented_size().1);
+            let foot = foot * h as f32 / presented.max(1) as f32;
+            y = y.min((foot as i32 - origin.1) / scale.max(1) as i32);
         }
         for (text, color) in rows.into_iter().rev() {
             let layout = self.font.layout_ascii(text);
@@ -434,6 +436,34 @@ impl PlayWindowApp {
         };
         put(&footer, (l.x0, y + 2 + l.line_h), footer_ink);
         out
+    }
+
+    /// Whether the start-up key line draws this frame (`other_rows`: a timed
+    /// line stands over it), starting its clock on the first yes.
+    pub(in crate::window) fn startup_line_shows(&self, other_rows: bool) -> bool {
+        !self.hotkey_help
+            && !self.multiplayer_screen_up()
+            && self.session.host.world.mode != SceneMode::Expansion
+            && self.boot_ui.logos_session().is_none()
+            && !self.pause_menu_foot_taken()
+            && self.startup_hint.live()
+            && (self.boot_ui.title_session().is_none() || !other_rows)
+            && (self.boot_ui.title_session().is_some()
+                || self.startup_hint.visible(std::time::Instant::now()))
+            // Last, so its clock runs on behind the rules.
+            && self.session.host.world.run_rules.setup.is_none()
+            // Lifted over on-screen buttons it would stand on the title's
+            // copyright lines.
+            && (self.boot_ui.title_session().is_none() || self.mobile.touch.foot().is_none())
+    }
+
+    /// Whether the pause menu writes its own line in the rows under its
+    /// windows, where the start-up line stands: a pack's Journal key, or a
+    /// run's rules.
+    fn pause_menu_foot_taken(&self) -> bool {
+        let world = &self.session.host.world;
+        matches!(self.boot_ui, BootUiState::FieldMenu { .. })
+            && (world.expansion.is_active() || world.run_rules_summary().is_some())
     }
 
     /// The HUD text list for one frame. `screens` is this frame's
@@ -763,16 +793,6 @@ impl PlayWindowApp {
             // Labels come from the shared kernels
             // (`baka_fighter_chrome::chrome_labels`, `baka_strips`), the
             // same the browser play page draws.
-            if let Some((_, lines)) = f.pause_panel() {
-                let (stage_origin, stage_scale) = self.save_select_stage(w, h);
-                let mut cd = legaia_engine_ui::baka_strips::baka_pause_text_draws_for(
-                    &self.font,
-                    lines.iter().map(|l| (&l.text[..], l.x, l.y)),
-                    [1.0; 4],
-                );
-                legaia_engine_ui::scale_stage_text_draws(&mut cd, stage_origin, stage_scale);
-                out.extend(cd);
-            }
             let sheet = f.cabinet().choice_sheet();
             let cabinet_cells = f.cabinet_cells();
             if !self.baka_chrome_frame.is_empty() || !cabinet_cells.is_empty() {

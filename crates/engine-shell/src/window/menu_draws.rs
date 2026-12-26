@@ -22,7 +22,8 @@ impl PlayWindowApp {
         let (origin, scale) = self.save_select_stage(surface_w, surface_h);
         let rects = MenuRects::new(self.menu_window_table.as_ref())
             .with_live_origins(self.pause_window_origins())
-            .with_goods_slots(self.session.host.world.accessory_slots());
+            .with_goods_slots(self.session.host.world.accessory_slots())
+            .with_options_popup(self.session.host.world.menu.widgets.options_popup_stamp());
         // The Items and Magic lists widen a column where the UI layout has
         // room for it (`MenuRects::fitting_list_columns`); retail's one
         // column otherwise.

@@ -103,13 +103,17 @@ impl CompatReport {
     }
 }
 
-/// Bring `progress` (saved for `pack`'s id, maybe under another version) in
+/// Bring `progress` (saved for `pack`'s id or that of a pack in its set, maybe
+/// under another version) in
 /// line with what `pack` defines. See the module docs.
 pub fn reconcile(progress: &mut ExpansionProgress, pack: &ExpansionPack) -> CompatReport {
     let mut r = CompatReport {
-        pack_id: pack.manifest.id.clone(),
+        pack_id: progress.pack_id.clone(),
         saved_version: progress.pack_version.clone(),
-        pack_version: pack.manifest.version.clone(),
+        pack_version: pack
+            .member_version(&progress.pack_id)
+            .unwrap_or(&pack.manifest.version)
+            .to_string(),
         ..Default::default()
     };
     let mut drop = |kind: &'static str, id: &str| {
@@ -218,6 +222,7 @@ pub fn reconcile(progress: &mut ExpansionProgress, pack: &ExpansionPack) -> Comp
     let mut seen = BTreeSet::new();
     r.dropped.retain(|d| seen.insert((d.kind, d.id.clone())));
     r.resized = resized;
+    progress.pack_id = pack.manifest.id.clone();
     progress.pack_version = pack.manifest.version.clone();
     r
 }

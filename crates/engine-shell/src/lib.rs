@@ -7,6 +7,8 @@
 //! `legaia-parity`, which the binary's trace subcommands drive.
 
 pub mod app;
+#[cfg(feature = "test-control")]
+pub mod control;
 pub mod cutscene_av;
 mod desktop;
 pub mod host_setup;

@@ -621,6 +621,17 @@ async function main() {
           await touch(pad.start[0], pad.start[1], 120);
           await page.waitForTimeout(1200);
           if (!(await page.evaluate(() => window.__playRuntime.play_menu_is_open()))) failures.push('play.html: the on-screen START did not open the pause menu');
+          // Turning the device, both ways, keeps the game and its buttons on the screen.
+          for (const [w, h, way] of [[390, 844, 'upright'], [844, 390, 'on its side'], [390, 844, 'upright again']]) {
+            await page.setViewportSize({ width: w, height: h });
+            if (way === 'upright') await page.evaluate(() => document.querySelector('.play-canvas').scrollIntoView({ block: 'center' }));
+            await page.waitForTimeout(700);
+            const out = await page.evaluate(() => ['.play-canvas', '.tp-dpad', '.tp-face'].filter((s) => {
+              const r = document.querySelector(s).getBoundingClientRect();
+              return r.top < document.querySelector('.topbar').getBoundingClientRect().bottom - 1 || r.bottom > innerHeight + 1;
+            }));
+            if (out.length) failures.push(`play.html: turned ${way}, off the screen: ${out.join(', ')}`);
+          }
         }
         await context.close();
       }

@@ -1499,5 +1499,5 @@ pub(crate) fn compass_walk_operands(bc: &[u8], pc: usize) -> Option<(u8, u8, i32
 ///
 /// PORT: FUN_8001B964 (`0x8001B9B0..0x8001B9CC`, the ten-bucket shift)
 pub const fn draws_near_buckets(flags: u32) -> bool {
-    flags & 0x8080_0000 != 0
+    legaia_engine_effects::effect_ribbon::links_near_buckets(flags)
 }

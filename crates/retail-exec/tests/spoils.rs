@@ -448,6 +448,7 @@ fn a_win_pays_what_retail_pays() {
             reward_wait: 0,
             teardown_load: None,
             head_request_up: None,
+            face_counter: 0,
         });
         let port_name = match legaia_engine_battle_hud::battle_result_subject(&world) {
             legaia_engine_battle_vm::battle_party_panel::ResultSubject::LeadsTeam {

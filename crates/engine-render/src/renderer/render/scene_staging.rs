@@ -194,12 +194,13 @@ impl Renderer {
         // Per-(light, draw) light-space MVPs. `model = view_proj^-1 * mvp`
         // (same recovery as the main pass), so
         // `light_mvp = light_vp * model`. The product keeps that order: the
-        // main pass shades `model * p` from `model_rows(inv_vp * mvp)`, and
+        // main pass shades `model * p` from the same `inv_vp * mvp`, and
         // regrouping it as `(light_vp * inv_vp) * mvp` rounds the recovered
         // model differently, by enough at field coordinates to sink a whole
         // draw under its own shadow depth on some frames (a ground tile
         // blinking dark under a lamp).
-        // A coplanar lift comes out first (`without_depth_lift`).
+        // A coplanar lift and the depth row's rounding come out first, in both
+        // (`without_depth_lift`).
         let Some(vp) = self.scene_view_proj.get() else {
             return;
         };
@@ -443,7 +444,7 @@ impl Renderer {
         // lights in mesh space, but with a zero light count it never reads
         // the matrix at all.
         let inv_vp = if self.scene_lights_active() {
-            self.scene_view_proj.get().map(|vp| vp.inverse())
+            self.scene_view_proj.get().map(|vp| (vp, vp.inverse()))
         } else {
             None
         };
@@ -468,6 +469,15 @@ impl Renderer {
                 && order.is_some_and(|o| o & crate::DRAW_ORDER_FAR_CORNER != 0)
             {
                 1
+            } else {
+                c2
+            };
+            // So does the mark of a draw whose ordering-table base is ten
+            // buckets nearer, in every mode (`prim_near_floor`).
+            let c2 = if clip.is_none()
+                && order.is_some_and(|o| o & crate::DRAW_ORDER_NEAR_BUCKETS != 0)
+            {
+                c2 | crate::DRAW_NEAR_BASE_LANE
             } else {
                 c2
             };
@@ -528,7 +538,9 @@ impl Renderer {
                 }
             }
             let model = match inv_vp {
-                Some(inv) => model_rows(&(inv * mvp)),
+                Some((vp, inv)) => {
+                    model_rows(&(inv * crate::scene_lights::standing_place(mvp, &vp)))
+                }
                 None => MODEL_ROWS_IDENTITY,
             };
             // A per-draw cue overrides both the far colour and the
@@ -564,7 +576,12 @@ impl Renderer {
             // keeps it).
             let (depth_cue, cue_ramp) = match cue {
                 _ if !cue_raised => (depth_cue, cue_ramp),
-                None if depth_cue[3] <= 0.0 && cue_ramp[3] <= 0.0 => (RAISED_CUE, [0.0; 4]),
+                // The palette law holds the scene's own ramp inert: retail's
+                // prologue nodes carry a weight of `0`, so the raised bit is
+                // all there is.
+                None if palette[3] > 0.5 || (depth_cue[3] <= 0.0 && cue_ramp[3] <= 0.0) => {
+                    (RAISED_CUE, [0.0; 4])
+                }
                 Some(c) if c.max_ir0 <= 0.0 => (RAISED_CUE, [0.0; 4]),
                 // A constant weight (`near_z < 0 = far_z`).
                 Some(c) if c.near_z < 0.0 && c.far_z == 0.0 => {

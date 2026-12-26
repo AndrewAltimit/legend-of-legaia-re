@@ -98,13 +98,22 @@ pub fn diagnose_bytes(ext: &str, head: &[u8], len: u64) -> Option<Diagnosis> {
     {
         return Some(Diagnosis::new(
             "This is a compressed archive, not the disc image itself.",
-            "Extract it first, then choose the .bin or .cue inside.",
+            "Extract it first, then choose the .bin, .cue or patch inside.",
         ));
     }
-    if magic(b"PPF") || matches!(ext, "ppf" | "ips" | "bps" | "xdelta" | "vcdiff") {
+    if magic(b"PPF")
+        || magic(&[0xD6, 0xC3, 0xC4])
+        || matches!(ext, "ppf" | "xdelta" | "xdelta3" | "vcdiff")
+    {
         return Some(Diagnosis::new(
-            "This is a patch file, not a disc image.",
-            "Choose the disc's .bin or .cue.",
+            "This is a patch, not a disc image.",
+            "The launcher and the play page apply it to a copy of your disc.",
+        ));
+    }
+    if magic(b"PATCH") || magic(b"BPS1") || matches!(ext, "ips" | "bps") {
+        return Some(Diagnosis::new(
+            "This is a patch, not a disc image.",
+            "Apply it with the program its author names, then choose the patched .bin.",
         ));
     }
     if ext == "ccd" || ext == "mds" {
@@ -261,7 +270,7 @@ mod tests {
 
     #[test]
     fn containers_and_patches_by_magic_or_extension() {
-        let cases: [(&str, &[u8], &str); 7] = [
+        let cases: [(&str, &[u8], &str); 9] = [
             ("chd", b"MComprHD", ".chd"),
             ("bin", b"MComprHD\0\0", ".chd"),
             ("pbp", b"\0PBP", "EBOOT"),
@@ -269,6 +278,8 @@ mod tests {
             ("zip", b"PK\x03\x04", "archive"),
             ("7z", b"7z\xBC\xAF\x27\x1C", "archive"),
             ("ppf", b"PPF30", "patch"),
+            ("bin", &[0xD6, 0xC3, 0xC4, 0], "patch"),
+            ("ips", b"PATCH", "patch"),
         ];
         for (ext, head, want) in cases {
             let d = diagnose_bytes(ext, head, 10 << 20).unwrap();

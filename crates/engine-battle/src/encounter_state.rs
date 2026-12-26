@@ -25,27 +25,6 @@ pub struct EncounterState {
     /// stream ([`Self::rng_hold`]) is the stream as init left it. Taken by
     /// the entry it pins; a played fight never sets it.
     pub seat_pin: Option<Vec<u16>>,
-    /// Pending scripted-encounter install (field-VM bare arm-encounter op
-    /// `0x37`/`0x41`). When that op runs and [`EncounterState::scripted_armed`]
-    /// is set, the host records the bounded record window overlaying the opcode
-    /// here; the field-step driver drains it after the VM borrow ends and feeds
-    /// it to `World::install_scripted_encounter`. `None` between installs.
-    ///
-    /// Retail writes the install opcode pointer into `actor[+0x94]`
-    /// (`0x801DEEDC`) and the 5-state `FUN_801DA51C` SM reads it as a formation
-    /// record once it reaches the encounter-confirm state. There is no
-    /// dedicated encounter opcode - the consuming entity SM is the
-    /// discriminator. `scripted_encounter_armed` is the engine-side stand-in
-    /// for "the active entity is an encounter carrier" until the per-scene
-    /// carrier identity / SM-confirm trigger is pinned from disc bytecode.
-    pub pending_scripted: Option<Vec<u8>>,
-    /// When `true`, the field VM's bare arm-encounter op (`0x37`/`0x41`) is
-    /// treated as a scripted-encounter install: the record window overlaying
-    /// the opcode is parsed as an [`legaia_scene_formats::encounter_record::EncounterRecord`]
-    /// and installed via `World::install_scripted_encounter`, which then
-    /// disarms (fire-once). Default `false` so generic script yields are never
-    /// mistaken for encounter arms. See `World::arm_scripted_encounter`.
-    pub scripted_armed: bool,
     /// One-shot override: a scripted/forced formation has been installed
     /// (`World::install_man_formation` / `World::install_encounter_from_record`)
     /// and the next `World::on_field_step` must fire it regardless of any
@@ -82,6 +61,10 @@ pub struct EncounterState {
     /// the scene-entry top-up) set it through
     /// `World::set_encounter_step_counter`.
     pub step_counter: i32,
+    /// A battle's or a minigame's return owes the step counter its scene-entry
+    /// top-up: the install slice pays it, inside the load, just ahead of the
+    /// entry script (`FUN_8003AB2C`, `0x8003AC78..0x8003ACAC`).
+    pub return_top_up_owed: bool,
     /// `_DAT_8007B604` - the roll hold, in game ticks. The system entity's
     /// idle state (`FUN_801DA51C`, `0x801DA580..0x801DA598`) spends a tick
     /// of it instead of calling the region reader `FUN_801D9E1C`, so while
@@ -139,14 +122,13 @@ impl EncounterState {
         Self {
             rng_hold: None,
             seat_pin: None,
-            pending_scripted: None,
-            scripted_armed: false,
             scripted_formation_pending: false,
             session: None,
             scene_rollable: false,
             scene_hint_frames: 0,
             last_formation: crate::region_encounter::BOOT_LAST_FORMATION,
             step_counter: crate::region_encounter::ENCOUNTER_COUNTER_BASE,
+            return_top_up_owed: false,
             roll_hold: 0,
             region_setup: None,
             battle_map_define: None,

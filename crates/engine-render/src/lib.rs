@@ -77,6 +77,10 @@ pub const DRAW_ORDER_CELL: u8 = 16;
 /// colour drops by one and any other stays. It says nothing about the link;
 /// PSX mode only.
 pub const DRAW_ORDER_CUE_RAISED: u8 = 32;
+/// The bit of `tex_window.w` that marks a [`DRAW_ORDER_NEAR_BUCKETS`] draw to
+/// the near reject, whose floor is higher there
+/// (`legaia_render_kernels::prim_near_reject::NEAR_BASE_OTZ`).
+pub(crate) const DRAW_NEAR_BASE_LANE: u32 = 2;
 /// Multiplier of the link base a draw's order word carries above its
 /// `DRAW_ORDER_*` bits in a frame drawn by entry
 /// ([`Renderer::set_link_entries`]); the WGSL `LINK_WORD_STRIDE`.

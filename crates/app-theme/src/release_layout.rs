@@ -12,6 +12,8 @@
 //! The expansion packs the archive ships (the sample pack) sit in
 //! [`PACKS_DIR`] at the archive's top level, beside the game;
 //! [`find_bundled_packs`] finds that folder from any program in the archive.
+//! The language packs sit in [`LANGUAGES_DIR`] beside it
+//! ([`find_bundled_languages`]).
 
 use std::path::{Path, PathBuf};
 use std::string::String;
@@ -21,6 +23,9 @@ pub const TOOLS_DIR: &str = "command-line-tools";
 
 /// The release archive's folder of bundled expansion packs (`.lxpack`).
 pub const PACKS_DIR: &str = "packs";
+
+/// The release archive's folder of language packs (`.yaml`).
+pub const LANGUAGES_DIR: &str = "languages";
 
 /// The macOS app bundle the game ships as.
 pub const GAME_APP: &str = "Legend of Legaia.app";
@@ -86,6 +91,17 @@ pub fn find_bundled_packs(exe: &Path) -> Option<PathBuf> {
         .skip(1)
         .take(4)
         .map(|d| d.join(PACKS_DIR))
+        .find(|p| p.is_dir())
+}
+
+/// The [`LANGUAGES_DIR`] folder of language packs that belongs with the
+/// program at `exe`, walked as [`find_bundled_packs`] walks; from a
+/// `cargo build`, the checkout's own `site/lang/`.
+pub fn find_bundled_languages(exe: &Path) -> Option<PathBuf> {
+    exe.ancestors()
+        .skip(1)
+        .take(4)
+        .flat_map(|d| [d.join(LANGUAGES_DIR), d.join("site").join("lang")])
         .find(|p| p.is_dir())
 }
 
@@ -214,5 +230,10 @@ mod tests {
             .join("MacOS")
             .join(engine_file_name());
         assert_eq!(find_bundled_packs(&in_app), Some(packs));
+        assert_eq!(find_bundled_languages(&in_app), None);
+        let languages = root.join(LANGUAGES_DIR);
+        touch(&languages.join("fr.yaml"));
+        assert_eq!(find_bundled_languages(&in_app), Some(languages.clone()));
+        assert_eq!(find_bundled_languages(&tools_engine), Some(languages));
     }
 }

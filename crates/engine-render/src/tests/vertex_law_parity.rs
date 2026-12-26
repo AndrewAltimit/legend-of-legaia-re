@@ -266,11 +266,19 @@ fn run_page_with(m: &mut Machine<'_>, f: &Frame, v: &Vertex, skip: bool, tsb: u3
     let clip = m.global("gl_Position").floats().to_vec();
     let w = m.global("v_affine_w").floats()[0];
     let col = m.global("v_flat_rgba_pw").floats().to_vec();
+    // The fragment stage's `depth_w`: a dropped floor cell stages its plane's
+    // inverse scale, negated, over the fragment's own `1 / w`.
+    let staged = m.global("v_depth_w").floats()[0];
+    let depth_w = if staged < 0.0 && clip[3] > 0.0 {
+        -clip[3] / staged
+    } else {
+        staged
+    };
     (
         [clip[0], clip[1], clip[3]],
         rejected(&clip),
         [col[0] / w * 255.0, col[1] / w * 255.0, col[2] / w * 255.0],
-        m.global("v_depth_w").floats()[0],
+        depth_w,
     )
 }
 
@@ -386,7 +394,7 @@ fn vertices() -> Vec<Vertex> {
 /// Compares clip `x`, `y`, `w`, the packet colour, the reject decision and
 /// the depth each host's depth test keys on: native, the view depth its
 /// clip `z` decodes to through the matrix's depth row; the page, the
-/// `v_depth_w` its log-depth write takes and its `v_far_bucket` slice.
+/// `depth_w` its log-depth write takes and its `v_far_bucket` slice.
 /// Returns `(far-slice vertices, vertices whose depth a key moved)`.
 fn compare(native_src: &str, verts: &[Vertex]) -> (usize, usize) {
     let (far, keyed, diffs) = compare_against(native_src, &page_vertex_glsl(), verts);
@@ -473,7 +481,7 @@ fn a_changed_page_depth_key_is_caught() {
             "return false;",
         ),
         (
-            "float w = (order == 1 || order == 3) ? far : sum / n;",
+            "float w = atFar ? far : sum / n;",
             "float w = (order == 3) ? far : sum / n;",
         ),
         (
@@ -702,7 +710,7 @@ fn the_psx_snap_reads_one_tie_bias_on_both_hosts() {
 /// pair swapped) or sloped (its `x` pair swapped) - and a flat sorted cell
 /// are depth-tested on both hosts as the level plane `drop` units beyond the
 /// cell's corner farthest from the eye, along each vertex's ray:
-/// `w * (h + drop) / d` for an eye `h` from that corner and the vertex `d`
+/// `w * (h + drop) / d` (less a small share of the vertex's own) for an eye `h` from that corner and the vertex `d`
 /// from the eye's height (`legaia_engine_scene::field_ground::dropped_floor_w`
 /// / `dropped_floor_ref`; `d = h` on a flat cell), with `x`, `y` and `w`
 /// untouched. A sloped sorted cell and an unmarked mesh keep their depth; at
@@ -778,13 +786,15 @@ fn the_dropped_floor_depth_agrees_on_both_hosts() {
                 } else {
                     n += 1;
                 }
-                plain.0[2] * (h + drop) / d.max(1.0)
+                legaia_engine_scene::field_ground::dropped_floor_w(
+                    plain.0[2], eye_y, y, floor_y, drop,
+                )
             } else {
                 plain.0[2]
             };
             for (host, got) in [("native", a.3), ("page", b.3)] {
                 assert!(
-                    (got - want).abs() <= 1e-3 * want,
+                    (got - want).abs() <= 3e-4 * want,
                     "{host}: cell {k} depth {got}, want {want}"
                 );
             }
@@ -926,6 +936,10 @@ fn a_linked_prim_keys_inside_its_entry_on_both_hosts() {
             0
         };
         let entry = pnr::ot_entry(&w, order & 1 != 0, 1.0, 2) + shift;
+        // A light-source Gouraud row's packet stays at its mean.
+        let lit_tsb = u32::from(crate::psx_blend::TSB_LIT_ROW_BIT)
+            | u32::from(crate::psx_blend::TSB_GOURAUD_BIT);
+        let lit_entry = pnr::ot_entry(&w, false, 1.0, 2) + shift;
         let mut last = f32::MIN;
         // The second primitive of one draw, then the first of a later one.
         for (linked, ordinal) in [(10u32, 0u32), (10, 1), (2000, 0), (3990, 9)] {
@@ -952,6 +966,13 @@ fn a_linked_prim_keys_inside_its_entry_on_both_hosts() {
                         fb: [0.0; 4],
                         corners,
                     };
+                    let lit = [
+                        run_native_with(&mut mn, &f, &v, false, lit_tsb).3,
+                        run_page_with(&mut mp, &f, &v, false, lit_tsb).3,
+                    ];
+                    for d in lit {
+                        assert_eq!((d / 16.0).floor() as i32, lit_entry, "{k}: lit {d}");
+                    }
                     [run_native(&mut mn, &f, &v).3, run_page(&mut mp, &f, &v).3]
                 })
                 .collect();
@@ -1052,7 +1073,8 @@ fn a_wide_clean_frame_keeps_the_long_panel_on_both_hosts() {
     for (far, params, snap, kept) in [
         (4000.0, retail, false, false),
         (4000.0, wide, false, true),
-        (900.0, wide, false, false),
+        (850.0, wide, false, true),
+        (700.0, wide, false, false),
         (4000.0, wide, true, false),
         (4000.0, sky, false, false),
         (9000.0, sky, false, true),
@@ -1086,6 +1108,62 @@ fn a_wide_clean_frame_keeps_the_long_panel_on_both_hosts() {
         let page = run_page(&mut mp, &f, &v);
         assert_eq!(native.1, page.1, "{far} {params:?} {snap}");
         assert_eq!(!native.1, kept, "{far} {params:?} {snap}");
+    }
+}
+
+/// A clean frame keeps the battle ground's tile under the lens, which the
+/// console's polygon-size limit skips and which would leave a black corner in a
+/// wide view. The same tile of a field sheet pinned behind the frame, and a
+/// PSX-mode frame's, still go.
+#[test]
+fn a_clean_frame_keeps_the_battle_ground_under_the_lens_on_both_hosts() {
+    use legaia_render_kernels::prim_near_reject as pnr;
+    let native = parse_wgsl(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC));
+    let page = parse_glsl(&page_vertex_glsl(), naga::ShaderStage::Vertex);
+    let mut mn = Machine::new(&native, no_fetch());
+    let mut mp = Machine::new(&page, no_fetch());
+    // From behind the eye to 850 ahead of it, 100 under it.
+    let tile = [
+        [-700.0, 100.0, -2600.0, 4.0],
+        [700.0, 100.0, -2600.0, 1.0],
+        [-700.0, 100.0, -1550.0, 1.0],
+        [700.0, 100.0, -1550.0, 1.0],
+    ];
+    let v = Vertex {
+        pos: [-700.0, 100.0, -1550.0],
+        colour: [0x80; 3],
+        fa: [0.0; 4],
+        fb: [0.0; 4],
+        corners: tile,
+    };
+    for (scale, pinned, snap, kept) in [
+        (1.0, true, false, true),
+        (1.0, false, false, false),
+        (6.0, true, false, false),
+        (1.0, true, true, false),
+    ] {
+        let mut mvp = camera(0.0, 2400.0);
+        if pinned {
+            // `pin_to_far_bucket`: the depth row a sliver of the `w` row.
+            for col in mvp.as_chunks_mut::<4>().0 {
+                col[2] = col[3] * 1.0e-6;
+            }
+        }
+        let f = Frame {
+            mvp,
+            curve: 0.0,
+            snap,
+            prim_near: pnr::shader_params(Some((scale, 3)), Some(256.0 * scale)),
+            ground_drop: 0.0,
+            order: None,
+            gte_sat: [0.0; 2],
+            link: None,
+            stage_w: 0.0,
+        };
+        mp.set_uniform("u_far_slice", Val::I(vec![i32::from(pinned)]));
+        let (native, page) = (run_native(&mut mn, &f, &v), run_page(&mut mp, &f, &v));
+        assert_eq!(native.1, page.1, "{scale} {pinned} {snap}");
+        assert_eq!(!native.1, kept, "{scale} {pinned} {snap}");
     }
 }
 

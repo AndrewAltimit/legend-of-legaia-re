@@ -20,7 +20,6 @@ use legaia_web_play::runtime::LegaiaRuntime;
 
 const RAW_SECTOR: usize = 2352;
 const CROSS: u16 = 0x4000;
-const START: u16 = 0x0008;
 
 fn disc_bytes() -> Option<Vec<u8>> {
     let disc = std::env::var("LEGAIA_DISC_BIN").ok()?;
@@ -195,7 +194,7 @@ fn mv3_segment_window_seeks_into_the_file_and_decodes() {
     };
     let mut rt = loaded_in(&disc, "town01");
     rt.play_fmv_set_supported(true);
-    // fmv 4 = MV3.STR frames 0x1a5..=0x27b (the dispatch table's third MV3
+    // fmv 4 = MV3.STR frames 0x1a5..0x27b (the dispatch table's third MV3
     // segment): the window must start (0x1a5 - 1) * 10 sectors into the
     // file and run exactly the segment's frames, or the page plays the
     // wrong cutscene.
@@ -206,7 +205,7 @@ fn mv3_segment_window_seeks_into_the_file_and_decodes() {
     assert_eq!(w.path, "MOV/MV3.STR");
     let (lba, size) = extent(&rt, "MOV/MV3.STR");
     assert_eq!(w.first_sector, lba + (0x1a5 - 1) * SECTORS_PER_FRAME);
-    assert_eq!(w.sector_count, (0x27b - 0x1a5 + 1) * SECTORS_PER_FRAME);
+    assert_eq!(w.sector_count, (0x27b - 0x1a5) * SECTORS_PER_FRAME);
     assert!(w.first_sector + w.sector_count <= lba + size.div_ceil(2048));
     install_and_check(&mut rt, &disc, &w);
     rt.play_fmv_finish();
@@ -242,13 +241,10 @@ fn title_attract_plays_mv1_and_a_face_button_skips_it() {
     rt.play_fmv_set_supported(true);
     rt.boot_title_start();
     assert!(rt.boot_title_is_active());
-    // Press Start onto the menu (retail's `AttractIdle` block is the menu;
-    // the countdown only runs there), then idle until it hands the screen
-    // to fmv 0.
-    assert_eq!(rt.boot_title_step(START), "");
+    // Idle on the menu until its countdown hands the screen to fmv 0.
     let mut w = None;
     for _ in 0..4000 {
-        assert_eq!(rt.boot_title_step(0), "");
+        assert_eq!(rt.boot_title_step(0, 0), "");
         if let Some(x) = wanted(&rt) {
             w = Some(x);
             break;
@@ -266,17 +262,17 @@ fn title_attract_plays_mv1_and_a_face_button_skips_it() {
     );
     // Held while the page installs.
     for _ in 0..10 {
-        assert_eq!(rt.boot_title_step(0), "");
+        assert_eq!(rt.boot_title_step(0, 0), "");
         assert!(wanted(&rt).is_some());
     }
     install_and_check(&mut rt, &disc, &w);
     assert!(rt.play_fmv_skippable(), "the attract movie is skippable");
     for _ in 0..30 {
-        assert_eq!(rt.boot_title_step(0), "");
+        assert_eq!(rt.boot_title_step(0, 0), "");
         assert!(rt.play_fmv_active(), "held while the attract plays");
     }
     // Retail's abort: a face button ends fmv 0 and re-enters the title.
-    assert_eq!(rt.boot_title_step(CROSS), "");
+    assert_eq!(rt.boot_title_step(CROSS, 0), "");
     assert!(
         !rt.play_fmv_active(),
         "Cross edge aborted the attract movie"
@@ -289,7 +285,7 @@ fn title_attract_plays_mv1_and_a_face_button_skips_it() {
     rt.play_fmv_set_supported(false);
     let mut skipped = false;
     for _ in 0..4000 {
-        assert_eq!(rt.boot_title_step(0), "");
+        assert_eq!(rt.boot_title_step(0, 0), "");
         if rt.boot_title_attract_skips() == 1 {
             skipped = true;
             break;

@@ -136,6 +136,14 @@ var<private> uv_step: vec2<f32>;
 fn gpu_fragment(f: VsOut, opaque_run: bool) -> VsOut {
     var in = f;
     uv_step = fwidth(f.uv);
+    if in.pkt_n == 5u || in.pkt_n == 6u {
+        // The quad's own texels (`screen_prim::texel_bounds`): a pixel centre
+        // on its edge must not read the one packed before them.
+        let lo = vec2<f32>(in.pkt_u.x, in.pkt_v.x);
+        let hi = vec2<f32>(in.pkt_u.y, in.pkt_v.y) + 0.99609375;
+        in.uv = clamp(in.uv, lo, hi);
+        return in;
+    }
     if in.pkt_n != 4u {
         return in;
     }
@@ -346,13 +354,7 @@ fn dithered5(m: vec3<f32>, frag: vec2<f32>, flags: u32) -> vec3<f32> {
     if (flags & 0x400u) != 0u {
         return min(floor((m + psx_pcsx_dither_offset(frag)) / 8.0), vec3<f32>(31.0));
     }
-    var dm = array<f32, 16>(
-        -4.0,  0.0, -3.0,  1.0,
-         2.0, -2.0,  3.0, -1.0,
-        -3.0,  1.0, -4.0,  0.0,
-         3.0, -1.0,  2.0, -2.0,
-    );
-    let d = dm[(u32(frag.y) & 3u) * 4u + (u32(frag.x) & 3u)];
+    let d = psx_gpu_dither_offset(frag);
     return floor(clamp(m + d, vec3<f32>(0.0), vec3<f32>(255.0)) / 8.0);
 }
 

@@ -489,7 +489,6 @@ impl LegaiaRuntime {
             return String::new();
         }
         self.game_over = None;
-        self.title_after_wipe = true;
         "quit".to_string()
     }
 }

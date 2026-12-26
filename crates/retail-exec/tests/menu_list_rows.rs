@@ -2013,6 +2013,8 @@ fn the_list_kernel_header_and_page_triangles_draw_where_the_port_draws_them() {
     };
     const LIST: u32 = 0x8013_1000;
     const NAV_IDS: u32 = 0x8007_3E1C;
+    /// Window 40's content id.
+    const SHOP_BUY_LIST: u8 = 0x0B;
     cpu.stub_outside = Some((LIST_DRAW, 0x8003_37B0));
     let icons: Calls<(i32, i32, u16)> = Rc::default();
     let i = icons.clone();
@@ -2059,10 +2061,12 @@ fn the_list_kernel_header_and_page_triangles_draw_where_the_port_draws_them() {
             .expect("a known cell")
             .0
     };
-    let content = cpu.mem.rd8(NAV_IDS);
+    // The pause menu's lists, and the shop's buy list, whose hand is off while
+    // the list is parked (`0x80032F68..0x80032F7C`).
+    let contents = [cpu.mem.rd8(NAV_IDS), SHOP_BUY_LIST];
     let mut rng = Rng(0x5041_4745);
     let mut seen = [0usize; 3];
-    let mut hand_held = 0;
+    let (mut hand_held, mut buy_parked) = (0, 0);
     for case in 0..4000 {
         let (wx, wy) = (20 + rng.below(80) as i32, 20 + rng.below(40) as i32);
         let w = 0x60 + rng.below(0x60) as i32;
@@ -2074,6 +2078,7 @@ fn the_list_kernel_header_and_page_triangles_draw_where_the_port_draws_them() {
         let top = (page - 1) * visible;
         // Mode 4 is the list held with no hand (`beq a0,4` at `0x80032F64`).
         let mode = [1u32, 1, 1, 0, 2, 4][rng.below(6) as usize];
+        let content = contents[usize::from(rng.below(3) == 0)];
         let cursor = top + rng.below((count - top).min(visible) as u32) as i32;
         let blink = [0u32, 0x08, 0x10, 0x18, 0x3A_8105, 0x3A_8125][rng.below(6) as usize];
         cpu.mem.wr32(GP + 0x87C, mode);
@@ -2116,7 +2121,8 @@ fn the_list_kernel_header_and_page_triangles_draw_where_the_port_draws_them() {
         );
         assert_eq!(got, want, "{ctx}");
         // The hand: every mode but 4 (and content 0xB's mode 0) draws it.
-        let held = mode == 4 || (content == 0xB && mode == 0);
+        let parked = content == SHOP_BUY_LIST && mode == 0;
+        let held = mode == 4 || parked;
         let want_hand: Vec<(i32, i32)> = (!held)
             .then(|| {
                 (
@@ -2133,13 +2139,14 @@ fn the_list_kernel_header_and_page_triangles_draw_where_the_port_draws_them() {
             "{ctx} cursor {cursor}: the hand"
         );
         hand_held += usize::from(held);
+        buy_parked += usize::from(parked);
         seen[0] += usize::from(gate && page > 1);
         seen[1] += usize::from(gate && page < pages);
         seen[2] += usize::from(!gate && pages > 1);
     }
     assert!(
-        seen.iter().all(|&n| n > 300) && hand_held > 300,
-        "{seen:?} {hand_held}"
+        seen.iter().all(|&n| n > 300) && hand_held > 300 && buy_parked > 100,
+        "{seen:?} {hand_held} {buy_parked}"
     );
 }
 

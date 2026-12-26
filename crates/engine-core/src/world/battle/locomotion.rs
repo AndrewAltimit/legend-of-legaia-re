@@ -603,6 +603,23 @@ impl World {
         }
     }
 
+    /// [`Self::seat_battle_body_pairs`] on an image taken ahead of its pass's
+    /// draw, as one kept at a cast's begin is: the bodies that draw takes
+    /// store their pairs again at once, and the rest hold the image's.
+    ///
+    /// A monster's seeded cast stands its row on the recording's ground first,
+    /// again: the passes since the seed ran the separation on the replay's own
+    /// clip phases, which pushed a member off that ground
+    /// (`battle_jou_slippery_forced_strike`'s Vahn, `7` units).
+    pub fn seat_battle_body_pairs_ahead_of_draw(
+        &mut self,
+        pairs: &[(usize, i16, i16, Option<i16>)],
+    ) {
+        self.stand_on_forced_ground();
+        self.seat_battle_body_pairs(pairs);
+        self.refresh_drawn_battle_body_pairs();
+    }
+
     /// The translations of `slot`'s playing pose, one per stream part - the
     /// object table `ctx+0x6F4` the decode `FUN_8004998C` leaves and the
     /// burning-body emitter draws from. A diagnostic read for the cast
@@ -808,13 +825,15 @@ impl World {
     /// PROT 0903 shows the difference: its arm 11 retargets the creature
     /// onto seat `0` (`sb zero,0x1dd(s3)` at `0x801F75F0`) beside the
     /// caster, and from then on retail's creature stands, its walk clip
-    /// looping in place, where the engine's walked on out of the frame.
+    /// looping in place, where the engine's walked on out of the frame. The
+    /// law takes the creature's record size here as in the arm's own poll
+    /// ([`Self::creature_size_class`]).
     fn root_motion_range(&self, slot: usize, target: u8) -> u16 {
         if self.casting.summon_actor_slot.map(usize::from) == Some(slot) {
             let a = &self.actors[slot];
             return self.creature_range_metric(
                 (a.move_state.world_x, a.move_state.world_z),
-                0,
+                self.creature_size_class(),
                 target,
             );
         }

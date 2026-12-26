@@ -178,6 +178,10 @@ pub struct CastFxState {
     /// whose roll lands straight on `+0x14C`): the fold leaves the victim's
     /// staged clip as it stood.
     pub module_fold_unstaged: bool,
+    /// The module's closing hit stages the knockdown `+0x1F1` on every
+    /// monster it lands on, a survivor with no get-up entry included (PROT
+    /// 0934's, `0x801F9024..0x801F9044`).
+    pub module_fold_knocks_down: bool,
     /// PROT 0954's module-resident words while its body runs
     /// ([`legaia_engine_cast::cast_fatal_decision`]).
     pub fatal_decision: Option<legaia_engine_cast::cast_fatal_decision::FatalDecisionState>,
@@ -218,6 +222,11 @@ pub struct CastFxState {
     /// A film recorded on another emulator's drive reads its own; no play path
     /// sets it.
     pub sideband_first_seek_seat: Option<u16>,
+    /// A capture harness seat: the vsyncs the recording's side-band stage
+    /// stayed up after the summon invoke, plus one, in place of the modelled
+    /// slot reads. The drive answers a slot up to three vsyncs later in some
+    /// recordings than in others. No play path sets it.
+    pub sideband_stage_seat: Option<u16>,
     /// A capture harness seat: the cast drive's every seek, in vsyncs, in
     /// place of the modelled law ([`legaia_engine_battle_vm::battle_cd_drive::CdDrive::seek_seat`]).
     /// A film recorded on another emulator's drive reads its own; no play
@@ -228,6 +237,12 @@ pub struct CastFxState {
     /// `World::arm_capture_read_wait` vsync constant. A film recorded on another
     /// drive reads its own; no play path sets it.
     pub capture_read_seat: Option<u16>,
+    /// A capture harness seat: the vsyncs the summon band's `0x32` waits on
+    /// its module's read in the recording, in place of the hold modelled off
+    /// the module's length (`battle_action::summon_invoke_drive_vsyncs`). The
+    /// drive answers one pass later in some recordings of the same module. No
+    /// play path sets it.
+    pub summon_read_seat: Option<u8>,
     /// A capture harness seat: a capture child (the retail comparison's
     /// in-process seed and image child, a cast film, the real-PCM cast
     /// channel) replays a
@@ -354,6 +369,12 @@ pub struct CastFxState {
     /// re-rolling per frame (which would make a resist flicker into a kill).
     /// `None` while no Nighto cast is resident.
     pub module_nighto_outcome: Option<legaia_engine_cast::seru_magic_ticks::NightoOutcome>,
+    /// What the resident cast's own call to the side-effect stager
+    /// (`FUN_801F3D3C`) decided: `None` until the module makes it, then the
+    /// staged kind and percent, or `Some(None)` when nothing staged. The
+    /// cast's fold takes it.
+    pub module_side_effect:
+        Option<Option<(legaia_game_tables::seru_side_effect::SideEffectKind, u8)>>,
     /// The move VM's op-`0x20` calls a resident module's parts made since
     /// the module's last tick - `(*gp[0x714])(actor, op[1], op[2])`, the
     /// module's own `0x801F6734` stager row - as `(arm, what the stager reads
@@ -790,6 +811,7 @@ impl CastFxState {
             spore_gas_pin: None,
             module_fold_quiet: false,
             module_fold_unstaged: false,
+            module_fold_knocks_down: false,
             fatal_decision: None,
             fatal_decision_confirm: false,
             fatal_banner: None,
@@ -798,8 +820,10 @@ impl CastFxState {
             sideband_read_left: None,
             sideband_turn_passes: None,
             sideband_first_seek_seat: None,
+            sideband_stage_seat: None,
             drive_seek_seat: None,
             capture_read_seat: None,
+            summon_read_seat: None,
             capture_seek_recorded: false,
             module_beam_counter: 0,
             module_beam_live: false,
@@ -833,6 +857,7 @@ impl CastFxState {
             module_mule_backdrop_follow: false,
             module_settle_ticks: 0,
             module_nighto_outcome: None,
+            module_side_effect: None,
             module_stager_calls: Vec::new(),
             stager_arm_calls_run: 0,
             module_barra_counter: 0,
@@ -924,6 +949,8 @@ pub struct SidebandTurnPasses {
     pub slots_left: u8,
     /// The start tick of the pass that requested the slot being read.
     pub request: u64,
+    /// The start tick of a summon invoke's own pass.
+    pub seed: u64,
     /// The start tick of the pass whose transfer SM issued that slot's read
     /// (the pass after the request's), once it has started.
     pub issue: Option<u64>,

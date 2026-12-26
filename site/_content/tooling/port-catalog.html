@@ -17,37 +17,20 @@
   <p>A status table in a doc rots the day after it is written. The catalog <strong>measures</strong> each column live, so if you port a function and tag it, the next run knows. One command prints the open work:</p>
   <div class="cli"><code>python3 scripts/ci/port-catalog.py --dashboard</code></div>
   <figure class="diagram">
-    <svg viewBox="0 0 860 210" role="img" aria-label="Three inputs - Ghidra dumps, docs citations, and PORT tags in Rust source - feed port-catalog.py, which emits worklists, the open-work dashboard, and the ratcheted baseline check">
-      <defs><marker id="pc-head" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect x="20" y="15" width="200" height="46" class="dg-node"/>
-      <text x="120" y="34" text-anchor="middle" class="dg-label">Ghidra dump corpus</text>
-      <text x="120" y="51" text-anchor="middle" class="dg-sub">ghidra/scripts/funcs/</text>
-      <rect x="20" y="82" width="200" height="46" class="dg-node"/>
-      <text x="120" y="101" text-anchor="middle" class="dg-label">Doc citations</text>
-      <text x="120" y="118" text-anchor="middle" class="dg-sub">docs/**/*.md</text>
-      <rect x="20" y="149" width="200" height="46" class="dg-node"/>
-      <text x="120" y="168" text-anchor="middle" class="dg-label">Port tags in Rust</text>
-      <text x="120" y="185" text-anchor="middle" class="dg-sub">// PORT: FUN_&lt;addr&gt;</text>
-      <path d="M220,38 L300,38 L300,90" class="dg-edge" marker-end="url(#pc-head)"/>
-      <path d="M220,105 L298,105" class="dg-edge" marker-end="url(#pc-head)"/>
-      <path d="M220,172 L300,172 L300,120" class="dg-edge" marker-end="url(#pc-head)"/>
-      <rect x="302" y="80" width="180" height="50" class="dg-node-accent"/>
-      <text x="392" y="101" text-anchor="middle" class="dg-label">port-catalog.py</text>
-      <text x="392" y="118" text-anchor="middle" class="dg-sub">status matrix</text>
-      <path d="M482,105 L560,105 L560,38 L578,38" class="dg-edge" marker-end="url(#pc-head)"/>
-      <path d="M482,105 L578,105" class="dg-edge" marker-end="url(#pc-head)"/>
-      <path d="M482,105 L560,105 L560,172 L578,172" class="dg-edge" marker-end="url(#pc-head)"/>
-      <rect x="580" y="15" width="260" height="46" class="dg-node"/>
-      <text x="710" y="34" text-anchor="middle" class="dg-label">Worklists</text>
-      <text x="710" y="51" text-anchor="middle" class="dg-sub">--missing-ports --missing-dumps</text>
-      <rect x="580" y="82" width="260" height="46" class="dg-node"/>
-      <text x="710" y="101" text-anchor="middle" class="dg-label">Open-work dashboard</text>
-      <text x="710" y="118" text-anchor="middle" class="dg-sub">open-work.md</text>
-      <rect x="580" y="149" width="260" height="46" class="dg-node"/>
-      <text x="710" y="168" text-anchor="middle" class="dg-label">Ratchet gate</text>
-      <text x="710" y="185" text-anchor="middle" class="dg-sub">--check vs baseline.json</text>
-    </svg>
-    <figcaption>Three independent evidence sources join into one status matrix; the cross-cuts are the worklists.</figcaption>
+    <ol class="fig-flow" style="--cols: 1.2fr 1fr 1.2fr">
+      <li class="fig-split"><ul class="fig-sides">
+        <li><b>Ghidra dumps</b><span><code>ghidra/scripts/funcs/</code></span></li>
+        <li><b>Citations in the docs</b><span><code>docs/**/*.md</code></span></li>
+        <li><b>Port tags in Rust</b><span><code>// PORT: FUN_&lt;addr&gt;</code></span></li>
+      </ul></li>
+      <li class="is-accent"><b><code>port-catalog.py</code></b><span>one status for each retail function</span></li>
+      <li class="fig-split"><ul class="fig-sides">
+        <li><b>Worklists</b><span><code>--missing-ports</code>, <code>--missing-dumps</code></span></li>
+        <li><b>Open-work dashboard</b><span><code>open-work.md</code></span></li>
+        <li><b>Ratchet</b><span><code>--check</code> against <code>baseline.json</code></span></li>
+      </ul></li>
+    </ol>
+    <figcaption>Three independent sources join into one status table. A function that appears in one source and not in another is an item on a worklist.</figcaption>
   </figure>
 </section>
 

@@ -15,7 +15,6 @@ use legaia_actor_formats::face_anim::{
     FaceTracks, NOA_WIN_FACE_POSE,
 };
 use legaia_engine_battle::battle_status_clut::StatusClutState;
-use legaia_engine_battle_vm::battle_action::BattleEndCause;
 use legaia_engine_core::world::World;
 use legaia_engine_mode::mode::SceneMode;
 use psx_tim::Vram;
@@ -42,11 +41,6 @@ pub struct BattleMemberFace {
     /// nothing: retail re-issues identical `MoveImage`s every frame, and the
     /// visible result is the same.
     pub last_stamps: Option<Vec<FaceStamp>>,
-    /// Victory-window frame counter - the engine's per-member equivalent of
-    /// the retail global `gp+0x9EA` (reset to 0 when the win pose is staged,
-    /// advanced per frame; the stamp pass halves it). `Some` while the
-    /// member's mouth-override window is open, `None` outside it.
-    pub art_counter: Option<u16>,
     /// Noa's strip has taken the sorrowful frames of her forced win pose
     /// ([`FaceFrameTables::noa_win_face`]); they stay for the rest of the
     /// fight, as retail's do.
@@ -67,7 +61,6 @@ impl BattleMemberFace {
             tracks,
             art_tracks,
             last_stamps: None,
-            art_counter: None,
             win_face_taken: false,
         }
     }
@@ -142,16 +135,9 @@ pub fn stamp_battle_faces(
         return false;
     };
     let art_tables = tables.art_mouth.as_ref();
-    // Retail gate 1 of the victory-window mouth override: the battle-end
-    // signal `DAT_8007BD71 == 0xFE` raised by a monster wipe (the SM `0x5A`
-    // arm; the engine mirror is the `BattleActionHost::battle_end` latch).
-    // Gates 2/3 - the victory sequencer's phase halfword `ctx+0x6CE != 0`
-    // and the celebration flag `DAT_8007BD60 & 0x80` (which the party-wipe
-    // path clears) - are the retail victory presentation's internal progress
-    // flags; the engine has no victory sequencer, so "the won battle is
-    // still on screen" stands in for them. Escapes also raise 0xFE but never
-    // set the celebration flag, so they stay excluded.
-    let victory_window = world.battle.end == Some(BattleEndCause::MonsterWipe);
+    // The victory window: the results frame has run on a win, and the whole
+    // animator clocks on the sequence's counter instead of a clip's cursor.
+    let victory_counter = world.battle.victory.and_then(|v| v.face_window());
     let mut changed = false;
     for mf in faces {
         // The win sequencer's phase 0 swaps two of Noa's strip frames as it
@@ -194,22 +180,15 @@ pub fn stamp_battle_faces(
         } else {
             mf.tracks.get(action_id as usize).and_then(|t| t.as_ref())
         };
-        // Retail gate 4: the member's last-staged anim id (`actor[+0x1DB]`;
-        // the engine's art-bank clips carry it as their `action_id`) sits in
-        // the dynamic-art-slot band `0x11..=0x18`. Open the override window,
-        // clocking the member's `gp+0x9EA` mirror from 0; closed, the counter
-        // resets.
-        let art_mouth = if victory_window
-            && (ART_BAND_FIRST..=ART_BAND_LAST).contains(&action_id)
-            && let Some(track) = art_tables.and_then(|t| t.track(mf.char_index, action_id))
-        {
-            let counter = mf.art_counter.unwrap_or(0);
-            mf.art_counter = Some(counter.saturating_add(1));
-            Some(ArtMouthOverride { track, counter })
-        } else {
-            mf.art_counter = None;
-            None
-        };
+        // The window's last gate: the member's last-staged anim id
+        // (`actor[+0x1DB]`; the engine's art-bank clips carry it as their
+        // `action_id`) sits in the dynamic-art-slot band `0x11..=0x18`.
+        let art_mouth = victory_counter
+            .filter(|_| (ART_BAND_FIRST..=ART_BAND_LAST).contains(&action_id))
+            .and_then(|counter| {
+                let track = art_tables?.track(mf.char_index, action_id)?;
+                Some(ArtMouthOverride { track, counter })
+            });
         // The retail mouth-neutral gate: character-record word `+0xF8` bit
         // 0x2000 = ability bitfield (`+0xF4`) bit 45 (passive 0x2D Rage,
         // Evil Medallion). Read it off the occupying character's rebuilt

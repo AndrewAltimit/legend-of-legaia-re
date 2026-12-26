@@ -622,6 +622,9 @@ fn select_pauses_the_duel_and_nothing_lands_until_it_resumes() {
     let hp = [f.f[0].hp, f.f[1].hp];
     f.frame(PACK_SELECT, 0, 0);
     assert_eq!(f.cabinet().state(), ST_PAUSE_3);
+    // The arm that ran draws: the opening frame is still the duel's.
+    assert!(f.pause_panel().is_none());
+    f.frame(0, 0, 0);
     let (frame, lines) = f.pause_panel().expect("the panel draws");
     assert_eq!(frame, crate::baka_cabinet::PAUSE_FRAME);
     assert_eq!(lines.last().map(|l| l.y), Some(0x68), "cursor on Continue");
@@ -640,6 +643,9 @@ fn select_pauses_the_duel_and_nothing_lands_until_it_resumes() {
     f.frame(PACK_DOWN, 0, 0);
     f.frame(PACK_CROSS, 0, 0);
     assert_eq!(f.cabinet().state(), ST_HOWTO);
+    // The menu shows through the frame that leaves it.
+    assert_eq!(f.pause_panel().map(|(_, l)| l.len()), Some(4));
+    f.frame(0, 0, 0);
     assert_eq!(f.pause_panel().map(|(_, l)| l.len()), Some(2));
     f.frame(PACK_CROSS, 0, 0);
     assert_eq!(f.cabinet().state(), ST_PAUSE_3);
@@ -649,6 +655,7 @@ fn select_pauses_the_duel_and_nothing_lands_until_it_resumes() {
     f.frame(PACK_UP, 0, 0);
     f.frame(PACK_CIRCLE, 0, 0);
     assert_eq!(f.cabinet().state(), ST_DUEL);
+    assert!(f.pause_panel().is_some());
     assert!(f.f[0].chosen.is_none());
 }
 
@@ -668,6 +675,50 @@ fn quit_on_the_pause_menu_ends_the_visit_through_the_exit_state() {
         }
     }
     assert!(exited, "the exit state's fade ends the visit");
+}
+
+/// The exit draws nothing and clears nothing: the picture it left stands, and
+/// each display buffer darkens by its own frames' levels.
+#[test]
+fn the_exit_fades_the_picture_it_left() {
+    use legaia_engine_system::pad::{PACK_CROSS, PACK_DOWN, PACK_TRIANGLE};
+    let mut f = paused_ready_fight();
+    f.frame(PACK_TRIANGLE, 0x10, 0);
+    f.frame(PACK_DOWN, 0, 0);
+    f.frame(PACK_CROSS, 0, 0);
+    assert!(f.cabinet_frame().draw_arena, "the frame that leaves");
+    assert_eq!(f.cabinet_frame().exit_fade, None);
+    let mut levels = Vec::new();
+    for _ in 0..12 {
+        f.tick(1);
+        assert!(f.cabinet_frame().draw_arena);
+        levels.push(f.cabinet_frame().exit_fade.expect("fading"));
+    }
+    // The clock times six, in five bits: 0, 8, 16, 24, 24, 32, 40, 48, ...
+    assert_eq!(levels[..8], [0, 8, 16, 32, 40, 64, 80, 112]);
+    assert_eq!(levels[11], 0xF0);
+}
+
+/// The walk has read `next` before the opponent's tick spawns anything, and
+/// the opponent stands last: its special's glide and ghosts start a frame
+/// later than the player's do.
+#[test]
+fn the_opponents_special_starts_its_actors_a_frame_late() {
+    for (slot, waits) in [(0, false), (1, true)] {
+        let mut f = striking_fight(16, &[2], &[1, 3]);
+        for _ in 0..400 {
+            f.camera.tick(1);
+        }
+        f.special_cameras = vec![crate::baka_duel::OPPONENT_SPECIAL_GLIDE; 3];
+        let still = f.camera.globals();
+        f.f[slot].chosen = Some(BakaAttack::Special);
+        f.commit(slot, BakaAttack::Special);
+        assert_eq!(f.afterimages[0].waits, waits, "slot {slot}");
+        f.camera.tick(1);
+        assert_eq!(f.camera.globals() == still, waits, "slot {slot}");
+        f.camera.tick(1);
+        assert_ne!(f.camera.globals(), still, "slot {slot}");
+    }
 }
 
 #[test]
@@ -748,6 +799,7 @@ fn without_tables_there_is_no_score_channel_at_all() {
     f.f[1].combo = 6;
     f.tick(1);
     f.end_round(0, false);
+    f.pay_round();
     assert_eq!(f.score_rows(), [0, 0, 0]);
     // ...and the tally therefore opens on the coin row alone.
     let mut f = fight();
@@ -765,12 +817,14 @@ fn the_perfect_bonus_is_a_literal_not_a_table_read() {
     f.f[1].combo = 6;
     f.tick(1);
     f.end_round(0, false);
+    f.pay_round();
     assert_eq!(f.score_rows(), [0, 0, BAKA_PERFECT_BONUS]);
 
     // A winner below full HP falls back to the (empty) health table.
     let mut f = fight().with_score_tables(BakaScoreTables::default());
     f.f[0].hp = HP_START - 1;
     f.end_round(0, false);
+    f.pay_round();
     assert_eq!(f.score_rows(), [0, 0, 0]);
 }
 
@@ -783,9 +837,19 @@ fn score_rows_accumulate_once_the_tables_are_supplied() {
     f.f[1].combo = 6;
     f.tick(1);
     f.end_round(0, false);
-    // Combo row takes combo_bonus[6]; the winner is at full HP, so the
-    // bonus row takes the flat perfect bonus.
-    assert_eq!(f.score_rows(), [0, 60, BAKA_PERFECT_BONUS]);
+    // The special's last hits land after the round is credited and count.
+    f.f[1].combo = 7;
+    let mut frames = 0;
+    while f.cabinet().state() == crate::baka_cabinet::ST_DUEL {
+        assert_eq!(f.score_rows(), [0, 0, 0], "nothing before the hold ends");
+        f.tick(1);
+        frames += 1;
+        assert!(frames < 0x100, "the hold ends");
+    }
+    // Combo row takes combo_bonus[7]; the winner is at full HP, so the
+    // bonus row takes the flat perfect bonus. Once.
+    f.tick(1);
+    assert_eq!(f.score_rows(), [0, 70, BAKA_PERFECT_BONUS]);
 }
 
 #[test]
@@ -1720,19 +1784,50 @@ fn the_all_clear_runs_on_retail_s_drive_word_and_fighter_load() {
     );
 }
 
-/// The player select's lineup against the two retail select states: the
-/// idle clips (17, 15 and 17 frames, double-stepped from the actor step `4`)
-/// stand on frames `(0, 8, 0)` 136 vsyncs after the lineup spawned and on
-/// `(14, 13, 14)` 130 vsyncs later - the clip cursors `+0x68` the states hold
-/// (`0` / `128` / `0`, then `224` / `208` / `224`), over sixteen.
+/// The player select's lineup against retail's cursors `+0x68`, polled each
+/// vsync from the attract card's Start: the frame that spawns the actors
+/// ticks them on a step of `1` (`8`), each later one on `2` (`24`, `40`, ..),
+/// and the wrap drops the half frame, so the cursors the two saves hold `67`
+/// and `132` frames on are whole ones again.
 #[test]
-fn the_lineup_idle_frames_follow_the_select_clock() {
-    let clip = |frames| ClipHeader {
-        frames,
-        double_step: true,
-        n: 1,
+fn the_lineup_idle_clips_drop_their_half_frame_at_the_first_wrap() {
+    let clip = |frames| {
+        let mut h = ClipHeaders::default();
+        h[0] = Some(ClipHeader {
+            frames,
+            double_step: true,
+            n: 1,
+        });
+        h
     };
-    let at = |clock| [17, 15, 17].map(|f| lineup_idle_cursor(&clip(f), 4, clock));
-    assert_eq!(at(136), [0, 128, 0]);
-    assert_eq!(at(266), [224, 208, 224]);
+    let f = fight().with_roster_clip_headers([17, 15, 17].map(clip).to_vec());
+    let mut lineup = Default::default();
+    f.step_lineup(&mut lineup, 1);
+    let mut at = vec![lineup.map(|m: crate::baka_duel::FighterMotion| m.cursor)];
+    for _ in 0..132 {
+        f.step_lineup(&mut lineup, 2);
+        at.push(lineup.map(|m| m.cursor));
+    }
+    assert_eq!(at[..3], [[8; 3], [24; 3], [40; 3]]);
+    assert_eq!(at[67], [256, 112, 256]);
+    assert_eq!(at[132], [208, 192, 208]);
+}
+
+#[test]
+fn the_round_banner_clears_the_best_streak_and_the_choice_sheet_ends_slow_motion() {
+    use crate::baka_cabinet::{ST_CHOICE, ST_ROUND_BANNER_D};
+    let mut f = fight();
+    f.f[1].combo = 5;
+    f.frame(0, 0, 0);
+    assert_eq!(f.max_combo(), 5);
+    // The next round's bonus counts from nothing.
+    f.f[1].combo = 0;
+    f.cabinet.seat_state(ST_ROUND_BANNER_D);
+    f.frame(0, 0, 0);
+    assert_eq!(f.max_combo(), 0);
+
+    f.rate_divisor = crate::baka_fighter_chrome::SPECIAL_RATE_DIVISOR;
+    f.cabinet.seat_state(ST_CHOICE);
+    f.frame(0, 0, 0);
+    assert_eq!(f.rate_divisor(), STRIKE_RATE_DIVISOR);
 }

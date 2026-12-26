@@ -139,6 +139,8 @@ pub struct FilmWindow {
     /// The scene stood under its field init on the last tick.
     held: bool,
     passes: std::io::BufWriter<std::fs::File>,
+    /// `cues.csv`: the sound cues the window's own screens ask for.
+    cues: std::io::BufWriter<std::fs::File>,
     /// A minigame's own words after each tick, in `minigame-film.py`'s
     /// columns, and its closed-loop pad.
     words: Option<std::io::BufWriter<std::fs::File>>,
@@ -181,6 +183,7 @@ impl FilmWindow {
         // What the window raised on the launch's session.
         session.set_host_drains_queues(true);
         session.set_host_owns_pause_menu(true);
+        session.host.world.enable_frame_grab(true);
         std::fs::create_dir_all(&out)?;
         let file = |name: &str| -> Result<_> {
             Ok(std::io::BufWriter::new(std::fs::File::create(
@@ -188,6 +191,8 @@ impl FilmWindow {
             )?))
         };
         let (mut passes, mut frames) = (file("passes.csv")?, file("frames.csv")?);
+        let mut cues = file("cues.csv")?;
+        writeln!(cues, "vsync,cue")?;
         writeln!(
             passes,
             "pass,vsync,x,y,z,heading,clip,cursor,mode,rng,step,pitch,yaw,h,eye_x,eye_y,eye_z,focus_x,focus_z"
@@ -211,6 +216,7 @@ impl FilmWindow {
             held: false,
             passes,
             frames,
+            cues,
             fog: std::env::var_os("LEGAIA_DIAG_FILM_WINDOW_FOG")
                 .map(|_| -> Result<_> {
                     let mut w = file("fog.csv")?;
@@ -289,6 +295,22 @@ impl FilmWindow {
                     let world = &mut session.host.world;
                     let step = u32::from(world.clock.frame_step.max(1));
                     world.seat_play_clock(f.1.play_word.wrapping_sub(step));
+                    world.clock.records_play_seconds = f.1.records_play_word / 60;
+                    // The credit lines' clocks are their spawns' history.
+                    world.presentation.fx.seat_sprites(&f.1.sprite_seats);
+                    // An ending vignette's photo was grabbed by a record
+                    // ahead of the one the state stands in. The panel shows
+                    // the state's own texels, and a grab the seed's replay
+                    // queued, which no host has drained, would write the
+                    // window's first frame over them.
+                    if f.1.panel.is_some() {
+                        world.presentation.fx.panel = f.1.panel;
+                        world.ambient.vram_rect_copies.clear();
+                        world
+                            .ambient
+                            .strip_seed
+                            .extend(f.1.panel_rects.iter().cloned());
+                    }
                     d
                 });
                 drive.before_tick(session, menu, self.t, self.pager)
@@ -310,7 +332,8 @@ impl FilmWindow {
                 film.seat_pond(session, mg, self.t)
                     .or_else(|| film.seat_baka(session, self.t))
                     .unwrap_or_else(|| {
-                        film.pad_at(self.t + 1) | self.policy.answer(&session.host.world)
+                        film.pad_for(&session.host.world, self.t)
+                            | self.policy.answer(&session.host.world)
                     })
             }
         }
@@ -364,6 +387,15 @@ impl FilmWindow {
         self.stepped = true;
         if let Some(d) = self.drive.as_mut() {
             d.after_tick(session, self.t);
+        }
+    }
+
+    /// A sound cue a screen of the window asked for on this tick, whether or
+    /// not the run has an audio output.
+    pub fn cue(&mut self, cue: u16) {
+        if !self.leading {
+            let _ = writeln!(self.cues, "{},{cue}", self.t);
+            let _ = self.cues.flush();
         }
     }
 

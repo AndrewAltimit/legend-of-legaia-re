@@ -416,8 +416,7 @@ fn the_confirm_question_lands_where_the_port_draws_it() {
             },
             class == 3,
         );
-        let row = ((cursor + 1) & 1) as u8;
-        let port = confirm_dialog_text_draws_for(&font, question, row, y, (0, 0), 1);
+        let port = confirm_dialog_text_draws_for(&font, (question, ["Yes", "No"]), y, (0, 0), 1);
         // The first visible glyph of each line, retail's (the emitter's pen
         // past the line's leading blanks) against the port's.
         let mut port_lines = Vec::new();
@@ -592,6 +591,7 @@ fn the_card_pills_slide_where_the_port_draws_them() {
         // finished (`SaveScreen::overlay_model`'s `faded_in`).
         let pill_cursor = (t == 0 && fade == 0x1000).then_some(row as usize);
         let view = SaveSelectOverlayView {
+            text: None,
             side: 0,
             title: "Load",
             rows: &[],
@@ -607,6 +607,7 @@ fn the_card_pills_slide_where_the_port_draws_them() {
             banner: None,
             preview: None,
             confirm: None,
+            confirm_t: 0,
             location_tab: None,
         };
         let draws = save_select_overlay_draws(&font, Some(&rects), &view, (0, 0), 1);
@@ -616,7 +617,7 @@ fn the_card_pills_slide_where_the_port_draws_them() {
             .filter(|s| s.src == SLOT1 || s.src == SLOT2)
         {
             assert_eq!(
-                (sp.color[0] * 128.0).round() as u8,
+                (sp.color[0] * sp.color[3] * 128.0).round() as u8,
                 shade,
                 "case {case}: port grey"
             );
@@ -749,9 +750,12 @@ fn the_panel_darkening_is_the_port_level() {
             line_y: 0,
             work: true,
             slide_t: seen,
+            x_t: seen,
             progress_t: 0,
+            fade_t: 0,
         };
         let view = SaveSelectOverlayView {
+            text: None,
             side: 0,
             title: "Load",
             rows: &[],
@@ -761,12 +765,13 @@ fn the_panel_darkening_is_the_port_level() {
             pill_cursor: None,
             pill_shade: 0x80,
             slide_t: 0,
-            info_t: if mode == 3 { seen } else { 0 },
+            info_t: 0,
             now_checking: mode == 0,
             now_checking_t: if mode == 0 { seen } else { 0 },
             banner: (mode == 4).then_some(banner),
             preview: None,
             confirm: (mode == 3).then_some(("", 0)),
+            confirm_t: if mode == 3 { seen } else { 0 },
             location_tab: None,
         };
         let draws = save_select_overlay_draws(&font, Some(&rects), &view, (0, 0), 1);

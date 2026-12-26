@@ -159,7 +159,13 @@ pub fn theeder_direct(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats)
         z: (i32::from(v.z) - half(cos)) as i16,
         facing: h,
     };
-    let creature = st.creature.unwrap_or(seated);
+    // Slot 7 where it stands as the pass opens (`lhu v0,0x34(s4)` at
+    // `0x801F77D4`). The body leaves its own read behind for the next tick,
+    // which is a step old while the creature still backs off in arm 11.
+    let creature = match (st.creature, st.creature_live) {
+        (Some(_), Some(live)) => ModuleSeat { y: 0, ..live },
+        (placed, _) => placed.unwrap_or(seated),
+    };
     let cf = creature.facing;
     let on_creature = |pitch: i16, yaw: i32, tr: [i16; 3], frames: u16| ModuleShot {
         angles: [pitch, yaw_from(yaw, cf), 0],
@@ -663,6 +669,25 @@ mod tests {
         assert_eq!(st.creature, Some(pinned));
         let shot = theeder_direct(&mut st, 12, s).shot.expect("arm 12 frames");
         assert_eq!(shot.focus, focus_on(pinned));
+    }
+
+    /// While the creature backs off, the cuts frame it where it stands now
+    /// and not where the last tick's body read it.
+    #[test]
+    fn theeder_frames_the_live_creature() {
+        let at = |x, z| ModuleSeat {
+            x,
+            y: 0,
+            z,
+            facing: 13,
+        };
+        let mut st = ModuleCamState {
+            creature: Some(at(11, -2371)),
+            creature_live: Some(at(10, -2374)),
+            ..Default::default()
+        };
+        let shot = theeder_direct(&mut st, 12, seats(0)).shot.expect("arm 12");
+        assert_eq!(shot.focus, [-10, 0, 2374]);
     }
 
     #[test]

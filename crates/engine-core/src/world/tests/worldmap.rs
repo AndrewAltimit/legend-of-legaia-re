@@ -165,6 +165,29 @@ fn world_map_without_entities_never_encounters() {
 /// returns to the world map.
 #[test]
 fn world_map_region_walk_triggers_battle() {
+    let world = walk_through_a_region(true);
+    assert_eq!(
+        world.mode,
+        SceneMode::Battle,
+        "walking the overworld triggers a region encounter"
+    );
+    assert_eq!(world.battle.return_mode, SceneMode::WorldMap);
+}
+
+/// The "No encounters" switch holds the overworld's roll as it does the
+/// field's.
+#[test]
+fn no_encounters_holds_the_overworld_roll() {
+    let world = walk_through_a_region(false);
+    assert_eq!(world.mode, SceneMode::WorldMap);
+    let at = &world.actors[0].move_state;
+    let walked = at.world_x.max(at.world_z);
+    assert!(walked > 512, "he walked {walked}");
+}
+
+/// 300 vsyncs of Right through a region that rolls within a few tiles, or up
+/// to the fight. `live`: random encounters on.
+fn walk_through_a_region(live: bool) -> World {
     use legaia_engine_battle::monster_catalog::{
         FormationDef, FormationSlot, MonsterCatalog, MonsterDef,
     };
@@ -177,11 +200,9 @@ fn world_map_region_walk_triggers_battle() {
         },
         ..World::default()
     };
-    world.toggles.live_gameplay_loop = true;
+    world.toggles.live_gameplay_loop = live;
     world.enter_world_map();
-    // Frame the camera at a quarter turn (azimuth 1024) so the camera-relative
-    // remap maps a held Right cleanly to world +X (keeps this test's "walk +X
-    // across tiles" intent readable; at the default azimuth 0 Right maps to -Z).
+    // A quarter turn (azimuth 1024): a held Right walks world +Z.
     if let Some(ctrl) = world.world_map.ctrl.as_mut() {
         ctrl.azimuth = 1024;
     }
@@ -214,22 +235,16 @@ fn world_map_region_walk_triggers_battle() {
     });
     world.set_world_map_regions(table);
 
-    // Hold Right; the player walks +X, crossing 128-unit tiles. Each crossing
+    // Hold Right; the player walks on, crossing 128-unit tiles. Each crossing
     // rolls the region; the high rate triggers within a couple of tiles.
     world.set_pad(input::PadButton::Right.mask());
-    let mut entered_battle = false;
     for _ in 0..300 {
         let _ = world.tick();
         if world.mode == SceneMode::Battle {
-            entered_battle = true;
             break;
         }
     }
-    assert!(
-        entered_battle,
-        "walking the overworld triggers a region encounter"
-    );
-    assert_eq!(world.battle.return_mode, SceneMode::WorldMap);
+    world
 }
 
 /// The overworld player is bounded by the scene's walkability grid, exactly
@@ -1354,7 +1369,9 @@ fn the_offset_ease_reads_the_footing_this_pass_left_on_the_overworld() {
     }
     w.camera.scene_offset = 60;
     w.set_pad(0);
-    for _ in 0..600 {
+    // The settle stands him on the slope first; the ease then closes one
+    // unit a pass.
+    for _ in 0..3000 {
         let _ = w.tick();
     }
     let y = |w: &World| w.actors[0].move_state.world_y;
@@ -1376,4 +1393,40 @@ fn the_offset_ease_reads_the_footing_this_pass_left_on_the_overworld() {
         w.camera.offset_ease, rest,
         "the ease trailed the footing by a pass"
     );
+}
+
+/// The settle runs under a scene change too: the player goes on gliding
+/// onto the floor of the door's tile while the exit fade runs (retail's
+/// `map01` -> `dolk2` film steps his height every pass to MAIN INIT).
+#[test]
+fn a_door_s_player_keeps_settling_behind_the_crossing() {
+    let mut world = World::default();
+    world.enter_world_map();
+    world.install_field_player(0);
+    world.locomotion.vertical_settle = true;
+    world.set_world_map_encounter(false, 50, 0, 64);
+    world.install_world_map_entities_at(vec![(
+        WorldMapEntityConfig::OverworldPortal {
+            scene_name: "dolk2".to_string(),
+            index: 0,
+            entry_x: 0,
+            entry_z: 0,
+            dir: 0,
+            record: 0,
+            object: false,
+        },
+        (560, 448),
+    )]);
+    let ms = &mut world.actors[0].move_state;
+    (ms.world_x, ms.world_y, ms.world_z) = (560, -600, 448);
+    while !world.scene_change_in_flight() {
+        let _ = world.tick();
+    }
+    let crossed = world.actors[0].move_state.world_y;
+    assert!((-600..0).contains(&crossed), "{crossed}");
+    for _ in 0..60 {
+        let _ = world.tick();
+    }
+    assert!(world.scene_change_in_flight());
+    assert_eq!(world.actors[0].move_state.world_y, 0);
 }

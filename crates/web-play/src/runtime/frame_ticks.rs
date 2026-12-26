@@ -111,6 +111,7 @@ impl LegaiaRuntime {
                 overlay_open: self.menu.is_open(),
                 overlay_suspends: self.menu.is_open() && self.menu.suspends_field(),
                 pause_menu_ready: self.ensure_menu_assets(),
+                pad_taken: self.netplay.as_ref().map_or(0, |n| !n.world_pad_filter()),
                 held: pad,
             };
             let owner = self

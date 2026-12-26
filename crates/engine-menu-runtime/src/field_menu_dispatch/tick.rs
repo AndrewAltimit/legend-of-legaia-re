@@ -35,7 +35,11 @@ pub fn pause_frame_blip(
 ) -> Option<legaia_engine_menus::menu_cues::MenuBlip> {
     match sub.and_then(|s| s.confirm_blip(pressed)) {
         Some(blip) => Some(blip).filter(|b| b.sounds()),
-        None => legaia_engine_menus::field_menu::pause_edge_blip(pressed, start_closes_menu, root),
+        None => legaia_engine_menus::field_menu::pause_edge_blip(pressed, start_closes_menu, root)
+            .filter(|&b| {
+                b != legaia_engine_menus::menu_cues::MenuBlip::Cursor
+                    || sub.is_none_or(|s| s.sounds_direction(pressed))
+            }),
     }
 }
 
@@ -51,6 +55,17 @@ pub fn pause_frame_blip(
 /// filters `edge` before this call; that half is the host's because the
 /// card read is rack I/O.
 pub fn tick_open_subsession(
+    active: &mut FieldMenuSubsession,
+    edge: u16,
+    key_pressed: Option<&str>,
+    world: &mut World,
+) -> Option<Mapping> {
+    let rebound = tick_subsession(active, edge, key_pressed, world);
+    super::slide_gate::take_step_inside(world, active);
+    rebound
+}
+
+fn tick_subsession(
     active: &mut FieldMenuSubsession,
     edge: u16,
     key_pressed: Option<&str>,
@@ -344,11 +359,9 @@ fn step_equip_character_picker(active: &mut FieldMenuSubsession, edge: u16, worl
     }
     let list = world.present_party_list();
     let at = list.iter().position(|&s| s == *char_slot).unwrap_or(0);
-    let next = if down {
-        (at + 1).min(list.len().saturating_sub(1))
-    } else {
-        at.saturating_sub(1)
-    };
+    // The picker wraps (`a2 = 1` at `0x801D9994`).
+    let n = list.len().max(1);
+    let next = if down { (at + 1) % n } else { (at + n - 1) % n };
     if let Some(&slot) = list.get(next)
         && slot != *char_slot
     {

@@ -121,6 +121,9 @@
           '</td><td>' + esc(r.note) + '</td></tr>';
       });
     tbody.innerHTML = html.join('') || '<tr><td colspan="5">No match</td></tr>';
+    /* The layout scripts measured the table while it was empty; have them do it
+       again now, so a phone gets the sideways scroller and its hint. */
+    window.dispatchEvent(new Event('resize'));
   }
   fetch('../scenes.json').then(function (r) { return r.ok ? r.json() : []; }).then(function (s) {
     rows = s;

@@ -61,6 +61,7 @@ pub mod play_post_fx;
 pub mod play_quick_save;
 pub mod play_rumble;
 pub mod play_run_rules;
+pub mod play_screen_gate;
 pub mod play_sfx;
 pub mod play_shop;
 pub mod play_ssao;

@@ -24,7 +24,7 @@
 //!   back into the audible band, and the wet output is interpolated rather
 //!   than held.
 //! - Output volume (`vLOUT` / `vROUT`) is not part of the mode preset on
-//!   real hardware (libspu sets it separately via `SpuSetReverbDepth`). The
+//!   real hardware (libspu sets it separately via `SsUtSetReverbDepth`). The
 //!   engine only tracks the mode byte, so a fixed depth is applied; override
 //!   it with [`Reverb::set_output_volume`].
 //!
@@ -96,7 +96,7 @@ impl ReverbMode {
     /// exactly, or `None` if the block matches no standard preset (a
     /// custom/edited reverb or a non-reverb capture). The trailing
     /// `vLIN`/`vRIN` input-volume registers (indices 30/31) are *not* part of
-    /// the preset identity - they are set separately by `SpuSetReverbDepth` -
+    /// the preset identity - they are set separately by `SsUtSetReverbDepth` -
     /// so they are excluded from the comparison.
     pub fn identify(regs: &[u16; 32]) -> Option<ReverbMode> {
         Self::ALL
@@ -268,7 +268,7 @@ const DEFAULT_OUTPUT_VOL: i16 = 0x4000;
 /// on every frame of a per-vsync PCSX-Redux capture of a town scene (SPU
 /// registers `0x1F801D84`/`0x86`), and the same pair comes back from the
 /// mednafen save-state corpus. It is *not* part of a reverb mode preset -
-/// libspu writes it separately through `SpuSetReverbDepth` - so matching the
+/// libspu writes it separately through `SsUtSetReverbDepth` - so matching the
 /// Studio C coefficient block says nothing about it.
 pub const RETAIL_OUTPUT_VOL: i16 = 0x3264;
 

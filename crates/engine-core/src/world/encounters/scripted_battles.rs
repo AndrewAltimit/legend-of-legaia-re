@@ -89,62 +89,6 @@ impl World {
         true
     }
 
-    /// Arm (or disarm) the scripted-encounter consumer.
-    ///
-    /// While armed, the field VM's bare arm-encounter op (`0x37`/`0x41`) hands
-    /// the record window overlaying the opcode to the host, which parses it as
-    /// an [`legaia_scene_formats::encounter_record::EncounterRecord`] and routes it through
-    /// [`Self::install_scripted_encounter`]. See
-    /// [`legaia_engine_battle::encounter_state::EncounterState::scripted_armed`] for why this gate exists (there is no
-    /// dedicated encounter opcode; the consuming entity SM is the retail
-    /// discriminator).
-    pub fn arm_scripted_encounter(&mut self, on: bool) {
-        self.encounters.scripted_armed = on;
-    }
-
-    /// Install a scripted encounter from the inline bytecode window the field
-    /// VM forwarded at the bare arm-encounter op (`0x37`/`0x41`); the record
-    /// overlays the opcode (`[opcode][op1][op2][count][ids..]`).
-    ///
-    /// The window is parsed as an [`legaia_scene_formats::encounter_record::EncounterRecord`]
-    /// (`[flag][_][_][count][ids..]`) and, when it carries at least one
-    /// monster, installed against the active scene via
-    /// [`Self::install_encounter_from_record`] - so the next
-    /// [`Self::on_field_step`] flips Field -> Battle. Emits a
-    /// [`FieldEvent::ScriptedEncounter`] for engine visibility regardless of
-    /// whether the parse yielded a non-empty formation.
-    ///
-    /// Returns the synthesized `formation_id`, or `None` if the window did not
-    /// parse into a non-empty record.
-    ///
-    /// PORT: FUN_801DA51C (the `[+4 + slot]` record-overlay reader)
-    pub fn install_scripted_encounter(&mut self, record_bytes: &[u8]) -> Option<u16> {
-        self.pending_field_events
-            .push(FieldEvent::ScriptedEncounter {
-                record: record_bytes.to_vec(),
-            });
-        let record = legaia_scene_formats::encounter_record::EncounterRecord::parse(record_bytes)?;
-        if record.is_empty() {
-            return None;
-        }
-        let scene = self.active_scene_label.clone();
-        let id = self.install_encounter_from_record(&scene, &record);
-        // Fire-once: retail clears `entity[+0x94]` after the formation copy so
-        // the arm fires exactly once. Disarm the engine-side carrier flag too.
-        if let Some(id) = id {
-            self.encounters.scripted_armed = false;
-            // The record's `record[+0]` here is the *install opcode itself*
-            // (the record overlays the opcode), so it is non-zero by
-            // construction and the confirm state raises the per-battle
-            // `0x80`. Carry it onto the synthesized def so the intro style
-            // and the transition's audio cue see the scripted battle.
-            if let Some(def) = self.tables.formation_table.by_id.get_mut(&id) {
-                def.header_flags = record_bytes.first().copied().unwrap_or(0);
-            }
-        }
-        id
-    }
-
     /// Install the active scene's **boss-stager placements** as approach /
     /// interact dispatch bindings, derived entirely from the MAN's own bytes
     /// ([`legaia_engine_field::man_field_scripts::boss_stager_placements`]).

@@ -37,11 +37,18 @@ fn pcsx_exact_spans() -> bool {
     return u.psx_params.z > 2.5 && p.x > 0.0 && (p.x < 1.5 || p.x > 5.5) && u.flags.w < 0.0;
 }
 
-// Whether that instrument draws a primitive's halves apart (`pcsx_half_corner`):
-// on a battle frame, where a primitive has one depth. A draw under an
-// object-effect clip keeps its corners, whose positions the clip reads.
+// Whether a primitive of such a frame has one depth, so a vertex may stand away
+// from its corner: every frame that links its primitives. The near shift
+// (`-32`, `prim_mean_depth`) keeps each vertex's own.
+fn pcsx_one_depth() -> bool {
+    return pcsx_exact_spans() && !(u.flags.w < -31.5 && u.flags.w > -32.5);
+}
+
+// Whether that instrument draws a primitive's halves apart (`pcsx_half_corner`).
+// A draw under an object-effect clip keeps its corners, whose positions the
+// clip reads.
 fn pcsx_drawn_apart() -> bool {
-    return pcsx_exact_spans() && gte_sat_params().x < 1.5 && unpack2x16float(u.tex_window.z).y < 0.5;
+    return pcsx_one_depth() && unpack2x16float(u.tex_window.z).y < 0.5;
 }
 "#;
 
@@ -68,6 +75,27 @@ pub(crate) const PRIM_NEAR_WGSL: &str = r#"
 // place in the link order: `AddPrim` prepends, so the first linked draws last
 // and stands nearest, whatever its blend.
 const LINK_WORD_STRIDE: u32 = 64u;
+// The scene projection's planes (`projection::PSX_NEAR`, `SCENE_FAR`).
+const SCENE_NEAR: f32 = 4.0;
+const SCENE_FAR: f32 = 1000000.0;
+
+// The view depth `place` of the way through ordering-table entry `entry`:
+// `4 << shift` `SZ` an entry. `SZ` saturates at `0xFFFF`, so every triangle
+// past it links at one entry (`0xFFB` at shift `2`), and a shower of thousands
+// stands inside that one: at such a distance an `f32` depth holds hardly one
+// link apart from the next. Nothing is measured out there, so from that entry
+// on each takes the room of `256`: its links the near half, by `place`, and the
+// ground grid, which links after them all, the far half
+// (`far_pinned_entry_depth`). A battle's rule (`SZ` scale `1`): a field's
+// ground keys its cells by its own bucket at that distance.
+fn prim_entry_w(entry: i32, place: f32, shift: u32, sz_per_w: f32) -> f32 {
+    let full = ((0x555 >> shift) * 3 * 0xFFFF) >> 14u;
+    if (entry < full || sz_per_w != 1.0) {
+        return (f32(entry) + place) * f32(4u << shift) / sz_per_w;
+    }
+    let at = 256.0 * (f32(entry - full) + 0.5 * place);
+    return (f32(full) + at) * f32(4u << shift) / sz_per_w;
+}
 
 fn prim_link_entry_w(
     m: mat4x4<f32>,
@@ -99,8 +127,30 @@ fn prim_link_entry_w(
     }
     let ordinal = fract(c0.w) * 2097152.0;
     let place = clamp((f32(base) + ordinal + 0.5) / total, 0.0, 1.0);
-    return (f32(entry) + place) * f32(4u << shift) / p.y;
+    return prim_entry_w(entry, place, shift, p.y);
 }
+
+// The depth of the ground grid's one entry, `0x3FEC >> shift`, in a frame drawn
+// by entry. The table runs on past it to `0xFFFF >> shift`, so a primitive
+// linked farther paints first and the grid covers it. The grid takes no place
+// among the frame's links (`upload_ground_grid`): it links after them, so its
+// tiles stand behind the entry's others, `GRID_TILES` places apart from one to
+// two of an entry's `place`, the first linked nearest. The pin left no camera
+// in the depth row: the constants are the projection's own (`reverse_z_exact`).
+const GRID_TILES: f32 = 4096.0;
+fn far_pinned_entry_depth(c0_w: f32) -> f32 {
+    let p = prim_near_params();
+    let shift = u32(p.z);
+    let place = 1.0 + min((fract(c0_w) * 2097152.0 + 0.5) / GRID_TILES, 1.0);
+    let slope = -SCENE_NEAR / (SCENE_FAR - SCENE_NEAR);
+    return slope + SCENE_NEAR * (1.0 - slope) / prim_entry_w(0x3FEC >> shift, place, shift, p.y);
+}
+
+// The primitive's group is a light-source Gouraud row, whose handlers never
+// read the far-corner bit: it links at its mean whatever the draw's order word
+// says (`psx_blend::tsb_links_at_mean`). A stage with the packet's page word at
+// hand sets it ahead of `prim_mean_depth`; an untextured group has no such row.
+var<private> prim_links_at_mean: bool = false;
 
 fn prim_mean_depth(clip: vec4<f32>, c0: vec4<f32>, c1: vec3<f32>, c2: vec3<f32>, c3: vec3<f32>) -> vec4<f32> {
     // A clean frame's near shift (`DRAW_ORDER_NEAR_CLEAN`, staged as
@@ -141,20 +191,26 @@ fn prim_mean_depth(clip: vec4<f32>, c0: vec4<f32>, c1: vec3<f32>, c2: vec3<f32>,
     let word = select(u32(round(-u.flags.w)), z_word, u.flags.w >= 0.0);
     let linked = word / LINK_WORD_STRIDE;
     let order = word % LINK_WORD_STRIDE - 1u;
+    let at_far = (order & 1u) != 0u && !prim_links_at_mean;
     var mean_w = w / n;
-    if ((order & 1u) != 0u) {
+    if (at_far) {
         mean_w = far;
     }
     let total = gte_sat_params().z;
     if (linked > 0u && total > 0.0) {
-        mean_w = prim_link_entry_w(m, c0, c1, c2, c3, (order & 1u) != 0u, linked - 1u, total);
+        mean_w = prim_link_entry_w(m, c0, c1, c2, c3, at_far, linked - 1u, total);
     }
     if ((order & 2u) != 0u) {
         // Ten buckets are `320` `SZ` units: `320 / 6` port units on the field's
-        // 6x scale, `320 / flags.w` on the overworld's frame scale.
+        // 6x scale, `320 / flags.w` on the overworld's frame scale. A frame
+        // drawn by entry takes ten of its own table's entries, which are half
+        // as deep in a battle.
         var near = 320.0 / 6.0;
         if (u.flags.w > 0.0) {
             near = 320.0 / u.flags.w;
+        } else if (linked > 0u) {
+            let p = prim_near_params();
+            near = 10.0 * f32(4u << u32(p.z)) / p.y;
         }
         mean_w = max(mean_w - near, 1.0);
     }
@@ -232,7 +288,7 @@ fn prim_sz(m: mat4x4<f32>, c: vec3<f32>, sz_per_w: f32) -> i32 {
 }
 
 // `prim_near_reject::LONG_REACH_SZ`.
-const PRIM_LONG_REACH: i32 = 1024;
+const PRIM_LONG_REACH: i32 = 800;
 // `prim_near_reject::SKY_REACH_SZ`.
 const PRIM_SKY_REACH: i32 = 8192;
 
@@ -249,6 +305,18 @@ fn draw_far_pinned(m: mat4x4<f32>) -> bool {
     let z = vec3<f32>(m[0].z, m[1].z, m[2].z);
     return any(z != vec3<f32>(0.0)) && all(z * w >= vec3<f32>(0.0))
         && all(abs(z) <= abs(w) * 1.0e-4);
+}
+
+// `prim_near_reject::NEAR_BASE_OTZ`.
+const NEAR_BASE_OTZ: i32 = 0x28;
+
+// The `OTZ` floor of this draw's primitives (`prim_near_reject::field_near_otz`):
+// a field actor that draws ten buckets nearer loses the ones that link in
+// front of the table's first slot. The mark rides bit 1 of `tex_window.w`,
+// free on a draw with no effect clip (`DRAW_NEAR_BASE_LANE`).
+fn prim_near_floor(p: vec4<f32>) -> i32 {
+    let near_base = p.y > 5.5 && u.tex_window.z == 0u && (u.tex_window.w & 2u) != 0u;
+    return select(i32(abs(p.w)), NEAR_BASE_OTZ, near_base);
 }
 
 fn prim_near_rejected(
@@ -270,7 +338,7 @@ fn prim_near_rejected(
         zsf = 0x400 >> shift;
     }
     let otz = (zsf * sum) >> 12u;
-    if (otz < i32(abs(p.w)) && !draw_far_pinned(m)) {
+    if (otz < prim_near_floor(p) && !draw_far_pinned(m)) {
         return true;
     }
     // The GPU polygon-size limit (`prim_near_reject::gpu_span_rejected`),
@@ -292,12 +360,15 @@ fn prim_near_rejected(
     // Genesis Tree burst's in `vozz_tree_burst`) stays.
     // One that shows more than retail's picture also keeps a long panel that
     // runs far ahead (`prim_near_reject::keep_long`), and every panel of the
-    // sky copies it draws behind the frame (`render-kernels::sky_fill`).
+    // sky copies it draws behind the frame (`render-kernels::sky_fill`). The
+    // battle's ground grid (`SZ` scale 1) keeps every cell: one under the lens
+    // is cut at the near plane, and skipped it left a black corner in a wide
+    // view of a low camera.
     if (u.psx_params.z < 0.5) {
+        if ((p.w < 0.0 || p.y < 1.5) && draw_far_pinned(m)) {
+            return false;
+        }
         if (p.w < 0.0) {
-            if (draw_far_pinned(m)) {
-                return false;
-            }
             var far = max(prim_sz(m, c0.xyz, p.y), max(prim_sz(m, c1, p.y), prim_sz(m, c2, p.y)));
             if (c0.w > 3.5) {
                 far = max(far, prim_sz(m, c3, p.y));
@@ -860,11 +931,28 @@ fn overworld_unbent_winding(c0: vec4<f32>, c1: vec3<f32>, c2: vec3<f32>, c3: vec
 }
 
 // Whether the depth cue runs on the packet's corner colours, as retail's
-// `DPCS` does before the GPU interpolates them: every cued PSX-mode draw
-// but the palette-law ones, which cue the pixel.
+// `DPCS` does before the GPU interpolates them: every cued PSX-mode draw but
+// the palette-law ones. The prologue's nodes stage no weight of their own, so
+// those take the dispatcher's raised bit alone.
 fn cue_at_vertex() -> bool {
-    return u.psx_params.z >= 0.5 && u.palette.w <= 0.5
+    return u.psx_params.z >= 0.5 && (u.palette.w <= 0.5 || cue_weight_raised())
         && (u.depth_cue.a > 0.0 || u.cue_ramp.w > 0.0);
+}
+
+// Whether the draw's weight is the raised bit alone: `FUN_80043390` ORs `1`
+// into the weight of any object whose colour word has a bit in its top byte
+// (`0x800433C0..0x800433CC`), whatever has been done to the resident colours.
+fn cue_weight_raised() -> bool {
+    return u.cue_ramp.w <= 0.0 && u.depth_cue.a > 0.0 && u.depth_cue.a * 4096.0 < 1.5;
+}
+
+// The near colour a corner's cue starts from: the graded word, or under the
+// palette law the rewritten word, which carries the grade already.
+fn vertex_cue_near(word: vec3<f32>) -> vec3<f32> {
+    if u.palette.w > 0.5 {
+        return word;
+    }
+    return apply_grade(word, u.grade);
 }
 
 // The corner's `IR0`: the draw's one value, or its view-depth ramp at the
@@ -905,5 +993,17 @@ mod tests {
             legaia_engine_camera::projection::GTE_OFY_NDC_BIAS
         );
         assert!(super::PRIM_NEAR_WGSL.contains(&lit), "{lit}");
+    }
+
+    /// The WGSL's planes are the scene projection's.
+    #[test]
+    fn the_scene_planes_are_the_projections() {
+        use legaia_engine_camera::projection::{PSX_NEAR, SCENE_FAR};
+        for lit in [
+            format!("const SCENE_NEAR: f32 = {PSX_NEAR:?};"),
+            format!("const SCENE_FAR: f32 = {SCENE_FAR:?};"),
+        ] {
+            assert!(super::PRIM_NEAR_WGSL.contains(&lit), "{lit}");
+        }
     }
 }

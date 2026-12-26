@@ -106,8 +106,8 @@
   <h3 id="battle-sound-set" data-doc-sub="the-battle-sound-set-picks-the-fights-track">Battle music</h3>
   <p>The field script also selects the music of a fight. Op <code>0x35</code> sub-op 7 stores a <em>battle sound set</em> number (its operand read as a signed halfword, or <code>-1</code> when the operand&rsquo;s high byte is <code>0xFF</code>), and the scene's map init sets it to zero on every entry. The battle intro reads it:</p>
   <ul class="bullets">
-    <li>A set <code>N &ge; 0</code> loads battle bundle <code>0x36F + N</code> and starts its score.</li>
-    <li>A set of <code>-1</code> loads nothing and leaves the current music playing. A boss fight uses this to keep the theme its cutscene has just started.</li>
+    <li>A set <code>N &ge; 0</code> loads battle bundle <code>0x36F + N</code> and starts its score. Under set <code>0</code> the field track is cut as the transition begins. Under a higher set it fades out over <code>100</code> vsyncs while the screen spins.</li>
+    <li>A set of <code>-1</code> loads nothing and leaves the current music playing. A boss fight uses this to keep the theme its cutscene has just started. The theme then also plays through the load after the fight, until the field&rsquo;s first frame.</li>
   </ul>
   <p>Each bundle of the battle bank carries a byte-identical copy of one <code>music_01</code> score.</p>
 </section>

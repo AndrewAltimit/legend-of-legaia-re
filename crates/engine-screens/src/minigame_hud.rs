@@ -223,12 +223,6 @@ pub fn baka_screen_prims(
     if let Some(tint) = fight.chrome_frame().tint {
         out.push(legaia_engine_ui::baka_strips::baka_screen_tint(tint.rgb()));
     }
-    if let Some((frame, _)) = fight.pause_panel() {
-        out.push(legaia_engine_ui::baka_strips::baka_pause_shade(
-            (frame.x, frame.y, frame.w, frame.h),
-            legaia_engine_minigames::baka_cabinet::DUEL_HUD_OT,
-        ));
-    }
     out
 }
 
@@ -810,7 +804,7 @@ pub fn slot_payline_prims(
 ) -> Vec<ScreenPrim> {
     use legaia_engine_ui::slot_paylines as usp;
     if matches!(
-        m.screen(),
+        m.frame_screen(),
         legaia_minigame_formats::minigame_slot_scene::SlotScreen::Instructions { .. }
     ) {
         return Vec::new();
@@ -842,9 +836,9 @@ pub fn slot_cabinet_prims(
     display_w: u32,
 ) -> Vec<ScreenPrim> {
     use legaia_engine_ui::slot_cabinet as usc;
-    let menu = usc::slot_menu_prims_at(assets, m.screen(), m.fade_level(), display_w);
+    let menu = usc::slot_menu_prims_at(assets, m.frame_screen(), m.frame_fade_level(), display_w);
     if matches!(
-        m.screen(),
+        m.frame_screen(),
         legaia_minigame_formats::minigame_slot_scene::SlotScreen::Instructions { .. }
     ) {
         return menu;

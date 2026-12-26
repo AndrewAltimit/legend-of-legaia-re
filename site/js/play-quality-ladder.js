@@ -68,6 +68,12 @@
       this.armed = false;
     }
 
+    /* Watch again from here (the *Automatic quality* box going back on). */
+    arm() {
+      this.armed = true;
+      this._restart(this.cfg.settleMs);
+    }
+
     _next() {
       for (const r of this.rungs) {
         if (this.stepped.includes(r.id) || this.chosen.has(r.id)) continue;

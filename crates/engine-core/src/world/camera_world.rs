@@ -643,6 +643,22 @@ mod tests {
         }
     }
 
+    /// The records screen's turn moves the yaw word alone, one unit an event.
+    #[test]
+    fn a_yaw_step_turns_the_shot_one_unit() {
+        let mut world = World::new();
+        let mut cam = Camera::default();
+        cam.globals.0[1] = 41;
+        let before = cam.globals.0;
+        world
+            .pending_field_events
+            .extend([FieldEvent::CameraYawStep, FieldEvent::CameraYawStep]);
+        cam.route_camera_events(&mut world);
+        let mut want = before;
+        want[1] = 43;
+        assert_eq!(cam.globals.0, want);
+    }
+
     #[test]
     fn camera_configure_focus_slots_apply_per_axis() {
         use legaia_engine_vm::field::CameraParam;

@@ -100,6 +100,42 @@ fn tagging_sets_only_the_emissive_bit() {
     assert!(plain.iter().all(|c| c[1] & EMISSIVE_BIT != 0));
 }
 
+/// A shaft that fades across a quad glows whole: the halves start on corners
+/// of different colours, and neither host's tagger leaves one of them out.
+#[test]
+fn a_fading_quad_glows_on_both_halves() {
+    let (bright, dim) = ([0xE0u8, 0xE0, 0x40], [0x40u8, 0x40, 0x10]);
+    let colors = [bright, dim, bright, dim];
+    let (pos, uvs) = ([[0.0f32; 3]; 4], [[0u8; 2]; 4]);
+    let idx = [0u32, 1, 2, 1, 3, 2];
+    let mut ct = [[0u16, SEMI_BIT]; 4];
+    let tagged = tag_emissive_vram(&pos, &mut ct, &colors, &uvs, &idx, None).0;
+    assert_eq!(tagged, 2);
+    let mut blend = [SEMI_BIT; 4];
+    assert_eq!(
+        tag_emissive_color(&pos, &mut blend, &colors, &idx, None).0,
+        2
+    );
+    let vram = psx_tim::Vram::new();
+    for flag in [0u8, 1] {
+        let mut mesh = legaia_tmd::mesh::VramMesh {
+            positions: pos.to_vec(),
+            uvs: uvs.to_vec(),
+            // The second half's corners alone: each half on its own.
+            cba_tsb: vec![[0, SEMI_BIT]; 4],
+            indices: vec![1, 3, 2],
+            normals: vec![[0.0; 3]; 4],
+            colors: colors.to_vec(),
+        };
+        let flat: Vec<u8> = (colors.iter())
+            .flat_map(|c| [c[0], c[1], c[2], flag])
+            .collect();
+        tag_emissive_hybrid(&[], &mut mesh, &flat, &vram);
+        let lit = |i: usize| mesh.cba_tsb[i][1] & EMISSIVE_BIT != 0;
+        assert!(!lit(0) && lit(1) && lit(2) && lit(3));
+    }
+}
+
 /// The emissive bit collides with no bit a retail TSB, a blend word or
 /// the engine's own packings use.
 #[test]

@@ -1251,6 +1251,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("tooling/retail-kernel-differential-frame-steps.html", "Kernel differential: tick bodies and frame steps", "tooling/retail-kernel-differential-frame-steps", "tooling/retail-kernel-differential-frame-steps.html"),
     ("tooling/spine-flag-writers-capture.html","Spine flag-writers capture","tooling/spine-flag-writers-capture","tooling/spine-flag-writers-capture.html"),
     ("tooling/determinism-replay.html","Determinism + replay",      "tooling/determinism-replay", "tooling/determinism-replay.html"),
+    ("tooling/method-overview.html", "The method from end to end", "tooling/method-overview", "tooling/method-overview.html"),
     ("tooling/measuring-parity.html", "Measuring against retail", "tooling/measuring-parity", "tooling/measuring-parity.html"),
     ("tooling/verification-ladder.html", "The verification ladder", "tooling/verification-ladder", "tooling/verification-ladder.html"),
     ("tooling/score-distribution.html", "Score distribution", "tooling/score-distribution", "tooling/score-distribution.html"),
@@ -2669,9 +2670,12 @@ class _IndexParser(HTMLParser):
         self._section_id: str | None = None
         self._snippet_buf: list[str] = []
         self._section_text_buf: list[str] = []
+        self._in_code = False  # inside a <script> or <style>, whose text is no reader's
 
     def handle_starttag(self, tag, attrs):
         attrs_d = dict(attrs)
+        if tag in ("script", "style"):
+            self._in_code = True
         if tag == "p" and self._lede_open is False and "lede" in (attrs_d.get("class") or ""):
             self._lede_open = True
             self._capture_into = self.lede
@@ -2688,17 +2692,22 @@ class _IndexParser(HTMLParser):
             self._section_id = attrs_d.get("id")
 
     def handle_endtag(self, tag):
+        if tag in ("script", "style"):
+            self._in_code = False
         if tag == "p" and self._lede_open:
             self._lede_open = False
             self._capture_into = None
         elif tag in ("h2", "h3", "h4") and self._h_open and tag == f"h{self._h_level}":
-            text = "".join(self._capture_into or []).strip()
+            # A tooltip's "?" ends some headings of the tool pages.
+            text = re.sub(r"\s+", " ", "".join(self._capture_into or "")).strip()
+            text = re.split(r" \?", text)[0]
             self._h_open = False
             heading_id = self._h_attrs.get("id") or self._section_id or _slugify(text)
             self._current_heading = {
                 "level": self._h_level,
                 "text": text,
                 "id": heading_id,
+                "search": self._h_attrs.get("data-search") or "",
             }
             self._capture_into = None
             # subsequent text feeds into snippet
@@ -2710,6 +2719,8 @@ class _IndexParser(HTMLParser):
             self._section_id = None
 
     def handle_data(self, data):
+        if self._in_code:
+            return
         if self._capture_into is not None:
             self._capture_into.append(data)
         elif self._current_heading is not None:
@@ -2718,8 +2729,9 @@ class _IndexParser(HTMLParser):
     def _finish_heading(self) -> None:
         """Store the open heading with the start of its text as the snippet and
         every RAM address of the text for the address index."""
-        text = " ".join(self._snippet_buf).strip()
+        text = re.sub(r"\s+", " ", " ".join(self._snippet_buf)).strip()
         self._current_heading["snippet"] = text[:200]
+        self._current_heading["rest"] = text[200:]
         self._current_heading["addresses"] = _addresses(self._current_heading["text"] + " " + text)
         self.headings.append(self._current_heading)
         self._current_heading = None
@@ -2737,6 +2749,21 @@ def _addresses(text: str) -> list[str]:
     """The RAM addresses a text names, as eight lower-case hex digits: `FUN_801E295C`,
     `DAT_8007326c` and `0x801E295C` are all one form."""
     return sorted({a.lower() for a in _ADDRESS_RE.findall(text)})
+
+
+_INDEX_WORD_RE = re.compile(r"[^\W\d_][\w.+-]*[^\W_]")
+
+
+def _further_words(text: str, shown: str) -> str:
+    """The words of `text` that `shown` does not have, each once. A player's page carries
+    them in the index, so that a word past a section's first lines finds it."""
+    seen = {w.lower() for w in _INDEX_WORD_RE.findall(shown)}
+    out = []
+    for w in (m.lower() for m in _INDEX_WORD_RE.findall(text)):
+        if w not in seen and len(w) > 2:
+            seen.add(w)
+            out.append(w)
+    return " ".join(out)
 
 
 def _slugify(s: str) -> str:
@@ -2795,6 +2822,8 @@ def build_search_entries(out_path: str, title: str, body: str, nav: dict[str, st
     extra = {"rank": rank} if rank else {}
     h1 = re.search(r"<h1[^>]*>(.*?)</h1>", body, re.S)
     alt = _plain_text(re.sub(r'<span class="status-badge.*?</span>', "", h1.group(1), flags=re.S)) if h1 else title
+    if asked := re.search(r'<h1[^>]* data-search="([^"]*)"', body):
+        alt = f"{alt}, {html.unescape(asked.group(1))}"
 
     # Page-root entry. The heading of the page is searched too when it is worded
     # differently from the sidebar.
@@ -2811,12 +2840,16 @@ def build_search_entries(out_path: str, title: str, body: str, nav: dict[str, st
     for h in parser.headings:
         if not h["text"]:
             continue
+        snippet = h.get("snippet") or ""
+        more = _further_words(h.get("rest", ""), f"{h['text']} {snippet}") if rank == 1 else ""
         entries.append({
             "href": out_path,
             "anchor": h["id"],
             "title": h["text"],
             "section": page_name,
-            "snippet": (h.get("snippet") or "")[:200],
+            "snippet": snippet,
+            **({"alt": h["search"]} if h["search"] else {}),
+            **({"more": more} if more else {}),
             "addresses": h["addresses"],
             **extra,
         })

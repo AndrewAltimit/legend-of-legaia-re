@@ -322,7 +322,7 @@ impl MenuPoolLabels {
 /// cell a language pack's accent font draws, or a PAL glyph) comes back as
 /// the `char` of the same value, which is how the hosts hand bytes back to
 /// the font.
-fn pool_string(overlay: &[u8], va: u32) -> Option<String> {
+pub(crate) fn pool_string(overlay: &[u8], va: u32) -> Option<String> {
     let va = crate::menu_string_refs::resolve_va(overlay, va);
     let off = va.checked_sub(MENU_OVERLAY_BASE_VA)? as usize;
     let rest = overlay.get(off..)?;

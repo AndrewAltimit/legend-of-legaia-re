@@ -105,12 +105,12 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Where</dt><dd>section 0 of each scene's MAN (the scene's script-and-placement container, asset type <code>0x03</code>, descriptor 2 of its <a href="scene-bundles.html">scene bundle</a>), or inline in field-VM bytecode; there is no standalone encounter file</dd>
+    <dt>Where</dt><dd>section 0 of each scene's MAN (the scene's script-and-placement container, asset type <code>0x03</code>, descriptor 2 of its <a href="scene-bundles.html">scene bundle</a>); there is no standalone encounter file</dd>
     <dt>Magic</dt><dd>no magic word; the pointer slot <code>actor[+0x94]</code> names the armed record</dd>
     <dt>Size / stride</dt><dd>4 + <code>count</code> bytes; MAN rows use a fixed 8-byte stride</dd>
     <dt>In RAM</dt><dd>copied to the formation cell <code>0x8007BD0C..0F</code> (four monster-id slots)</dd>
     <dt>Parser</dt><dd><code>legaia_scene_formats::man_section</code>, <code>scene-formats::encounter_record</code>, <code>engine-battle::region_encounter</code></dd>
-    <dt>Confidence</dt><dd>Confirmed (record, reader, both arming paths); Inferred for how each inline opcode packs its three header bytes</dd>
+    <dt>Confidence</dt><dd>Confirmed (record, reader, both arming paths)</dd>
     <dt>Used by</dt><dd><a href="../subsystems/battle.html">battle loader</a>, <a href="../subsystems/world-map.html">world-map entity tick</a>, <a href="../tooling/randomizer.html#encounters">encounter randomizer</a></dd>
   </dl>
   <p>Two parts of the same subject have their own pages:</p>
@@ -143,7 +143,7 @@
     </tbody>
   </table>
 
-  <p>The scripted-fight predicate has two sources. On a MAN row it is authored per row; for an inline arm it is the install opcode itself. The bit it raises is what makes a fight a "boss" fight: it picks the harder enemy stat-boost profile, blocks the escape roll, and gates the Seru-magic side-effects (see the <a href="../monsters.html#side-effects">enemy table</a>).</p>
+  <p>The scripted-fight predicate is authored per row. The bit it raises is what makes a fight a "boss" fight: it picks the harder enemy stat-boost profile, blocks the escape roll, and gates the Seru-magic side-effects (see the <a href="../monsters.html#side-effects">enemy table</a>).</p>
   <p>The reader clears all four slots of the formation cell at <code>0x8007BD0C..0x8007BD0F</code>, then copies <code>monster_ids[0..count]</code> into slots 0 upward, one byte per slot; trailing slots stay zero. Bytes <code>+0x01..+0x02</code> are never read, and <code>+0x00</code> is used only for the flags byte.</p>
   <p>Two parsers read the shape, and both reject <code>count &gt; 4</code>: <code>legaia_scene_formats::man_section::FormationRecord</code> (the MAN row, keeps <code>+0..+2</code> as <code>header_bytes</code>) and <code>EncounterRecord</code> (the runtime window: <code>COUNT_OFFSET = 3</code>, <code>IDS_OFFSET = 4</code>).</p>
 
@@ -167,17 +167,15 @@
   <ol class="steps">
     <li><b>Random roll</b><span>The region roller picks a MAN formation row from the player's current region and points <code>+0x94</code> at it (flag bit <code>0x80000</code>).</span></li>
     <li><b>Scripted, by row</b><span>Op <code>3E FF &lt;row&gt;</code> points <code>+0x94</code> at MAN formation row <code>row</code> - how bosses are cued (garmel rows 8/9 = Songi / Zeto, rikuroa row 17 = Caruban).</span></li>
-    <li><b>Scripted, inline</b><span>A halt-acquire opcode points <code>+0x94</code> at its own bytecode, so <code>[count][ids]</code> are its trailing operand bytes (flag bit <code>0x400</code>).</span></li>
     <li><b>Confirm + copy</b><span>The entity tick copies the ids into the formation cell, clears <code>+0x94</code>, and the battle loads.</span></li>
   </ol>
-  <p>Which shape a given fight uses is a per-scene bytecode fact. A scripted arm does not depend on the region roll at all, which is how the Tetsu fight starts in a town whose random rate is 0.</p>
+  <p>A scripted arm does not depend on the region roll at all, which is how the Tetsu fight starts in a town whose random rate is 0.</p>
   <figure class="diagram">
-    <svg viewBox="0 0 880 500" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three paths arm an encounter record. Section 0 of the scene MAN, holding the formation, condition and region tables, feeds the random roll FUN_801D9E1C (region AABB plus step counter) and the scripted arm (field-VM op 3E FF row). The random roll installs a row address with flag 0x80000, the scripted arm a row address, and the inline arm (halt-acquire ops 0x37, 0x41 and others) its own opcode pointer with flag 0x400, all into the record pointer at actor +0x94. The entity tick FUN_801DA51C reaches its confirm state, copies count and ids into the formation cell 0x8007BD0C..0F, and when record byte +0 is non-zero raises bit 0x80 of the flags byte 0x8007BD60; the random roll also writes region byte +8 masked by 0x1F there as the stage id.">
+    <svg viewBox="0 0 880 500" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two paths arm an encounter record. Section 0 of the scene MAN, holding the formation, condition and region tables, feeds the random roll FUN_801D9E1C (region AABB plus step counter) and the scripted arm (field-VM op 3E FF row). The random roll installs a row address with flag 0x80000, and the scripted arm a row address, both into the record pointer at actor +0x94. The entity tick FUN_801DA51C reaches its confirm state, copies count and ids into the formation cell 0x8007BD0C..0F, and when record byte +0 is non-zero raises bit 0x80 of the flags byte 0x8007BD60; the random roll also writes region byte +8 masked by 0x1F there as the stage id.">
       <defs><marker id="enc-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-node" x="150" y="20" width="280" height="46" rx="4"/><text class="dg-label" x="290" y="40">Scene MAN, section 0</text><text class="dg-sub" x="290" y="56">formation + condition + region tables</text>
       <rect class="dg-node" x="40" y="120" width="230" height="46" rx="4"/><text class="dg-label" x="155" y="140">Random roll FUN_801D9E1C</text><text class="dg-sub" x="155" y="156">region AABB + step counter</text>
       <rect class="dg-node" x="310" y="120" width="230" height="46" rx="4"/><text class="dg-label" x="425" y="140">Scripted arm</text><text class="dg-sub" x="425" y="156">field-VM op 3E FF row</text>
-      <rect class="dg-node" x="590" y="120" width="250" height="46" rx="4"/><text class="dg-label" x="715" y="140">Inline arm</text><text class="dg-sub" x="715" y="156">halt-acquire ops 0x37 / 0x41 ...</text>
       <rect class="dg-node-accent" x="300" y="230" width="250" height="46" rx="4"/><text class="dg-label" x="425" y="250">actor +0x94</text><text class="dg-sub" x="425" y="266">record pointer</text>
       <rect class="dg-node" x="300" y="330" width="250" height="46" rx="4"/><text class="dg-label" x="425" y="350">Entity tick FUN_801DA51C</text><text class="dg-sub" x="425" y="366">confirm state</text>
       <rect class="dg-node" x="40" y="430" width="230" height="46" rx="4"/><text class="dg-label" x="155" y="450">Flags byte 0x8007BD60</text><text class="dg-sub" x="155" y="466">stage id + bit 0x80</text>
@@ -188,8 +186,6 @@
       <text class="dg-edge-label" x="165" y="193">row address, flag 0x80000</text>
       <path class="dg-edge" d="M425 166 L425 228" marker-end="url(#enc-arrow)"/>
       <text class="dg-edge-label" x="432" y="204">row address</text>
-      <path class="dg-edge" d="M715 166 L715 200 L530 200 L530 228" marker-end="url(#enc-arrow)"/>
-      <text class="dg-edge-label" x="540" y="193">opcode pointer, flag 0x400</text>
       <path class="dg-edge" d="M425 276 L425 328" marker-end="url(#enc-arrow)"/>
       <path class="dg-edge" d="M425 376 L425 428" marker-end="url(#enc-arrow)"/>
       <text class="dg-edge-label" x="432" y="406">count + ids</text>
@@ -240,8 +236,7 @@
 
   <h3 id="predicate-per-arm">Field <code>record[+0]</code></h3>
   <ul class="bullets">
-    <li>An <strong>inline-script</strong> arm points <code>+0x94</code> at the install opcode, so <code>record[+0]</code> is that opcode. It is never zero, and the bit is always raised.</li>
-    <li>The <strong><code>3E FF &lt;row&gt;</code></strong> arm and the <strong>random roll</strong> point <code>+0x94</code> at a MAN formation row (<code>ctrl[+0x20] + 1 + row * ctrl[+0x5D]</code>), so the predicate is authored per row.</li>
+    <li>The <strong><code>3E FF &lt;row&gt;</code></strong> op and the <strong>random roll</strong> point <code>+0x94</code> at a MAN formation row (<code>ctrl[+0x20] + 1 + row * ctrl[+0x5D]</code>), so the predicate is authored per row.</li>
   </ul>
   <p>Retail's boss rows are the rows with a non-zero byte: <code>rikuroa</code> rows 16 and 17 (Caruban alone) read <code>01 00 00</code>, while its sixteen random rows read <code>00 00 00</code>. These scripted rows read zero:</p>
   <ul class="bullets">
@@ -252,54 +247,16 @@
   <h3 id="arming-what-makes-a-halt-an-encounter">Encounter halt</h3>
   <p>A halt opcode alone does not start a fight. The consumer decides.</p>
   <ul class="bullets">
-    <li>The inline install opcodes are the field VM's generic <strong>halt-acquire</strong> family, the same ones ordinary script yields use.</li>
     <li>Only entities ticked by <code>FUN_801DA51C</code> (those carrying the <code>entity[+0x8A]</code> state machine) read <code>+0x94</code> as a formation record, and only in the confirm state.</li>
     <li>The random path enters that state through the <code>FUN_801D9E1C</code> roll in state 0.</li>
     <li>The general scripted arm is op <strong><code>0x3E</code> with <code>op0 = 0xFF</code></strong>; every <code>op0 &lt; 100</code> runs the same body. The handler sets <code>entity[+0x8A] = 1</code> and <code>entity[+0x94] = ctrl[+0x20] + row * ctrl[+0x5D] + 1</code>. Boss rows sit outside every region's rollable slice. The full arm is in <a href="../subsystems/battle.html">battle</a>.</li>
   </ul>
 
-  <h3 id="inline-install">Inline install</h3>
-  <p>The script-VM dispatcher <code>FUN_801DE840</code> (<a href="../subsystems/script-vm.html">script vm</a>) installs the inline record with one 5-instruction pattern at <code>0x801DEEDC..0x801DEEEC</code>, shared by five opcode cases. It stores the current opcode pointer, so the record consists of the install opcode and its operand bytes.</p>
-<pre><code>801deedc  lw v0,0x10(s5)
-801deee0  sw s0,0x94(s5)         ; actor[+0x94] = s0 (encounter record pointer)
-801deee4  sh zero,0x54(s5)       ; reset actor sub-state
-801deee8  ori v0,v0,0x400        ; raise "encounter armed" flag
-801deeec  sw v0,0x10(s5)</code></pre>
-  <ul class="bullets">
-    <li><code>s0</code> is the current opcode pointer (<code>bytecode + pc</code>), set once in the prologue (<code>addu s0, a0, s8</code> at <code>0x801DE858</code>).</li>
-    <li><code>s5</code> is the resolved target actor, often the player context <code>_DAT_8007C364</code>.</li>
-    <li>Bit 7 of the opcode byte routes byte <code>+1</code> through the system-channel resolver <code>FUN_8003C83C</code>.</li>
-  </ul>
-  <details class="disclosure">
-    <summary>The opcodes, and the test before the install</summary>
-    <div class="disclosure-body">
-  <p>Each opcode pairs the install with its own gate and advances the PC by 3:</p>
-  <table>
-    <thead><tr><th>Opcode</th><th>Install line</th><th>Notes</th></tr></thead>
-    <tbody>
-      <tr><td><code>0x37</code> / <code>0x41</code> (shared case)</td><td><code>0x801DEEDC</code> / <code>0x801DEF08</code></td><td>Bare arm. Second install on <code>param_3</code> when the target is the player context <code>_DAT_8007C364</code>.</td></tr>
-      <tr><td><code>0x38</code></td><td><code>0x801DEFA0</code> / <code>0x801DF038</code></td><td>Same install clause; first branch reads a halfword table at <code>0x80073F04</code> into <code>actor[+0x26]</code> when the low 7 bits of byte <code>+1</code> are zero.</td></tr>
-      <tr><td><code>0x43</code> (sub-op <code>0/1/A/B</code>)</td><td><code>0x801DF3FC</code></td><td>Movement-target setup follows (<code>actor[+0x14..+0x1A]</code> from operands); the encounter arms when the actor arrives.</td></tr>
-      <tr><td><code>0x47</code></td><td><code>0x801E1C38</code></td><td></td></tr>
-      <tr><td><code>0x4C</code></td><td><code>0x801E1F44</code> / <code>0x801E21C0</code> / a third site</td><td>Three install sites in one case body, one per inner sub-op.</td></tr>
-    </tbody>
-  </table>
-  <p>Every install shares one pre-install gate: the actor already has a record (a re-arm) <em>or</em> is the player context, <em>and</em> the armed flag is clear <em>or</em> the scene allows re-arm.</p>
-<pre><code>if (actor[+0x94] != 0  ||  actor == _DAT_8007C364) &amp;&amp;
-   ((actor[+0x10] &amp; 0x400) == 0  ||  *_DAT_801C6EA4[+8] != 0)</code></pre>
-  <aside class="callout callout-trap">
-    <p class="callout-title">Case <code>0x34</code> does not start a fight</p>
-    <p>Case <code>0x34</code> also writes <code>actor[+0x94]</code> (<code>pbVar47 + 0xe</code> and <code>pbVar47 + 3</code>). Those writes do not raise <code>0x400</code>, and they pair with <code>actor[+0x9c]</code> / <code>actor[+0x9e]</code> zero-writes. This is a separate callback pattern.</p>
-  </aside>
-    </div>
-  </details>
+  <h3 id="inline-install">Halts that write the same slot</h3>
+  <p>The field VM's halt opcodes (<code>0x37</code> / <code>0x41</code>, <code>0x38</code>, <code>0x43</code>, <code>0x47</code>, <code>0x4C</code>) also store to <code>+0x94</code>, at <code>0x801DEEE0</code> and seven sibling sites. What they store is the pointer to the parked opcode, which the walk and wait code reads back (<a href="../subsystems/script-vm.html">script vm</a>). It is not an encounter record.</p>
+  <p>The entity tick reads the slot as a record only in state <code>1</code> (<code>+0x8A</code>). Two stores raise that state, <code>0x801DA2AC</code> in the roll and <code>0x801E0740</code> in op <code>3E</code>, and each writes a formation row to <code>+0x94</code> beside it. The scene load clears the state (<code>0x8003ACE4</code>).</p>
   <h3 id="arming-port">In the port</h3>
-  <p>The field VM mirrors the split between a generic halt and an armed one:</p>
-  <ul class="bullets">
-    <li>The bare arm op (<code>0x37</code> / <code>0x41</code>) calls <code>FieldSceneHost::is_scripted_encounter_armed()</code> and, only when armed, hands <code>FieldSceneHost::install_scripted_encounter()</code> the bounded window overlaying the opcode (<code>[opcode][op1][op2][count][&lt;=4 ids]</code>).</li>
-    <li><code>World</code> parses the window as an <code>EncounterRecord</code>, registers the formation and forces the next <code>on_field_step</code> roll (<code>World::install_scripted_encounter</code> / <code>arm_scripted_encounter</code>). A successful install disarms, matching the retail <code>entity[+0x94]</code> clear.</li>
-    <li><code>World::encounters.scripted_armed</code> stands in for "the active entity's state machine reached the confirm state".</li>
-  </ul>
+  <p><code>World::trigger_scripted_battle</code> runs the <code>3E FF</code> body and <code>region_encounter</code> the roll. A halt never installs a formation.</p>
 </section>
 
 <section class="doc-section" id="random-encounter" data-doc-sub="random-encounter-trigger-path">
@@ -330,7 +287,7 @@
     <summary>When the bit is raised and cleared</summary>
     <div class="disclosure-body">
   <p>That bit is up only while a menu or op-<code>0x49</code> submode is open. The installer <code>FUN_801F1278</code> clears it on entry (<code>0x801F12D0</code>) and sets it at <code>0x801F1360</code>, and <code>FUN_801F159C</code> clears it at <code>0x801F167C..0x801F1684</code> when the subsystem's <code>ctrl[+0x3E]</code> returns to zero.</p>
-  <p>The same installer raises the player's engaged bit, so the pad cannot walk the player while the bit is up, and the return comes ahead of the tile resync: a tile a script seat moves the player to under the screen is the step the first call after it closes samples. The engine reads the bit as <code>World::region_reader_suspended</code> (a field-script screen is up; the pause menu leaves the field for <code>SceneMode::Menu</code>, which samples nothing) and leaves the sampled tile standing under it.</p>
+  <p>The same installer raises the player's engaged bit, so the pad cannot walk the player while the bit is up, and the return comes ahead of the tile resync: a tile a script seat moves the player to under the screen is the step the first call after it closes samples. The engine reads the bit as <code>World::region_reader_suspended</code> (a field-script screen is up; the pause menu leaves the field for <code>SceneMode::Menu</code>, which samples nothing) and leaves the sampled tile standing under it, on the field and on the overworld.</p>
     </div>
   </details>
   <p>Before the rate scale, the roller also returns without touching the counter on any of four holds (<code>0x801DA130..0x801DA180</code>):</p>
@@ -399,7 +356,7 @@
 *(uint  *)(actor + 0x94) = formation_table_base + 1 + formation_id * stride;
 *(uint  *)(_DAT_8007c364 + 0x10) |= 0x80000;
 _DAT_8007b5fc = (RNG % 0x1e7) - ((RNG % 0x1e7) - 0x3ce);</code></pre>
-  <p>It uses the same <code>+0x94</code> slot as the inline arm but a different flag bit (<code>0x80000</code>, not <code>0x400</code>). <code>FUN_801DA51C</code> checks neither flag, so one reader serves every arm.</p>
+  <p>The <code>0x80000</code> bit goes on the player. <code>FUN_801DA51C</code> does not test it.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">A rate-0 region can still start a fight</p>
     <p>A counter already at zero starts a battle on the next step even in a rate-0 region, because the <code>bgtz</code> at <code>0x801DA218</code> falls through.</p>
@@ -613,13 +570,12 @@ encounter: formation_stride=8, condition_stride=4, region_stride=12;
 
 <section class="doc-section" id="how-we-know">
   <h2>Evidence</h2>
-  <p>Confirmed (record shape, reader, install paths, section 0 tables, camera-region table) - Inferred (per-opcode header bytes of the inline arm). The record, reader and both arming paths are read off the overlay disassembly and confirmed by save-state captures of the formation cell before and after a fight.</p>
+  <p>Confirmed (record shape, reader, install paths, section 0 tables, camera-region table). The record, reader and both arming paths are read off the overlay disassembly and confirmed by save-state captures of the formation cell before and after a fight.</p>
   <ul class="bullets">
     <li>The reader (<code>FUN_801DA51C</code> body at <code>0x801DA5F8..0x801DA678</code>) is decoded instruction by instruction.</li>
-    <li>Three arms install the pointer: the random roll, the scripted <code>3E FF &lt;row&gt;</code> op, and the field VM's halt-acquire opcodes (<code>0x37</code>/<code>0x41</code>, <code>0x38</code>, <code>0x43</code>, <code>0x47</code>, <code>0x4C</code>). The first two point at a MAN formation row; the third stores the current opcode pointer (<code>s0 = bytecode + pc</code>).</li>
-    <li>How each halt-acquire opcode packs its own bytes into <code>+0x0..+0x2</code> varies per opcode and is decoded case by case in <a href="../subsystems/script-vm.html">script vm</a>.</li>
+    <li>Two paths install the pointer: the random roll and the scripted <code>3E FF &lt;row&gt;</code> op. Both point it at a MAN formation row.</li>
   </ul>
-  <p>The carriers are the per-scene field-VM script bundles (<a href="scene-v12-table.html">scene v12 table</a> sister pairs and <a href="scene-bundles.html">scene bundles</a> <code>scene_event_scripts</code>) and the scene MAN.</p>
+  <p>The only carrier is section 0 of the scene MAN.</p>
   <details class="disclosure">
     <summary>Provenance: functions and captures</summary>
     <div class="disclosure-body">
@@ -630,7 +586,7 @@ encounter: formation_stride=8, condition_stride=4, region_stride=12;
       <tr><td>Entity tick (reader)</td><td><code>FUN_801DA51C</code>, body <code>0x801DA620..78</code></td><td>Zero four slots, copy <code>record[+4..+4+count]</code> from <code>actor[+0x94]</code>; predicate at <code>0x801DA5F8..1C</code> ORs <code>0x80</code> into <code>0x8007BD60</code></td><td><code>funcs/overlay_*_801da51c.txt</code></td></tr>
       <tr><td>Random roll</td><td><code>FUN_801D9E1C</code></td><td>Condition walk at <code>0x801D9F30..D8</code>; modifiers at <code>0x801DA1B8..200</code>; install with flag <code>0x80000</code>; counter reset <code>0x3CE</code></td><td><code>funcs/overlay_*_801d9e1c.txt</code></td></tr>
       <tr><td>Roll hold</td><td><code>FUN_801DA51C</code> state 0, <code>0x801DA580..98</code></td><td>The idle state spends a tick of <code>0x8007B604</code> instead of rolling; the touch post <code>FUN_801D5B5C</code> arms <code>8</code>, a record spawn <code>FUN_8003BDE0</code> arms <code>4</code></td><td><code>funcs/overlay_*_801d5b5c.txt</code></td></tr>
-      <tr><td>Field-VM dispatcher</td><td><code>FUN_801DE840</code>, install at <code>0x801DEEDC..EC</code></td><td>Inline arm pattern + flag <code>0x400</code></td><td><code>funcs/801de840.txt</code></td></tr>
+      <tr><td>Field-VM dispatcher</td><td><code>FUN_801DE840</code>, install at <code>0x801DEEDC..EC</code></td><td>Halts store their own opcode pointer in the slot; not a record</td><td><code>funcs/801de840.txt</code></td></tr>
       <tr><td>Battle-id expander</td><td><code>FUN_8005567C</code> (via <code>FUN_80055B6C</code>)</td><td>Cell shape per id band</td><td><code>funcs/8005567c.txt</code></td></tr>
       <tr><td>MAN walker</td><td><code>FUN_8003AEB0</code>, header trace <code>0x8003B04C..120</code></td><td>Header counts, u24 offset, six-section chain, control-block install</td><td><code>funcs/8003aeb0.txt</code></td></tr>
       <tr><td>Camera-region loader</td><td><code>FUN_801DBC20</code>, query <code>FUN_801DBA20</code>, builder <code>FUN_801DAB90</code></td><td>Section-3 record split into <code>0x8007B607..27</code></td><td><code>funcs/overlay_fishing_801dbc20.txt</code></td></tr>
@@ -670,17 +626,7 @@ encounter: formation_stride=8, condition_stride=4, region_stride=12;
         <li>Tile and model alone do not identify the carrier. <code>town0b</code>, <code>town0c</code> and <code>town0d</code> place Tetsu on the same tile with talk-only records, so the carrier is installed only when the placement's own record names row <code>4</code> in a scripted-battle op (<code>man_field_scripts::record_battle_entry_rows</code>; <code>crates/parity/tests/town0b_battle_softlock.rs</code>).</li>
         <li><code>World::install_field_carriers_from_man</code> installs the set on every field entry (<code>enter_field_scene</code>).</li>
         <li>Talking to the carrier opens its dialogue. <code>spar_menu_of</code> scans each option's branch for the <code>3E FF</code> prefix, and <code>World::carriers.menu</code> engages only when the cursor sits on the fight option (<code>world/types.rs</code>, <code>world/field_carriers.rs</code>). Keying on the disc op rather than a label keeps it correct on PAL discs and translation packs.</li>
-        <li><code>World::install_man_formation(RIM_ELM_TRAINING_FORMATION_ID)</code> installs the existing row as the forced next encounter, so the scene's merged stats stand. <code>EncounterRecord::rim_elm_training()</code> is the equivalent hand-built window for the arm-seam path.</li>
-      </ul>
-    </div>
-  </details>
-  <details class="disclosure" id="open-questions">
-    <summary>Open questions</summary>
-    <div class="disclosure-body">
-      <ul class="bullets" id="unknowns-detail">
-        <li>Per-opcode header bytes of the inline arm. Each halt-acquire opcode packs its first 3 bytes differently (target selector / sub-op / flag bits); a per-case decode is needed to read a window as "encounter from script X at PC Y". The count + ids layout at <code>+0x3..</code> is fixed by the reader.</li>
-        <li>Whether anything writes <code>DAT_8007b7fc</code>, the <a href="battle-id-expander.html#battle-id-path">battle-id global</a>.</li>
-        <li>A live mid-armed pointer: no catalogued save state holds an actor with <code>+0x94</code> armed; capturing one needs the one-tick window between the roll and the <code>FUN_801DA51C</code> copy.</li>
+        <li><code>World::install_man_formation(RIM_ELM_TRAINING_FORMATION_ID)</code> installs the existing row as the forced next encounter, so the scene's merged stats stand. <code>EncounterRecord::rim_elm_training()</code> is the same record built by hand.</li>
       </ul>
     </div>
   </details>

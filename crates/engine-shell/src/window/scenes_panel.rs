@@ -337,7 +337,7 @@ impl PlayWindowApp {
             &mut out,
             &format!(
                 "{}: {group}",
-                super::settings_panel::PanelPage::Scenes.title()
+                self.panel_title(super::settings_panel::PanelPage::Scenes)
             ),
             (left, Y0 + 1),
             heading,

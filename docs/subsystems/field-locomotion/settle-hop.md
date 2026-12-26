@@ -154,6 +154,8 @@ The bytes are a complete routine (file `0x6F68`, opening `addiu sp, sp, -0x28`, 
 
 <a id="retail-does-not-test-the-landing"></a>
 
+On a kingdom overworld `World::tick_world_map` runs the same settle after its own walk, once a game pass and whether or not the player is engaged. A door's crossing is tested on the pass too, behind the player's tick, so the pass that takes the door still eases the camera onto him, and he goes on gliding to the door tile's floor under the exit fade. The door films of `map01`, `map02` and `map03` match retail's height and focus on those frames, apart from `map03`'s boat tile, where retail runs a ride and the port a scene change. The port posts no ledge hop off the overworld's walk.
+
 ### Landing test
 
 `FUN_801d1878` checks the wall bits at `2s` and `3s` and clears the same two points through the actor sweep `FUN_801cfc40`; `FUN_801d2404` builds the arc and `FUN_801d5c08` writes the Bezier (`jal 0x801e45bc`) into the player's `+0x14..+0x18` with no other call. So a hop whose landing sub-cell is open but walled in can set the player where the leading-edge probes refuse all four directions, and with no committed step the classifier never runs again. A diagonal step-up hop in `jouind` lands at `(2880, 2886)`, the corner of a raised 4 x 3 sub-cell pocket, exactly so. The port's `WorldToggles::hop_landing_guard` (an enhancement, on by default, off under `pin_retail`) refuses such a hop; with it off the hop flies as retail's does.

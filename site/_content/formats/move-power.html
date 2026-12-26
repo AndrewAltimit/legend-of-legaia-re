@@ -59,11 +59,11 @@
 <section class="doc-section" id="record-layout">
   <h2>Record layout (26 bytes)</h2>
   <p>Every record has the same 26 bytes: a power halfword, the timing and homing fields of the strike, a sound cue, and the effect lists. The map below draws one record as two rows; the hatched cell has no runtime reader.</p>
-  <div class="byte-map" role="img" aria-label="Move-power record bytes 0x00 to 0x0D: power, strike Y offset, move counter, phase duration, homing, tracking, impact, trail page, tag, sound cue">
+  <div class="byte-map" role="img" aria-label="Move-power record bytes 0x00 to 0x0D: power, landing height, move counter, landing counter, homing, tracking, impact, trail page, tag, sound cue">
     <div class="bm-cell bm-accent" style="--w:3"><span class="bm-off">+0x00</span><span class="bm-name">power</span><span class="bm-size">i16</span></div>
-    <div class="bm-cell" style="--w:3"><span class="bm-off">+0x02</span><span class="bm-name">strike Y offset</span><span class="bm-size">u16</span></div>
+    <div class="bm-cell" style="--w:3"><span class="bm-off">+0x02</span><span class="bm-name">landing height</span><span class="bm-size">u16</span></div>
     <div class="bm-cell" style="--w:3"><span class="bm-off">+0x04</span><span class="bm-name">move counter</span><span class="bm-size">u16</span></div>
-    <div class="bm-cell" style="--w:3"><span class="bm-off">+0x06</span><span class="bm-name">phase length</span><span class="bm-size">u16</span></div>
+    <div class="bm-cell" style="--w:3"><span class="bm-off">+0x06</span><span class="bm-name">landing count</span><span class="bm-size">u16</span></div>
     <div class="bm-cell" style="--w:2.6"><span class="bm-off">+0x08</span><span class="bm-name">homing</span><span class="bm-size">u8</span></div>
     <div class="bm-cell" style="--w:2.6"><span class="bm-off">+0x09</span><span class="bm-name">tracking</span><span class="bm-size">u8</span></div>
     <div class="bm-cell" style="--w:2.6"><span class="bm-off">+0x0A</span><span class="bm-name">impact</span><span class="bm-size">u8</span></div>
@@ -87,10 +87,10 @@
     <thead><tr><th>Offset</th><th>Type</th><th>Field</th><th>Meaning</th><th>Confidence</th></tr></thead>
     <tbody>
       <tr><td><code>+0x00</code></td><td><code>i16</code></td><td>power</td><td>Damage magnitude, a signed <strong>halfword</strong>. Derived shifts feed the roll (<a href="#power-shifts">power shifts</a>).</td><td>Confirmed</td></tr>
-      <tr><td><code>+0x02</code></td><td><code>u16</code> (<code>lhu</code>)</td><td>strike Y offset</td><td>Subtracted from the per-arm Y lane (<code>ctx + arm*8 + 0x1146</code>) when the hit point is seeded from the target's position. The parser reports it as <code>i16</code>.</td><td>Inferred (read confirmed)</td></tr>
+      <tr><td><code>+0x02</code></td><td><code>u16</code> (<code>lhu</code>)</td><td>landing height</td><td>On landing, the slot takes the target's own position and this is subtracted from its Y, so the landing effects sit that far above the target's feet.</td><td>Confirmed</td></tr>
       <tr><td><code>+0x04</code></td><td><code>u16</code></td><td>move counter</td><td>Whole-move timing counter, seeded into <code>ctx+0x6c6</code> and decremented each frame.</td><td>Confirmed</td></tr>
-      <tr><td><code>+0x06</code></td><td><code>u16</code></td><td>phase duration</td><td>Written to <code>ctx + arm*2 + 0x6c6</code> at the strike / re-arm transitions.</td><td>Inferred (read confirmed)</td></tr>
-      <tr><td><code>+0x08</code></td><td><code>u8</code></td><td>homing speed</td><td>Scales the per-frame XY step toward the target (<code>* DAT_1f800393 * 8</code>); <code>0x40 - speed</code> reseeds the approach counter.</td><td>Inferred (read confirmed)</td></tr>
+      <tr><td><code>+0x06</code></td><td><code>u16</code></td><td>landing counter</td><td>Frames the slot stays in phase 3 after it lands, stored in <code>ctx + slot*2 + 0x6c6</code>.</td><td>Confirmed</td></tr>
+      <tr><td><code>+0x08</code></td><td><code>u8</code></td><td>homing speed</td><td>World units flown per vsync along the X/Z heading; <code>0x40 - speed</code> is the count between flight spawns.</td><td>Confirmed</td></tr>
       <tr><td><code>+0x09</code></td><td><code>u8</code></td><td>effect-tracks-strike flag</td><td>Non-zero: between two flight spawns, each homing slot's position octet <code>+0x1144..+0x114B</code> is copied into its handle actor's <code>+0x14..+0x1B</code>, so the effect follows the strike (<a href="../subsystems/battle-action-helpers.html#fun_801e09f8---cast-effect-census--projectile-flight--impact">the drag</a>).</td><td>Confirmed</td></tr>
       <tr><td><code>+0x0a</code></td><td><code>u8</code></td><td>impact-effect selector</td><td><code>0</code> = none, else <code>1..5</code> into the 5-entry packed-config table; values 3/4/5 branch to extra status-proc rolls (<a href="#impact-selector">below</a>).</td><td>Confirmed (read); enum naming Inferred</td></tr>
       <tr><td><code>+0x0b</code></td><td><code>u8</code></td><td>trail texture page</td><td>Afterimage sprite-page id: the streak draw helper <code>FUN_801e1ab0</code> makes the GP0 texpage word <code>0x7700 + id</code>.</td><td>Confirmed</td></tr>

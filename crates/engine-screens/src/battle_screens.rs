@@ -281,10 +281,15 @@ pub fn battle_hud_frame_draws(
     // The result screen draws neither the party card nor the pill (retail
     // `noa_levelup_banner`: the two framed windows over the bare battle
     // scene) - the readout comes down with the last action.
-    if w.battle.battle_result_screen_active() {
+    // A wipe a cast raised itself leaves the caster's plaque up.
+    let cut = bh::battle_end_cut_the_cast(w);
+    if w.battle.battle_result_screen_active() && !cut {
         return BattleHudDraws::default();
     }
-    let slots = battle_hud_slot_views(inputs.hud);
+    let mut slots = battle_hud_slot_views(inputs.hud);
+    if cut {
+        slots.clear();
+    }
     let popups = battle_hud_popup_views(inputs.hud);
     // Every per-phase decision is the engine's (`battle_hud`'s predicates
     // carry retail's sub-draw script + action-SM rule).
@@ -313,7 +318,7 @@ pub fn battle_hud_frame_draws(
             .map(|s| (s.incoming.clone(), (e, t))),
         _ => None,
     };
-    let move_name = bh::battle_move_name(w);
+    let move_name = bh::battle_move_name(w).filter(|_| !cut);
     let message_bar = bh::battle_message_bar(w);
     let commit_log = bh::battle_commit_log(w);
     // The battle-intro enemy-name banner (retail flow `0x0A`) and a

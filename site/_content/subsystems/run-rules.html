@@ -90,6 +90,7 @@
 <section class="doc-section" id="the-rules-screen" data-doc="the-rules-screen">
   <h2>The rules screen sits between NEW GAME and the opening</h2>
   <p>The title's NEW GAME opens the screen on both hosts, except in retail-faithful mode. It opens on the retail rules, on the Run tab with the cursor on Begin, so one confirm is the original New Game.</p>
+  <p>Buttons pressed before the screen could be seen do nothing, however late they arrive, and pressing Start or Cross over and over does not begin a run: the screen takes a confirm once 0.4 seconds have passed without a press (0.75 after repeated ones). Moving the cursor or switching tabs makes it answer at once. Keys, controllers, touch and clicks follow the same rule on both hosts (<code>engine-session</code> <code>screen_gate</code>).</p>
   <h3 id="rules-screen-tabs">Tabs</h3>
   <p>Its rows sit on tabs, switched with L1 and R1:</p>
   <table>
@@ -284,7 +285,7 @@
 
 <section class="doc-section" id="ironman" data-doc="ironman">
   <h2>Ironman keeps one save per run</h2>
-  <p>An ironman run has a run id its saves carry. The id is what lets the card writer tell the run's saves from every other save on the card:</p>
+  <p>An ironman run has a run id its saves carry, drawn at New Game from the random stream and the clock. The id is what lets the card writer tell the run's saves from every other save on the card:</p>
   <ul class="bullets">
     <li><strong>One save per run.</strong> The shared card writer erases every other save of the run after a write.</li>
     <li><strong>A party wipe</strong> erases the run's save.</li>

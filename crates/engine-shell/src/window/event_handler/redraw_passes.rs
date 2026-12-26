@@ -9,6 +9,13 @@ use legaia_engine_render::{DRAW_ORDER_FAR_CORNER, DRAW_ORDER_NEAR_BUCKETS, DRAW_
 use legaia_engine_world_views::battle_draws::TableClipPlace;
 use legaia_engine_world_views::effect_draws::{EyeKind, eye_placed};
 
+/// A move-VM part's `DRAW_ORDER_*` word: its colour word's far-corner link
+/// and its `+0x10`'s ten nearer buckets, which PSX mode reads.
+fn fx_part_order(p: &legaia_engine_world_views::effect_draws::FxPartModel) -> u8 {
+    (u8::from(p.far_corner) * DRAW_ORDER_FAR_CORNER)
+        | (u8::from(p.draw.near_buckets) * DRAW_ORDER_NEAR_BUCKETS)
+}
+
 /// Decoded cutscene camera inputs to the retail PSX GTE model:
 /// `(focus, pitch_radians, yaw_radians, roll_radians, h, tr_eye)`. See
 /// [`PlayWindowApp::cutscene_view`].
@@ -701,6 +708,11 @@ impl PlayWindowApp {
                 legaia_engine_world_views::battle_draws::battle_actor_table_rendered(world, ai);
             if let Some(plan) = plan.as_ref() {
                 plan.apply_body_blend_color_on(&mut mesh, fans);
+                if !fans && clip_sources.is_none() {
+                    legaia_engine_world_views::battle_draws::carry_body_draw_modes(
+                        world, ai, tmd, raw, &mut mesh,
+                    );
+                }
             }
             if fans && clip_sources.is_none() {
                 for v in mesh.fan_quads_from_first_corner_sources() {
@@ -893,9 +905,11 @@ impl PlayWindowApp {
             // `LEGAIA_DIAG_POSE_CSV=<file>`: the drawn pose of every battle
             // body and of the field player each redraw - tick, slot, clip,
             // cursor (12.4), whether the smooth draw carried it, then one
-            // `tx ty tz rx ry rz` group per part, and after a `|` the live
-            // pose's groups - for a per-frame continuity read of a clip
-            // switch.
+            // `tx ty tz rx ry rz` group per part, after a `|` the live pose's
+            // groups, and after a second one the ground: the live pair, the
+            // body pair, the heading, the mode word and the render flag - for a
+            // per-frame continuity read of a clip switch, or a seat against a
+            // recording's `body.csv`.
             if (actor.battle_animation.is_some() || player_slot == Some(ai as u8))
                 && let Some(path) = std::env::var_os("LEGAIA_DIAG_POSE_CSV")
                 && let Ok(mut f) = std::fs::OpenOptions::new()
@@ -918,13 +932,20 @@ impl PlayWindowApp {
                     .collect();
                 let _ = writeln!(
                     f,
-                    "{},{ai},{},{},{},{}|{}",
+                    "{},{ai},{},{},{},{}|{}|{} {} {} {} {} {:08x} {:02x}",
                     self.tick_no,
                     p.map_or(-1, |p| i32::from(p.action_id())),
                     p.map_or(-1, |p| i32::from(p.cursor_sixteenths())),
                     u8::from(lerped.is_some()),
                     parts.join(","),
-                    live.join(",")
+                    live.join(","),
+                    actor.move_state.world_x,
+                    actor.move_state.world_z,
+                    actor.battle.seat.map_or(0, |s| s.0),
+                    actor.battle.seat.map_or(0, |s| s.1),
+                    actor.battle.facing_angle,
+                    actor.battle.flag_word,
+                    actor.battle.render_flag
                 );
             }
             // The playing clip's morph lanes (`FUN_800495C8`, blended before
@@ -1508,8 +1529,8 @@ impl PlayWindowApp {
     ) -> (
         Vec<(UploadedVramMesh, Mat4)>,
         Vec<(UploadedVramMesh, Mat4, u8)>,
-        Vec<(UploadedVramMesh, Mat4, bool, bool)>,
-        Vec<(UploadedColorMesh, Mat4, bool, bool)>,
+        Vec<(UploadedVramMesh, Mat4, bool, u8)>,
+        Vec<(UploadedColorMesh, Mat4, bool, u8)>,
         SeatSet,
     ) {
         use legaia_engine_world_views::effect_draws::FxWalkDraw;
@@ -1625,7 +1646,7 @@ impl PlayWindowApp {
             Some((
                 upload(&vmesh, "summon/move-FX part")?,
                 mvp,
-                u8::from(p.far_corner) * DRAW_ORDER_FAR_CORNER,
+                fx_part_order(p),
             ))
         };
         let mut part_draws = Vec::new();
@@ -1638,6 +1659,10 @@ impl PlayWindowApp {
         let mut gte_positions: Vec<[f32; 3]> = Vec::new();
         // Parts, nodes and shadows in the order both hosts draw them.
         for d in lists.walked(world.mode == SceneMode::Battle) {
+            #[cfg(feature = "test-control")]
+            if matches!(d, FxWalkDraw::Shadow(_)) && !self.control.looks.battle_blobs {
+                continue;
+            }
             let (n, what, shadow) = match d {
                 FxWalkDraw::Part(p) => {
                     part_draws.extend(part_draw(p));
@@ -1740,7 +1765,7 @@ impl PlayWindowApp {
                 let (tmd, raw) = self.field_stager_tmds.get(fp.draw.model_index)?;
                 // A part with armed morph lanes draws its own staged
                 // vertices (`FUN_8001ADA4` -> `FUN_8001C604`).
-                let morphed = world.part_morphed_tmd(&fp.draw, tmd);
+                let morphed = world.field_part_tmd(&fp.draw, tmd, raw);
                 let tmd = morphed.as_ref().unwrap_or(tmd);
                 let mut vmesh = legaia_tmd::mesh::tmd_to_vram_mesh(tmd, raw);
                 // The case-5 draw's render state: scale `+0x72`, colour word
@@ -1763,7 +1788,7 @@ impl PlayWindowApp {
                     )?,
                     Mat4::from_cols_array(&model),
                     fp.draw.colour.double_sided,
-                    fp.far_corner,
+                    fx_part_order(fp),
                 ))
             })
             .collect();
@@ -1776,7 +1801,7 @@ impl PlayWindowApp {
             .iter()
             .filter_map(|fp| {
                 let (tmd, raw) = self.field_stager_tmds.get(fp.draw.model_index)?;
-                let morphed = world.part_morphed_tmd(&fp.draw, tmd);
+                let morphed = world.field_part_tmd(&fp.draw, tmd, raw);
                 let tmd = morphed.as_ref().unwrap_or(tmd);
                 let mut cmesh = legaia_tmd::mesh::tmd_to_color_mesh(tmd, raw);
                 if cmesh.is_empty() {
@@ -1799,7 +1824,7 @@ impl PlayWindowApp {
                         m,
                         Mat4::from_cols_array(&model),
                         fp.draw.colour.double_sided,
-                        fp.far_corner,
+                        fx_part_order(fp),
                     )),
                     Err(e) => {
                         log::warn!("field-FX part colour mesh upload: {e:#}");
@@ -1902,6 +1927,10 @@ impl PlayWindowApp {
     pub(super) fn field_drop_shadow_prims(
         &self,
     ) -> Vec<legaia_render_kernels::screen_prim::ScreenPrim> {
+        #[cfg(feature = "test-control")]
+        if !self.control.looks.field_blobs {
+            return Vec::new();
+        }
         // `set_field_prim_order`'s gate under the renderer's PSX-mode one.
         let draw_mode = self.session.frame_draw_mode();
         let psx = self.win.renderer.as_ref().is_some_and(|r| r.psx_mode());

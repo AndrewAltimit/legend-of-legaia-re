@@ -117,7 +117,7 @@ actor[+0x4C] = rec;  actor[+0x68] = 0;  actor[+0x56] = 1;</code></pre>
       <tr><td>PROT 0901 <code>world_map_render</code></td><td><code>lwc2 zero,0x0(t6)</code> - not a call</td></tr>
     </tbody>
   </table></div>
-  <p>The two summon modules page in only for their own cast, so the candidate consistent with a world-map warp is PROT 0900, whose target is the same draw wrapper <code>FUN_80043390</code>. The return address belongs to a draw wrapper rather than a terrain pass, and PROT 0901 cannot produce it. Deciding which slot-B image was resident at that moment needs a capture (Inferred).</p>
+  <p>The two summon modules page in only for their own cast, and PROT 0901 cannot produce the return address. PROT 0900 holds the field's decoration pass <code>FUN_801F7088</code> and is resident in field scenes, where the same return address is captured. The hits are therefore frames the field drew on its side of the warp, and the return address names a call of the draw wrapper, not a terrain pass.</p>
     </div>
   </details>
 </section>
@@ -174,25 +174,25 @@ if (fade_flags != 0) {
   </table></div>
   <p>Banks 2 and 3 hold real handlers that no caller selected in this capture. The capture does not show whether other callers reach them.</p>
   <h3 id="per-kind">Per-kind primitive types</h3>
-  <p>Every handler reads N command words, transforms 3 or 4 vertices through the GTE and writes an M-byte GP0 packet. The strides identify the primitive (Inferred from stride):</p>
+  <p>Every handler reads N command words, transforms 3 or 4 vertices through the GTE and writes an M-byte GP0 packet. The primitive follows from the packet: each handler stores its length in the tag word (<code>0x0400</code> for <code>POLY_F3</code> through <code>0x0C00</code> for <code>POLY_GT4</code>), and the length with the vertex count (<code>AVSZ3</code> or <code>AVSZ4</code>) belongs to one GP0 polygon. The GP0 stride is that length plus the tag word.</p>
   <details class="disclosure">
-    <summary>Handler entry, stride and likely primitive per kind</summary>
+    <summary>Handler entry, stride and primitive per kind</summary>
     <div class="disclosure-body">
   <div class="table-wrap"><table>
-    <thead><tr><th>Kind</th><th>Bank 0 entry</th><th>Banks 1, 2, 3 entry</th><th>cmd stride</th><th>GP0 stride</th><th>Likely primitive</th></tr></thead>
+    <thead><tr><th>Kind</th><th>Bank 0 entry</th><th>Banks 1, 2, 3 entry</th><th>cmd stride</th><th>GP0 stride</th><th>Primitive</th></tr></thead>
     <tbody>
-      <tr><td>8</td><td><code>0x8004409c</code> (shared)</td><td>(shared)</td><td>0x14</td><td>0x20</td><td><code>POLY_G4</code></td></tr>
-      <tr><td>9</td><td><code>0x8004423c</code> (shared)</td><td>(shared)</td><td>0x18</td><td>0x28</td><td><code>POLY_GT4</code></td></tr>
-      <tr><td>10</td><td><code>0x80044434</code> (shared)</td><td>(shared)</td><td>0x18</td><td>0x28</td><td><code>POLY_GT4</code> variant</td></tr>
-      <tr><td>11</td><td><code>0x800445b0</code> (shared)</td><td>(shared)</td><td>0x1c</td><td>0x34</td><td>Extended quad (extra per-vertex data)</td></tr>
+      <tr><td>8</td><td><code>0x8004409c</code> (shared)</td><td>(shared)</td><td>0x14</td><td>0x20</td><td><code>POLY_FT3</code></td></tr>
+      <tr><td>9</td><td><code>0x8004423c</code> (shared)</td><td>(shared)</td><td>0x18</td><td>0x28</td><td><code>POLY_FT4</code></td></tr>
+      <tr><td>10</td><td><code>0x80044434</code> (shared)</td><td>(shared)</td><td>0x18</td><td>0x28</td><td><code>POLY_GT3</code></td></tr>
+      <tr><td>11</td><td><code>0x800445b0</code> (shared)</td><td>(shared)</td><td>0x1c</td><td>0x34</td><td><code>POLY_GT4</code></td></tr>
       <tr><td>12</td><td><code>0x80043658</code></td><td><code>0x800448b0</code></td><td>0x0c</td><td>0x14</td><td><code>POLY_F3</code></td></tr>
-      <tr><td>13</td><td><code>0x80043768</code></td><td><code>0x80044a3c</code></td><td>0x0c</td><td>0x18</td><td><code>POLY_G3</code> / <code>POLY_FT3</code></td></tr>
-      <tr><td>14</td><td><code>0x80043b58</code></td><td><code>0x80044fdc</code></td><td>0x14</td><td>0x1c</td><td><code>POLY_FT3</code></td></tr>
-      <tr><td>15</td><td><code>0x80043c6c</code></td><td><code>0x80045194</code></td><td>0x18</td><td>0x24</td><td><code>POLY_GT3</code></td></tr>
-      <tr><td>16</td><td><code>0x800438b8</code></td><td><code>0x80044c14</code></td><td>0x14</td><td>0x20</td><td><code>POLY_G4</code></td></tr>
-      <tr><td>17</td><td><code>0x800439e4</code></td><td><code>0x80044dc8</code></td><td>0x18</td><td>0x28</td><td><code>POLY_GT4</code></td></tr>
-      <tr><td>18</td><td><code>0x80043dd4</code></td><td><code>0x800453bc</code> (b1, b3) / <code>0x800457c4</code> (b2)</td><td>0x1c</td><td>0x28 (b1) / 0x20 (b2)</td><td><code>POLY_GT4</code> extended (per-vertex tag word)</td></tr>
-      <tr><td>19</td><td><code>0x80043f10</code></td><td><code>0x80045584</code> (b1) / <code>0x80045988</code> (b2) / <code>0x80045bb4</code> (b3)</td><td>0x24</td><td>0x34 (b1) / 0x28 (b2)</td><td><code>POLY_GT4</code> extended-plus (sub-poly)</td></tr>
+      <tr><td>13</td><td><code>0x80043768</code></td><td><code>0x80044a3c</code></td><td>0x0c</td><td>0x18</td><td><code>POLY_F4</code></td></tr>
+      <tr><td>14</td><td><code>0x80043b58</code></td><td><code>0x80044fdc</code></td><td>0x14</td><td>0x1c</td><td><code>POLY_G3</code></td></tr>
+      <tr><td>15</td><td><code>0x80043c6c</code></td><td><code>0x80045194</code></td><td>0x18</td><td>0x24</td><td><code>POLY_G4</code></td></tr>
+      <tr><td>16</td><td><code>0x800438b8</code></td><td><code>0x80044c14</code></td><td>0x14</td><td>0x20</td><td><code>POLY_FT3</code></td></tr>
+      <tr><td>17</td><td><code>0x800439e4</code></td><td><code>0x80044dc8</code></td><td>0x18</td><td>0x28</td><td><code>POLY_FT4</code></td></tr>
+      <tr><td>18</td><td><code>0x80043dd4</code></td><td><code>0x800453bc</code> (b1, b3) / <code>0x800457c4</code> (b2)</td><td>0x1c</td><td>0x28 (b1) / 0x20 (b2)</td><td><code>POLY_GT3</code> (b2: <code>POLY_FT3</code>)</td></tr>
+      <tr><td>19</td><td><code>0x80043f10</code></td><td><code>0x80045584</code> (b1) / <code>0x80045988</code> (b2) / <code>0x80045bb4</code> (b3)</td><td>0x24</td><td>0x34 (b1) / 0x28 (b2)</td><td><code>POLY_GT4</code> (b2: <code>POLY_FT4</code>; b3: sixteen <code>POLY_GT3</code>)</td></tr>
     </tbody>
   </table></div>
   <p>Handler dumps live at <code>ghidra/scripts/funcs/slot4_&lt;kind&gt;_&lt;bank&gt;_&lt;addr&gt;.txt</code> and the SCUS table at <code>ghidra/scripts/funcs/slot4_handler_table_scus_0x8007657C.txt</code> (the <code>slot4_</code> prefix is a historical file name). Each handler decodes two packed vertex indices per <code>u32</code> (low and high halves each <code>&amp; 0x7FF8</code>: a <code>&gt;&gt;3</code> divisor and an 8-byte vertex stride off the pool base).</p>

@@ -21,14 +21,6 @@ use crate::runtime::LegaiaRuntime;
 
 #[wasm_bindgen]
 impl LegaiaRuntime {
-    /// How long the page's front end drops presses after the title starts
-    /// off a disc load and after NEW GAME opens the rules screen, in
-    /// milliseconds: the native window's quiet window
-    /// (`legaia_engine_session::front_end::FRONT_END_INPUT_QUIET_MS`).
-    pub fn play_input_quiet_ms(&self) -> u32 {
-        legaia_engine_session::front_end::FRONT_END_INPUT_QUIET_MS
-    }
-
     /// Open the New Game rules screen over the card rack (the native
     /// window's NEW GAME arm). `false` without a disc session or the menu
     /// font, or in retail-faithful mode, which leaves the page to start the
@@ -45,6 +37,13 @@ impl LegaiaRuntime {
         };
         open_run_rules_screen(&mut h.world, ports, entropy);
         true
+    }
+
+    /// The ironman run whose party fell, as the `run` of a save's summary
+    /// names it; empty while none did. The page's own copies of that run go
+    /// with its card saves (`js/play-kept-game.js`).
+    pub fn play_fallen_run(&self) -> String {
+        crate::session_save::run_name(self.fallen_run)
     }
 
     /// Step the rules screen on an edge-triggered pad word and the held one
@@ -242,6 +241,9 @@ impl LegaiaRuntime {
         let sf = autosave.then(|| h.host.world.save_full());
         let resume = h.current_resume();
         let index = h.host.index.clone();
+        if let Some(run_id) = erase {
+            self.fallen_run = run_id;
+        }
         let Some(card) = self.cards[0].as_mut() else {
             return entered;
         };
@@ -311,5 +313,29 @@ mod tests {
                 .contains("\"open\":false")
         );
         assert_eq!(rt.play_run_summary(), "");
+    }
+
+    /// The run whose party fell is the one its saves' summaries name, with
+    /// no card in the rack too. Skips and passes without `LEGAIA_DISC_BIN`.
+    #[test]
+    fn the_fallen_run_is_named_as_its_saves_name_it() {
+        let Some(disc) = std::env::var_os("LEGAIA_DISC_BIN") else {
+            eprintln!("[skip] LEGAIA_DISC_BIN unset");
+            return;
+        };
+        let mut rt = LegaiaRuntime::new();
+        let disc = std::fs::read(disc).expect("the disc");
+        assert!(rt.load_disc(disc, String::new()).is_ok());
+        rt.world_mut().run_rules.rules.ironman = Some(Default::default());
+        rt.world_mut().run_rules.run_id = u64::MAX - 2;
+        let copy = rt.export_save_core().expect("a copy");
+        let sum = crate::session_save::save_summary_json(copy).expect("a summary");
+        let sum: serde_json::Value = serde_json::from_str(&sum).unwrap();
+        assert_eq!(rt.play_fallen_run(), "");
+        rt.cards[0] = None;
+        assert!(rt.world_mut().run_rules_party_fell());
+        rt.poll_run_rules();
+        assert_eq!(rt.play_fallen_run(), "fffffffffffffffd");
+        assert_eq!(sum["run"], "fffffffffffffffd");
     }
 }

@@ -5,8 +5,7 @@
 //! inks): random tallies, play clocks, character counters and treasure
 //! pairs, with the label drawer `FUN_8003CC98`, the two numeral fields
 //! `FUN_80034B78` / `FUN_80034E4C` and the glyph `FUN_8003C1F8` recorded
-//! with the ink word `_DAT_8007B454`. The portrait icon `FUN_8002C488` is a
-//! host seam the port leaves out; its calls are counted, not compared.
+//! with the ink word `_DAT_8007B454`, and the icons `FUN_8002C488`.
 
 use crate::common::{Rng, disc, scus_cpu};
 use legaia_engine_dev_menu::dev_menu_leaves::{CharRecordStats, records_screen};
@@ -108,7 +107,15 @@ fn the_records_page_draws_what_retail_draws() {
         });
     });
     let n = icons.clone();
-    cpu.hook(ICON, move |_, _| *n.borrow_mut() += 1);
+    let l = log.clone();
+    cpu.hook(ICON, move |r, _| {
+        *n.borrow_mut() += 1;
+        l.borrow_mut().push(RecordsField::Icon {
+            x: r.r[A0] as i32,
+            y: r.r[A1] as i32,
+            id: r.r[A2] as u8,
+        });
+    });
 
     let text: Vec<String> = LABEL_VAS
         .iter()
@@ -216,7 +223,7 @@ fn the_records_page_draws_what_retail_draws() {
             "case {case}: found {found} total {total} tail {:?}",
             &got[want.len().min(got.len())..]
         );
-        assert!(*icons.borrow() > 0, "case {case}: the portraits draw");
+        assert!(*icons.borrow() > 0, "case {case}: the icons draw");
     }
     assert!(
         capped > 500 && shown > 1000,

@@ -162,6 +162,9 @@ pub struct SlotMachine {
         legaia_minigame_formats::minigame_slot_scene::MarqueeFrame,
         i32,
     )>,
+    /// What the state arm of the frame just run drew, and its fade level
+    /// ([`SlotMachine::frame_screen`]).
+    pub(super) frame_drawn: Option<(SlotScreen, i32)>,
     /// Whether a Cross press in the payout state banks the rest of the
     /// tally at once ([`SlotMachine::set_quick_collect`]).
     pub(super) quick_collect: bool,
@@ -393,6 +396,7 @@ impl SlotMachine {
             // State `0`'s own frame has already stepped it (`0x801CFF14`).
             frame: 1,
             marquee_at_open: None,
+            frame_drawn: None,
             quick_collect: true,
             sounds: SlotSounds::default(),
             voice_volume: VOICE_VOLUME_COLD_RESET,

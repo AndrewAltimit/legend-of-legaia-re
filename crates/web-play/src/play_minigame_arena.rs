@@ -319,13 +319,6 @@ impl LegaiaRuntime {
                 WHITE,
             ));
         }
-        if let Some((_, lines)) = f.pause_panel() {
-            out.extend(legaia_engine_ui::baka_strips::baka_pause_text_draws_for(
-                font,
-                lines.iter().map(|l| (&l.text[..], l.x, l.y)),
-                WHITE,
-            ));
-        }
         if !self.baka_hud_art_drawn() && f.cabinet().choice_sheet().is_some() {
             let pot = self
                 .scene_host
@@ -1422,6 +1415,21 @@ impl LegaiaRuntime {
         self.minigame_art()
             .map(|a| a.dance_env_records())
             .unwrap_or_default()
+    }
+
+    /// The records of [`Self::play_mg_dance_env_records`] that turn with the
+    /// staged venue camera, 33 words each
+    /// (`LegaiaMinigames::dance_env_turned_records_with`): the smoke columns.
+    pub fn play_mg_dance_env_turned_records(&self) -> Vec<f32> {
+        let camera = self
+            .scene_host
+            .host()
+            .and_then(|h| h.world.minigames.dance_venue.as_ref())
+            .map(|s| s.camera);
+        match (self.minigame_art(), camera) {
+            (Some(art), Some(camera)) => art.dance_env_turned_records_with(&camera),
+            _ => Vec::new(),
+        }
     }
 
     /// The marker block's last positions in each span's own coordinates

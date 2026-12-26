@@ -16,10 +16,12 @@
 pub(crate) use native::report;
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) use native::{end_frame, features, init, pass};
+#[cfg(all(feature = "test-control", not(target_arch = "wasm32")))]
+pub(super) use native::{start, stop};
 
 #[cfg(not(target_arch = "wasm32"))]
 mod native {
-    use std::sync::{Mutex, OnceLock};
+    use std::sync::{Mutex, RwLock};
 
     /// Stamps a frame can hold: two a pass.
     const STAMPS: u32 = 128;
@@ -43,10 +45,44 @@ mod native {
         frames: u64,
     }
 
-    static TIMES: OnceLock<Option<Times>> = OnceLock::new();
+    /// The newest renderer's queries. The launcher and the game it starts each
+    /// open a device in one process, and a query set is its own device's alone.
+    static TIMES: RwLock<Option<&'static Times>> = RwLock::new(None);
+
+    /// Whether passes are stamped now: always on a benchmark run, and on a
+    /// `test-control` build while its `perf` command measures.
+    static ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+    fn on() -> bool {
+        ON.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    fn benchmark() -> bool {
+        crate::profile::enabled() && std::env::var_os("LEGAIA_DIAG_GPU_TIME").is_some()
+    }
 
     fn wanted() -> bool {
-        crate::profile::enabled() && std::env::var_os("LEGAIA_DIAG_GPU_TIME").is_some()
+        cfg!(feature = "test-control") || benchmark()
+    }
+
+    /// Start measuring over; `false` where the device has no timestamps.
+    #[cfg(feature = "test-control")]
+    pub(in crate::renderer) fn start() -> bool {
+        let Some(t) = times() else { return false };
+        *t.state.lock().unwrap_or_else(|e| e.into_inner()) = State {
+            // Past a benchmark's warm-up frames.
+            seen: crate::profile::skip_frames(),
+            ..State::default()
+        };
+        ON.store(true, std::sync::atomic::Ordering::Relaxed);
+        true
+    }
+
+    /// Stop, and what was measured, as the `[gpu]` line's JSON.
+    #[cfg(feature = "test-control")]
+    pub(in crate::renderer) fn stop() -> Option<String> {
+        ON.store(benchmark(), std::sync::atomic::Ordering::Relaxed);
+        report()
     }
 
     /// The timestamp feature, on a run that asked for it and an adapter that has it.
@@ -58,12 +94,15 @@ mod native {
         }
     }
 
-    /// Make the queries on the first renderer's device.
+    /// Make the queries on this renderer's device, for the passes from here on.
+    /// Leaked, one set a renderer: only a benchmark run and a `test-control`
+    /// build make any.
     pub(in crate::renderer) fn init(device: &wgpu::Device, queue: &wgpu::Queue) {
-        TIMES.get_or_init(|| {
+        let made = || {
             if !wanted() || !device.features().contains(wgpu::Features::TIMESTAMP_QUERY) {
                 return None;
             }
+            ON.store(benchmark(), std::sync::atomic::Ordering::Relaxed);
             let buffer = |label, usage| {
                 device.create_buffer(&wgpu::BufferDescriptor {
                     label: Some(label),
@@ -72,7 +111,7 @@ mod native {
                     mapped_at_creation: false,
                 })
             };
-            Some(Times {
+            Some(&*Box::leak(Box::new(Times {
                 set: device.create_query_set(&wgpu::QuerySetDescriptor {
                     label: Some("pass times"),
                     ty: wgpu::QueryType::Timestamp,
@@ -88,18 +127,23 @@ mod native {
                 ),
                 period_ns: f64::from(queue.get_timestamp_period()),
                 state: Mutex::default(),
-            })
-        });
+            })))
+        };
+        let made = made();
+        *TIMES.write().unwrap_or_else(|e| e.into_inner()) = made;
     }
 
     fn times() -> Option<&'static Times> {
-        TIMES.get()?.as_ref()
+        *TIMES.read().unwrap_or_else(|e| e.into_inner())
     }
 
     /// The stamps of the pass about to begin, or none.
     pub(in crate::renderer) fn pass(
         label: &'static str,
     ) -> Option<wgpu::RenderPassTimestampWrites<'static>> {
+        if !on() {
+            return None;
+        }
         let t = times()?;
         let mut st = t.state.lock().ok()?;
         let at = st.passes.len() as u32 * 2;
@@ -116,6 +160,9 @@ mod native {
 
     /// Read the frame's stamps back, once everything it drew is submitted.
     pub(in crate::renderer) fn end_frame(device: &wgpu::Device, queue: &wgpu::Queue) {
+        if !on() {
+            return;
+        }
         let Some(t) = times() else { return };
         let Ok(mut st) = t.state.lock() else { return };
         let passes = std::mem::take(&mut st.passes);
@@ -155,6 +202,9 @@ mod native {
     /// The run's `[gpu]` line, on a run that measured.
     pub(crate) fn report() -> Option<String> {
         let st = times()?.state.lock().ok()?;
+        if st.frames == 0 {
+            return None;
+        }
         Some(line(st.frames, &st.sums))
     }
 

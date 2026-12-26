@@ -5,31 +5,71 @@
 use super::*;
 
 impl<S: AudioSink> AudioDirector<S> {
-    /// Set the audio duck's target as a percentage of the reference level
-    /// (`BattleEvent::DuckAudioLevel`): `75` under a summon / magic capture,
-    /// `100` when the Done band ramps it back. The ramp itself runs in
-    /// [`Self::tick_duck`].
-    pub fn set_duck_pct(&mut self, pct: u8) {
-        self.duck_pct = pct;
-        self.duck_target = legaia_engine_audio::duck::duck_target_for_pct_of(self.duck_ref, pct);
+    /// Hand over one battle pass's store into the live level
+    /// (`BattleEvent::RampAudioLevel`). It lands after the apply of the frame
+    /// it was made in ([`Self::level_frame`]).
+    pub fn queue_level_ramp(&mut self, ramp: legaia_engine_audio::duck::LevelRamp) {
+        self.level_writes.push(ramp);
+    }
+
+    /// A field script's level store (op `4C 4D`): `share` of the configured
+    /// level in `1/0x1000`, outright, or over `ticks` from the level it finds.
+    pub fn script_level(&mut self, share: i32, ticks: u16) {
+        use legaia_engine_audio::duck;
+        let end = duck::level_for_share(share, self.duck_ref);
+        self.level_script = None;
+        self.duck_target = end;
+        if ticks == 0 {
+            self.duck_level = end;
+        } else {
+            self.level_script = Some((duck::ScriptRamp::new(self.duck_level, end, ticks), true));
+        }
     }
 
     /// Install the configured audio level the duck is a percentage of and
     /// rests on (`World::audio.levels.configured_level`, a loaded save's
-    /// `_DAT_8008457C`). Called per frame before [`Self::tick_duck`]; a
-    /// change re-targets the ramp, so a save carrying a lower level brings
-    /// the BGM down to it the way retail's next MAN load does.
+    /// `_DAT_8008457C`). Called per frame before [`Self::tick_duck`]; a level
+    /// at rest on the old one rests on the new, so a save carrying a lower
+    /// level brings the BGM down to it the way retail's next MAN load does.
     pub fn set_duck_reference(&mut self, configured_level: i32) {
         let reference = legaia_engine_audio::duck::reference_level(configured_level);
-        if reference != self.duck_ref {
-            self.duck_ref = reference;
-            self.set_duck_pct(self.duck_pct);
+        let old = std::mem::replace(&mut self.duck_ref, reference);
+        if reference != old {
+            for v in [&mut self.duck_level, &mut self.duck_target] {
+                if *v == old {
+                    *v = reference;
+                }
+            }
         }
     }
 
-    /// One frame of the duck: apply the level the frame begins with, then
-    /// step the live level one unit toward the target (retail
-    /// `DAT_1F800393` per vsync, the `0x35` / `0x51` arms).
+    /// One vsync of the live level. `frame` is the step of the game frame
+    /// this vsync opens, `None` between two: the opening vsync applies the
+    /// level the frame begins with and steps a script's ramp, and any vsync
+    /// takes the stores made on it.
+    pub fn level_frame(&mut self, frame: Option<u8>) {
+        if let Some(step) = frame {
+            self.tick_duck();
+            if let Some((ramp, held)) = self.level_script.as_mut() {
+                // A script's install takes no step on its own frame.
+                if !std::mem::take(held) {
+                    let (level, done) = ramp.step(step);
+                    self.duck_level = level;
+                    if done {
+                        self.level_script = None;
+                    }
+                }
+            }
+        }
+        for ramp in std::mem::take(&mut self.level_writes) {
+            use legaia_engine_audio::duck::{LevelRamp, duck_target_for_pct_of};
+            let (LevelRamp::Lower { pct, .. } | LevelRamp::Raise { pct, .. }) = ramp;
+            self.duck_target = duck_target_for_pct_of(self.duck_ref, pct);
+            self.duck_level = ramp.store(self.duck_level, self.duck_ref);
+        }
+    }
+
+    /// Apply the level a frame begins with.
     ///
     /// The order is retail's. The per-frame driver `FUN_8001698C` compares
     /// the cell `_DAT_8007B910` against the last applied level
@@ -60,7 +100,6 @@ impl<S: AudioSink> AudioDirector<S> {
             // level change lifts the CD input to full under the voice.
             self.audio.with_core(|s| s.raise_cd_volume_to_full());
         }
-        duck::step_duck(&mut self.duck_level, self.duck_target);
     }
 
     /// One front-end frame of the audio level: apply the level the frame
@@ -94,9 +133,10 @@ impl<S: AudioSink> AudioDirector<S> {
         if self.launch_holding() {
             return;
         }
-        self.duck_target =
-            legaia_engine_audio::duck::duck_target_for_pct_of(self.duck_ref, self.duck_pct);
-        self.duck_level = self.duck_target;
+        self.level_script = None;
+        self.level_writes.clear();
+        self.duck_target = self.duck_ref;
+        self.duck_level = self.duck_ref;
     }
 
     /// The level last applied to the BGM (`DAT_8007B6EC`), one frame behind
@@ -110,7 +150,7 @@ impl<S: AudioSink> AudioDirector<S> {
         self.duck_level
     }
 
-    /// The level the duck ramps toward (`duck_level` rests here).
+    /// The level the last ramp ends on (`duck_level` rests here).
     pub fn duck_target(&self) -> u8 {
         self.duck_target
     }

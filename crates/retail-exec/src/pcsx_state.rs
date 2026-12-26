@@ -38,6 +38,8 @@ pub struct PcsxState {
     pub cdrom: crate::cdrom::Saved,
     /// Run the state on the console clock (`Cpu::clock_is_console`).
     pub console_clock: bool,
+    /// Charge what PCSX-Redux's recompiler does (`Cpu::recompiler`).
+    pub recompiler_clock: bool,
 }
 
 fn varint(b: &[u8], mut o: usize) -> Option<(u64, usize)> {
@@ -168,6 +170,7 @@ impl PcsxState {
             .unwrap_or_default();
         Ok(Self {
             console_clock: false,
+            recompiler_clock: false,
             cdrom,
             ram: p[rs..rs + RAM_SIZE].to_vec(),
             hardware: p[hs..hs + hl].to_vec(),
@@ -241,6 +244,7 @@ impl PcsxState {
     pub fn cpu(&self) -> Cpu {
         let mut cpu = Cpu::new();
         cpu.clock_is_console = self.console_clock;
+        cpu.recompiler = self.recompiler_clock.then(Box::default);
         cpu.mem.load(0x8000_0000, &self.ram);
         cpu.mem.load(
             0x1F80_0000,

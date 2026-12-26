@@ -143,6 +143,8 @@ lewton = "0.10"
 jni = "0.22"
 libc = "0.2"
 log = "0.4"
+# XZ streams: the LZMA-packed sections of an xdelta patch (legaia-disc-patch).
+lzma-rust2 = { version = "0.27", default-features = false, features = ["std", "xz"] }
 png = "0.18"
 quote = "1"
 pollster = "0.4"

@@ -512,7 +512,11 @@ impl World {
                 // its line's clip on frames retail's ring clamps, the line's
                 // `251` under the ratio reaching the clamp where the derived
                 // `245` read `681` and step `3`.
-                let grounded = grounded.filter(|_| self.battle_grounded_in_force());
+                // So does an escape's exit, whatever prices the fight
+                // (`Self::escape_exit_on_table`).
+                let grounded = grounded.filter(|_| {
+                    self.battle_grounded_in_force() || self.escape_exit_on_table()
+                });
                 // The fitted leaves' price of the same census, which a
                 // shout's poll ratios were fitted over: without the
                 // leaves' own-path term too, as the ratios were fitted without it (a shout's
@@ -680,6 +684,7 @@ impl World {
             .map(|(_, t, gw)| {
                 (
                     legaia_engine_battle_loop::grounded_cost::open_cycles(&t, &gw),
+                    gw.open_score,
                     gw.blank_score,
                 )
             });
@@ -715,10 +720,10 @@ impl World {
                     // On the grounded table the stop watch takes its own
                     // share of the time, over the frame's own cycles.
                     (Some(_), CdTiming::PcsxRedux, Some(wait))
-                        if let Some((open, score)) = grounded_open =>
+                        if let Some((open, held, score)) = grounded_open =>
                     {
                         legaia_engine_battle_loop::grounded_cost::polled_hblanks(
-                            open, wait, polls_left, &score,
+                            open, wait, polls_left, held, &score,
                         )
                     }
                     // ... and the same share under a module's own line: the
@@ -726,11 +731,11 @@ impl World {
                     // frames on the vsync count the arts' share gives them,
                     // where a ratio over the line's work holds a half.
                     (Some(_), CdTiming::PcsxRedux, None)
-                        if let Some((open, score)) = grounded_open
+                        if let Some((open, held, score)) = grounded_open
                             && n > 1 =>
                     {
                         legaia_engine_battle_loop::grounded_cost::polled_hblanks(
-                            open, 0, polls_left, &score,
+                            open, 0, polls_left, held, &score,
                         )
                     }
                     // A clip whose seek the port times: its polls open `wait`
@@ -919,10 +924,10 @@ impl World {
             (Some(_), None) if self.audio.battle_xa_poll_load => loaded.unwrap_or(0),
             (Some(_), None) => match (xa_passes, arm_census, self.toggles.battle_cd_timing) {
                 (Some(_), Some(_), CdTiming::PcsxRedux)
-                    if let Some((open, score)) = grounded_open =>
+                    if let Some((open, held, score)) = grounded_open =>
                 {
                     legaia_engine_battle_loop::grounded_cost::polled_hblanks(
-                        open, 0, polls_left, &score,
+                        open, 0, polls_left, held, &score,
                     )
                 }
                 (Some(_), Some(work), CdTiming::PcsxRedux) => {
@@ -1016,6 +1021,17 @@ impl World {
         }
     }
 
+    /// Whether this pass is an escape's exit priced on the grounded table
+    /// ([`WorldToggles::battle_escape_exit_table`](crate::world::WorldToggles::battle_escape_exit_table)):
+    /// its cycles are PCSX-Redux's, so on that timing alone.
+    fn escape_exit_on_table(&self) -> bool {
+        use legaia_engine_battle_loop::grounded_cost::EndFrame;
+        self.toggles.battle_escape_exit_table
+            && self.toggles.battle_cd_timing
+                == legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
+            && self.battle_end_frame() == Some(EndFrame::Escape)
+    }
+
     /// The battle's end as the grounded table prices it, once the signal is
     /// up (`grounded_cost::EndFrame`).
     fn battle_end_frame(&self) -> Option<legaia_engine_battle_loop::grounded_cost::EndFrame> {
@@ -1062,8 +1078,7 @@ impl World {
         let before = self.battle.parts_priced.unwrap_or(parts);
         let gw = gc::GroundedWorld {
             action_state: self.priced_action_state(),
-            end: self
-                .battle_grounded_in_force()
+            end: (self.battle_grounded_in_force() || self.escape_exit_on_table())
                 .then(|| self.battle_end_frame())
                 .flatten(),
             party_acts: u32::from(self.battle_ctx.active_actor) < party,
@@ -1113,6 +1128,7 @@ impl World {
                 + u64::from(self.battle.sequencer_work) * 2152,
             cd_command_cycles: self.pass_cd_command_cycles(),
             blank_score: self.pass_blank_score(),
+            open_score: self.pass_open_score(),
         };
         (gc::frame_terms(units, &gw), gw)
     }
@@ -1170,10 +1186,31 @@ impl World {
         out
     }
 
+    /// The score calc of the vertical blank the pass opened on, in cycles
+    /// over a quiet one (`GroundedWorld::open_score`); `0` where no host
+    /// handed one over, with [`Self::pass_blank_score`]'s toggle lowered or
+    /// with `WorldToggles::battle_score_opening_blank` lowered.
+    fn pass_open_score(&self) -> u32 {
+        if self.toggles.battle_score_blank_cost && self.toggles.battle_score_opening_blank {
+            self.battle.pass_open_score_cycles
+        } else {
+            0
+        }
+    }
+
+    /// Stamp the pass that opens now on the score's clock: the tick its
+    /// blanks are counted from and the calc of the blank it opens on, which
+    /// a later tick's counts no longer hold.
+    pub(in crate::world) fn stamp_pass_open_score(&mut self) {
+        self.battle.pass_open_score_tick = Some(self.score_tick);
+        self.battle.pass_open_score_cycles =
+            self.score_blank_cycles_at(self.score_tick).unwrap_or(0);
+    }
+
     /// Where the side-band slot the stage walk is timing stands against the
     /// pass being priced (`grounded_cost::SideBandSlot`): on PCSX-Redux's
-    /// drive the slot's first sector lands
-    /// [`PCSX_READ_FIRST_SECTOR_CYCLES`](legaia_engine_battle_vm::battle_cd_drive::PCSX_READ_FIRST_SECTOR_CYCLES)
+    /// drive the slot's second sector lands
+    /// [`PCSX_READ_SECOND_SECTOR_CYCLES`](legaia_engine_battle_vm::battle_cd_drive::PCSX_READ_SECOND_SECTOR_CYCLES)
     /// after the pass that issued its read opened, the rest at double speed.
     /// `None` with no stage walk on passes, behind a sounding clip (the read
     /// restarts), and on a drive that takes time to seek, whose frames keep
@@ -1194,13 +1231,13 @@ impl World {
         // The stage walk steps at a pass's head for the applier that closed
         // the pass before it, so the pass it names the issue's is one ahead
         // of the frame the commands go out in.
-        let first_sector = st.read_at.map(|read| {
+        let second_sector = st.read_at.map(|read| {
             (read as i64 + i64::from(st.seek) - start as i64) * cd::PCSX_VSYNC_CYCLES as i64
                 + legaia_engine_battle_loop::grounded_cost::SIDE_BAND_READ_AT_CYCLES as i64
-                + cd::PCSX_READ_FIRST_SECTOR_CYCLES as i64
+                + cd::PCSX_READ_SECOND_SECTOR_CYCLES as i64
         });
         Some(legaia_engine_battle_loop::grounded_cost::SideBandSlot {
-            first_sector,
+            second_sector,
             issues: st.read_at == Some(start),
         })
     }
@@ -2232,6 +2269,18 @@ impl World {
         self.battle.pass_frame_cost_due = Some(measured);
     }
 
+    /// Stage the price of a pass of the fight's opening, ahead of its first
+    /// round ([`WorldToggles::battle_opening_frame_cost`](crate::world::WorldToggles::battle_opening_frame_cost)).
+    /// Nothing past the opening, whose passes their own arms price.
+    pub(in crate::world) fn price_opening_pass(&mut self) {
+        if self.battle.round_open_pending
+            && self.toggles.battle_opening_frame_cost
+            && self.battle.pass_step() != 0
+        {
+            self.stage_pass_frame_cost();
+        }
+    }
+
     /// Close a pass's frame: push what it cost and leave the step that reads
     /// for the next pass. Runs behind the pass's node ticks
     /// ([`Self::tick_battle_anim_pass`]), so the draw load it prices is the
@@ -2656,6 +2705,12 @@ impl World {
         if let Some(step) = entry {
             let tick = self.clock.display_frames;
             self.battle.frame_clock.retime_open_frame(tick, step);
+            // The camera keeps a step of its own, and the next frame's claim
+            // sets it only where the step changes: a first key on the entry's
+            // step left the camera gliding on the lead-in's.
+            if let Some(cam) = self.battle.camera.as_mut() {
+                cam.set_frame_step(step.max(1));
+            }
         }
         if let Some(want) = first {
             self.battle.pending_frame_step = Some(want);
@@ -2712,7 +2767,14 @@ impl World {
     fn step_track_key(&self) -> (u8, u8) {
         use legaia_engine_battle::victory::VictoryPhase as P;
         use legaia_engine_battle_vm::battle_action::{ActionState as S, BattleEndCause as C};
-        if let Some(seq) = self.battle.victory.as_ref() {
+        // A recording of a cast that ends the battle itself (PROT 0961's wipe)
+        // names no end state: its frames stay on the cast's own key.
+        let named = self
+            .battle
+            .retail_step_track
+            .as_ref()
+            .is_none_or(|t| t.names_the_end());
+        if let Some(seq) = self.battle.victory.as_ref().filter(|_| named) {
             let state = match (seq.cause, seq.phase) {
                 (C::Escaped, _) => 0xE4,
                 (_, P::Loading { .. }) if seq.side_band_request_up() => 0xE0,
@@ -2727,6 +2789,30 @@ impl World {
             || state == S::SummonReturn.as_byte()
             || state == S::MagicCapturePhase2.as_byte();
         (state, if band { self.casting.module_phase } else { 0 })
+    }
+
+    /// Count the signal's own pass under the end state it left. The step was
+    /// taken on the action SM's half of the pass, ahead of the sequencer that
+    /// names the end (`jal 0x8004E568` at `0x800470E4`), so it was counted
+    /// under the band before it and every step of the end came a pass late:
+    /// a wipe's loss screen held step `4` a pass past the recording's `3`.
+    /// A harness seat.
+    pub(in crate::world) fn rekey_step_track_on_end(&mut self) {
+        let key = self.step_track_key();
+        let taken = self.battle.pending_frame_step.is_some();
+        let Some(track) = self.battle.retail_step_track.as_mut() else {
+            return;
+        };
+        let want = if taken {
+            track.rekey_last(key.0, key.1)
+        } else {
+            track.next_step(key.0, key.1)
+        };
+        if let Some(want) = want {
+            self.battle.pending_frame_step = Some(want);
+            self.battle.pending_frame_cost = track.last_cost();
+            self.battle.pending_frame_step_from = self.battle_frame_id();
+        }
     }
 
     /// A film's retail step for the frame the next pass opens
@@ -3042,7 +3128,7 @@ impl World {
         let starts = &mut self.battle.frame_start_ticks;
         starts.rotate_right(1);
         starts[0] = Some(self.clock.display_frames);
-        self.battle.pass_open_score_tick = Some(self.score_tick);
+        self.stamp_pass_open_score();
         self.take_pending_frame_step();
         true
     }
@@ -5345,7 +5431,7 @@ mod tests {
 
     /// A turn pick's slot read stands against the pass being priced by the
     /// pass that issued it: nothing while the read is not issued, the issue
-    /// on its own pass, and the first sector a first-sector latency past it.
+    /// on its own pass, and the second sector the drive's wait past it.
     #[test]
     fn a_slot_read_stands_against_the_pass_by_its_issue() {
         use legaia_engine_battle_loop::cast_fx_state::SidebandTurnPasses;
@@ -5361,24 +5447,24 @@ mod tests {
             ..Default::default()
         });
         let slot = w.side_band_slot_in_frame().expect("a stage walk on passes");
-        assert_eq!((slot.first_sector, slot.issues), (None, false));
+        assert_eq!((slot.second_sector, slot.issues), (None, false));
         // The walk names the issue a pass ahead of the frame that sends it.
         w.casting.sideband_turn_passes.as_mut().unwrap().issue = Some(100);
         let slot = w.side_band_slot_in_frame().unwrap();
-        assert_eq!((slot.first_sector, slot.issues), (None, false));
+        assert_eq!((slot.second_sector, slot.issues), (None, false));
         w.casting.sideband_turn_passes.as_mut().unwrap().read_at = Some(103);
         w.battle.frame_start_ticks[0] = Some(103);
         let slot = w.side_band_slot_in_frame().unwrap();
-        let first = cd::PCSX_READ_FIRST_SECTOR_CYCLES as i64
+        let first = cd::PCSX_READ_SECOND_SECTOR_CYCLES as i64
             + legaia_engine_battle_loop::grounded_cost::SIDE_BAND_READ_AT_CYCLES as i64;
         assert!(slot.issues);
-        assert_eq!(slot.first_sector, Some(first));
-        // Six vsyncs on, the first sector is that much nearer.
+        assert_eq!(slot.second_sector, Some(first));
+        // Six vsyncs on, the second sector is that much nearer.
         w.battle.frame_start_ticks[0] = Some(109);
         let slot = w.side_band_slot_in_frame().unwrap();
         assert!(!slot.issues);
         assert_eq!(
-            slot.first_sector,
+            slot.second_sector,
             Some(first - 6 * cd::PCSX_VSYNC_CYCLES as i64)
         );
         // A drive that seeks keeps the stage's mean, and so does a read a
@@ -5427,6 +5513,27 @@ mod tests {
         w.note_linked_polys(3000);
         w.reprice_opening_pass_on_census();
         assert_eq!(w.battle.frame_work, c);
+    }
+
+    /// The formation banner parks the battle driver over the opening's
+    /// names, and the pacer measures those passes all the same
+    /// ([`World::price_opening_pass`]); past the opening a held pass is its
+    /// surface's to price.
+    #[test]
+    fn a_held_opening_pass_is_priced() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.party.party_count = 3;
+        assert_ne!(w.battle.pass_step(), 0);
+        w.price_opening_pass();
+        assert!(w.battle.pass_frame_cost_due.is_none(), "no round to open");
+        w.battle.round_open_pending = true;
+        w.price_opening_pass();
+        assert!(w.battle.pass_frame_cost_due.is_some());
+        w.battle.pass_frame_cost_due = None;
+        w.toggles.battle_opening_frame_cost = false;
+        w.price_opening_pass();
+        assert!(w.battle.pass_frame_cost_due.is_none());
     }
 
     /// Under the census an arm table's step and the summon band's opening

@@ -16,6 +16,7 @@
 //! splices the step files back in at their call sites.
 
 use super::super::*;
+use legaia_engine_session::screen_gate::GateRule;
 
 impl PlayWindowApp {
     /// Whether a `LEGAIA_CAPTURE_GATE` capture's phase holds this frame.
@@ -70,14 +71,18 @@ impl PlayWindowApp {
     /// The still's seat (`LEGAIA_SEAT_TINT_BLENDS`) is stood at the settle
     /// tick and the replay drains it on its way to the cast:
     /// `taiku_topaz_pre_hyper_heal__2F` held `0x1700` on the party at the
-    /// begin where the replay drew `0`, its ghosted party a step dark. A
-    /// harness seat.
-    fn seat_spell_film_tint(&mut self) {
-        if self
-            .screenshot
-            .as_ref()
-            .is_none_or(|sc| sc.film_tint.is_empty())
-            || std::env::var("LEGAIA_DIAG_CAST_SEQ_BEGIN").as_deref() == Ok("gate")
+    /// begin where the replay drew `0`, its ghosted party a step dark. The
+    /// attack camera's track coin (`LEGAIA_FILM_COIN`, its change points
+    /// counted from the begin) goes in beside it: a summon that kills frames
+    /// the corpse from the side the coin names (`dead_target_yaw`), and the
+    /// replay drew its own on the way. So do the initiative keys of the seats
+    /// still to act (`LEGAIA_DIAG_FILM_TURN_KEYS`), when the recording kept
+    /// its RAM at the begin: the Done band is longer for a cast that closes
+    /// its round. A harness seat.
+    fn seat_spell_film_begin(&mut self) {
+        if self.screenshot.as_ref().is_none_or(|sc| {
+            sc.film_tint.is_empty() && sc.film_coins.is_empty() && sc.film_turn_keys.is_none()
+        }) || std::env::var("LEGAIA_DIAG_CAST_SEQ_BEGIN").as_deref() == Ok("gate")
             || std::env::var_os("LEGAIA_DIAG_CAST_SEQ").is_none()
             || !self.cast_film_begun()
         {
@@ -87,10 +92,19 @@ impl PlayWindowApp {
             return;
         };
         let tint = std::mem::take(&mut sc.film_tint);
-        eprintln!("film tint at the cast begin: {tint:?}");
+        let coins = std::mem::take(&mut sc.film_coins);
+        let keys = sc.film_turn_keys.take();
+        eprintln!("film at the cast begin: tint {tint:?}, coins {coins:?}, keys {keys:?}");
         let world = &mut self.session.host.world;
+        if let Some(keys) = keys {
+            legaia_engine_capture::bar_seeds::seat_state_keys(world, keys);
+        }
         for (slot, blend, lanes, state) in tint {
             world.seat_film_tint(slot, blend, lanes, state);
+        }
+        if let Some(&(coin, _)) = coins.first() {
+            legaia_engine_capture::strike_deal::deal_track_coins(world, &coins);
+            world.battle_ctx.track_coin = coin & 1;
         }
     }
 
@@ -318,7 +332,7 @@ impl PlayWindowApp {
     /// draining (`LEGAIA_DIAG_FILM_TINT`) and the ailments the bar seeds
     /// carry (`bar_seeds::reseat_bar_status`).
     fn seat_film_guard(&mut self) {
-        self.seat_spell_film_tint();
+        self.seat_spell_film_begin();
         if self.screenshot.as_ref().is_none_or(|sc| {
             sc.film_guard.is_none()
                 && sc.film_rand.is_none()
@@ -434,6 +448,10 @@ impl PlayWindowApp {
         // cached-bool branch. The stage marks below carve the frame into
         // tick / pose / drawlist / acquire / uniforms / encode / submit /
         // present.
+        #[cfg(feature = "test-control")]
+        if self.sweep_view.is_none() {
+            self.control_frame();
+        }
         if self.service_load_screen() {
             return;
         }
@@ -447,7 +465,7 @@ impl PlayWindowApp {
             return;
         }
         if std::mem::take(&mut self.loading_shown) {
-            self.quiet_input();
+            self.close_gate(GateRule::Loaded);
         }
         legaia_engine_render::profile::begin_frame();
         // A sweep's further view redraws the tick just captured.
@@ -482,6 +500,16 @@ impl PlayWindowApp {
             self.run_film_hook();
             static FIRST: std::sync::Once = std::sync::Once::new();
             FIRST.call_once(|| legaia_engine_render::profile::startup("game: first frame"));
+            if self.session.host.world.cutscene_narration_active() {
+                static TEXT: std::sync::Once = std::sync::Once::new();
+                TEXT.call_once(|| legaia_engine_render::profile::startup("opening: first text"));
+            }
+            if matches!(self.boot_ui, BootUiState::RunRules) {
+                static RULES: std::sync::Once = std::sync::Once::new();
+                RULES.call_once(|| {
+                    legaia_engine_render::profile::startup("rules screen: first frame")
+                });
+            }
             crate::launcher::announce_window_up(self.from_launcher);
         }
         // The transition emitter was taken out of `self` for the render
@@ -492,34 +520,72 @@ impl PlayWindowApp {
         if self.sweep_view.is_none() {
             for view in self.sweep_views_due() {
                 self.sweep_view = Some(view);
+                let kept = view.look.map(|look| self.set_sweep_look(look));
                 self.handle_redraw();
+                if let Some(kept) = kept {
+                    self.restore_sweep_look(kept);
+                }
             }
             self.sweep_view = None;
         }
     }
 
+    /// Turn off what `look` leaves out, for one draw. Returns the lighting,
+    /// ambient occlusion and occlusion fade the run has.
+    fn set_sweep_look(&mut self, look: crate::window::SweepLook) -> (bool, bool, bool) {
+        let kept = (
+            self.dynamic_lighting,
+            self.options_state.ssao,
+            self.options_state.occlusion_fade,
+        );
+        self.restore_sweep_look((
+            kept.0 && look.lighting(),
+            kept.1 && look.ssao(),
+            kept.2 && look.fade(),
+        ));
+        kept
+    }
+
+    fn restore_sweep_look(&mut self, (lighting, ssao, fade): (bool, bool, bool)) {
+        self.dynamic_lighting = lighting;
+        self.options_state.ssao = ssao;
+        self.options_state.occlusion_fade = fade;
+        if let Some(r) = self.win.renderer.as_ref() {
+            r.set_dynamic_lighting(lighting);
+            r.set_ssao(self.ssao_wanted());
+            r.set_occlusion_fade(fade);
+        }
+    }
+
     /// The further views this redraw's tick is captured at
-    /// ([`crate::window::ScreenshotSweep::aspects`]), closing on the run's own
+    /// ([`crate::window::ScreenshotSweep::aspects`], `looks`), closing on the run's own
     /// aspect, which hands the next tick the view state it would have had.
     fn sweep_views_due(&self) -> Vec<crate::window::SweepView> {
         let Some(sw) = self
             .screenshot
             .as_ref()
             .and_then(|sc| sc.sweep.as_ref())
-            .filter(|sw| !sw.aspects.is_empty() && self.tick_no >= self.sweep_next_tick)
+            .filter(|sw| sw.further_views() && self.tick_no >= self.sweep_next_tick)
         else {
             return Vec::new();
         };
         let own = crate::window::SweepView {
             aspect: self.view_aspect(),
+            look: None,
             again: true,
         };
         sw.aspects
             .iter()
             .map(|&aspect| crate::window::SweepView {
                 aspect,
+                look: None,
                 again: false,
             })
+            .chain(sw.looks.iter().map(|&look| crate::window::SweepView {
+                look: Some(look),
+                again: false,
+                ..own
+            }))
             .chain([own])
             .collect()
     }
@@ -546,11 +612,16 @@ impl PlayWindowApp {
     ///
     /// [`Renderer::new`]: legaia_engine_render::Renderer::new
     /// [`PipelineTier::Ui`]: legaia_engine_render::PipelineTier::Ui
-    /// Drop presses for [`QUIET_INPUT`] from now (not on a scripted run,
-    /// whose presses are the script).
-    pub(in crate::window) fn quiet_input(&mut self) {
-        if !self.scripted_run() {
-            self.input_quiet_until = Some(std::time::Instant::now() + QUIET_INPUT);
+    /// A screen came up: hold presses off it as `rule` says
+    /// (`legaia_engine_session::screen_gate`). Not on a scripted run, whose
+    /// presses are the script; and a recording or a multiplayer room keeps
+    /// its scenes ungated, since a replay and the peers feed the scene the
+    /// pad word as it came.
+    pub(in crate::window) fn close_gate(&mut self, rule: GateRule) {
+        let raw_scene =
+            rule == GateRule::Scene && (self.record_log.is_some() || self.netplay.is_some());
+        if (!self.scripted_run() || self.gates_when_scripted) && !raw_scene {
+            self.screen_gate.close(rule);
         }
     }
 
@@ -596,6 +667,7 @@ impl PlayWindowApp {
         }
         // The time spent here is not play time.
         let _ = self.win.advance_tick(100);
+        self.score_runs_alone();
         let Some(r) = self.win.renderer.as_ref() else {
             return false;
         };
@@ -1255,16 +1327,10 @@ pub(super) fn tick_menu_runtime_session(
     menu.step_field_session(world, pressed_edge)
 }
 
-/// How long presses are dropped after the loading screen ends and after
-/// the New Game rules screen opens: the shared front-end quiet window
-/// (`legaia_engine_session::front_end::FRONT_END_INPUT_QUIET_MS`).
-pub(in crate::window) const QUIET_INPUT: std::time::Duration = std::time::Duration::from_millis(
-    legaia_engine_session::front_end::FRONT_END_INPUT_QUIET_MS as u64,
-);
-
-/// The pipelines a frame on `boot_ui` waits for: the 2D tier on the front
-/// end's screens, the scene's elsewhere, and in a `battle` the battle's own
-/// too. The scene upload's loading frame (`upload_assets`) counts the same
+/// The pipelines a frame on `boot_ui` waits for: the 2D tier on the screens
+/// that draw no scene (the front end's, the New Game rules and the menu, the
+/// title's Options among them), the scene's elsewhere, and in a `battle` the
+/// battle's own too. The scene upload's loading frame (`upload_assets`) counts the same
 /// tier, so the bar never jumps between two totals.
 pub(in crate::window) fn loading_tier(
     boot_ui: &BootUiState,
@@ -1272,7 +1338,10 @@ pub(in crate::window) fn loading_tier(
 ) -> legaia_engine_render::PipelineTier {
     use legaia_engine_render::PipelineTier;
     match boot_ui {
-        BootUiState::FrontEnd(_) | BootUiState::Continue(_) => PipelineTier::Ui,
+        BootUiState::FrontEnd(_)
+        | BootUiState::Continue(_)
+        | BootUiState::RunRules
+        | BootUiState::FieldMenu { .. } => PipelineTier::Ui,
         _ if battle => PipelineTier::Battle,
         _ => PipelineTier::Scene,
     }

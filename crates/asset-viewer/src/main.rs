@@ -342,16 +342,16 @@ enum Cmd {
         #[arg(long, default_value_t = true)]
         cycle_records: bool,
     },
-    /// Render a MES dialog blob: walks the bytecode interpreter
+    /// Render the dialog lines of a file: walks the bytecode interpreter
     /// (`legaia_mes::Interpreter`) through `DialogPlayer`, accumulates
     /// the emitted glyph bytes into a typewriter-paced page, lays them
     /// out via the extracted dialog font, and blits one quad per glyph
     /// into a centered dialog box. Cross (Z) advances past page breaks;
-    /// Esc quits. First milestone for the MES path.
+    /// Esc quits.
     Dialog {
-        /// Path to the MES container (compact format with offset table).
+        /// File holding `0x1F`-led dialog lines: a decompressed scene MAN.
         path: PathBuf,
-        /// Message index inside the offset table (0-based).
+        /// Which `0x1F`-led line to show (0-based, in file order).
         #[arg(long, default_value_t = 0)]
         message: usize,
         /// `extracted/` root containing `font/` artifacts, written by

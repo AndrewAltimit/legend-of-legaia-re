@@ -500,30 +500,49 @@ const TSB_FLAT: u16 = 0x0400;
 const WORD_SEMI: u16 = 0x8000;
 
 /// The quad two neighbouring triangles of a mesh split, if they are one
-/// packet's: the same page word and one shared edge, its corners matched by
-/// index or, where a builder gave each triangle vertices of its own, by
-/// position. `[lone, shared, shared, lone]`, the packet's corner order.
+/// packet's: the same page word and one shared edge. The builders cut a quad
+/// along its `v1 - v2` diagonal over four corners the halves share by index,
+/// the renderer's own rule (`prim_near_reject::prim_corner_plan`). Where a
+/// posed mesh gave each triangle corners of its own, the halves are matched
+/// by position, and then only in that cut: each half's own corner is `v0` or
+/// `v3`, the diagonal's two corners stand in the packet's order or its
+/// mirror's, and they carry one UV and one colour. Two triangles fanned from
+/// `v0` (`legaia_tmd::mesh::fan_quads_from_first_corner`), which retail links
+/// as two packets, share `v0` and stay two.
+/// `[lone, shared, shared, lone]`, the packet's corner order.
 pub(crate) fn split_quad(mesh: &MeshStreams<'_>, a: [u32; 3], b: [u32; 3]) -> Option<[u32; 4]> {
     let word = |i: u32| mesh.words.get(i as usize).copied().unwrap_or([0, 0]);
     if word(a[0]) != word(b[0]) {
         return None;
     }
-    let same =
-        |i: u32, j: u32| i == j || mesh.positions.get(i as usize) == mesh.positions.get(j as usize);
-    // Each of `b`'s corners takes an unused one of `a`, so a fan quad's
-    // repeated centre pairs once.
-    let mut used = [false; 3];
-    let mut lone_b = None;
-    for v in b {
-        match (0..3).find(|&i| !used[i] && same(a[i], v)) {
-            Some(i) => used[i] = true,
-            None if lone_b.is_none() => lone_b = Some(v),
-            None => return None,
+    let mut lone = b.into_iter().filter(|v| !a.contains(v));
+    match (lone.next(), lone.next()) {
+        (Some(d), None) => {
+            let mut shared = a.into_iter().filter(|v| b.contains(v));
+            let lone_a = a.into_iter().find(|v| !b.contains(v))?;
+            return Some([lone_a, shared.next()?, shared.next()?, d]);
         }
+        (Some(_), Some(_)) => {}
+        (None, _) => return None,
     }
-    let lone_a = (0..3).find(|&i| !used[i])?;
-    let mut shared = (0..3).filter(|&i| used[i]).map(|i| a[i]);
-    Some([a[lone_a], shared.next()?, shared.next()?, lone_b?])
+    let same = |i: u32, j: u32| {
+        let (i, j) = (i as usize, j as usize);
+        i == j
+            || (mesh.positions.get(i) == mesh.positions.get(j)
+                && mesh.uvs.get(i) == mesh.uvs.get(j)
+                && mesh.colors.get(i) == mesh.colors.get(j))
+    };
+    let [v0, v1, v2] = a;
+    // `(v0, v1, v2)` + `(v1, v3, v2)`, or the mirrored copy's
+    // `(v0, v2, v1)` + `(v1, v2, v3)`.
+    let v3 = if same(b[0], v1) && same(b[2], v2) {
+        b[1]
+    } else if same(b[0], v2) && same(b[1], v1) {
+        b[2]
+    } else {
+        return None;
+    };
+    (mesh.positions.get(v0 as usize) != mesh.positions.get(v3 as usize)).then_some([v0, v1, v2, v3])
 }
 
 /// Whether the fragment stage drops a double-sided pair's copy (CBA bit 15,
@@ -870,6 +889,54 @@ mod tests {
         assert_eq!(price([a, b, c, b, d, c], 0xFEC1), whole);
         // The other winding: the copy the fragment stage drops.
         assert_eq!(price([a, c, b, b, c, d], 0xFEC1), TableCost::new(0));
+    }
+
+    /// The table renderer's fan links two triangles, and so do two that share
+    /// an edge under different UVs: neither folds into one quad packet.
+    #[test]
+    fn two_triangles_on_one_edge_stay_two_packets() {
+        let mut ident = [0.0f32; 16];
+        for i in [0, 5, 10, 15] {
+            ident[i] = 1.0;
+        }
+        let quad = [
+            [-0.5, 0.5, 0.5],
+            [0.5, 0.5, 0.5],
+            [-0.5, -0.5, 0.5],
+            [0.5, -0.5, 0.5],
+        ];
+        let polys = |positions: &[[f32; 3]], uvs: &[[u8; 2]], indices: &[u32]| {
+            let n = positions.len();
+            let mesh = MeshStreams {
+                positions,
+                words: &vec![[0x7EC1, 0x4000]; n],
+                colors: &vec![[0x80; 3]; n],
+                indices,
+                textured: true,
+                uvs,
+            };
+            let mut t = TableCost::new(0);
+            add_mesh_draw(&mut t, mesh, &ident, Faces::Both);
+            t.polys
+        };
+        let uv4 = [[0, 0], [31, 0], [0, 31], [31, 31]];
+        assert_eq!(polys(&quad, &uv4, &[0, 1, 2, 1, 3, 2]), 1);
+        // `legaia_tmd::mesh::fan_quads_from_first_corner`'s cut: the second
+        // half on copies of `v0` and `v3`.
+        let fan = [0usize, 1, 2, 3, 0, 3];
+        assert_eq!(
+            polys(
+                &fan.map(|i| quad[i]),
+                &fan.map(|i| uv4[i]),
+                &[0, 1, 3, 4, 5, 2]
+            ),
+            2
+        );
+        let own = [0usize, 1, 2, 1, 3, 2].map(|i| quad[i]);
+        let mut own_uv = [0usize, 1, 2, 1, 3, 2].map(|i| uv4[i]);
+        assert_eq!(polys(&own, &own_uv, &[0, 1, 2, 3, 4, 5]), 1);
+        own_uv[3] = [63, 0];
+        assert_eq!(polys(&own, &own_uv, &[0, 1, 2, 3, 4, 5]), 2);
     }
 
     /// The battle table's clear is seventeen hblanks on either GPU's rules, as

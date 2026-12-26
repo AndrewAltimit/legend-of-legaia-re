@@ -3,10 +3,8 @@
 //! Field positions and meanings from the external `Art Data Format`
 //! research. Per-character base addresses (Vahn `0x80160EFC`, Noa
 //! `0x80176998`, Gala `0x8018BA54`) and the on-disc source live in PROT
-//! the player-file `record0` art bank. Records are variable-length: the
-//! command sequence and
-//! the power-data section both shrink/expand per art, so the format is
-//! schema-then-walk rather than fixed-stride.
+//! the player-file `record0` art bank, whose records are a fixed `0xD0` bytes
+//! ([`crate::BankRow`]).
 //!
 //! This struct is the *decoded* shape - the raw on-disc layout is parsed
 //! by [`crate::parse::parse_record`].
@@ -16,7 +14,9 @@ use serde::{Deserialize, Serialize};
 use crate::power::PowerByte;
 use crate::queue::{ActionConstant, Command};
 
-/// Status effect an art can apply to the target. Named with the game's
+/// Status effect an art can apply to the target. Retail's own selector (entry
+/// `+0x7A`) reads `1` / `2` as an element tint and no status, so the bank
+/// install leaves this at `None`; the names below are the schema's. Named with the game's
 /// in-game ailment terms; bytes 1/2 are `Toxic`/`Numb`, bytes 3..=8 arrive as
 /// `Other(_)` and map to Venom/Sleep/Confuse/Curse/Stone/Faint in
 /// `legaia_engine_battle_vm::status_effects::StatusKind`.
@@ -78,17 +78,14 @@ impl EffectCue {
 /// - `0x1A` - sound effect trigger
 /// - `0x4C` - hit effect
 ///
-/// This is a **spreadsheet-shaped model, not a retail structure**. The
-/// runtime cue carrier is the committed anim entry's 8-byte effect-script
-/// records (`[frame u8][code u8][xyz i16;3]` at entry `+0x14`), walked per
-/// frame by `FUN_801DEA50` - and in that dispatch a plain code `0x1A` fires
-/// the `0x801F6418` SFX byte while `0x4C` fires nothing: the SFX arm is
-/// gated `code < 0x32` and the `0x801F6324` prototype word a `0x4C` read
-/// would reach (`0x801F6454`, past the 61-entry table) is zero on disc.
-/// [`crate::parse::parse_record`] never fills [`ArtRecord::hit_cues`], so
-/// live records carry none; the type survives for host-installed /
-/// synthetic records. See
-/// `docs/subsystems/battle-action/effect-script.md` § the per-action effect script.
+/// The spreadsheet's name for one `[u16 frame][u16 cue]` pair of the committed
+/// entry's **sound-cue track** (entry `+0x54..+0x73`), which `FUN_800508DC`
+/// walks into the battle cue ring; `0x1A` and `0x4C` are cue ids there, and
+/// neither is a code of the effect script at entry `+0x14`. Live battles play
+/// that track from the clip itself, and [`crate::parse::parse_record`] never
+/// fills [`ArtRecord::hit_cues`], so the type survives for host-installed /
+/// synthetic records. See `docs/formats/monster-animation.md` § the
+/// sound-cue track.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct HitCue {
     pub timing_frames: u16,
@@ -107,9 +104,8 @@ impl HitCue {
         self.kind == 0x1A
     }
 
-    /// `true` for the spreadsheet's `0x4C` "hit effect" constant. In the
-    /// retail cue dispatch that code is silent **and** visual-less (see the
-    /// type docs), so consumers have nothing faithful to route it to.
+    /// `true` for the spreadsheet's `0x4C` "hit effect" constant: the impact
+    /// sound's cue id, paired with the `0x1A` ahead of it.
     pub fn is_hit_effect(&self) -> bool {
         self.kind == 0x4C
     }

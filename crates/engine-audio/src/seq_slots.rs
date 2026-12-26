@@ -57,10 +57,10 @@ impl SeqResourceTable {
         self.slots.get_mut(index)
     }
 
-    // PORT: FUN_8001FF58 - SEQ resource-slot release: index the 12-byte-
+    // PORT: FUN_8001FF58 - VAB slot close: index the 12-byte-
     // stride table at 0x80091508; when the loaded flag (+0xB) is set, clear
     // it and VAB-close (FUN_80068C80) the slot's handle byte (+0x8).
-    /// Release slot `index`'s open SEQ handle. When the slot is loaded the
+    /// Close slot `index`'s open VAB. When the slot is loaded the
     /// flag is cleared **first** (retail stores the zero in the `jal` delay
     /// slot) and `close` runs with the slot's handle byte; an unloaded or
     /// out-of-range slot is a no-op. Returns `true` when a close fired.
@@ -68,6 +68,10 @@ impl SeqResourceTable {
     /// Retail takes the index as a sign-extended byte (the caller passes a
     /// record's own `+0x8` id byte back in); the out-of-range guard is
     /// port-side hardening over the unchecked retail indexing.
+    ///
+    /// REPLACED-BY: `legaia_engine_mode::sfx_residency`, whose bank release
+    /// drops the enable byte the cue drainer tests. The engine keeps no VAB
+    /// ids, so no host builds this table; the differential runs it.
     pub fn release<F: FnOnce(i8)>(&mut self, index: usize, close: F) -> bool {
         let Some(slot) = self.slots.get_mut(index) else {
             return false;

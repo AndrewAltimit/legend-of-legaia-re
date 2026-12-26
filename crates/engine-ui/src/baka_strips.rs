@@ -224,24 +224,10 @@ pub fn baka_bar_prim(
     )
 }
 
-/// The Baka pause menu's lines as text draws, the one composition both play
-/// hosts call (`BakaFight::pause_panel`).
-pub fn baka_pause_text_draws_for<'a>(
-    font: &legaia_font::Font,
-    lines: impl IntoIterator<Item = (&'a [u8], i32, i32)>,
-    color: [f32; 4],
-) -> Vec<TextDraw> {
-    crate::text_lines::text_line_draws_for(
-        font,
-        lines.into_iter().map(|(t, x, y)| (t, x, y, false)),
-        color,
-        color,
-    )
-}
-
-/// The shade behind the Baka pause menu, standing in for the window frame
-/// retail closes it with (`FUN_8002C69C`): a half-black quad over the rect, so
-/// the text reads over the arena. Text is drawn above it by the host.
+/// The shade behind the Baka pause menu on a page without the menu window
+/// art, standing in for the frame retail closes it with (`FUN_8002C69C`): a
+/// half-black quad over the rect, so the text reads over the arena. The play
+/// hosts draw the frame itself (`engine-screens::baka_pause_draws`).
 pub fn baka_pause_shade(
     rect: (i32, i32, i32, i32),
     ot_index: u32,

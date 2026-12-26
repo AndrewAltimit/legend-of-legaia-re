@@ -386,6 +386,7 @@ mod tests {
             reward_wait: 0,
             teardown_load: None,
             head_request_up: None,
+            face_counter: 0,
         };
         w.battle.victory = Some(seq(BattleEndCause::MonsterWipe, 2));
         assert_eq!(battle_spoils_leader(&w), "Gala");
@@ -398,6 +399,20 @@ mod tests {
         w.party.party_count = 1;
         w.battle.victory = Some(seq(BattleEndCause::MonsterWipe, 0));
         assert_eq!(battle_spoils_leader(&w), "Vahn");
+        // A wipe raised from inside a cast (PROT 0961's arm 5) leaves the
+        // action's plaque up; one raised behind the Done band's teardown, and
+        // a win, stand over a bare scene.
+        w.battle.victory = Some(seq(BattleEndCause::PartyWipe, 0));
+        w.battle_ctx.action_state = 0x70;
+        assert!(crate::battle_end_cut_the_cast(&w));
+        w.battle.action_hud_wiped = true;
+        assert!(!crate::battle_end_cut_the_cast(&w));
+        w.battle.action_hud_wiped = false;
+        w.battle_ctx.action_state = 0x5A;
+        assert!(!crate::battle_end_cut_the_cast(&w));
+        w.battle_ctx.action_state = 0x70;
+        w.battle.victory = Some(seq(BattleEndCause::MonsterWipe, 0));
+        assert!(!crate::battle_end_cut_the_cast(&w));
     }
 
     /// The drop line is the template with its item escape spliced and the

@@ -14,10 +14,10 @@
 //!
 //! What this module ports is the *layout* - the emit order, the per-field
 //! screen offsets, the digit-field widths and pad mode, and the per-field ink
-//! staging id (`_DAT_8007b454`). The per-character portrait/separator sprites
-//! (`FUN_8002c488`, ids `0x86 + col` and `0x8a`) are a UI-icon-atlas seam left
-//! to the host, exactly as the status page leaves its LV/HP/MP icons to
-//! `status_icon_sprites_for`. The English heading strings are supplied by the
+//! staging id (`_DAT_8007b454`). The icons (`FUN_8002c488`: the `TIME` tag
+//! `0x63`, the portraits `0x86 + character` and their frame `0x8a`) are atlas
+//! sprites, [`records_screen_sprites_for`], beside the text of
+//! [`records_screen_draws_for`]. The English heading strings are supplied by the
 //! caller (`RecordsLabels`) so no game text lives in this crate.
 //!
 //! PORT: FUN_801ED710 - battle-records screen renderer (layout + emit order)
@@ -63,7 +63,7 @@
 //! roll's success arm) and the treasure pair from the world's
 //! script-counter slots. The end-of-game soft reset draws the same page.
 
-use crate::{TextDraw, text_draws_for};
+use crate::{SpriteDraw, TextDraw, text_draws_for};
 
 /// Max learnable Hyper Arts (`FUN_801ED710` draws `NN / 15`).
 pub const HYPER_ARTS_MAX: i64 = 0xF;
@@ -211,7 +211,19 @@ pub enum RecordsField {
     /// A single separator glyph (`FUN_8003c1f8`): `':'` (glyph 9), `'/'`
     /// (glyph 6) or `'.'` (glyph 0xD).
     Symbol { x: i32, y: i32, ch: char, ink: u8 },
+    /// A UI icon (`FUN_8002c488`): [`ICON_TIME`], a portrait at
+    /// [`ICON_PORTRAIT_FIRST`] `+ character`, or [`ICON_PORTRAIT_FRAME`].
+    Icon { x: i32, y: i32, id: u8 },
 }
+
+/// The `TIME` tag's icon id (`li a2,0x63` at `0x801ED81C`).
+pub const ICON_TIME: u8 = 0x63;
+/// The first character's portrait icon (`addiu a2,s2,0x86`).
+pub const ICON_PORTRAIT_FIRST: u8 = 0x86;
+/// The frame round a portrait, drawn at the portrait's own pen.
+pub const ICON_PORTRAIT_FRAME: u8 = 0x8A;
+/// The frame's seat bias, its record's `+0x08` / `+0x0A`.
+const PORTRAIT_FRAME_BIAS: i32 = -8;
 
 // Ink staging ids FUN_801ED710 writes to `_DAT_8007b454` before each field.
 const INK_LABEL: u8 = 7; // white heading
@@ -287,7 +299,23 @@ pub fn records_screen_fields(view: &RecordsScreenView<'_>, pen: (i32, i32)) -> V
         INK_BATTLES,
     );
 
+    // A row's portrait and its frame, two lines over the row's number.
+    let portrait = |out: &mut Vec<RecordsField>, px: i32, ry: i32, c: usize| {
+        for id in [ICON_PORTRAIT_FIRST + c as u8, ICON_PORTRAIT_FRAME] {
+            out.push(RecordsField::Icon {
+                x: px,
+                y: ry - 2,
+                id,
+            });
+        }
+    };
+
     // --- Play time (H : MM : SS) at y+7 --------------------------------------
+    out.push(RecordsField::Icon {
+        x: x + 0x98,
+        y: y + 9,
+        id: ICON_TIME,
+    });
     let yt = y + 7;
     num(
         &mut out,
@@ -326,6 +354,7 @@ pub fn records_screen_fields(view: &RecordsScreenView<'_>, pen: (i32, i32)) -> V
     label(&mut out, l.max_hits, x - 4, band1_label);
     for c in 0..3 {
         let ry = band1_row0 + c as i32 * ROW_PITCH;
+        portrait(&mut out, x - 4, ry, c);
         num(
             &mut out,
             view.max_hits[c] as i64,
@@ -340,6 +369,7 @@ pub fn records_screen_fields(view: &RecordsScreenView<'_>, pen: (i32, i32)) -> V
     label(&mut out, l.max_damage, x + 0x58, band1_label);
     for c in 0..3 {
         let ry = band1_row0 + c as i32 * ROW_PITCH;
+        portrait(&mut out, x + 0x54, ry, c);
         num(
             &mut out,
             view.max_damage[c] as i64,
@@ -354,6 +384,7 @@ pub fn records_screen_fields(view: &RecordsScreenView<'_>, pen: (i32, i32)) -> V
     label(&mut out, l.knockouts, x + 0xD4, band1_label);
     for c in 0..3 {
         let ry = band1_row0 + c as i32 * ROW_PITCH;
+        portrait(&mut out, x + 0xCC, ry, c);
         num(
             &mut out,
             view.knockouts[c] as i64,
@@ -372,6 +403,7 @@ pub fn records_screen_fields(view: &RecordsScreenView<'_>, pen: (i32, i32)) -> V
     label(&mut out, l.monsters_defeated, x - 4, band2_label);
     for c in 0..3 {
         let ry = band2_row0 + c as i32 * ROW_PITCH;
+        portrait(&mut out, x - 4, ry, c);
         num(
             &mut out,
             view.monsters_defeated[c] as i64,
@@ -386,6 +418,7 @@ pub fn records_screen_fields(view: &RecordsScreenView<'_>, pen: (i32, i32)) -> V
     label(&mut out, l.hyper_arts, x + 0x74, band2_label);
     for c in 0..3 {
         let ry = band2_row0 + c as i32 * ROW_PITCH;
+        portrait(&mut out, x + 0x64, ry, c);
         num(
             &mut out,
             view.hyper_arts[c] as i64,
@@ -410,6 +443,7 @@ pub fn records_screen_fields(view: &RecordsScreenView<'_>, pen: (i32, i32)) -> V
     label(&mut out, l.magic, x + 0xD0, band2_label);
     for c in 0..3 {
         let ry = band2_row0 + c as i32 * ROW_PITCH;
+        portrait(&mut out, x + 0xBC, ry, c);
         num(
             &mut out,
             view.magic[c] as i64,
@@ -526,9 +560,48 @@ fn zero_number_draws(
     )
 }
 
-/// Build the full records-screen [`TextDraw`] list at origin `pen`. The
-/// per-character portrait/separator icons (`FUN_8002c488`) are not emitted -
-/// they are a UI-icon-atlas sprite seam owned by the host.
+/// The records screen's icons out of the menu atlas, in surface pixels. The
+/// icons link into one ordering-table slot, so of a portrait and its frame the
+/// frame, emitted second, lies underneath.
+///
+/// PORT: FUN_801ED710 (its `FUN_8002C488` calls)
+pub fn records_screen_sprites_for(
+    rects: &crate::SaveMenuAtlasRects,
+    view: &RecordsScreenView<'_>,
+    pen: (i32, i32),
+    stage_origin: (i32, i32),
+    stage_scale: u32,
+) -> Vec<SpriteDraw> {
+    let scale = stage_scale as i32;
+    records_screen_fields(view, pen)
+        .into_iter()
+        .rev()
+        .filter_map(|f| {
+            let RecordsField::Icon { x, y, id } = f else {
+                return None;
+            };
+            let (src, bias) = match id {
+                ICON_TIME => (Some(rects.label_time), 0),
+                ICON_PORTRAIT_FRAME => (rects.load_used_frame, PORTRAIT_FRAME_BIAS),
+                _ => (rects.save_icons[usize::from(id - ICON_PORTRAIT_FIRST)], 0),
+            };
+            let src = src?;
+            Some(SpriteDraw {
+                dst: (
+                    stage_origin.0 + (x + bias) * scale,
+                    stage_origin.1 + (y + bias) * scale,
+                    src.2 * stage_scale,
+                    src.3 * stage_scale,
+                ),
+                src,
+                color: [1.0; 4],
+            })
+        })
+        .collect()
+}
+
+/// Build the full records-screen [`TextDraw`] list at origin `pen`; the icons
+/// are [`records_screen_sprites_for`]'s.
 ///
 /// PORT: FUN_801ED710
 pub fn records_screen_draws_for(
@@ -562,13 +635,20 @@ pub fn records_screen_draws_for(
                 }
             }
             RecordsField::Symbol { x, y, ch, ink } => {
-                out.extend(crate::menu::window_painters::separator_glyph_char_draws(
+                use crate::menu::window_painters as wp;
+                let glyph = match ch {
+                    '/' => wp::SEPARATOR_GLYPH_SLASH,
+                    ':' => wp::SEPARATOR_GLYPH_COLON,
+                    _ => wp::SEPARATOR_GLYPH_DOT,
+                };
+                out.extend(wp::separator_glyph_draws(
                     font,
-                    ch,
+                    glyph,
                     (x, y),
                     records_ink(ink),
                 ));
             }
+            RecordsField::Icon { .. } => {}
         }
     }
     out
@@ -648,9 +728,17 @@ mod tests {
     #[test]
     fn play_time_is_colon_separated_and_zero_padded() {
         let f = records_screen_fields(&sample_view(), (0, 0));
-        // Fields 4..9: hours(blank,3), ':', minutes(zero,2), ':', seconds(zero,2).
         assert_eq!(
             f[4],
+            RecordsField::Icon {
+                x: 0x98,
+                y: 9,
+                id: ICON_TIME
+            }
+        );
+        // Field 4 is the TIME tag, 5..10: hours(blank,3), ':', minutes(zero,2), ':', seconds(zero,2).
+        assert_eq!(
+            f[5],
             RecordsField::Number {
                 x: 0xB8,
                 y: 7,
@@ -661,7 +749,7 @@ mod tests {
             }
         );
         assert_eq!(
-            f[5],
+            f[6],
             RecordsField::Symbol {
                 x: 0xD0,
                 y: 7,
@@ -670,7 +758,7 @@ mod tests {
             }
         );
         assert_eq!(
-            f[6],
+            f[7],
             RecordsField::Number {
                 x: 0xD8,
                 y: 7,
@@ -681,7 +769,7 @@ mod tests {
             }
         );
         assert_eq!(
-            f[7],
+            f[8],
             RecordsField::Symbol {
                 x: 0xE8,
                 y: 7,
@@ -690,7 +778,7 @@ mod tests {
             }
         );
         assert!(matches!(
-            f[8],
+            f[9],
             RecordsField::Number {
                 x: 0xF0,
                 value: 56,
@@ -698,6 +786,30 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn each_column_has_three_framed_portraits() {
+        let f = records_screen_fields(&sample_view(), (0x20, 0xE));
+        for (px, row0) in [
+            (28, 61),
+            (0x74, 61),
+            (0xEC, 61),
+            (28, 135),
+            (0x84, 135),
+            (0xDC, 135),
+        ] {
+            for c in 0..3u8 {
+                for id in [ICON_PORTRAIT_FIRST + c, ICON_PORTRAIT_FRAME] {
+                    let icon = RecordsField::Icon {
+                        x: px,
+                        y: row0 + i32::from(c) * ROW_PITCH,
+                        id,
+                    };
+                    assert!(f.contains(&icon), "{icon:?}");
+                }
+            }
+        }
     }
 
     #[test]

@@ -47,6 +47,7 @@ ROWS = 224
 LEAD = 1
 # Game mode 2: the frame that left the scene, on screen while the next one loads.
 LOADING = 2
+FIELD_RUN = 3
 # A load is longer than this many vsyncs, and a frame shorter.
 LOAD = 16
 # A film's score may fall this far before the gate fails.
@@ -93,6 +94,12 @@ def record(film, out, iso):
                LEGAIA_POKE=":".join(film.get("poke", "").split(":")[:4]),
                LEGAIA_PAGE_AFTER=film.get("page", "0"),
                LEGAIA_RAM_POKE=",".join(f"1:{p}" for p in film.get("ram", "").split(",") if p))
+    if film.get("card"):
+        # A copy: a film may write a save.
+        shutil.copyfile(REPO / "saves/library/cards" / film["card"], tmp / "memcard1.mcd")
+        env["LEGAIA_MCD1"] = str(tmp / "memcard1.mcd")
+    if film.get("nocard"):
+        env["LEGAIA_MCD1_INSERTED"] = "false"
     lua = "autorun_field_walk_film.lua"
     if film["kind"] != "walk":
         spec = minigame().SETS[film["kind"]]
@@ -156,6 +163,7 @@ def run_engine(film, retail, out, extra):
         mg = minigame()
         lead = mg.SETS[film["kind"]].get("lead", 0)
         env.update(LEGAIA_RC_MINIGAME_FILM=mg.shift_spans(film["pad"], int(film.get("shift", 0)) + lead),
+                   LEGAIA_SEAT_MINIGAME_FIELD_PAD=film["pad"],
                    LEGAIA_RC_MINIGAME_FILM_POLICY=film.get("policy", ""), LEGAIA_RC_MINIGAME_FILM_OUT=str(out / "engine.csv"),
                    LEGAIA_RC_MINIGAME_FILM_TICKS=str(film["frames"]))
         if film["kind"] == "fishing":
@@ -257,6 +265,19 @@ def word_pairs(film, retail, engine, r_rows, e_rows):
     return [p for p in both if p[1]], sum(p[1] is None for p in both), len(first)
 
 
+def field_pairs(retail, engine):
+    """A film that opens on a minigame's last frame and plays in the field (`pair=field`): each side is dated
+    from its own first field pass, and a retail pass takes the engine's tick of the same age, LEAD on (the engine
+    draws every tick, retail every third)."""
+    r = [p for p in retail if p["mode"] == FIELD_RUN]
+    if not r or not engine:
+        return [], len(r), len(engine)
+    shift = engine[0]["vsync"] - r[0]["vsync"] + LEAD
+    by_t = {e["vsync"]: e for e in engine}
+    both = [(p, by_t.get(p["vsync"] + shift)) for p in r]
+    return [p for p in both if p[1]], sum(p[1] is None for p in both), 0
+
+
 def picture(path, r, e):
     from PIL import Image
     d = np.abs(r - e).max(-1, keepdims=True).repeat(3, -1) if r.shape == e.shape else r
@@ -278,6 +299,8 @@ def measure(film, retail, out, worst=0):
     raw_e = np.memmap(out / "frames.raw", np.uint8, "r")
     if film["kind"] == "walk":
         both, r_only, e_only = pairs(film, rp, ep)
+    elif film.get("pair") == "field":
+        both, r_only, e_only = field_pairs(rp, ep)
     else:
         both, r_only, e_only = word_pairs(film, rp, ep, table(film_rows(retail)), table(out / "engine.csv"))
     rows, words = [], dict.fromkeys(WORDS, 0)
@@ -303,6 +326,17 @@ def measure(film, retail, out, worst=0):
                 worst_pass=low[0]["rp"], worst_vsync=low[0]["vsync"],
                 identical=sum(s["exact"] == 1.0 for s in rows), retail_alone=r_only, engine_alone=e_only,
                 words_off={k: v for k, v in words.items() if v})
+
+
+def cue_table(retail, out):
+    """The cues each side asks for, in order: retail's pushes into its ring, off a `--audio` recording, beside
+    the ones the window's screens fire. A press reaches a retail screen up to two vsyncs after its first."""
+    ring = [[int(c) for c in r["cues"].split(";")] for r in csv.DictReader(open(retail / "walk_film.csv"))]
+    r = [(v + 1, c) for v, (a, b) in enumerate(zip([[-1]] + ring, ring)) for c in b if c >= 0 and c not in a]
+    e = [(t["vsync"], t["cue"]) for t in table(out / "cues.csv")]
+    same = [c for _, c in r] == [c for _, c in e]
+    apart = [b[0] - a[0] for a, b in zip(r, e)] if same else []
+    return dict(retail=r, engine=e, same=same, apart=apart)
 
 
 def problems(new, base):
@@ -334,6 +368,10 @@ def selftest():
     n = ROWS * 320
     s = score(a, b)
     assert abs(s["exact"] - (n - 2) / n) < 1e-9 and abs(s["step"] - (n - 1) / n) < 1e-9
+    r = [dict(vsync=8, mode=LOADING), dict(vsync=10, mode=FIELD_RUN), dict(vsync=13, mode=FIELD_RUN)]
+    e = [dict(vsync=v) for v in range(20, 23)]
+    both, ra, ea = field_pairs(r, e)
+    assert [(p["vsync"], q["vsync"]) for p, q in both] == [(10, 20 + LEAD)] and (ra, ea) == (1, 0)
     film = dict(kind="walk")
     r = [dict(vsync=v, mode=3) for v in (1, 3, 5)]
     e = [dict(vsync=2), dict(vsync=6), dict(vsync=7)]
@@ -360,6 +398,7 @@ def main():
     ap.add_argument("--only", default="", help="film names, comma separated")
     ap.add_argument("--record", action="store_true", help="film retail's side where no recording stands, and stop")
     ap.add_argument("--iso", default=os.environ.get("LEGAIA_DISC_BIN"))
+    ap.add_argument("--set", type=Path, default=SET, help="another film list, scored without the baseline")
     ap.add_argument("--retail", type=Path, default=RETAIL, help="the recordings' directory")
     ap.add_argument("--out", type=Path, default=REPO / "captures/motion-films")
     ap.add_argument("--no-engine", action="store_true", help="score the engine frames of the last run (--keep)")
@@ -367,6 +406,7 @@ def main():
     ap.add_argument("--worst", type=int, default=0, help="write the N worst passes as retail | engine | difference")
     ap.add_argument("--env", action="append", default=[], help="K=V for the engine child")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--cues", action="store_true", help="compare the sound cues of --audio recordings, no pictures")
     ap.add_argument("--propose", type=Path, help="write the scores as a baseline here")
     ap.add_argument("--no-build", action="store_true", help="accepted for the gate's command shape; this never builds")
     ap.add_argument("--selftest", action="store_true")
@@ -374,7 +414,7 @@ def main():
     if a.selftest:
         return selftest()
     only = set(filter(None, a.only.split(",")))
-    films = [f for f in film_set() if not only or f["name"] in only]
+    films = [f for f in film_set(a.set) if not only or f["name"] in only]
     if only - {f["name"] for f in films}:
         raise SystemExit(f"no such film: {only - {f['name'] for f in films}}")
     for f in films:
@@ -384,6 +424,8 @@ def main():
             print(f"{f['name']}: {len(table(a.retail / f['name'] / 'passes.csv'))} retail passes", flush=True)
     if a.record:
         return 0
+    if a.check and a.set != SET:
+        raise SystemExit("--check holds the committed set to its baseline: another --set is a measurement")
     if a.check and not (BASELINE.exists() and a.retail.exists()):
         print("[skip] motion-films: no committed baseline or no recording on this machine")
         return 0
@@ -392,6 +434,14 @@ def main():
         out = (a.out / f["name"]).resolve()
         if not a.no_engine:
             run_engine(f, a.retail / f["name"], out, dict(e.split("=", 1) for e in a.env))
+        if a.cues:
+            c = cue_table(a.retail / f["name"], out)
+            show = lambda side: " ".join(f"{v}:{cue:#x}" for v, cue in c[side])
+            verdict = f"the same {len(c['retail'])}, engine {min(c['apart'], default=0)}.." \
+                      f"{max(c['apart'], default=0)} vsyncs on" if c["same"] else "DIFFER"
+            print(f"{f['name']:<24} {verdict}\n  retail {show('retail')}\n  engine {show('engine')}", flush=True)
+            (out / "frames.raw").unlink()
+            continue
         s = scores[f["name"]] = measure(f, a.retail / f["name"], out, a.worst)
         print(f"{f['name']:<24} {s['passes']:>4} passes  exact {s['exact']:.4f}  step {s['step']:.4f}  "
               f"worst {s['worst']:.4f} (vsync {s['worst_vsync']})  identical {s['identical']}  "

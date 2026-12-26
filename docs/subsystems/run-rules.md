@@ -113,7 +113,9 @@ A pack can gate content on the run: while a pack is active the world raises the 
 
 ## Ironman
 
-An ironman run draws a run id at New Game, which its saves carry. The card writer every host shares (`write_save_into_card` and its siblings) keeps one save per run: after writing a save of an ironman run it erases every other save of that run from the card. When the party falls (the wipe that returns to the title) the world marks the run, and the host erases the run's save from port 1 (`ironman_erase_run`). Each scene entry owes an autosave, which the host writes over the run's own save or into the lowest free save number (`ironman_autosave`). Hardcore adds one rule: the battle Item command is refused, as a pack challenge's `no_items` rule refuses it - except in the sparring tutorial, whose Item lesson rewinds on any other pick and so would hold Tetsu's spar on it for good.
+An ironman run draws a run id at New Game, which its saves carry. The id mixes the random stream with the host's clock at the rules screen (`RunRulesState::run_entropy`), since every cold start's New Game begins on the same word of the stream.
+
+The card writer every host shares (`write_save_into_card` and its siblings) keeps one save per run: after writing a save of an ironman run it erases every other save of that run from the card. When the party falls (the wipe that returns to the title) the world marks the run, and the host erases the run's save from port 1 (`ironman_erase_run`). Each scene entry owes an autosave, which the host writes over the run's own save or into the lowest free save number (`ironman_autosave`). Hardcore adds one rule: the battle Item command is refused, as a pack challenge's `no_items` rule refuses it - except in the sparring tutorial, whose Item lesson rewinds on any other pick and so would hold Tetsu's spar on it for good.
 
 An erase marks the save's directory frame deleted (`0xA1`, `MountedCard::erase_save_block`), as the BIOS's own delete does.
 
@@ -158,6 +160,21 @@ A won stage pays `STAGE_PURSE` gold and opens the intermission: next battle, res
 ## The rules screen
 
 The title's NEW GAME opens the rules screen (`engine-session` `open_run_rules_screen`) on both hosts, except in retail-faithful mode, where NEW GAME is retail's straight start. It opens on the retail rules, on the *Run* tab with the cursor on *Begin*, so one confirm is the original New Game.
+
+### Presses around the opening
+
+A player pressing Start or Cross repeatedly through the title must not begin a run on rules they have not seen. Both hosts pass the pad word through `engine-session` `screen_gate::ScreenGate`, which is closed as each front-end screen comes up:
+
+| Rule | Closed for | What it takes meanwhile |
+|---|---|---|
+| `Decision` | the rules screen | directions, L1 and R1 after 6 ticks; a confirm only once 24 ticks (0.4 s) pass without a press of any kind, 45 (0.75 s) after two dropped ones |
+| `Loaded` | the first screen after a start's loading | nothing for 60 ticks |
+| `Seen` | the title, Continue, Options | nothing for 6 ticks |
+| `Scene` | a scene entered from the title | directions only, for 6 ticks |
+
+The gate counts the ticks the host runs, not wall time. A frame runs at most four, so the presses the window system queued behind a frame that blocked for seconds still arrive at a closed gate. A button held across the change stays out until it is let go. On the page a tap or a click on the rules screen, *Begin* and *Back* included, is a press like any other. Scripted runs leave the gate open.
+
+The rules screen draws in 2D, so on a first start it waits only for the 2D pipelines (`loading_tier`); the scene's go on building behind it, and what is left of them shows on the loading window after *Begin*.
 
 Its rows sit on tabs (`setup::SetupTab`), switched with L1 / R1:
 

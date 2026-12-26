@@ -220,6 +220,20 @@ if (!disc || !fs.existsSync(disc) || !playBundle(site)) {
     await page.context().close();
   }
   {
+    /* The *Automatic quality* box: off puts the steps back and takes no more, on watches again. */
+    const page = await fresh();
+    await enter(page);
+    const box = () => page.evaluate(() => document.getElementById('play-auto-quality').click());
+    check((await missFor(page, 12000)).length > 0, 'the page steps with the box on');
+    await box();
+    check(await page.evaluate(() => window.__playView.qualitySteps().length === 0
+      && window.__playView.renderer.ssaoFrame !== null && !window.__playRuntime.auto_quality()), 'box off: everything is back');
+    check((await missFor(page, 60000)).length === 0, 'box off: no steps');
+    await box();
+    check((await missFor(page, 12000)).length > 0, 'box on again: the page steps');
+    await page.context().close();
+  }
+  {
     const page = await fresh('?autoquality=0');
     await enter(page);
     check(await page.evaluate(() => !window.__playView._quality), '?autoquality=0 leaves it unarmed');

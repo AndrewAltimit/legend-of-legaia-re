@@ -971,8 +971,10 @@ fn chart_column(assets: &SlotCabinetAssets, col: usize, out: &mut Vec<ScreenPrim
 /// The rules pages' text in 320x240 stage pixels (the host scales it with
 /// `scale_stage_text_draws`): page 0 is the fourteen attract lines
 /// `FUN_801D30F8(0x10, 0x10)` steps `0xD` apart, page 1 none; each page's
-/// footer sits at `(0xE8, 0xCC)`. Nothing while a fade is up (the text would
-/// otherwise sit over the black).
+/// footer sits at `(0xE8, 0xCC)`, the second page's through its fade out as
+/// well (`0x801CFC58..0x801CFC74`). Under a fade each draw's alpha carries the
+/// level ([`legaia_render_kernels::ui_tint::subtract_alpha`]); a host whose
+/// text pass does not read it calls [`take_fade_off_text`].
 pub fn slot_rules_text_draws_for(
     font: &legaia_font::Font,
     rules: &sc::SlotRules,
@@ -982,17 +984,16 @@ pub fn slot_rules_text_draws_for(
     let sc::SlotScreen::Instructions { page } = screen else {
         return Vec::new();
     };
+    // The fade's quad subtracts from the text too; the hosts draw text after
+    // it, so each draw carries the level.
+    let mut ink = crate::MENU_TEXT_WHITE;
     if fade > 0 {
-        return Vec::new();
+        ink[3] = legaia_render_kernels::ui_tint::subtract_alpha(fade.min(0xFF) as u8);
     }
     let mut out = Vec::new();
     let mut put = |line: &[u8], pen: (i32, i32)| {
         if !line.is_empty() {
-            out.extend(crate::text_draws_for(
-                &font.layout(line),
-                pen,
-                crate::MENU_TEXT_WHITE,
-            ));
+            out.extend(crate::text_draws_for(&font.layout(line), pen, ink));
         }
     };
     if page == 0 {
@@ -1004,6 +1005,20 @@ pub fn slot_rules_text_draws_for(
         put(&rules.end, (0xE8, 0xCC));
     }
     out
+}
+
+/// Take a [`legaia_render_kernels::ui_tint::subtract_alpha`] level off the
+/// tint of each draw that carries one: exact for the ink, whose texel is
+/// near white.
+pub fn take_fade_off_text(draws: &mut [crate::TextDraw]) {
+    for d in draws {
+        if let Some(level) = legaia_render_kernels::ui_tint::subtract_level(d.color[3]) {
+            for c in &mut d.color[..3] {
+                *c = (*c - f32::from(level) / 255.0).max(0.0);
+            }
+            d.color[3] = 1.0;
+        }
+    }
 }
 
 /// The marquee's two free-running presentation counters and the legend's

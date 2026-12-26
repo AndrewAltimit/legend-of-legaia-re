@@ -107,6 +107,16 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("talks/*/close", "down"),
         ("talks/*", "skip"),
     ],
+    # An NPC cast: the placement parts that differ from retail's fall.
+    "scripts/ci/npc-casts-baseline.json": [
+        ("casts/*/parts", "down"),
+        ("casts/*", "skip"),
+    ],
+    # A walker with the player in its way: the paths that differ fall.
+    "scripts/ci/npc-blocks-baseline.json": [
+        ("films/*/off", "down"),
+        ("films/*", "skip"),
+    ],
     # A battle-end film: its cue, match and image figures and each state's
     # reach, rand and image rise; a state's length gap falls. The retail
     # lengths and cue count belong to the recording.
@@ -114,6 +124,8 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("films/*/retail_cues", "skip"),
         ("films/*/states/*/retail", "skip"),
         ("films/*/states/*/gap", "down"),
+        ("films/*/states/*/cam_yaw", "down"),
+        ("films/*/states/*/cam_tr", "down"),
         ("films/*", "up"),
     ],
     # A field, door or cutscene sound film: per edge group, the paired count rises, the widest
@@ -179,6 +191,16 @@ RULES: dict[str, list[tuple[str, str]]] = {
     # lag on the last op is signed, best at zero. The op and vsync counts are
     # the recording's.
     "scripts/ci/cutscene-baseline.json": [
+        ("films/*/ops", "skip"),
+        ("films/*/vsyncs", "skip"),
+        ("films/*/made", "up"),
+        ("films/*/scenes", "up"),
+        ("films/*/last", "absdown"),
+        ("films/*/widest", "down"),
+        ("films/*/camera", "down"),
+    ],
+    # The long story scenes, the same rows.
+    "scripts/ci/cutscene-story-baseline.json": [
         ("films/*/ops", "skip"),
         ("films/*/vsyncs", "skip"),
         ("films/*/made", "up"),
@@ -419,10 +441,12 @@ def self_test() -> int:
             print(f"self-test: level -0.10 -> {now}: {got}, want {want}")
             failures += 1
     ends = "scripts/ci/battle-end-baseline.json"
-    st = {"retail": 256, "reached": 1, "gap": 2, "rand": 1, "image": 0.99}
+    st = {"retail": 256, "reached": 1, "gap": 2, "rand": 1, "image": 0.99, "cam_yaw": 3, "cam_tr": 42}
     base = {"films": {"f": {"recording": "x", "image": 0.97, "cue": 1.0, "matched": 4, "retail_cues": 4, "states": {"s": st}}}}
     for change, want in (({"gap": 1, "retail": 200}, []), ({"gap": 3}, ["films/f/states/s/gap"]),
-                         ({"rand": 0}, ["films/f/states/s/rand"]), ({"image": 0.98}, ["films/f/states/s/image"])):
+                         ({"rand": 0}, ["films/f/states/s/rand"]), ({"image": 0.98}, ["films/f/states/s/image"]),
+                         ({"cam_tr": 34, "cam_yaw": 0}, []), ({"cam_tr": 43}, ["films/f/states/s/cam_tr"]),
+                         ({"cam_yaw": 4}, ["films/f/states/s/cam_yaw"])):
         new = json.loads(json.dumps(base))
         new["films"]["f"]["states"]["s"].update(change)
         got = [k for k, _, _ in loosenings(ends, base, new)[0]]

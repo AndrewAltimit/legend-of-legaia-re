@@ -623,6 +623,7 @@
   <h4>What was captured</h4>
   <p>The <a href="../../reference/glossary.html#t-probe">probe</a> (an emulator script) <code>scripts/pcsx-redux/autorun_enemy_item_ally_target.lua</code> runs on a catalogued <a href="../../reference/glossary.html#t-save-state">save state</a> with three members on the first command screen of a battle. The cursor path is the real one: it presses Begin, opens the Item window, picks the item, presses Left and confirms.</p>
   <p><strong>Written by hand</strong> once beforehand: the item into the first bag slot, the Point Card's points, the user's stored target (the stale ally a healing item leaves), and 0 HP plus a staged knockdown on the two members who are not the user, so that they are lying dead when the walk starts. For the flute rows the kill flag is forced, since the roll is 1 in 128.</p>
+  <p><strong>With the pad alone</strong> (<code>scripts/pcsx-redux/autorun_point_card_ally_pad.lua</code>, which writes nothing to memory) the same thing happens on an unpatched disc: a save holding a Point Card and 1,307,371 points, the card used on an ally from the Item window. On the user, Vahn, and on Noa the fight waits in state <code>0x51</code> to the end of the run, about 3,500 vsyncs; the same card on the enemy leaves it after 81.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Run</th><th>Logged</th></tr></thead>
     <tbody>
@@ -1095,9 +1096,9 @@
   <p>The fight must end while Noa is down and before Terra's next turn, since that turn always revives seat 0, and with Noa below half HP it heals her instead.</p>
   <p>Damage over time never downs a member. So a monster has to take Noa from half HP or more to 0 after Terra's turn and then flee at the start of the next round, ahead of Terra, with every other monster already dead. Each party member's action setup sets Terra's live HP to 200 (<code>0x801EEE38</code>), the field the flee roll reads, and a downed Noa doubles the monster side of that roll.</p>
   <p>In Snowdrift Cave this cannot happen. The Mushroom, the only monster there whose roll can pass, needs Terra above about 240 HP, which only Noa healing Terra gives, and its swing does at most about 25 to Noa, short of half her HP; a second monster adding its hits must die in the same span, which uses the one action Noa would heal Terra with.</p>
-  <p>The one open path is Drake's overworld, which Noa crosses with Terra on her way to Mt. Rikuroa: a Hornet left alone of a Hornet triple at 1 to 3 HP, passing about one roll in 1,200, while Terra stands by on her turn. Whether that walk reaches the Hornets' region has not been settled.</p>
+  <p>The rest of the walk to Mt. Rikuroa cannot produce it either. The monster that downs Noa has used its turn, so it must flee next round before Terra, whose turn-order key is at least 46; the species on that route reach 37 at most. The Hornets of Drake's overworld are fast enough, but their region is closed off by the Ravine's doors until long after Terra leaves. A code that keeps Terra in the party or places the fight elsewhere can still reach it.</p>
   <h4>Evidence</h4>
-  <p>Disassembly, the scenes' formation and region tables and a capture of a Terra fight for reachability, and the R3000 interpreter for what the pass writes and what the window draws. The win itself has not been captured.</p>
+  <p>Disassembly, the scenes' collision grids, doors, formation and region tables and a capture of a Terra fight for reachability, and the R3000 interpreter for what the pass writes and what the window draws.</p>
   <h4>In the port</h4>
   <p>The port floors the divisor at one, so Terra is paid the whole share and the window shows it.</p>
   <h4>Verifying it</h4>

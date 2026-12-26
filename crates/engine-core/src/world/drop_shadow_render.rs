@@ -33,7 +33,7 @@ pub const DROP_SHADOW_DEPTH_LIFT: f32 = 6.0;
 
 /// The party class bit (`0x01000000`), which retail's player actor carries
 /// and the port's player move state does not model.
-const PARTY_CLASS_BIT: u32 = 0x0100_0000;
+pub(super) const PARTY_CLASS_BIT: u32 = 0x0100_0000;
 /// The placement class bit (`0x20000`) `FUN_8003A1E4` ORs into every
 /// partition-1 actor it seats, which the port's channel flags do not mirror.
 pub(super) const PLACEMENT_CLASS_BIT: u32 = 0x0002_0000;

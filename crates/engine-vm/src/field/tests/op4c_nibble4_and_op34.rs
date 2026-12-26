@@ -664,32 +664,8 @@ fn op_34_sub_2_match_with_a_block_takes_it_and_steps_past() {
 }
 
 #[test]
-fn op_37_arm_encounter_forwards_record_window_when_armed() {
-    // When the host reports the active entity is an encounter carrier, the
-    // bare arm-encounter op (0x37) hands the host the record window that
-    // overlays the opcode: [opcode][op1][op2][count][ids..].
-    let mut host = TestHost {
-        scripted_encounter_armed: true,
-        halt_acquire_predicate: true,
-        ..TestHost::default()
-    };
-    let mut ctx = FieldCtx::default();
-    // record overlay at pc 0: [0x37][op1][op2][count=2][id=0x4F][id=0x50](+tail)
-    let bc = [0x37, 0x00, 0x00, 0x02, 0x4F, 0x50, 0x00, 0x00, 0x99];
-    let r = step(&mut host, &mut ctx, &bc, 0);
-    assert_eq!(r, StepResult::Yield { resume_pc: 3 });
-    assert_eq!(host.scripted_encounter_windows.len(), 1);
-    // Bounded 8-byte window starting at the opcode.
-    assert_eq!(
-        host.scripted_encounter_windows[0],
-        vec![0x37, 0x00, 0x00, 0x02, 0x4F, 0x50, 0x00, 0x00]
-    );
-}
-
-#[test]
-fn op_37_yield_does_not_arm_encounter_when_unarmed() {
-    // Default host is unarmed: a generic 0x37 yield must not be mistaken
-    // for an encounter arm.
+fn op_37_yields_past_its_own_operands_alone() {
+    // The bytes behind the op are the next instruction, never a record.
     let mut host = TestHost {
         halt_acquire_predicate: true,
         ..TestHost::default()
@@ -698,7 +674,6 @@ fn op_37_yield_does_not_arm_encounter_when_unarmed() {
     let bc = [0x37, 0x00, 0x00, 0x02, 0x4F, 0x50, 0x00, 0x00];
     let r = step(&mut host, &mut ctx, &bc, 0);
     assert_eq!(r, StepResult::Yield { resume_pc: 3 });
-    assert!(host.scripted_encounter_windows.is_empty());
 }
 
 #[test]

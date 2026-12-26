@@ -35,6 +35,28 @@ pub fn list_kernel_navigate(cursor: usize, n: usize, pressed: u16) -> usize {
     list_kernel_navigate_rows(cursor, n, pressed, LIST_PAGE_ROWS)
 }
 
+/// Whether the kernel pushes its cursor cue `0x21` for this frame's
+/// directions: Up and Down always (they wrap, on a one-row page too), Left
+/// and Right only while there is a page to turn to (`blez` at `0x80032B98`,
+/// `beq` at `0x80032C34`), and an empty list never (`0x80032AE0`).
+///
+/// REF: FUN_80032A44
+pub fn list_kernel_sounds_direction(cursor: usize, n: usize, pressed: u16, rows: usize) -> bool {
+    if n == 0 {
+        return false;
+    }
+    let rows = rows.max(1);
+    let c = cursor.min(n - 1);
+    let top = c - c % rows;
+    if pressed & (PadButton::Up.mask() | PadButton::Down.mask()) != 0 {
+        true
+    } else if pressed & PadButton::Left.mask() != 0 {
+        top > 0
+    } else {
+        pressed & PadButton::Right.mask() != 0 && top + rows < n
+    }
+}
+
 /// [`list_kernel_navigate`] for a list window whose page holds `rows` rows -
 /// the kernel's `visible = (content_h - 4) / 0xE` for that window (12 for
 /// the pause lists, 7 for the shop's buy list, 11 for its sell list).

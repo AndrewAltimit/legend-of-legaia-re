@@ -92,6 +92,34 @@ fn field_ambient_parts_bank_no_passes_through_a_battle() {
     );
 }
 
+/// The battle intro makes the same re-seed on its init (`FUN_801CE8CC` ->
+/// `FUN_8001DCF8` -> `FUN_8001E1B4`) while the world is still in the field's
+/// mode: no part's pass is banked under it, so none of their `rand()` words
+/// come between the intro's seeding and the fight's formation roll.
+#[test]
+fn field_ambient_parts_bank_no_passes_under_the_battle_intro() {
+    use legaia_engine_battle::encounter::{
+        EncounterRoll, EncounterSession, EncounterTable, EncounterTracker,
+    };
+    let mut w = World::new();
+    w.mode = SceneMode::Field;
+    w.ambient.fx.push(mist_sheet());
+    let mut session = EncounterSession::new(EncounterTracker::new(EncounterTable::default()));
+    session.transition_frames = 100;
+    session.trigger_with(EncounterRoll {
+        formation_id: 3,
+        row_index: 0,
+        roll_q8: 0,
+    });
+    w.set_encounter_session(Some(session));
+    assert!(w.battle_intro_owns_frame());
+    for _ in 0..40 {
+        let _ = w.tick();
+    }
+    assert!(w.battle_intro_owns_frame(), "still under the intro");
+    assert_eq!(w.ambient.pending_game_ticks + w.ambient.ticked_ahead, 0);
+}
+
 /// The camera-offset ease's caller `FUN_801DA51C` is a field-list handler:
 /// it does not step in a fight, where the player's slot holds a battle seat.
 #[test]

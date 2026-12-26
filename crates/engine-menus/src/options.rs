@@ -1324,6 +1324,8 @@ pub struct OptionsSession {
     mapping: Option<Mapping>,
     /// Live rebind sub-screen, present only in [`OptionsPhase::Rebinding`].
     rebind: Option<KeyRebindSession>,
+    /// The value popup the player last left ([`Self::left_popup`]).
+    left_popup: Option<OptionsPopup>,
     /// Set whenever a bind lands; cleared by
     /// [`Self::take_bindings_dirty`]. The host's cue to persist -
     /// `legaia-input.toml` natively, the page's binding key in
@@ -1344,6 +1346,7 @@ impl OptionsSession {
             phase: OptionsPhase::Browsing { cursor: 0 },
             mapping: None,
             rebind: None,
+            left_popup: None,
             bindings_dirty: false,
             pad_style: Default::default(),
             motor_stop: false,
@@ -1454,6 +1457,14 @@ impl OptionsSession {
         })
     }
 
+    /// The value popup as the player left it. Its window is still up on the
+    /// frame of that press, over rows already back at full ink: the press
+    /// clears the cursor word's edit bit, and the program that closes window
+    /// 47 runs the frame after.
+    pub fn left_popup(&self) -> Option<&OptionsPopup> {
+        self.left_popup.as_ref()
+    }
+
     /// The Options screen's model as both play hosts draw it: the display
     /// rows with their live values, the cursor and the hand's offset (the sum
     /// of the row advances above the cursor), the value popup, and the Key
@@ -1500,6 +1511,24 @@ impl OptionsSession {
             if rows[c as usize].selectable() {
                 return c as u8;
             }
+        }
+    }
+
+    /// The cue this frame's Cross sounds: a row opening its popup keeps the
+    /// picker's `0x36`, the popup's commit overwrites it with `0x20`
+    /// (`FUN_801DA9F8`). `None` on the key-rebind screen, which is the port's
+    /// own, and for every other edge.
+    ///
+    /// REF: FUN_801DA9F8
+    pub fn confirm_blip(&self, pressed: u16) -> Option<crate::menu_cues::MenuBlip> {
+        use crate::menu_cues::MenuBlip;
+        if !OptionsInput::from_pad_edge(pressed).cross {
+            return None;
+        }
+        match self.phase {
+            OptionsPhase::Browsing { .. } => Some(MenuBlip::Pick),
+            OptionsPhase::Editing { .. } => Some(MenuBlip::Confirm),
+            _ => None,
         }
     }
 
@@ -1607,6 +1636,9 @@ impl OptionsSession {
                     return events;
                 };
                 let n = setting.choices().len() as i8;
+                if input.cross || input.circle {
+                    self.left_popup = self.popup();
+                }
                 if input.cross {
                     setting.set(&mut self.state, choice);
                     // Committing Events vibration Off stops the motors, on

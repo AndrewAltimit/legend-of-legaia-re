@@ -8,6 +8,28 @@ The minigame lives in its own code overlay (a code image loaded into RAM at `0x8
 
 Provenance is `ghidra/scripts/funcs/overlay_dance_<addr>.txt` unless a section says otherwise. Statements are read from the disassembly; the few that are consistent readings without a separate observation are marked **Inferred**.
 
+Sections of this page:
+[At a glance](#at-a-glance),
+[Entry from the field](#entry-from-the-field),
+[Beat-clock state machine](#beat-clock-state-machine),
+[Step chart and scoring tables](#step-chart-and-scoring-tables),
+[Input judging + timing windows](#input-judging--timing-windows),
+[The triangle wildcard (the "groovy move")](#the-triangle-wildcard-the-groovy-move),
+[Scoring](#scoring),
+[The setumei (how-to) tutorial script (`FUN_801d0750`)](#the-setumei-how-to-tutorial-script-fun_801d0750),
+[Dancers](#dancers),
+[Dance-floor rendering](#dance-floor-rendering),
+[Camera and scene staging](#camera-and-scene-staging),
+[Assets](#assets),
+[Ambient tree](#ambient-tree),
+[HUD](#hud),
+[Sound](#sound),
+[RAM state](#ram-state),
+[Key functions](#key-functions),
+[Engine port](#engine-port),
+[Negative findings](#negative-findings),
+[Open questions](#open-questions).
+
 ## At a glance
 
 | Item | Value |
@@ -377,6 +399,12 @@ Per floor slot, `FUN_801d0190` writes:
 
 **Clip end and judging.** A dancer's clip returns to its loop when the clip driver raises its end flag (`+0x62 & 0x100`, tested at `0x801D14C8`). `FUN_801d1af4` is called only while the bound clip is the idle or the dance loop (`0x801D168C..0x801D16B4`), so that same end flag re-opens judging: a move, including the miss reaction, blocks its dancer's presses until it ends, which is much longer than the eight-frame note latch. The same block sets the clip driver's hold bit (`+0x62 & 8`) on the clip it binds unless that clip is the kind's idle or dance loop (`0x801D16D0..0x801D1718`), so a move holds its last frame until the end flag and a loop wraps; the port's `Dancer::clamp` and the display track's `move_clip` carry it.
 
+**Which loop.** The loop a clip end binds follows the hall's state `DAT_801D5334`, not the song's timer (`0x801D149C..0x801D14C4`): the idle (`+0x10`) below state `10`, the dance loop (`+0x18`) from there on. The how-to holds the song's timer at `0` for the whole lesson and Noa dances through it (`DanceGame::hall_dances`).
+
+The handler re-binds the loop on every frame a dancer stands on one, not only at a clip's end (`0x801D16B4..0x801D16D4`), so a lesson sent back to its count-in puts a dancing Noa on her idle at once. Below state `10` the rest of the handler runs as in the song, and only the award answers nothing (`0x801D1B28..0x801D1B30`): `DanceGame::dancer_pass` serves both.
+
+**Chain close.** The judge closes a chain when the cursor's count equals the lane's (`bne` at `0x801D1A3C`), so a cursor already past a lane that has dropped runs on until the bar's first beat clears it.
+
 Port: `minigame_actor::MinigameActor` is the record, `DanceGame::dancer_actors` the per-slot pool, `DanceGame::dancer_clip_frames` the gate's per-frame output (`dance_clip_driver_gate`). `DanceGame::attach_clip_bank` reads every descriptor clip's length from the hall's MOVE bundle (`actor_tick::clip_end_ticks` over the record's frame count and the rate's per-record step), and a bound move holds `+0x5C` and the lock until it runs out. A chart-only run has no clip lengths and falls back to the note latch.
 
 <a id="the-party-bank-bit-not-a-draw-mode"></a>
@@ -605,6 +633,11 @@ Poses 1 and 3 ease the eye back to `z = 0x1810`, which puts it on the audience s
 - **The GPU's polygon-size limit.** The GPU skips any polygon whose corners lie more than `1023` pixels apart horizontally or `511` vertically, and the prim leaves do no clipping of their own. From just behind the curtain every one of its quads is that wide. Port: `dance_venue::psx_gpu_visible_indices` (the GTE projection with its divide saturation and screen-XY clamp, then the span test). A frame scored against a PCSX-Redux capture takes that emulator's own limit, which rejects a quad whole ([the polygon-size limit](renderer/limits.md#the-gpu-polygon-size-limit)): `pcsx_gpu_visible_indices`.
 
 **Port.** `DanceCameraTrack` (`from_overlay` for the tables, `dance_camera_ease_table` for the ease, `tick` for the block), held by the run (`DanceGame::advance_camera` / `camera_pose`), plus `dance_venue::venue_camera_at` for the field-frame pose. `sync_dance_venue` advances it by the hall's delta on each staged frame the world's dance tick ran a game frame on (`MinigameState::dance_hall_frame`), on the native window and the browser play page; the minigames page steps it on the same cadence (`DanceGame::ran_game_frame`).
+
+Two more rules of the actor draw walk `FUN_8001ADA4` decide what the moving camera shows:
+
+- **The near reject.** The walk skips an object whose origin is nearer the eye than a fixed view depth, or behind it: `0xA0` on the static arm (draw kind `5`, `0x8001B1A8..0x8001B1DC`), `0xA1` on the posed one (kind `1`, `0x8001AE94..0x8001AEB8`). The props are kind `1`; the marker tiles, the smoke columns and the other floor actors are kind `5`. In `minigame_dance_retail_go_out` none of them carries the exempting `+0x52 & 0x20`. The camera flies past the beams and the smoke columns, and without the reject their quads cover the frame as they pass. Port: `VenuePlacement::near_culled`.
+- **The smoke columns face the camera.** The four at `(5952 / 6400, 128, 12544 / 13056)` carry `+0x52 = 0x100`, so the walk builds their matrix through `FUN_8001CF50` with the camera's yaw left out (`0x8001B36C..0x8001B3A4`), as it does for the field's camera-facing objects. Port: `VenueDraw::placement_from`.
 
 The native window re-uploads its hall bake, each marker tile and each prop through the visibility rule whenever the kept set changes (`refresh_dance_venue_view`); the browser pages swap the hall's index span for `play_mg_dance_env_visible_indices` / `dance_env_visible_indices` and the marker block's for `play_mg_dance_marker_visible_indices` / `dance_marker_visible_indices`. The curtain is a prop and is stored in the marker block, so the rules have to be applied there too. Otherwise the pages draw it across the whole frame at the far poses. A disc-gated test pins the curtain out of the key-1 frame and the rest of the hall in it. The minigames page advances its track in `dance_tick`, which it does not call during its count-in, so there the camera starts moving with the song.
 

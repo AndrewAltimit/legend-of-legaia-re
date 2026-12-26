@@ -31,7 +31,10 @@ reads the linked count within `3.4` packets rms.
 
 A plaque, caption or message line stays linked after its closing glide lands, off the screen, and
 its frame goes on paying for it until the list is wiped: at the next action's seed (`0x801E2CF4`),
-the battle's teardown (`0x801E6170`) or the end of an absorption's hold (`0x801E640C`).
+the round's hand-off (`0x801D31E8`), the battle's teardown (`0x801E6170`) or the end of an
+absorption's hold (`0x801E640C`). The seed wipes ahead of its category test, so a Run, which raises
+no plaque of its own, clears the last action's: a flee's exit links `71` packets, and `144` with
+them left standing.
 `battle_hud_surfaces` counts it so. On `rikuroa_absorb` that takes the table's mean residual over
 passes `200..340` from `-9.5` hblanks to `-2.1`. Grade `disassembly` + `capture`.
 

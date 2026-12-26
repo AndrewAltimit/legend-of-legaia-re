@@ -82,6 +82,36 @@ pub trait AudioSink {
         self.with_core(|s| s.held = held);
     }
 
+    /// A display frame of the game ran `ticks` sim ticks: the score keeps
+    /// step with them ([`crate::score_clock`]). Called on every frame, ones
+    /// that ran none included. `hold_stalls`: the mix waits when the frames
+    /// stop coming; an output mixed on the game's own thread stops with it
+    /// and passes `false`.
+    fn follow_game(&self, ticks: u32, hold_stalls: bool) {
+        let hz = crate::sequencer::vsync_hz();
+        self.with_core(|s| {
+            if !s.held {
+                s.score_clock.frame(ticks, hz, hold_stalls);
+            }
+        });
+    }
+
+    /// The game stands still and its music plays on: stop following it until
+    /// the next [`Self::follow_game`].
+    fn let_go_of_game(&self) {
+        self.with_core(|s| s.score_clock.let_go());
+    }
+
+    /// How far the score stands ahead of the game since it started, seconds.
+    fn score_lead_secs(&self) -> f64 {
+        self.with_core(|s| s.score_clock.lead_secs())
+    }
+
+    /// Whether the output is held ([`Self::set_held`]).
+    fn is_held(&self) -> bool {
+        self.with_core(|s| s.held)
+    }
+
     /// The engine-only BGM / SFX bus volumes (the config file's `bgm_volume`
     /// / `sfx_volume`, each `0..=10`): every sequencer voice is scaled by the
     /// BGM level, every cue voice by the SFX level ([`Spu::bus_gain`] via

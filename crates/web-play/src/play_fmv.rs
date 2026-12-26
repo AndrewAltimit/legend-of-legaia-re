@@ -694,6 +694,15 @@ impl LegaiaRuntime {
             return 0;
         };
         let period = open.av.frame_period_secs();
+        // The output held for a page that lost the focus holds the picture.
+        #[cfg(target_arch = "wasm32")]
+        if self
+            .audio_out
+            .as_ref()
+            .is_some_and(|o| legaia_engine_audio::AudioSink::is_held(o.as_ref()))
+        {
+            open.clock.hold();
+        }
         open.clock.due_frame(audio, wall_secs, period) as u32
     }
 

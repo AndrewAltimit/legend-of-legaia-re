@@ -1007,9 +1007,7 @@ pub struct RibbonDraw {
     /// the colour word carries `0x10000000` and the packets reach a cued leaf
     /// that tests it ([`node_reaches_dispatcher`]).
     pub far_corner: bool,
-    /// The primitives link ten buckets nearer: the node's `+0x10` holds a bit
-    /// of `0x80800000` (`FUN_8001ADA4` at `0x8001B204..0x8001B21C`). Only the
-    /// fishing venue's rings report it; the emitters leave it clear.
+    /// The primitives link ten buckets nearer ([`links_near_buckets`]).
     pub near_buckets: bool,
     /// The node's `+0x42`. Non-zero sends the draw down the model loop's far
     /// arm (`bne s7,zero` at `0x8001B454`, `FUN_8002735C`): row `+0x42 - 1`
@@ -1053,6 +1051,18 @@ pub struct ObjectPose {
 /// `0x8002A390..0x8002A4B0`) without testing the bit.
 pub fn node_reaches_dispatcher(s: &legaia_engine_vm::move_vm::ActorState) -> bool {
     s.field_42 == 0 && crate::part_shatter::part_shatter_word(s) == 0
+}
+
+/// Whether an actor or part whose `+0x10` holds `flags` draws ten
+/// ordering-table buckets nearer: a bit of `0x80800000` lowers the table base
+/// by `0x28` for its whole draw. The render dispatcher tests it on the path
+/// every drawing kind reaches, the draw-kind-4 emitters' included
+/// (`FUN_8001ADA4` at `0x8001B204..0x8001B21C`). Move-VM op `2F 15` raises
+/// `0x800000` on a part: the steam of `korb2` and part of `garmel`'s smoke
+/// (`+0x10 = 0x00844880` in both rooms' captures) paint over the pipes and
+/// pillars ten entries behind them.
+pub const fn links_near_buckets(flags: u32) -> bool {
+    flags & 0x8080_0000 != 0
 }
 
 /// The view depth `+0x34` under which the render dispatcher's draw-kind-4

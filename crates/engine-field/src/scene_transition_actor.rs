@@ -337,21 +337,28 @@ pub struct SceneTransitionHold {
     pub start_gate: bool,
 }
 
-/// CPU cycles from the read command (`CdlReadN`, `0x06`) to the first
-/// sector's data-ready interrupt on PCSX-Redux. The chunk stream
+/// CPU cycles from the read command (`CdlReadN`, `0x06`) to a read's
+/// **second** sector on PCSX-Redux. The first sector is in two sector times
+/// after the command, and the drive then waits thirty more for the changed
+/// location (`cdrom.cc`, `m_locationChanged`): the driver's count `gp+0x968`
+/// falls to `n - 1` ahead of the wait
+/// (`scripts/pcsx-redux/autorun_departure_read_phase.lua`). The chunk stream
 /// `FUN_8001EEF0` -> `FUN_8003EB98` queues the read (`FUN_8003E800`, count at
 /// `gp+0x97C`, `FUN_8003F128`), and the driver issues `CdlSetloc`,
 /// `CdlSetmode` (`0xA0`, double speed) and `CdlReadN` from its callbacks
 /// within a fiftieth of a vsync. `autorun_field_cd_trace.lua` recordings of
 /// the `map03` -> `son`, `map03` -> `doman` and `map01` -> `town01`
-/// departures read `7_229_8xx` cycles to the first sector on every read,
-/// whatever its distance from the head (the chunk's and the field overlay's
-/// after it alike).
-pub const READ_FIRST_SECTOR_CYCLES: u64 = 7_229_850;
+/// departures read `7_229_8xx` cycles on every read, whatever its distance
+/// from the head (the chunk's and the field overlay's after it alike).
+pub const READ_SECOND_SECTOR_CYCLES: u64 = 7_229_850;
 
 /// CPU cycles a sector takes at double speed: `150` a second (the same
 /// recordings' sector interrupts stand `225_800` apart).
 pub const READ_SECTOR_CYCLES: u64 = 33_868_800 / 150;
+
+/// CPU cycles from the read command to a read's first sector on PCSX-Redux
+/// ([`READ_SECOND_SECTOR_CYCLES`]).
+pub const READ_FIRST_SECTOR_CYCLES: u64 = 2 * READ_SECTOR_CYCLES;
 
 /// CPU cycles from the last sector to the read's end: the driver issues the
 /// `CdlPause` (`0x09`) from the last sector's interrupt and its completion
@@ -363,8 +370,8 @@ pub const READ_PAUSE_CYCLES: u64 = 16_000;
 pub const VSYNC_CYCLES: u64 = 33_868_800 / 60;
 
 /// Vsyncs the CD queue spends streaming a departure's chunk of `sectors`,
-/// from the frame state 2 issues it: the read command's first-sector latency
-/// ([`READ_FIRST_SECTOR_CYCLES`]), the rest at double speed
+/// from the frame state 2 issues it: the wait to the second sector
+/// ([`READ_SECOND_SECTOR_CYCLES`]), the rest at double speed
 /// ([`READ_SECTOR_CYCLES`]) and the pause ([`READ_PAUSE_CYCLES`]). States 1
 /// and 3 poll once a frame, so the departure hands off a frame after the
 /// first poll that finds it done. PCSX-Redux door hops
@@ -372,16 +379,21 @@ pub const VSYNC_CYCLES: u64 = 33_868_800 / 60;
 /// mode-`0x02` store `76`, `84`, `84` and `92` vsyncs after the countdown's
 /// seed behind `jagaroom`'s `143`, `koin2`'s and `balden2`'s `163` and
 /// `rayman2`'s `181` sectors: the read issued two frames past the seed and
-/// done `69.6` / `77.6` / `84.8` vsyncs later, polled on the next frame and
-/// handed off on the frame after, each to the vsync. A chunk of `82..106`
+/// done `69.2` / `77.2` / `84.4` vsyncs later, polled on the next frame and
+/// handed off on the frame after, each to the vsync. `map01`'s `129` sectors
+/// behind `opurud` are done `63.7` vsyncs after the issue, inside the `64`
+/// the poll comes at. A chunk of `82..106`
 /// sectors ends inside the countdown (`72`).
 // REF: FUN_8003DE7C (the CD-queue poll), FUN_8001EEF0 (the chunk stream), FUN_8003DAA8 (the driver)
 pub fn chunk_stream_vsyncs(sectors: u32) -> u32 {
     if sectors == 0 {
         return 0;
     }
-    let cycles =
-        READ_FIRST_SECTOR_CYCLES + u64::from(sectors - 1) * READ_SECTOR_CYCLES + READ_PAUSE_CYCLES;
+    let last = match sectors {
+        1 => READ_FIRST_SECTOR_CYCLES,
+        n => READ_SECOND_SECTOR_CYCLES + u64::from(n - 2) * READ_SECTOR_CYCLES,
+    };
+    let cycles = last + READ_PAUSE_CYCLES;
     cycles.div_ceil(VSYNC_CYCLES) as u32
 }
 
@@ -747,12 +759,35 @@ mod tests {
         }
     }
 
-    /// The read's time is the drive's: the read command's first-sector
-    /// latency, then a sector every `0.4` vsyncs.
+    /// `opurud`'s departure to `map01` on retail's own frames (PCSX-Redux,
+    /// `autorun_departure_read_phase.lua`): the chunk of `129` sectors is
+    /// issued at vsync `8343`, the poll at `8407` finds it done, state 4
+    /// hands off at `8409` and mode `0x02` reads a vsync later.
     #[test]
-    fn a_chunk_reads_at_double_speed_behind_the_first_sector_latency() {
+    fn opuruds_departure_hands_off_on_retails_frame() {
+        let mut h = SceneTransitionHold::new(HeldTransition::Portal(0, 0));
+        h.stream_vsyncs = chunk_stream_vsyncs(129);
+        let frame = |v: u32| match v {
+            8336 => Some(3),
+            8340 => Some(4),
+            8343..=8385 if (v - 8343u32).is_multiple_of(3) => Some(3),
+            8387.. if v % 2 == 1 => Some(2),
+            _ => None,
+        };
+        let at = (8336..8500u32).find(|&v| h.tick_vsync(frame(v)));
+        assert_eq!(at, Some(8409));
+    }
+
+    /// The read's time is the drive's: a first sector, the wait for the
+    /// changed location, then a sector every `0.4` vsyncs. `map01`'s chunk of
+    /// `129` is done inside `64` vsyncs, so the poll that comes `64` after
+    /// the issue hands `opurud` off.
+    #[test]
+    fn a_chunk_reads_at_double_speed_behind_the_second_sectors_wait() {
         assert_eq!(chunk_stream_vsyncs(0), 0);
-        assert_eq!(chunk_stream_vsyncs(1), 13);
+        assert_eq!(chunk_stream_vsyncs(1), 1);
+        assert_eq!(chunk_stream_vsyncs(2), 13);
+        assert_eq!(chunk_stream_vsyncs(129), 64);
         assert_eq!(chunk_stream_vsyncs(181), 85);
         assert_eq!(chunk_read_left_vsyncs(78), 32);
         assert_eq!(chunk_read_left_vsyncs(0), 0);

@@ -143,6 +143,32 @@ fn the_coin_counter_moves_coins_and_gold_through_a_world_tick() {
     assert!(w.system_flag_test(0x40), "a sale raises the script's flag");
 }
 
+/// The window walk adds `DAT_1F800393`, the step the frame opened on, and not
+/// the vsyncs the frame before it took: a frame of step `2` behind one that
+/// ran three vsyncs moves the counter's window by two of its twelve frames.
+#[test]
+fn a_panel_slide_moves_by_the_frames_own_step_behind_an_overrun() {
+    use legaia_engine_minigames::slot_machine::COIN_ENTRY_WINDOW;
+    let mut w = world_with_driver();
+    w.mode = legaia_engine_mode::mode::SceneMode::Field;
+    w.open_coin_counter();
+    w.clock.frame_step = 2;
+    w.clock.actor_vsync_accum = 2;
+    w.seated_frame = Some(crate::world::SeatedFrame {
+        opens: true,
+        step: 2,
+        cost: None,
+    });
+    w.tick();
+    let park = -0xE4 - 0x40;
+    assert_eq!(
+        w.field_vm
+            .submode_screen
+            .coin_window_offset(COIN_ENTRY_WINDOW),
+        Some((park - park * 2 / 12, 0))
+    );
+}
+
 /// The Yes / No list is the shared cursor `FUN_801E9DC8`: a step takes cue
 /// `0x21`, Right takes none, and either action button pushes its own cue
 /// ahead of the panel's. Counts and ids are the `koin1` counter's on retail.
@@ -212,6 +238,18 @@ fn the_soft_reset_slides_records_in_then_hands_off_to_the_title() {
     w.tick_submode_screen(1);
     w.tick_submode_screen(1);
     let (x, y0) = w.soft_reset_records_pen().expect("records drawn");
+    // One records draw, one unit of yaw; the entry tick draws nothing.
+    let turns = w
+        .pending_field_events
+        .iter()
+        .filter(|e| {
+            matches!(
+                e,
+                legaia_engine_field::field_events::FieldEvent::CameraYawStep
+            )
+        })
+        .count();
+    assert_eq!(turns, 1);
     assert_eq!(x, SOFT_RESET_RECORDS_X);
     assert!(y0 < SOFT_RESET_SLIDE_START && y0 > SOFT_RESET_SLIDE_REST);
     // A press before the slide lands is ignored.
@@ -238,6 +276,10 @@ fn the_soft_reset_slides_records_in_then_hands_off_to_the_title() {
     }
     assert!(w.game_over, "the reload raises the title hand-off");
     assert!(w.field_vm.submode_screen.is_open(), "the op stays parked");
+    assert!(
+        w.soft_reset_records_pen().is_none(),
+        "no records over the title"
+    );
     // The reload is the executable's: the title's New Game (and its card
     // load, `resume_card_load`) starts with no screen up, so the next
     // credits' `49 0C` opens a fresh one instead of reading this one, stuck

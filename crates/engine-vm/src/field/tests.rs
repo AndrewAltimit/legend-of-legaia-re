@@ -115,8 +115,6 @@ struct TestHost {
     // 0x34 sub-2 capture-and-yield.
     op34_sub2_capture_match: bool, // gates whether the lookup hits
     op34_sub2_captures: Vec<(u8, usize)>, // (b1, captured_pc_offset)
-    scripted_encounter_armed: bool, // gates the bare arm-encounter forward
-    scripted_encounter_windows: Vec<Vec<u8>>, // record windows from 0x37/0x41
     // 0x34 sub-0 / sub-1.
     op34_sub0_calls: Vec<(u8, [u8; 3], i16)>, // (op0, rgb, intensity)
     op34_sub1_calls: Vec<Op34Sub1Call>,
@@ -321,14 +319,6 @@ impl FieldSceneHost for TestHost {
 
     fn scene_register_write(&mut self, slot_10: u8, slot_12: u8, slot_14: u8) {
         self.scene_regs.push((slot_10, slot_12, slot_14));
-    }
-
-    fn is_scripted_encounter_armed(&self) -> bool {
-        self.scripted_encounter_armed
-    }
-
-    fn install_scripted_encounter(&mut self, window: &[u8]) {
-        self.scripted_encounter_windows.push(window.to_vec());
     }
 
     fn set_door_of_light_destination(&mut self, value: i16, b3: u8, b4: u8) {

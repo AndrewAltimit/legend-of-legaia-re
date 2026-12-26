@@ -829,6 +829,25 @@ impl World {
                                     .object_glide_legs
                                     .contains_key(&channels[ci].ctx.script_id)
                         });
+                // Nor does it matter who armed the leg: a placement's spawn
+                // section, or a record that ended, leaves it to the walk
+                // kernel, and the bit it holds refuses this record too.
+                // `geremi` `P1[15]` starts on `41 06 01`, one step along
+                // `+X`, and the scene's opening beat `P2[1]` stands her with
+                // `A3 21 E1 54`: retail seats her once the step has landed,
+                // on `x` `12544`, where a seat ahead of it would carry on to
+                // `12608`.
+                // REF: FUN_801DE840 (0x801DE90C..0x801DE944), FUN_8003774C
+                let standing_leg_target = opcode_byte & 0x80 != 0
+                    && !(opcode_byte & 0x7F == 0x32 && tl.bytecode.get(pc + 2) == Some(&0x0A))
+                    && vm::field::peek_extended(&tl.bytecode, pc)
+                        .filter(|&t| t != 0xF8 && t != 0xFB)
+                        .and_then(|t| {
+                            legaia_engine_field::field_channels::resolve_target(&channels, t)
+                        })
+                        .filter(|&ci| !channels[ci].object_bind)
+                        .and_then(|ci| u8::try_from(channels[ci].placement_index).ok())
+                        .is_some_and(|slot| host.world.npc_standing_leg(slot));
                 // The engaged actor's own leg in flight: as in the talk runner
                 // (`InlineDialogue::own_turn`), plain ops run on, another
                 // acquire on it waits, and `33 0A` spins on the bit the leg
@@ -848,7 +867,24 @@ impl World {
                         || tl.npc_facings.iter().any(|f| f.slot == Some(*slot))
                         || tl.npc_faces.iter().any(|f| f.slot == *slot)
                 });
-                if engaged_leg.is_some() {
+                // A player leg this record armed raises the caller's own bit
+                // beside the player's, in every arm (`0x801DEF04..0x801DEF1C`,
+                // `0x801E21B4..0x801E21CC`), and the landing clears both. So
+                // an op aimed at the engaged actor by its id waits for the
+                // player: `tunnelc` `P1[4]` (Xain) turns Vahn with
+                // `CC F8 85 0C 00 0C` and starts his own clip behind it with
+                // `AC 0C 07 .. A2 0C 2A`; retail stands on the `AC` until the
+                // turn lands.
+                // REF: FUN_801DE840 (0x801DE90C..0x801DE944, 0x801E21B4..0x801E21CC)
+                let caller_held =
+                    tl.interaction_slot.is_some() && (tl.player_glide.is_some() || glide_hold);
+                let caller_leg_target = caller_held
+                    && opcode_byte & 0x80 != 0
+                    && !(opcode_byte & 0x7F == 0x32 && tl.bytecode.get(pc + 2) == Some(&0x0A))
+                    && vm::field::peek_extended(&tl.bytecode, pc)
+                        .and_then(|t| host.world.placement_slot_for_target(t))
+                        .is_some_and(|slot| tl.interaction_slot == Some(slot));
+                if engaged_leg.is_some() || caller_held {
                     if matches!(opcode_byte, 0x37 | 0x38 | 0x41 | 0x43 | 0x47)
                         || own_acquire.is_some()
                         || (opcode_byte == 0x33 && tl.bytecode.get(pc + 1) == Some(&0x0A))
@@ -856,7 +892,7 @@ impl World {
                         tl.frames = tl.frames.saturating_sub(1);
                         break;
                     }
-                    if opcode_byte == 0x4A {
+                    if engaged_leg.is_some() && opcode_byte == 0x4A {
                         let delta = host.world.clock.script_frame_delta();
                         let target = tl
                             .bytecode
@@ -887,6 +923,8 @@ impl World {
                     || own_glide_target
                     || own_npc_glide_target
                     || own_object_leg_target
+                    || standing_leg_target
+                    || caller_leg_target
                 {
                     tl.frames = tl.frames.saturating_sub(1);
                     break;

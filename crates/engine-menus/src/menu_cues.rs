@@ -54,6 +54,15 @@ const PAD_DIRS: u16 = PadButton::Up as u16
 const PAD_CIRCLE: u16 = PadButton::Circle as u16;
 const PAD_CROSS: u16 = PadButton::Cross as u16;
 
+/// Whether the row picker `FUN_801D688C` pushes `0x21` for `pressed`: it
+/// reads Up and Down only (`0x1000` / `0x4000`), so Left and Right are silent
+/// on every screen it drives.
+///
+/// REF: FUN_801D688C
+pub const fn picker_sounds_direction(pressed: u16) -> bool {
+    pressed & (PadButton::Up as u16 | PadButton::Down as u16) != 0
+}
+
 /// One pause-menu blip.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuBlip {

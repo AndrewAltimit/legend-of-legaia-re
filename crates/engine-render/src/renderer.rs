@@ -27,6 +27,9 @@ pub(crate) mod gpu_time;
 mod letterbox;
 mod look;
 mod native_target;
+mod pcsx_wrap;
+#[cfg(feature = "test-control")]
+mod test_control;
 #[cfg(test)]
 pub(crate) use gpu_guard::guarded_source;
 pub use gpu_guard::{GuardLevel, gpu_guard_level, gpu_workaround_notice, note_app_suspended};

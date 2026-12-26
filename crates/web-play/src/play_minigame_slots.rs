@@ -176,12 +176,14 @@ impl LegaiaRuntime {
             .and_then(|a| a.slot_cabinet())
             .and_then(|c| c.rules.as_ref())
             .map(|r| {
-                legaia_engine_ui::slot_cabinet::slot_rules_text_draws_for(
+                let mut d = legaia_engine_ui::slot_cabinet::slot_rules_text_draws_for(
                     font,
                     r,
-                    m.screen(),
-                    m.fade_level(),
-                )
+                    m.frame_screen(),
+                    m.frame_fade_level(),
+                );
+                legaia_engine_ui::slot_cabinet::take_fade_off_text(&mut d);
+                d
             })
             .unwrap_or_default()
     }

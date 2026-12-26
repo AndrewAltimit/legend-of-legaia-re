@@ -169,6 +169,11 @@ struct RetailSide {
 fn walkable_states(manifest: &ScenarioManifest, lib: &Path) -> Vec<RetailSide> {
     let mut out = Vec::new();
     for sc in &manifest.scenarios {
+        // A state whose probe moved the player stands where nothing landed it:
+        // the box and the zone block are still the place it left.
+        if sc.ram_poked.iter().any(|p| p.contains("no landing")) {
+            continue;
+        }
         let Some(path) = manifest.library_save_path(sc, lib) else {
             continue;
         };

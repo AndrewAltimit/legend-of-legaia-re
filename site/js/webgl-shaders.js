@@ -363,9 +363,6 @@ in vec4 a_inst_m3;
  * stands. 0 (every other draw) leaves the depth alone. Twin of
  * engine-scene's coplanar_draws::depth_lifted_camera. */
 uniform float u_depth_lift;
-/* The frame's eye, page frame, for where the lamps see a lifted draw (below);
- * staged with the lights. */
-uniform vec3 u_light_eye;
 
 /* World-overview distance haze: the kingdom overworld's walk-view depth cue
  * (PROT 0901, docs/subsystems/world-map/ground-texturing.md#ground-texturing) measured from a
@@ -413,8 +410,8 @@ uniform vec4 u_psx;
 uniform vec4 u_gte_sat;
 
 /* The stage's width in stage pixels (engine-render's psx_stage_w):
- * u_gte_sat.w, the frame's own width when PSX mode draws a widened view on
- * the native 240-line canvas (PlayView._psxWideStage), or the PSX screen's
+ * u_gte_sat.w, the 240-line display at a widened view's ratio
+ * (TmdRenderer._stageWidth), or the PSX screen's
  * 320 where that is 0. The snap, the native pixel centre and the corners the fragment
  * stage rebuilds its UVs and colours from all step on this grid; the GTE's
  * own arithmetic stays on the 320-wide screen it projects onto. */
@@ -695,9 +692,13 @@ bool primReachesFront(mat4 m) {
 }
 
 /* prim_near_reject::LONG_REACH_SZ. */
-const int PRIM_LONG_REACH = 1024;
+const int PRIM_LONG_REACH = 800;
 /* prim_near_reject::SKY_REACH_SZ. */
 const int PRIM_SKY_REACH = 8192;
+/* prim_near_reject::NEAR_BASE_OTZ: a field actor that draws ten buckets nearer
+ * (u_near_base) loses the primitives that link in front of the table. */
+const int NEAR_BASE_OTZ = 0x28;
+uniform highp int u_near_base;
 bool primNearRejected(mat4 m, bool clean) {
   if (u_prim_near.x < 0.5 || a_prim_c0.w < 2.5) return false;
   int shift = int(u_prim_near.z);
@@ -710,7 +711,8 @@ bool primNearRejected(mat4 m, bool clean) {
   }
   /* The battle ground grid's emitter runs no OTZ test on a tile
    * (engine-render's draw_far_pinned). */
-  if (((zsf * sum) >> 12) < int(abs(u_prim_near.w)) && u_far_slice == 0) return true;
+  int nearFloor = u_near_base != 0 && u_prim_near.y > 5.5 ? NEAR_BASE_OTZ : int(abs(u_prim_near.w));
+  if (((zsf * sum) >> 12) < nearFloor && u_far_slice == 0) return true;
   /* The GPU polygon-size limit (prim_near_reject::gpu_span_rejected), armed
    * when the enable lane carries the projection's H. A quad is split
    * [0,1,2] / [1,3,2]; it drops only when both halves would. A clean frame
@@ -723,9 +725,11 @@ bool primNearRejected(mat4 m, bool clean) {
   vec2 s1 = primSxy(m, a_prim_c1);
   vec2 s2 = primSxy(m, a_prim_c2);
   if (clean) {
+    /* The sky copies behind the frame (render-kernels sky_fill) and the
+     * battle's ground grid (SZ scale 1), whose cell under the lens is cut at
+     * the near plane. */
+    if ((u_prim_near.w < 0.0 || u_prim_near.y < 1.5) && u_far_slice != 0) return false;
     if (u_prim_near.w < 0.0) {
-      /* The sky copies behind the frame (render-kernels sky_fill). */
-      if (u_far_slice != 0) return false;
       int far = max(primSz(m, a_prim_c0.xyz, u_prim_near.y),
         max(primSz(m, a_prim_c1, u_prim_near.y), primSz(m, a_prim_c2, u_prim_near.y)));
       if (a_prim_c0.w > 3.5) far = max(far, primSz(m, a_prim_c3, u_prim_near.y));
@@ -835,6 +839,16 @@ vec2 depthAffine(mat4 m) {
  * retail links it by, so one quad's whole area sorts as that mean. Twin of
  * engine-render's prim_mean_depth; -1 where it keeps the per-pixel depth. */
 uniform float u_prim_mean_depth;
+/* The view depth place of the way through an ordering-table entry. SZ saturates
+ * at 0xFFFF, so every triangle past it links at one entry; from there on an
+ * entry takes the room of 256, its links the near half and the ground grid the
+ * far one, on a battle frame (engine-render's prim_entry_w). */
+float primEntryW(int entry, float place) {
+  int shift = int(u_prim_near.z);
+  int full = ((0x555 >> shift) * 3 * 0xFFFF) >> 14;
+  if (entry < full || u_prim_near.y != 1.0) return (float(entry) + place) * float(4 << shift) / u_prim_near.y;
+  return (float(full) + 256.0 * (float(entry - full) + 0.5 * place)) * float(4 << shift) / u_prim_near.y;
+}
 /* The depth of a primitive in a frame drawn by entry (setLinkEntries; twin of
  * engine-render's prim_link_entry_w): its integer ordering-table entry, stepped
  * back inside it by its place in the link order - base primitives linked
@@ -857,8 +871,12 @@ float primLinkEntryW(mat4 m, bool farCorner, int base) {
   int entry = farCorner ? far >> (shift + 2) : (zsf * sum) >> 14;
   float ordinal = fract(a_prim_c0.w) * 2097152.0;
   float place = clamp((float(base) + ordinal + 0.5) / u_gte_sat.z, 0.0, 1.0);
-  return (float(entry) + place) * float(4 << shift) / u_prim_near.y;
+  return primEntryW(entry, place);
 }
+/* The packet is a light-source Gouraud row's, which links at its mean whatever
+ * the draw's word says (psx_blend::tsb_links_at_mean). Set from the packet's
+ * page word ahead of the call. */
+bool prim_links_at_mean = false;
 float primMeanW(mat4 m, float vw) {
   if (u_prim_mean_depth < 0.5) return -1.0;
   int full = int(u_prim_mean_depth + 0.5);
@@ -880,6 +898,13 @@ float primMeanW(mat4 m, float vw) {
     return vw > 0.0 ? max(vw - 320.0 / 6.0, 1.0) : -1.0;
   }
   if (a_prim_c0.w < 2.5) return -1.0;
+  /* The ground grid's one entry in a frame drawn by entry: what links past it
+   * paints first and the grid covers it. Its tiles stand behind the entry's own
+   * links, the first linked nearest (engine-render's far_pinned_entry_depth). */
+  if (u_far_slice == 1 && linked > 0 && u_gte_sat.z > 0.0) {
+    float tile = min((fract(a_prim_c0.w) * 2097152.0 + 0.5) / 4096.0, 1.0);
+    return primEntryW(0x3FEC >> int(u_prim_near.z), 1.0 + tile);
+  }
   /* Each corner as the GTE's SZ holds it: one behind the eye counts as 0. */
   float w0 = max((m * vec4(a_prim_c0.xyz, 1.0)).w, 0.0);
   float w1 = max((m * vec4(a_prim_c1, 1.0)).w, 0.0);
@@ -897,9 +922,14 @@ float primMeanW(mat4 m, float vw) {
    * prim_mean_depth): bit 0 the farthest corner, bit 1 ten buckets nearer,
    * bit 3 twenty buckets deeper. */
   int order = word & 3;
-  float w = (order == 1 || order == 3) ? far : sum / n;
-  if (linked > 0 && u_gte_sat.z > 0.0) w = primLinkEntryW(m, (order & 1) != 0, linked - 1);
-  if (order >= 2) w = max(w - 320.0 / (u_curve > 0.0 ? u_curve : 6.0), 1.0);
+  bool atFar = (order & 1) != 0 && !prim_links_at_mean;
+  float w = atFar ? far : sum / n;
+  if (linked > 0 && u_gte_sat.z > 0.0) w = primLinkEntryW(m, atFar, linked - 1);
+  if (order >= 2) {
+    float near = 320.0 / (u_curve > 0.0 ? u_curve : 6.0);
+    if (u_curve <= 0.0 && linked > 0) near = 10.0 * float(4 << int(u_prim_near.z)) / u_prim_near.y;
+    w = max(w - near, 1.0);
+  }
   /* Bit 3, twenty buckets deeper (DRAW_ORDER_FAR_BUCKETS): a battle ghost's
    * table offset, twenty 16-SZ battle slots; staged on battle ghosts only. */
   if ((word & 8) != 0) w += 320.0;
@@ -986,7 +1016,9 @@ vec3 eyeOfMatrix(mat4 m) {
  * dropped_floor_w / dropped_floor_ref, engine-render's
  * field_dropped_floor_depth); -1 on any other vertex. Every far-bucket cell
  * takes it, a sorted cell only when flat (a sloped one keeps its own
- * depth). py is the vertex's own height. */
+ * depth). py is the vertex's own height. A share of the inverse depth stays
+ * the vertex's own (FREE_VANTAGE_FLOOR_OWN), which stands the near side of a
+ * rise in front of the far one: they have one plane between them. */
 float fieldDroppedFloorScale(mat4 m, vec4 fa, vec4 fb, float py) {
   if (u_ground_drop <= 0.0 || u_curve > 0.0) return -1.0;
   bool isFar = fa.y > fa.w || fa.x > fa.z;
@@ -998,7 +1030,8 @@ float fieldDroppedFloorScale(mat4 m, vec4 fa, vec4 fb, float py) {
   float lo = min(min(fb.x, fb.y), min(fb.z, fb.w));
   float hi = max(max(fb.x, fb.y), max(fb.z, fb.w));
   float floorY = abs(hi - e) > abs(lo - e) ? hi : lo;
-  return (abs(floorY - e) + u_ground_drop) / max(sign(floorY - e) * (py - e), 1.0);
+  float near = max(sign(floorY - e) * (py - e), 1.0) / (abs(floorY - e) + u_ground_drop);
+  return 1.0 / mix(near, 1.0, 0.001953125);
 }
 float fieldSortedCellW(mat4 m, vec4 fa, vec4 fb) {
   if (u_curve > 0.0 || u_ground_drop > 0.0 || fa.z <= fa.x || fa.w <= fa.y) return -1.0;
@@ -1103,7 +1136,7 @@ centroid out vec4 v_prim_bary_pw;
 flat out uvec2 v_cba_tsb;
 out float v_fog_t;     /* distance-haze IR0 / 0x1000 (0..1) */
 out float v_view_z;    /* perspective view depth (clip w) for the depth cue */
-out float v_depth_w;   /* the w the log-depth write keys on */
+out float v_depth_w;   /* the w the log-depth write keys on (depth_w() reads it) */
 /* 1 on a sloped far-bucket field ground cell (fieldFarBucket), 2 on a flat
  * one (fieldFlatFarBucket), 3 on either in a frame drawn by entry, else 0. */
 flat out float v_far_bucket;
@@ -1380,13 +1413,17 @@ void main() {
   /* The depth cue on the packet's corner colour, as DPCS runs it before the
    * GPU interpolates: engine-render's cue_at_vertex / vertex_ir0. A ramp reads
    * the corner's own floored SZ (the battle grid's SZ >> 2). Every PSX-mode
-   * draw outside the palette law, textured or not; the fragment stage cues the
+   * draw, textured or not, bar what the palette law holds; the fragment stage cues the
    * rest. */
   v_cued = 0;
   /* A light-source row (TSB bit 0x200, field_lit_mesh::tag_lit_rows) under
    * the dispatcher's raised weight alone (no ramp, IR0 1: v_cue.w 2) keeps the
    * lit colour as its leaf writes it: engine-render's raised_cue_skipped. */
-  bool raisedSkip = v_cue.w > 1.5 && v_cue.z * 4096.0 < 1.5 && (a_uv_cba_tsb.w & 0x0200u) != 0u;
+  bool cueRaised = v_cue.w > 1.5 && v_cue.z * 4096.0 < 1.5;
+  bool raisedSkip = cueRaised && (a_uv_cba_tsb.w & 0x0200u) != 0u;
+  /* The palette law's draws take the raised weight alone (engine-render's
+   * cue_weight_raised): the prologue's nodes stage none of their own. */
+  bool cueAtVertex = u_psx.z >= 0.5 && v_cue.w >= 0.5 && (u_palette.w <= 0.5 || cueRaised);
   /* Palette mode: retail rewrote the resident colour words, so the gold law
    * runs on each corner's word and the GPU interpolates the results. An
    * untextured prim is its colour word, with no neutral exemption; a
@@ -1408,9 +1445,9 @@ void main() {
   bool cueSkip = a_flat_rgba.a > 0.125 && a_flat_rgba.a < 0.875;
   if (cueSkip && u_palette.w <= 0.5) {
     v_cued = 1;
-  } else if (u_psx.z >= 0.5 && u_palette.w <= 0.5 && v_cue.w >= 0.5 && raisedSkip) {
+  } else if (cueAtVertex && raisedSkip) {
     v_cued = 1;
-  } else if (u_psx.z >= 0.5 && u_palette.w <= 0.5 && v_cue.w >= 0.5) {
+  } else if (cueAtVertex) {
     mat4 m = drawMvp;
     float z = (m * vec4(a_position, 1.0)).w;
     if (u_gte_sat.x > 0.0 && u_gte_sat.y > 0.0) z = gteEyePoint(m, a_position, false).z / u_gte_sat.x;
@@ -1420,7 +1457,8 @@ void main() {
     float ir = clamp((z - v_cue.x) / max(v_cue.y - v_cue.x, 1.0), 0.0, 1.0) * v_cue.z;
     float w12 = floor(ir * 4096.0 + 0.02);
     if (w12 > 0.0) {
-      vec3 near = mix(flat_rgba.rgb, flat_rgba.rgb * u_grade.rgb, u_grade.a);
+      /* The palette law's word carries the grade already. */
+      vec3 near = u_palette.w > 0.5 ? flat_rgba.rgb : mix(flat_rgba.rgb, flat_rgba.rgb * u_grade.rgb, u_grade.a);
       vec3 c = floor(clamp(near, 0.0, 1.0) * 255.0 + 0.5);
       vec3 f = floor(clamp(u_cue_far, 0.0, 1.0) * 255.0 + 0.5);
       vec3 inner = floor((f - c) * 16.0 * w12 / 4096.0);
@@ -1477,6 +1515,7 @@ void main() {
   float flatW = overworldFlatW(drawMvp, a_ground_ref_xz, a_ground_ref_y);
   if (flatW <= 0.0) flatW = fieldSortedCellW(drawMvp, a_ground_ref_xz, a_ground_ref_y);
   /* A ground cell carries its own bucket (above, or the far bucket). */
+  prim_links_at_mean = (a_uv_cba_tsb.w & 0x4200u) == 0x4200u;
   if (flatW <= 0.0 && a_ground_ref_xz == vec4(0.0)) flatW = primMeanW(drawMvp, gl_Position.w);
   v_depth_w = flatW > 0.0 ? flatW : gl_Position.w;
   if (seatedCorner && flatW <= 0.0) v_depth_w = 1.0;
@@ -1487,27 +1526,23 @@ void main() {
   if (flatW > 0.0 && u_psx.z >= 0.5 && gl_Position.w > 0.0)
     gl_Position.z = max(gl_Position.z, -gl_Position.w);
   /* Off retail's vantage a bucketed cell is depth-tested as the level floor a
-   * few units beyond it (fieldDroppedFloorScale); a plane is affine in 1/w on
-   * screen, so the per-corner depth interpolates it exactly. */
+   * few units beyond it (fieldDroppedFloorScale). A plane is affine in 1/w on
+   * screen, not in w, once its scale differs from corner to corner, so the
+   * varying carries the inverse scale, negated to say so: over the fragment's
+   * own 1/w it is the plane's inverse depth (depth_w). */
   float dropS = fieldDroppedFloorScale(drawMvp, a_ground_ref_xz, a_ground_ref_y, a_position.y);
   if (dropS > 0.0 && gl_Position.w > 0.0) {
     vec2 dab = depthAffine(drawMvp);
-    v_depth_w = gl_Position.w * dropS;
-    gl_Position.z = (dab.x + dab.y / v_depth_w) * gl_Position.w;
+    gl_Position.z = (dab.x + dab.y / (gl_Position.w * dropS)) * gl_Position.w;
   }
+  if (dropS > 0.0) v_depth_w = gl_Position.w > 0.0 ? -1.0 / dropS : -1.0;
   float liftOriginW = (drawMvp)[3].w;
   float liftE = liftOriginW > 0.0 ? u_depth_lift / liftOriginW : 0.0;
   if (liftE > 0.0 && liftE < 0.5 && gl_Position.w > 0.0) {
     vec2 lab = depthAffine(drawMvp);
     float nearW = gl_Position.w * (1.0 - liftE);
     gl_Position.z += lab.y * (1.0 / nearW - 1.0 / gl_Position.w) * gl_Position.w;
-    v_depth_w *= 1.0 - liftE;
-    /* The lamps and their shadows take the draw where its lift put it, as the
-     * native window does: it recovers a draw's world rows from the lifted
-     * product, so a decal on a carpet stands over it and takes no shadow off
-     * the carpet's own depth. The recovery leaves the rows undivided, which
-     * moves every point by the eye times e / (1 - e). */
-    v_world += u_light_eye * (liftE / (1.0 - liftE));
+    v_depth_w *= dropS > 0.0 ? 1.0 / (1.0 - liftE) : 1.0 - liftE;
   }
   /* A sky copy takes its layer's depth in the fragment stage; the camera's own
    * near and far planes do not cut it, only the eye does (its pinned matrix in
@@ -1516,6 +1551,7 @@ void main() {
   v_far_bucket = fieldFarBucket(a_ground_ref_xz) ? 1.0
     : (fieldFlatFarBucket(a_ground_ref_xz) ? 2.0 : 0.0);
   if (v_far_bucket > 0.5 && u_gte_sat.z > 0.0) v_far_bucket = 3.0;
+  if (u_far_slice == 1 && flatW > 0.0) v_far_bucket = 4.0;
   v_normal = a_normal;
   v_obj_pos = a_position;
   v_stage_link_w = 0.0;
@@ -1709,6 +1745,9 @@ vec4 v_prim_bary;
 vec4 v_flat_rgba;
 in float v_view_z;
 in float v_depth_w;
+/* The view depth this fragment is depth-tested at: the varying itself, or a
+ * dropped floor cell's plane (the vertex stage's negated inverse scale). */
+float depth_w() { return v_depth_w < 0.0 ? -1.0 / (v_depth_w * gl_FragCoord.w) : v_depth_w; }
 flat in float v_far_bucket;
 in vec3 v_normal;
 in vec3 v_obj_pos;
@@ -1800,7 +1839,7 @@ vec4 stage_key_word() {
   float w = 1.0 / max(gl_FragCoord.w, 1e-8);
   vec3 p = vec3(stage_ndc() * w, w);
   return stage_key(p, dFdx(p), dFdy(p), dFdx(v_obj_pos), dFdy(v_obj_pos), u_stage_down,
-    v_depth_w, v_stage_link_w);
+    depth_w(), v_stage_link_w);
 }
 
 /* The depth w an effect fragment tests at: its own, or just in front of the
@@ -1835,7 +1874,7 @@ uniform highp int u_far_slice;
  * undithered: its draw links at its primitive (v_depth_w) nearer than the
  * cut. The far-bucket draw (the battle ground grid) links in the farthest
  * entry and keeps the frame's dither, as on the native window. */
-bool dither_cut() { return u_dither_cut_w > 0.0 && u_far_slice == 0 && v_depth_w < u_dither_cut_w; }
+bool dither_cut() { return u_dither_cut_w > 0.0 && u_far_slice == 0 && depth_w() < u_dither_cut_w; }
 
 /* The fragment's pixel in the native renderer's frame (origin top-left):
  * gl_FragCoord counts from the bottom, wgpu's position builtin from the
@@ -2507,33 +2546,40 @@ void main() {
     float ey = dot(u_eclip_m.xyz, v_obj_pos);
     if (ey < u_eclip_b.x || ey > u_eclip_b.y) discard;
   }
-  float far_bucket_depth = u_log_depth_on != 0 ? logDepthOfW(v_depth_w) : gl_FragCoord.z;
-  if (u_stage_link > 1 && u_log_depth_on != 0) far_bucket_depth = logDepthOfW(stage_fx_w(v_depth_w));
+  float far_bucket_depth = u_log_depth_on != 0 ? logDepthOfW(depth_w()) : gl_FragCoord.z;
+  if (u_stage_link > 1 && u_log_depth_on != 0) far_bucket_depth = logDepthOfW(stage_fx_w(depth_w()));
   /* A sloped far-bucket field ground cell draws under everything, as
    * retail's far bucket does: its depth goes into the thin slice in front of
    * the clear value, keeping its own per-pixel order inside the slice
    * (FIELD_FAR_BUCKET_DEPTH_SCALE in engine-render - same scale, mirrored for
    * this page's forward depth). */
-  if (v_far_bucket > 2.5) {
+  if (v_far_bucket > 2.5 && v_far_bucket < 3.5) {
     /* A frame drawn by entry: the bucket's cells share one depth, and the
      * grid's mesh runs in the emitter's order, whose first cell is the one on
      * top (engine-render's field_far_bucket_depth). */
     far_bucket_depth = 1.0 - 2.0e-6;
-  } else if (v_far_bucket > 0.5) far_bucket_depth = 1.0 - (1.0 - far_bucket_depth) * 0.001;
+  } else if (v_far_bucket > 0.5 && v_far_bucket < 2.5) far_bucket_depth = 1.0 - (1.0 - far_bucket_depth) * 0.001;
   /* A whole draw the page marks far-bucket (u_far_slice: the battle ground
    * grid, which retail links into one far ordering-table entry) sits on one
    * depth just in front of the clear, behind everything else on the frame
    * (engine-render's pin_to_far_bucket / FAR_BUCKET_DEPTH, mirrored for this
    * page's forward depth). The grid is one flat layer with no order of its
    * own to keep. */
-  if (u_far_slice == 1) far_bucket_depth = 1.0 - 1.0e-6;
-  /* A sky copy's layer (2 the nearest, 4 the farthest: engine-render's
-   * pin_to_far_bucket_layer, FAR_BUCKET_LAYER_DEPTHS and
-   * FAR_BUCKET_LAYER_NEAR: of two panels of one layer the nearer stands in
-   * front). */
+  if (u_far_slice == 1) {
+    /* A frame drawn by entry staged the entry's own depth (primMeanW). */
+    if (v_far_bucket < 3.5) far_bucket_depth = 1.0 - 1.0e-6;
+  }
+  /* A sky copy's layer (2 the nearest, 6 the farthest: engine-render's
+   * pin_to_far_bucket_layer and FAR_BUCKET_LAYER_DEPTHS). The scene's log
+   * depth ends near 0.83 (w = 2^20) and the far-bucket ground starts at
+   * 0.999; the layers share the room between, as natively. Of two panels of
+   * one layer the nearer stands in front, by less than a step between layers
+   * at any distance: a ground copy just under the lens stays behind the
+   * scene. The bands are wide because 24 bits have to tell two panels a few
+   * units apart at a sky's distance. */
   else if (u_far_slice > 1) {
-    float layer = u_far_slice == 2 ? 8.0e-5 : u_far_slice == 3 ? 5.0e-5 : 2.0e-5;
-    far_bucket_depth = 1.0 - layer - 2.0e-2 / max(v_depth_w, 2.0e-2);
+    float w = max(depth_w(), 0.0);
+    far_bucket_depth = 0.9 + 0.015 * float(u_far_slice - 2) + 0.012 * w / (w + 1.0e4);
   }
   gl_FragDepth = far_bucket_depth;
   /* Facet normal for the dynamic light, taken before any discard so the
@@ -2552,6 +2598,9 @@ void main() {
    * encodes - so the rejected half is gl_FrontFacing. */
   if (u_nclip_cull >= 2 && v_wound != 1 && frontFacing() && !quadFolded()
       && !gt4HalfEdgeOn(tsb)) discard;
+  /* Word 1 keeps the other side: a mirrored sky copy, whose reflection turned
+   * every winding round (render-kernels sky_fill::reflected_nclip). */
+  if (u_nclip_cull == 1 && !frontFacing()) discard;
   if (u_semi_pass != 1 && foldedCellCovered(primHostPoint())) discard;
   /* Camera-occlusion fade: screen-door discard of fragments between the
    * camera and the player. Placed before the untextured early-return so
@@ -2594,6 +2643,7 @@ void main() {
     /* No per-texel STP for untextured prims - the whole prim defers. */
     if (u_semi_pass == 0 && prim_semi) discard;
     if (u_semi_pass == 1 && !prim_semi) discard;
+    if (u_gbuf != 0) { emit(vec4(0.0)); return; }
     /* Untextured prims pull to the DPCS far colour directly (retail: the
      * cue runs on the packet colour and there is no texel multiply).
      *
@@ -2714,6 +2764,9 @@ void main() {
    * blend pass draws only them (u_semi_pass -1 = legacy single pass). */
   if (u_semi_pass == 0 && texel_blends) discard;
   if (u_semi_pass == 1 && !texel_blends) discard;
+  /* The G-buffer takes its word, not the colour: past the last discard, the
+   * light and the shadow taps are left out. */
+  if (u_gbuf != 0) { emit(vec4(0.0)); return; }
 
   /* THE FIELD LIGHTING MODEL. Retail issues no GTE light op at all on either
    * of its TMD render paths: a textured prim is blended by the PSX GPU as

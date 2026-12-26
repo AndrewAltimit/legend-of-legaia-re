@@ -1,4 +1,5 @@
-//! PPF 3.0 (PlayStation Patch File) writer and reader.
+//! PPF (PlayStation Patch File) writer and reader. The writer makes PPF 3.0;
+//! the reader also takes PPF 1.0 and 2.0, which older translation patches use.
 //!
 //! A PPF patch is the portable, redistributable deliverable: it carries only
 //! the *bytes that changed* between the user's original disc and the patched
@@ -23,6 +24,11 @@
 //! Each record overwrites `length` bytes at the absolute disc offset. Records
 //! are emitted in ascending offset order; runs longer than 255 bytes are split
 //! across consecutive records.
+//!
+//! PPF 1.0 (`PPF10`, encoding 0) starts its records at `+0x38`; PPF 2.0
+//! (`PPF20`, encoding 1) puts the image's length (u32) and always a 1024-byte
+//! validation block between the two, so its records start at `+0x43C`. Both
+//! have u32 offsets and no undo data.
 
 /// Maximum bytes a single PPF 3.0 record can carry (the length field is `u8`).
 const MAX_RUN: usize = 255;
@@ -91,98 +97,233 @@ pub fn write_ppf3(description: &str, runs: &[PatchRun]) -> Vec<u8> {
     out
 }
 
-/// Where a PPF 3.0 file's validation block is compared on a disc image:
-/// 1024 bytes from this offset (sector 16, the volume descriptor, of a
-/// Mode 2/2352 image), per the PPF 3.0 spec's `BIN` image type.
-pub const PPF3_BLOCK_CHECK_OFFSET: u64 = 0x9320;
+/// Where a patch's validation block is compared on a disc image: 1024 bytes
+/// from this offset (sector 16, the volume descriptor, of a Mode 2/2352
+/// image).
+pub const BLOCK_CHECK_OFFSET: u64 = 0x9320;
+/// The PPF 3.0 image-type byte of a raw image. The other type keeps its
+/// validation block at another offset, so that block is not compared.
+const IMAGE_TYPE_BIN: u8 = 0;
 /// The length of the validation block.
-pub const PPF3_BLOCK_CHECK_LEN: usize = 1024;
+pub const BLOCK_CHECK_LEN: usize = 1024;
 
-/// A parsed PPF 3.0 patch: its description, the optional validation block,
-/// and its records in file order.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Ppf3<'a> {
-    /// The 50-byte description field, trailing spaces and NULs trimmed.
-    pub description: String,
-    /// The 1024 bytes the target image must hold at
-    /// [`PPF3_BLOCK_CHECK_OFFSET`], when the patch carries a block check.
-    pub block_check: Option<&'a [u8]>,
-    /// `(offset, bytes)` pairs, each overwriting the image at `offset`.
-    pub records: Vec<(u64, &'a [u8])>,
+/// One changed span of a parsed patch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Record<'a> {
+    /// Where on the image the bytes go.
+    pub offset: u64,
+    pub bytes: &'a [u8],
+    /// What the image held there, when the patch carries undo data.
+    pub undo: Option<&'a [u8]>,
 }
 
-impl Ppf3<'_> {
+/// A parsed patch: its description, the optional validation block, and its
+/// records in file order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ppf<'a> {
+    /// The 50-byte description field, trailing spaces and NULs trimmed.
+    pub description: String,
+    /// The 1024 bytes the target image must hold at [`BLOCK_CHECK_OFFSET`],
+    /// when the patch carries a block check.
+    pub block_check: Option<&'a [u8]>,
+    pub records: Vec<Record<'a>>,
+}
+
+/// What a patch says about the image it is held against ([`Ppf::fits`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Fit {
+    /// The patch names its image, and this is it.
+    Yes,
+    /// The patch was made for another image.
+    No,
+    /// The patch carries nothing to tell by.
+    Unknown,
+}
+
+/// Sectors [`Ppf::fits`] checks by their error-detection code.
+const FIT_SECTORS: usize = 64;
+const RAW_SECTOR: u64 = 2352;
+/// Mode 2 Form 1: the error-detection code's place in the sector, over the
+/// bytes from the subheader to it.
+const EDC_AT: usize = 0x818;
+const SUBHEADER_AT: usize = 0x10;
+
+impl Ppf<'_> {
     /// One past the last byte any record writes.
     pub fn end(&self) -> u64 {
         self.records
             .iter()
-            .map(|(o, b)| o + b.len() as u64)
+            .map(|r| r.offset.saturating_add(r.bytes.len() as u64))
             .max()
             .unwrap_or(0)
     }
 
-    /// Whether `head` (the image's bytes at [`PPF3_BLOCK_CHECK_OFFSET`])
-    /// matches the patch's validation block. A patch without one matches
-    /// every image.
+    /// Whether `head` (the image's bytes at [`BLOCK_CHECK_OFFSET`]) matches
+    /// the patch's validation block. A patch without one matches every image.
     pub fn block_check_matches(&self, head: &[u8]) -> bool {
         self.block_check
             .is_none_or(|b| head.get(..b.len()) == Some(b))
     }
+
+    /// Whether the patch was made for the image `read` reads
+    /// (`read(offset, buf)` fills `buf`, or fails past the end), `len` bytes
+    /// long. Told by, in turn: the validation block; the undo data, which is
+    /// what the image must hold; and, for a patch that rewrites the
+    /// error-detection code of the sectors it changes, whether that code is
+    /// right once its bytes are laid over this image's.
+    pub fn fits(
+        &self,
+        len: u64,
+        mut read: impl FnMut(u64, &mut [u8]) -> std::io::Result<()>,
+    ) -> std::io::Result<Fit> {
+        if self.end() > len {
+            return Ok(Fit::No);
+        }
+        if let Some(want) = self.block_check {
+            let mut head = vec![0u8; want.len()];
+            read(BLOCK_CHECK_OFFSET, &mut head)?;
+            return Ok(if head == want { Fit::Yes } else { Fit::No });
+        }
+        let mut undone = false;
+        for r in self.records.iter().take(FIT_SECTORS) {
+            let Some(undo) = r.undo.filter(|u| !u.is_empty()) else {
+                continue;
+            };
+            let mut held = vec![0u8; undo.len()];
+            read(r.offset, &mut held)?;
+            if held != undo {
+                return Ok(Fit::No);
+            }
+            undone = true;
+        }
+        if undone {
+            return Ok(Fit::Yes);
+        }
+        self.fits_by_edc(&mut read)
+    }
+
+    /// [`Self::fits`]' last test.
+    fn fits_by_edc(
+        &self,
+        read: &mut impl FnMut(u64, &mut [u8]) -> std::io::Result<()>,
+    ) -> std::io::Result<Fit> {
+        let mut sectors: Vec<u64> = Vec::new();
+        for r in &self.records {
+            let (at, end) = (r.offset % RAW_SECTOR, r.bytes.len() as u64);
+            let edc = EDC_AT as u64;
+            if at < edc + 4 && at + end > edc && sectors.last() != Some(&(r.offset / RAW_SECTOR)) {
+                sectors.push(r.offset / RAW_SECTOR);
+                if sectors.len() == FIT_SECTORS {
+                    break;
+                }
+            }
+        }
+        let (mut right, mut wrong) = (0usize, 0usize);
+        for s in sectors {
+            let start = s * RAW_SECTOR;
+            let mut raw = vec![0u8; RAW_SECTOR as usize];
+            if read(start, &mut raw).is_err() {
+                continue;
+            }
+            // Form 2 sectors keep their code elsewhere.
+            if raw[0x12] & 0x20 != 0 {
+                continue;
+            }
+            for r in &self.records {
+                let end = r.offset + r.bytes.len() as u64;
+                if end <= start || r.offset >= start + RAW_SECTOR {
+                    continue;
+                }
+                let from = r.offset.max(start);
+                let to = end.min(start + RAW_SECTOR);
+                raw[(from - start) as usize..(to - start) as usize].copy_from_slice(
+                    &r.bytes[(from - r.offset) as usize..(to - r.offset) as usize],
+                );
+            }
+            let stored = u32::from_le_bytes([
+                raw[EDC_AT],
+                raw[EDC_AT + 1],
+                raw[EDC_AT + 2],
+                raw[EDC_AT + 3],
+            ]);
+            if psx_iso::write::edc_compute(&raw[SUBHEADER_AT..EDC_AT]) == stored {
+                right += 1;
+            } else {
+                wrong += 1;
+            }
+        }
+        // A sector the patch leaves as it was on both images checks out on
+        // either, and a tool may leave one wrong: the majority decides.
+        Ok(match right.cmp(&wrong) {
+            std::cmp::Ordering::Greater => Fit::Yes,
+            std::cmp::Ordering::Less => Fit::No,
+            std::cmp::Ordering::Equal => Fit::Unknown,
+        })
+    }
 }
 
-/// Parse a PPF 3.0 patch, as written by this crate or by the PPF tools: the
-/// optional 1024-byte validation block, per-record undo data and a trailing
-/// `FILE_ID.DIZ` are all understood. PPF 1.0 / 2.0 files are refused by
-/// name.
-pub fn parse_ppf3(ppf: &[u8]) -> anyhow::Result<Ppf3<'_>> {
+/// Parse a PPF patch, as written by this crate or by the PPF tools: every
+/// version, the validation block, per-record undo data and a trailing
+/// `FILE_ID.DIZ`.
+pub fn parse_ppf(ppf: &[u8]) -> anyhow::Result<Ppf<'_>> {
     use anyhow::{bail, ensure};
-    if ppf.starts_with(b"PPF10") || ppf.starts_with(b"PPF20") {
-        bail!(
-            "this is an older PPF {} patch; only PPF 3.0 is supported",
-            ppf[3] as char
-        );
-    }
-    ensure!(
-        ppf.starts_with(b"PPF30"),
-        "this file is not a PPF disc patch"
-    );
-    ensure!(ppf.len() >= 0x3C, "PPF too short");
-    ensure!(ppf[5] == 0x02, "unsupported PPF encoding {:#x}", ppf[5]);
+    ensure!(ppf.starts_with(b"PPF"), "this file is not a PPF disc patch");
+    let version = match ppf.get(3..5) {
+        Some(b"10") => 1,
+        Some(b"20") => 2,
+        Some(b"30") => 3,
+        _ => bail!("this is an unknown version of the PPF format"),
+    };
+    ensure!(ppf.len() >= 0x38, "the PPF patch is cut short");
     let description = String::from_utf8_lossy(&ppf[6..0x38])
         .trim_end_matches([' ', '\0'])
         .to_string();
-    let block_check_flag = ppf[0x39] != 0;
-    let undo = ppf[0x3A] != 0;
     // A FILE_ID.DIZ, when present, closes the file: records stop there.
     let body_end = find(ppf, b"@BEGIN_FILE_ID.DIZ").unwrap_or(ppf.len());
-    let mut pos = 0x3C;
-    let block_check = if block_check_flag {
-        ensure!(
-            pos + PPF3_BLOCK_CHECK_LEN <= body_end,
-            "PPF validation block is truncated"
-        );
-        let b = &ppf[pos..pos + PPF3_BLOCK_CHECK_LEN];
-        pos += PPF3_BLOCK_CHECK_LEN;
-        Some(b)
-    } else {
-        None
+    let (mut pos, checked, undo) = match version {
+        1 => (0x38, false, false),
+        2 => (0x3C, true, false),
+        _ => {
+            ensure!(ppf.len() >= 0x3C, "the PPF patch is cut short");
+            (0x3C, ppf[0x39] != 0, ppf[0x3A] != 0)
+        }
     };
+    let mut block_check = None;
+    if checked {
+        ensure!(
+            pos + BLOCK_CHECK_LEN <= body_end,
+            "the PPF patch is cut short"
+        );
+        if version == 2 || ppf[0x38] == IMAGE_TYPE_BIN {
+            block_check = Some(&ppf[pos..pos + BLOCK_CHECK_LEN]);
+        }
+        pos += BLOCK_CHECK_LEN;
+    }
+    let offset_len = if version == 3 { 8 } else { 4 };
     let mut records = Vec::new();
     while pos < body_end {
-        if pos + 9 > body_end {
-            bail!("truncated PPF record header at {pos}");
-        }
-        let offset = u64::from_le_bytes(ppf[pos..pos + 8].try_into().unwrap());
-        let len = ppf[pos + 8] as usize;
-        pos += 9;
-        let skip = if undo { len * 2 } else { len };
-        if pos + skip > body_end {
-            bail!("truncated PPF record body at {pos}");
-        }
-        records.push((offset, &ppf[pos..pos + len]));
-        pos += skip;
+        ensure!(
+            pos + offset_len < body_end,
+            "the PPF patch is cut short (a record header at {pos})"
+        );
+        let mut offset = [0u8; 8];
+        offset[..offset_len].copy_from_slice(&ppf[pos..pos + offset_len]);
+        let offset = u64::from_le_bytes(offset);
+        let len = ppf[pos + offset_len] as usize;
+        pos += offset_len + 1;
+        let end = pos + if undo { len * 2 } else { len };
+        ensure!(
+            end <= body_end,
+            "the PPF patch is cut short (a record at {pos})"
+        );
+        records.push(Record {
+            offset,
+            bytes: &ppf[pos..pos + len],
+            undo: undo.then(|| &ppf[pos + len..end]),
+        });
+        pos = end;
     }
-    Ok(Ppf3 {
+    Ok(Ppf {
         description,
         block_check,
         records,
@@ -193,34 +334,34 @@ fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
     hay.windows(needle.len()).position(|w| w == needle)
 }
 
-/// Apply PPF 3.0 records to an image in place. Returns the number of records
+/// Apply a PPF patch's records to an image in place. Returns the number of records
 /// applied. Used by the round-trip test (and handy for verification tooling).
 /// A patch whose validation block does not match the image is refused.
-pub fn apply_ppf3(image: &mut [u8], ppf: &[u8]) -> anyhow::Result<usize> {
-    let p = parse_ppf3(ppf)?;
-    let at = PPF3_BLOCK_CHECK_OFFSET as usize;
+pub fn apply_ppf(image: &mut [u8], ppf: &[u8]) -> anyhow::Result<usize> {
+    let p = parse_ppf(ppf)?;
+    let at = BLOCK_CHECK_OFFSET as usize;
     anyhow::ensure!(
         p.block_check_matches(image.get(at..).unwrap_or(&[])),
         "the PPF patch was made for a different disc image (its validation block does not match)"
     );
-    for &(offset, bytes) in &p.records {
-        let offset = usize::try_from(offset)?;
-        let dst = image
-            .get_mut(offset..offset + bytes.len())
+    for &Record { offset, bytes, .. } in &p.records {
+        let dst = usize::try_from(offset)
+            .ok()
+            .and_then(|at| image.get_mut(at..at.checked_add(bytes.len())?))
             .ok_or_else(|| anyhow::anyhow!("PPF record at {offset} past end of image"))?;
         dst.copy_from_slice(bytes);
     }
     Ok(p.records.len())
 }
 
-/// Apply a PPF 3.0 patch to the image file at `path` in place, record by
+/// Apply a PPF patch to the image file at `path` in place, record by
 /// record, without reading the whole image into memory. Everything is
 /// checked before the first write: the validation block, and that every
 /// record lands inside the file. Returns the number of records applied.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn apply_ppf3_to_file(path: &std::path::Path, ppf: &[u8]) -> anyhow::Result<usize> {
+pub fn apply_ppf_to_file(path: &std::path::Path, ppf: &[u8]) -> anyhow::Result<usize> {
     use std::io::{Read, Seek, SeekFrom, Write};
-    let p = parse_ppf3(ppf)?;
+    let p = parse_ppf(ppf)?;
     let mut f = std::fs::OpenOptions::new()
         .read(true)
         .write(true)
@@ -234,7 +375,7 @@ pub fn apply_ppf3_to_file(path: &std::path::Path, ppf: &[u8]) -> anyhow::Result<
     );
     if let Some(b) = p.block_check {
         let mut head = vec![0u8; b.len()];
-        f.seek(SeekFrom::Start(PPF3_BLOCK_CHECK_OFFSET))?;
+        f.seek(SeekFrom::Start(BLOCK_CHECK_OFFSET))?;
         f.read_exact(&mut head)?;
         anyhow::ensure!(
             p.block_check_matches(&head),
@@ -242,7 +383,7 @@ pub fn apply_ppf3_to_file(path: &std::path::Path, ppf: &[u8]) -> anyhow::Result<
         );
     }
     let mut w = std::io::BufWriter::new(f);
-    for &(offset, bytes) in &p.records {
+    for &Record { offset, bytes, .. } in &p.records {
         w.seek(SeekFrom::Start(offset))?;
         w.write_all(bytes)?;
     }
@@ -253,6 +394,17 @@ pub fn apply_ppf3_to_file(path: &std::path::Path, ppf: &[u8]) -> anyhow::Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A record at the end of the number range is past every image.
+    #[test]
+    fn a_record_past_every_number_is_refused() {
+        let run = PatchRun {
+            offset: u64::MAX,
+            bytes: vec![1, 2],
+        };
+        let patch = write_ppf3("t", &[run]);
+        assert!(apply_ppf(&mut [0; 16], &patch).is_err());
+    }
 
     #[test]
     fn diff_finds_only_changed_runs() {
@@ -302,7 +454,7 @@ mod tests {
         assert_eq!(ppf[5], 0x02);
 
         let mut rebuilt = orig.clone();
-        let n = apply_ppf3(&mut rebuilt, &ppf).unwrap();
+        let n = apply_ppf(&mut rebuilt, &ppf).unwrap();
         assert_eq!(n, runs.len());
         assert_eq!(rebuilt, patched, "PPF apply reproduces the patched image");
     }
@@ -336,12 +488,13 @@ mod tests {
             },
         ];
         let ppf = write_ppf3("seed 1", &runs);
-        let p = parse_ppf3(&ppf).unwrap();
+        let p = parse_ppf(&ppf).unwrap();
         assert_eq!(p.description, "seed 1");
-        assert_eq!(p.records, vec![(3, &[1u8, 2][..]), (10, &[9u8][..])]);
+        let got: Vec<_> = p.records.iter().map(|r| (r.offset, r.bytes)).collect();
+        assert_eq!(got, vec![(3, &[1u8, 2][..]), (10, &[9u8][..])]);
         assert_eq!(p.end(), 11);
         let mut img = vec![0u8; 16];
-        assert_eq!(apply_ppf3(&mut img, &ppf).unwrap(), 2);
+        assert_eq!(apply_ppf(&mut img, &ppf).unwrap(), 2);
         assert_eq!(&img[3..5], &[1, 2]);
     }
 
@@ -356,31 +509,108 @@ mod tests {
         ppf.extend_from_slice(&[0, 0]); // undo bytes
         ppf.extend_from_slice(b"@BEGIN_FILE_ID.DIZhello@END_FILE_ID.DIZ");
         ppf.extend_from_slice(&5u32.to_le_bytes());
-        let p = parse_ppf3(&ppf).unwrap();
-        assert_eq!(p.records, vec![(4, &[7u8, 8][..])]);
+        let p = parse_ppf(&ppf).unwrap();
+        assert_eq!(
+            p.records,
+            vec![Record {
+                offset: 4,
+                bytes: &[7, 8],
+                undo: Some(&[0, 0]),
+            }]
+        );
+        let on = |image: [u8; 8]| {
+            p.fits(8, |at, buf| {
+                buf.copy_from_slice(&image[at as usize..][..buf.len()]);
+                Ok(())
+            })
+            .unwrap()
+        };
+        assert_eq!(on([0; 8]), Fit::Yes);
+        assert_eq!(on([5; 8]), Fit::No);
     }
 
     /// A validation block that does not match the image refuses the patch.
     #[test]
     fn a_mismatched_block_check_refuses() {
         let mut ppf = header(true, false);
-        ppf.extend_from_slice(&[0xAA; PPF3_BLOCK_CHECK_LEN]);
+        ppf.extend_from_slice(&[0xAA; BLOCK_CHECK_LEN]);
         ppf.extend_from_slice(&0u64.to_le_bytes());
         ppf.push(1);
         ppf.push(5);
-        let size = PPF3_BLOCK_CHECK_OFFSET as usize + PPF3_BLOCK_CHECK_LEN;
+        let size = BLOCK_CHECK_OFFSET as usize + BLOCK_CHECK_LEN;
         let mut img = vec![0u8; size];
-        assert!(apply_ppf3(&mut img, &ppf).is_err());
-        img[PPF3_BLOCK_CHECK_OFFSET as usize..].fill(0xAA);
-        assert_eq!(apply_ppf3(&mut img, &ppf).unwrap(), 1);
+        assert!(apply_ppf(&mut img, &ppf).is_err());
+        img[BLOCK_CHECK_OFFSET as usize..].fill(0xAA);
+        assert_eq!(apply_ppf(&mut img, &ppf).unwrap(), 1);
         assert_eq!(img[0], 5);
     }
 
     #[test]
-    fn older_ppf_versions_are_named() {
-        let e = parse_ppf3(b"PPF20\x01xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx")
-            .unwrap_err();
-        assert!(format!("{e}").contains("PPF 2"), "{e}");
+    fn older_ppf_versions_are_read() {
+        let mut one = b"PPF10\x00".to_vec();
+        one.resize(0x38, b' ');
+        let mut two = b"PPF20\x01".to_vec();
+        two.resize(0x38, b' ');
+        two.extend_from_slice(&40_000u32.to_le_bytes());
+        two.extend_from_slice(&[0xAA; BLOCK_CHECK_LEN]);
+        for p in [&mut one, &mut two] {
+            p.extend_from_slice(&7u32.to_le_bytes());
+            p.extend_from_slice(&[2, 0x11, 0x22]);
+        }
+        let mut img = vec![0u8; 40_000];
+        assert_eq!(apply_ppf(&mut img, &one).unwrap(), 1);
+        assert_eq!(&img[6..10], &[0, 0x11, 0x22, 0]);
+        // PPF 2.0 always carries the validation block.
+        assert!(apply_ppf(&mut img, &two).is_err());
+        img[BLOCK_CHECK_OFFSET as usize..].fill(0xAA);
+        assert_eq!(apply_ppf(&mut img, &two).unwrap(), 1);
+        let e = parse_ppf(b"PPF40").unwrap_err();
+        assert!(format!("{e}").contains("unknown version"), "{e}");
+    }
+
+    /// A patch that fixes the error-detection code of the sectors it changes
+    /// fits the image it was made from and no other.
+    #[test]
+    fn a_patch_with_edc_tells_its_image() {
+        let image = |seed: u8| {
+            let mut img = vec![0u8; 3 * RAW_SECTOR as usize];
+            for (s, raw) in img.chunks_mut(RAW_SECTOR as usize).enumerate() {
+                for (i, b) in raw[0x18..EDC_AT].iter_mut().enumerate() {
+                    *b = seed.wrapping_mul(i as u8).wrapping_add(s as u8);
+                }
+                let edc = psx_iso::write::edc_compute(&raw[SUBHEADER_AT..EDC_AT]);
+                raw[EDC_AT..EDC_AT + 4].copy_from_slice(&edc.to_le_bytes());
+            }
+            img
+        };
+        let (own, other) = (image(3), image(5));
+        let mut patched = own.clone();
+        let sector = &mut patched[RAW_SECTOR as usize..2 * RAW_SECTOR as usize];
+        sector[0x40..0x48].fill(0xEE);
+        let edc = psx_iso::write::edc_compute(&sector[SUBHEADER_AT..EDC_AT]);
+        sector[EDC_AT..EDC_AT + 4].copy_from_slice(&edc.to_le_bytes());
+        let ppf = write_ppf3("t", &diff_runs(&own, &patched));
+        let p = parse_ppf(&ppf).unwrap();
+        let fit = |img: &[u8]| {
+            p.fits(img.len() as u64, |at, buf| {
+                buf.copy_from_slice(&img[at as usize..][..buf.len()]);
+                Ok(())
+            })
+            .unwrap()
+        };
+        assert_eq!(fit(&own), Fit::Yes);
+        assert_eq!(fit(&other), Fit::No);
+        assert_eq!(fit(&own[..RAW_SECTOR as usize]), Fit::No);
+        // Without the code there is nothing to tell by.
+        let bare = write_ppf3(
+            "t",
+            &[PatchRun {
+                offset: 0x40,
+                bytes: vec![1],
+            }],
+        );
+        let p = parse_ppf(&bare).unwrap();
+        assert_eq!(p.fits(9000, |_, _| Ok(())).unwrap(), Fit::Unknown);
     }
 
     #[test]
@@ -394,7 +624,7 @@ mod tests {
             bytes: vec![1, 2, 3, 4],
         }];
         let ppf = write_ppf3("t", &runs);
-        assert_eq!(apply_ppf3_to_file(&path, &ppf).unwrap(), 1);
+        assert_eq!(apply_ppf_to_file(&path, &ppf).unwrap(), 1);
         let img = std::fs::read(&path).unwrap();
         assert_eq!(&img[60..], &[1, 2, 3, 4]);
         // A record past the end is refused before anything is written.
@@ -405,7 +635,7 @@ mod tests {
                 bytes: vec![9, 9, 9],
             }],
         );
-        assert!(apply_ppf3_to_file(&path, &past).is_err());
+        assert!(apply_ppf_to_file(&path, &past).is_err());
         assert_eq!(std::fs::read(&path).unwrap(), img);
         let _ = std::fs::remove_dir_all(&dir);
     }

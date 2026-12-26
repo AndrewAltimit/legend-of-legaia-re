@@ -52,7 +52,11 @@
 //! - **Play** starts the game in a child process (winit allows one event
 //!   loop per process, and the launcher holds it) and closes the window.
 //!   A dropped session save (`.lgsf`) makes the next Play continue it
-//!   (`--resume-save`); Delete on Play forgets it.
+//!   (`--resume-save`); Delete on Play forgets it. While Play would continue
+//!   a game (that one, or an interrupted one) it reads *Resume game* and a
+//!   *Title screen* button stands beside it. An interrupted game that is not
+//!   the one started is set aside ([`launcher::set_aside_interrupted`]) and
+//!   listed on the Recent page.
 //!   A clean exit ends the launcher; a player who leaves the game for the
 //!   launcher (`BACK_TO_LAUNCHER_EXIT`) gets the window back, and so does a
 //!   failure, with the end of the game's log (`legaia-engine-game.log`).
@@ -81,7 +85,7 @@ use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::desktop::{Answer, FileQuestion};
@@ -108,8 +112,12 @@ use winit::window::WindowId;
 
 #[path = "launcher_window/mobile.rs"]
 mod mobile;
+#[path = "launcher_window/patching.rs"]
+mod patching;
 #[path = "launcher_window/prepare.rs"]
 pub(crate) mod prepare;
+#[path = "launcher_window/step_writer.rs"]
+mod step_writer;
 
 /// Debug aid: when set, the launcher writes its first frame to this PNG and
 /// exits (lets a headless check see the screen without a human).
@@ -151,6 +159,19 @@ const FINDER_UP: &str = "Up one folder";
 /// finder opens in its place, as Legaia Explorer's in-app browser does. A
 /// dialog the player cancelled takes longer than this to close.
 const DIALOG_NEVER_SHOWN: std::time::Duration = std::time::Duration::from_millis(250);
+
+/// The patches the file dialog lists ([`launcher::PATCH_EXTENSIONS`]); its
+/// filter minds the case on Linux.
+const PATCH_DIALOG: &[&str] = &[
+    "ppf", "xdelta", "xdelta3", "vcdiff", "yaml", "yml", "PPF", "XDELTA",
+];
+
+/// What the finder lists for the disc: images, and the patches that go onto
+/// one ([`launcher::PATCH_EXTENSIONS`]).
+const DISC_AND_PATCH_FILES: &[&str] = &[
+    "bin", "cue", "img", "iso", "mdf", "chd", "pbp", "ecm", "ppf", "xdelta", "xdelta3", "vcdiff",
+    "yaml", "yml",
+];
 
 /// What the finder on the Recent page was opened to pick: the list a
 /// controller works where the desktop's file dialog wants a mouse or a
@@ -198,7 +219,7 @@ impl FinderTarget {
     /// The file extensions the listing shows.
     fn extensions(self) -> &'static [&'static str] {
         match self {
-            Self::Disc => legaia_app_theme::folder_list::DISC_FILES,
+            Self::Disc => DISC_AND_PATCH_FILES,
             Self::Card => &launcher::CARD_EXTENSIONS,
             Self::Expansion => &["lxpack", "toml"],
         }
@@ -336,6 +357,7 @@ pub(crate) fn run_after(
         return Ok(app.mobile.launch.take());
     }
     app.adopt_last_crash();
+    app.offer_kept_game();
     let event_loop = match picker_event_loop() {
         Ok(l) => l,
         Err(e) => no_window(&format!("{e:#}")),
@@ -702,7 +724,7 @@ const FIRST_RUN_CARD: &str =
 
 /// The *Choose disc* help on the first run. The disc card above says how to
 /// choose.
-const FIRST_RUN_HELP: &str = "Pick your disc image (.bin or .cue). A modded copy works too. No game data is included. Ctrl+O.";
+const FIRST_RUN_HELP: &str = "Pick your disc image (.bin or .cue), translated or modded too. No game data is included. Ctrl+O.";
 
 /// The line under *Disc ready* for a build the engine runs through a
 /// relocation map: the help box's short form of
@@ -719,6 +741,9 @@ const FIRST_RUN_LEGEND: &str = "Green option values: not in the original game.";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Item {
     Play,
+    /// The *Title screen* button beside *Play*, while *Play* would continue
+    /// a game instead: the way to a new one. It does not exist otherwise.
+    Title,
     Online,
     ChooseDisc,
     /// The button that shows the options in the right column.
@@ -748,6 +773,56 @@ enum Item {
     /// does not exist otherwise.
     Update,
 }
+
+/// Under a row *No enhancements* holds, when a player tries to change it.
+const HELD_ROW_FIX: &str =
+    "To change it, set Look and feel to Enhanced, or No enhancements to Off.";
+
+/// The playable packs, read on a thread of their own: a pack is checked file
+/// by file, which would hold the first picture up by a quarter of a second.
+/// Whoever reads the list first waits for it.
+type PackList = Arc<LazyLock<Vec<ExpansionInfo>>>;
+
+fn find_packs() -> PackList {
+    let packs: PackList = Arc::new(LazyLock::new(|| {
+        launcher::discover_packs(&launcher::pack_dirs())
+            .into_iter()
+            .flatten()
+            .filter(ExpansionInfo::playable)
+            .collect()
+    }));
+    let ahead = packs.clone();
+    std::thread::spawn(move || {
+        LazyLock::force(&ahead);
+    });
+    packs
+}
+
+/// *Title screen*'s help while there is an interrupted game.
+const TITLE_HELP: &str = "Start at the title screen, for a new game or a save on your card. The \
+                          interrupted game is kept: it moves to the Continue page.";
+/// *Title screen*'s help while *Play* continues the game the player quit.
+const TITLE_HELP_LEFT_OFF: &str = "Start at the title screen, for a new game or a save on your \
+                                   card. The game you quit stays on the Continue page.";
+/// Delete on *Play* put the game the player quit away.
+const PUT_AWAY: &str = "Play starts at the title screen again. The game is on the Continue \
+                        page.";
+/// The next game to be put away takes the place of the oldest.
+fn kept_full() -> String {
+    format!(
+        "The Continue page holds {} kept games. The next one replaces the oldest: delete those \
+         you do not need.",
+        launcher::KEPT_MAX
+    )
+}
+/// The game to resume was taken away meanwhile (a second launcher).
+const KEPT_GONE: &str = "That kept game is not there any more, so nothing was started.";
+/// The quit game's help on the Recent page.
+const LEFT_OFF_HELP: &str = "The game as it was when you last quit. Enter continues it. Delete, \
+                             twice, deletes it.";
+/// A set-aside game's help on the Recent page.
+const SET_ASIDE_HELP: &str = "A game you left, or that stopped, before you started another. Enter \
+                              continues it where it was. Delete, twice, deletes it.";
 
 const BUTTONS: [Item; 9] = [
     Item::Play,
@@ -787,6 +862,9 @@ enum RecentKind {
     Save(launcher::SaveRow),
     /// The game's quick-save slot: Enter starts the game on it.
     QuickSave(PathBuf),
+    /// An interrupted game another one was started over
+    /// ([`launcher::set_aside_interrupted`]): Enter continues it.
+    SetAside(PathBuf),
     /// A line that does nothing (the empty note under a heading).
     Note,
     /// The Recent page's way into the disc finder.
@@ -810,6 +888,9 @@ enum RecentKind {
     PatchedDisc(launcher::PatchedCopy),
     /// The Mods page: back to the player's own unpatched disc.
     OwnDisc(PathBuf),
+    /// The Mods page: a language pack that came with the game. Enter plays
+    /// the game in it.
+    Language(launcher::LanguageOffer),
     /// The Mods page: remove every patched copy not in use (asked twice).
     RemoveUnusedPatched,
     /// The device page's actions ([`mobile`]).
@@ -873,6 +954,8 @@ struct LauncherApp {
     win: EngineWindow,
     /// The open file dialog's answer to come, and what it was asked for.
     asking: Option<(Receiver<Answer>, Asked)>,
+    /// The patched copy being made ([`patching`]).
+    patching: Option<patching::PatchJob>,
     font: legaia_font::Font,
     /// Whether [`Self::font`] is the disc's own (vs the built-in one).
     disc_font: bool,
@@ -911,6 +994,8 @@ struct LauncherApp {
     /// A dropped session save (`.lgsf`) the next *Play* continues
     /// (`--resume-save`), once; Delete on *Play* forgets it.
     pending_session: Option<PathBuf>,
+    /// The set-aside game a first Delete asked about; the second deletes it.
+    delete_armed: Option<PathBuf>,
     /// The enabled pack set's check ([`launcher::check_pack_set`]): its load
     /// order, and why it cannot play when it cannot. `None` with fewer than
     /// two packs on.
@@ -922,9 +1007,11 @@ struct LauncherApp {
     /// or why it could not be read.
     expansion: Option<Result<ExpansionInfo, String>>,
     /// The playable packs found in the installed and bundled packs folders
-    /// ([`launcher::discover_packs`]), read once when the window opens: the
-    /// Mods page lists them, under the packs already on.
-    packs: Vec<ExpansionInfo>,
+    /// ([`launcher::discover_packs`]), for the Mods page, which lists them
+    /// under the packs already on.
+    packs: PackList,
+    /// Writes what the option rows change ([`step_writer`]).
+    writer: step_writer::StepWriter,
     /// The remembered memory card, checked ([`launcher::inspect_card`]), or
     /// why it cannot be mounted.
     card: Option<Result<launcher::CardInfo, String>>,
@@ -1020,6 +1107,9 @@ struct LauncherApp {
     mobile: mobile::MobileState,
     /// A frame reached the window since it opened (logged once).
     drawn: bool,
+    /// The next frame on the screen starts the graphics preparation: the
+    /// first, and the first after a stay in the background.
+    prepare_due: bool,
     /// Play was pressed: the window's last frame says the game is starting,
     /// and stays up until the game draws its own (a mobile screen keeps the
     /// launcher's surface for the game; a desktop launcher hides its window
@@ -1066,17 +1156,15 @@ impl LauncherApp {
             finder_from: Panel::Options,
             pad_last: None,
             pending_session: None,
+            delete_armed: None,
             set_report: None,
             pending_remove: None,
             expansion: settings
                 .expansion
                 .as_deref()
                 .map(launcher::inspect_expansion),
-            packs: launcher::discover_packs(&launcher::pack_dirs())
-                .into_iter()
-                .flatten()
-                .filter(ExpansionInfo::playable)
-                .collect(),
+            packs: find_packs(),
+            writer: step_writer::StepWriter::start(),
             card: settings.card.as_deref().map(launcher::inspect_card),
             settings,
             settings_file,
@@ -1134,8 +1222,10 @@ impl LauncherApp {
             touch: Default::default(),
             mobile: Default::default(),
             drawn: false,
+            prepare_due: true,
             starting: false,
             asking: None,
+            patching: None,
             pad: None,
             controllers: Vec::new(),
             nav_repeat: NavRepeat::default(),
@@ -1323,6 +1413,7 @@ impl LauncherApp {
     }
 
     fn save_settings(&mut self) {
+        self.writer.flush();
         if let Some(f) = &self.settings_file
             && let Err(e) = self.settings.save(f)
         {
@@ -1332,6 +1423,7 @@ impl LauncherApp {
     }
 
     fn save_options(&mut self) {
+        self.writer.flush();
         if let Err(e) = self.options.save(Path::new(launcher::OPTIONS_FILE)) {
             self.status = Some(vec![(format!("Could not save the options: {e:#}"), WARN)]);
         }
@@ -1382,7 +1474,7 @@ impl LauncherApp {
         if launcher::expansion_pack_path(path).is_some() {
             self.try_expansion(path);
         } else if launcher::is_disc_patch_file(path) {
-            self.try_disc_patch(path);
+            self.try_patch(path);
         } else if launcher::is_card_file(path) {
             self.try_card(path);
         } else if launcher::is_session_file(path) {
@@ -1392,109 +1484,6 @@ impl LauncherApp {
         }
     }
 
-    /// A dropped `.ppf` disc patch (a randomizer seed, a translation, a
-    /// texture edit shared as a patch): applied onto a copy of the player's
-    /// unpatched disc in the patched-discs folder, and that copy becomes the
-    /// disc. The original stays the newest other remembered disc, so
-    /// *Choose disc*'s right-click puts it back.
-    fn try_disc_patch(&mut self, ppf: &Path) {
-        let patched_dir = launcher::patched_dir();
-        let in_patched = |p: &Path| patched_dir.as_deref().is_some_and(|d| p.starts_with(d));
-        // The chosen disc, else the one found on a first run (what *Use
-        // this disc* would take), else a remembered original.
-        let base = self
-            .disc
-            .clone()
-            .or_else(|| self.found_disc.clone())
-            .filter(|d| !in_patched(&d.path))
-            .or_else(|| {
-                launcher::disc_patch_base(
-                    &self.settings,
-                    patched_dir.as_deref(),
-                    launcher::validate_disc,
-                )
-            });
-        let (Some(base), Some(out_dir)) = (base, patched_dir.clone()) else {
-            self.status = Some(vec![(
-                format!(
-                    "{} is a disc patch. Choose your own Legend of Legaia (USA) disc first, \
-                     then drop the patch again: it is applied to a copy, never to your disc.",
-                    name_in_text(ppf)
-                ),
-                WARN,
-            )]);
-            self.win.request_redraw();
-            return;
-        };
-        log::info!(
-            "launcher: applying disc patch {} onto a copy of {}",
-            ppf.display(),
-            base.bin.display()
-        );
-        match launcher::apply_disc_patch(&base, ppf, &out_dir) {
-            Ok(info) => {
-                // The original first, then the copy on top: the copy plays,
-                // and the original is the disc *Choose disc* offers back.
-                self.settings.remember_disc(&base.path);
-                self.settings.remember_disc(&info.path);
-                self.save_settings();
-                self.problem = None;
-                self.typed.clear();
-                let name = name_in_text(&info.path);
-                self.set_disc(Some(info));
-                self.refresh_recent_offer();
-                self.focus = Item::Play;
-                // Older copies stay until the player removes them: say what
-                // they hold and where that is done, never delete them here.
-                let older = self.unused_patched(&out_dir);
-                let older_line = (!older.is_empty()).then(|| {
-                    (
-                        format!(
-                            "{} older patched cop{} use {}: Mods lists them, Delete removes one.",
-                            older.len(),
-                            if older.len() == 1 { "y" } else { "ies" },
-                            launcher::size_label(older.iter().map(|c| c.bytes).sum())
-                        ),
-                        DIM,
-                    )
-                });
-                self.status = Some(vec![
-                    (
-                        format!(
-                            "Patched disc ready: {name}. Press {} to play.",
-                            self.play_key()
-                        ),
-                        GOOD,
-                    ),
-                    (
-                        format!(
-                            "Made from {} (left untouched) in {}. Right-click Change disc to \
-                             go back to it.",
-                            name_in_text(&base.path),
-                            short_folder(&out_dir)
-                        ),
-                        DIM,
-                    ),
-                ]);
-                if let (Some(line), Some(st)) = (older_line, self.status.as_mut()) {
-                    st.push(line);
-                }
-            }
-            Err(e) => {
-                log::warn!("launcher: disc patch {}: {e}", ppf.display());
-                let mut msg = vec![
-                    (format!("{} was not applied:", name_in_text(ppf)), WARN),
-                    (sentence(&e), WARN),
-                ];
-                if !std::fs::read(ppf).is_ok_and(|b| b.starts_with(b"PPF")) {
-                    msg.push((PPF_FIX.into(), DIM));
-                }
-                self.status = Some(msg);
-            }
-        }
-        self.win.request_redraw();
-    }
-
     /// A dropped session save: checked, then held for the next *Play*,
     /// which starts the game on it instead of the title screen - what the
     /// play page's Import does with the same file.
@@ -1502,6 +1491,7 @@ impl LauncherApp {
         let name = name_in_text(path);
         match launcher::inspect_session(path) {
             Ok(scene) => {
+                self.typed.clear();
                 log::info!("launcher: session save {} ({scene})", path.display());
                 self.pending_session =
                     Some(std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf()));
@@ -1648,7 +1638,7 @@ impl LauncherApp {
                     "PlayStation disc image",
                     legaia_app_theme::folder_list::DISC_DIALOG,
                 ),
-                ("Disc patch (applied to a copy)", &["ppf", "PPF"]),
+                ("Disc patch or translation", PATCH_DIALOG),
             ],
             folder: folder.as_deref(),
             parent: self.win.window.as_deref(),
@@ -1735,6 +1725,7 @@ impl LauncherApp {
         };
         match launcher::inspect_expansion(&path) {
             Ok(mut info) if info.playable() => {
+                self.typed.clear();
                 log::info!(
                     "launcher: expansion pack {} at {}",
                     info.summary(),
@@ -1755,24 +1746,14 @@ impl LauncherApp {
                             log::info!("launcher: installed {}", installed.display());
                             msg.push((format!("Installed in {}.", short_folder(&dir)), DIM));
                             info.path = installed;
-                            self.packs = launcher::discover_packs(&launcher::pack_dirs())
-                                .into_iter()
-                                .flatten()
-                                .filter(ExpansionInfo::playable)
-                                .collect();
+                            self.packs = find_packs();
                         }
                         Ok(None) => {}
                         Err(e) => msg.push((format!("Playing it from where it is: {e}"), DIM)),
                     }
                 }
                 if info.warnings > 0 {
-                    msg.push((
-                        format!(
-                            "{} warning(s); `asset expansion validate` lists them.",
-                            info.warnings
-                        ),
-                        DIM,
-                    ));
+                    msg.push((launcher::pack_warnings_line(info.warnings), DIM));
                 }
                 // Into the set: in place of the same pack (a newer copy),
                 // else after the packs already on.
@@ -1896,13 +1877,44 @@ impl LauncherApp {
             return;
         }
         self.unsaved_ok = false;
+        if let Some(Err(why)) = resume.map(launcher::inspect_session) {
+            log::warn!("launcher: nothing to resume: {why}");
+            self.pending_session = None;
+            self.offer_kept_game();
+            self.status = Some(vec![(KEPT_GONE.into(), WARN)]);
+            self.refresh_saves();
+            if self.panel != Panel::Options {
+                self.build_recent();
+            }
+            return;
+        }
+        // An interrupted game that is not the one started stays: the new
+        // game's own copy would be written over it.
+        let resume = match launcher::set_aside_interrupted(resume) {
+            Ok(resume) => resume,
+            Err(e) => {
+                log::warn!("launcher: could not set the interrupted game aside: {e}");
+                self.status = Some(vec![(
+                    format!(
+                        "The interrupted game could not be kept ({e}), so nothing was started."
+                    ),
+                    WARN,
+                )]);
+                return;
+            }
+        };
+        let resume = resume.as_deref();
+        self.pending_session = None;
         // The disc played becomes the newest of the remembered ones.
         if self.settings.recent_discs.first() != Some(&info.path) {
             self.settings.remember_disc(&info.path);
             self.save_settings();
             self.refresh_recent_offer();
         }
+        // The game reads them as it starts.
+        self.writer.flush();
         if crate::platform::get().is_some() {
+            self.stop_preparing();
             self.play_in_process(&info, online, resume, evl);
             return;
         }
@@ -2045,11 +2057,7 @@ impl LauncherApp {
                     .filter(|p| p != path)
                     .collect();
                 self.apply_pack_set(set);
-                self.packs = launcher::discover_packs(&launcher::pack_dirs())
-                    .into_iter()
-                    .flatten()
-                    .filter(ExpansionInfo::playable)
-                    .collect();
+                self.packs = find_packs();
                 self.status = Some(vec![(format!("Removed {}.", file_name_of(path)), DIM)]);
             }
             Err(e) => self.status = Some(vec![(e, WARN)]),
@@ -2337,6 +2345,13 @@ impl LauncherApp {
                 &mut lines,
             );
         }
+        let languages = self.language_rows();
+        if !languages.is_empty() {
+            lines.push(RecentLine::Heading(patching::LANGUAGE_HEADING));
+            for l in languages {
+                row(l, &mut lines);
+            }
+        }
         lines.push(RecentLine::Heading("Disc patches"));
         let patched_dir = launcher::patched_dir();
         let copies = patched_dir
@@ -2349,7 +2364,7 @@ impl LauncherApp {
                 .is_some_and(|p| d.path.starts_with(p))
         });
         if in_use_patched
-            && let Some(own) = launcher::disc_patch_base(
+            && let Some(own) = launcher::own_disc(
                 &self.settings,
                 patched_dir.as_deref(),
                 launcher::validate_disc,
@@ -2374,7 +2389,7 @@ impl LauncherApp {
                 RecentEntry::note(if phone {
                     mobile::NO_PATCHES
                 } else {
-                    "None: drop a .ppf here to add one."
+                    "None: drop a .ppf or .xdelta here."
                 }),
                 &mut lines,
             );
@@ -2508,7 +2523,7 @@ impl LauncherApp {
             // the 4:3 value whatever desktop it runs on.
             let game_at = window_placement::restore(window_placement::Which::Game, evl);
             if let Some(m) = window_placement::screen(game_at, evl) {
-                launcher::set_screen_ratio(m.width, m.height);
+                launcher::set_screen(m.width, m.height, m.scale);
                 // No options saved yet: the size is nobody's choice, so it
                 // fits the screen. Saved now: the game reads the file.
                 if !Path::new(launcher::OPTIONS_FILE).exists()
@@ -2571,7 +2586,11 @@ impl LauncherApp {
     /// plays, L1 / R1 page the option list.
     fn pad_input(&mut self, evl: &ActiveEventLoop) {
         let Some(pad) = &mut self.pad else { return };
-        if self.win.window.is_none() || self.starting || self.asking.is_some() {
+        if self.win.window.is_none()
+            || self.starting
+            || self.asking.is_some()
+            || self.patching.is_some()
+        {
             return;
         }
         // The table the Controls page edits, and the stick's dead zone.
@@ -2728,6 +2747,7 @@ impl LauncherApp {
                     log::info!("launcher: back from the game");
                     self.read_back_settings();
                     self.status = None;
+                    self.offer_kept_game();
                     evl.set_control_flow(ControlFlow::Wait);
                     self.open_window(evl);
                     return;
@@ -2791,25 +2811,44 @@ impl LauncherApp {
     /// ([`launcher::write_crash_copy`]), if it left one, becomes what *Play*
     /// continues, with a line under the crash's headline saying so.
     fn offer_crash_copy(&mut self) {
-        let saved = Path::new(launcher::INTERRUPTED_SAVE);
-        if self.disc.is_none() || !saved.is_file() {
+        let Some(saved) = launcher::stopped_game().filter(|_| self.disc.is_some()) else {
+            // It kept none, or (with a second game running) among the kept
+            // games.
+            self.refresh_saves();
             return;
-        }
-        if let Err(why) = launcher::inspect_session(saved) {
-            log::warn!("launcher: the crashed game's copy cannot be continued: {why}");
-            let _ = std::fs::remove_file(saved);
-            return;
-        }
-        self.pending_session =
-            Some(std::path::absolute(saved).unwrap_or_else(|_| saved.to_path_buf()));
+        };
+        self.pending_session = Some(saved);
         self.focus = Item::Play;
-        let line = "Play continues from just before it stopped.";
+        let line = "Resume game continues from just before it stopped.";
         match &mut self.status {
             // After the headline (*The game crashed.*), ahead of the log
             // and the reason, which a 960x720 window still shows.
             Some(s) => s.insert(1.min(s.len()), (line.into(), GOOD)),
             None => self.status = Some(vec![(line.into(), GOOD)]),
         }
+    }
+
+    /// The game to go on with, when the launcher opens or the player comes
+    /// back to it: one that stopped without quitting and took the launcher
+    /// with it (a power cut), else the one the player quit
+    /// ([`launcher::keep_left_off`]). *Play* continues it, and says which.
+    fn offer_kept_game(&mut self) {
+        if self.pending_session.is_some() || crate::platform::get().is_some() {
+            return;
+        }
+        self.pending_session = launcher::stopped_game().or_else(launcher::left_off_game);
+        if self.status.is_none() && launcher::kept_games_full() {
+            self.status = Some(vec![(kept_full(), WARN)]);
+        }
+        if self.resumes() {
+            self.focus = Item::Play;
+            self.left_at = (Item::Play, None);
+        }
+    }
+
+    /// Whether `pending` is the game the player quit.
+    fn is_left_off(pending: &Path) -> bool {
+        pending.file_name() == Some(std::ffi::OsStr::new(launcher::LEFT_OFF_SAVE))
     }
 
     /// Whether `pending` is the crashed game's own copy, not a file the
@@ -2847,6 +2886,7 @@ impl LauncherApp {
     fn try_card(&mut self, path: &Path) {
         match launcher::inspect_card(path) {
             Ok(info) => {
+                self.typed.clear();
                 log::info!("launcher: memory card {}", info.path.display());
                 self.settings.remember_card(&info.path);
                 self.save_settings();
@@ -2978,7 +3018,7 @@ impl LauncherApp {
         let Some((label, button)) = update_label(&self.updater.state()) else {
             return;
         };
-        let r = update_rect(c.stage.extra_w);
+        let r = right_half(ONLINE_INDEX, c.stage.extra_w);
         let label = fit_update_label(c, &label, r.w);
         if let State::Installing(f) = self.updater.state() {
             c.rect(r, BUTTON);
@@ -3046,6 +3086,7 @@ impl LauncherApp {
                     GOOD,
                 )]);
             } else {
+                self.writer.flush();
                 match legaia_updater::relaunch() {
                     Ok(()) => {
                         self.remember_placement();
@@ -3059,6 +3100,9 @@ impl LauncherApp {
                     }
                 }
             }
+        }
+        if self.focus == Item::Title && !self.resumes() {
+            self.focus = Item::Play;
         }
         if self.focus == Item::Update && self.updater.available().is_none() {
             self.focus = Item::Play;
@@ -3129,9 +3173,10 @@ impl LauncherApp {
         match item {
             Item::Update => self.start_update(),
             Item::Play => {
-                let session = self.pending_session.take();
+                let session = self.pending_session.clone();
                 self.play(evl, false, session.as_deref());
             }
+            Item::Title => self.play(evl, false, None),
             Item::Online => self.play(evl, true, None),
             Item::ChooseDisc if dir < 0 => self.step_recent_disc(),
             Item::ChooseDisc => match self.found_disc.clone() {
@@ -3220,6 +3265,20 @@ impl LauncherApp {
             }
             Item::Opt(row) => {
                 if self.panel != Panel::Options {
+                    return;
+                }
+                // Held by *No enhancements*: the row reads *Original*
+                // whatever it is set to, so a step would change a setting
+                // with nothing on the screen to show for it.
+                if self.settings.switches.retail && row.overridden_by_retail() {
+                    self.status = Some(vec![
+                        (
+                            format!("{} stays as in the original game.", row.label()),
+                            WARN,
+                        ),
+                        (HELD_ROW_FIX.into(), DIM),
+                    ]);
+                    self.win.request_redraw();
                     return;
                 }
                 row.adjust(&mut self.options, &mut self.settings, dir);
@@ -3550,6 +3609,13 @@ impl LauncherApp {
         if self.disc.as_ref().is_some_and(|d| d.path == path) {
             return ("In use", GOOD, "The disc Play starts.".to_string());
         }
+        if launcher::is_disc_patch_file(path) {
+            return (
+                "Patch",
+                GOLD,
+                "Apply this patch or language pack to a copy of your disc, and play that.".into(),
+            );
+        }
         match launcher::validate_disc(path) {
             Ok(info) if same_disc_as(self.disc.as_ref(), &info) => (
                 "In use",
@@ -3697,6 +3763,7 @@ impl LauncherApp {
     fn refresh_saves(&mut self) {
         let own = launcher::own_card_path();
         self.has_saves = launcher::quick_save_path().is_file()
+            || !launcher::set_aside_games().is_empty()
             || std::iter::once(own.as_path())
                 .chain(self.settings.card.as_deref())
                 .any(|card| !launcher::list_saves(card).is_empty());
@@ -3755,13 +3822,43 @@ impl LauncherApp {
                 .into(),
             kind: RecentKind::QuickSave(std::path::absolute(&quick).unwrap_or(quick.clone())),
         });
+        // Then the game the player quit, and the ones another was started
+        // over.
+        let left_off = launcher::left_off_game().and_then(|path| {
+            launcher::quick_save_summary(&path).map(|(place, age)| RecentEntry {
+                label: "Where you quit".into(),
+                value: format!("{place} {age}").trim().to_string(),
+                value_ink: DIM,
+                help: LEFT_OFF_HELP.into(),
+                kind: RecentKind::SetAside(path),
+            })
+        });
+        let set_aside: Vec<RecentEntry> = left_off
+            .into_iter()
+            .chain(
+                launcher::set_aside_games()
+                    .into_iter()
+                    .map(|(path, place, age)| RecentEntry {
+                        label: "Kept game".into(),
+                        value: format!("{place} {age}").trim().to_string(),
+                        value_ink: DIM,
+                        help: SET_ASIDE_HELP.into(),
+                        kind: RecentKind::SetAside(path),
+                    }),
+            )
+            .collect();
         for (heading, card_name, mut saves) in groups {
             lines.push(RecentLine::Heading(heading));
             let own_card = heading == "Continue your game";
             if own_card && let Some(q) = quick_row.clone() {
                 row(q, &mut lines);
             }
-            if saves.is_empty() && !(own_card && quick_row.is_some()) {
+            if own_card {
+                for entry in &set_aside {
+                    row(entry.clone(), &mut lines);
+                }
+            }
+            if saves.is_empty() && !(own_card && (quick_row.is_some() || !set_aside.is_empty())) {
                 row(
                     RecentEntry::note(if heading == "Continue your game" {
                         "No saves yet."
@@ -3960,7 +4057,9 @@ impl LauncherApp {
         };
         match entry.kind.clone() {
             RecentKind::Note => {}
-            RecentKind::QuickSave(path) => self.play(evl, false, Some(&path)),
+            RecentKind::QuickSave(path) | RecentKind::SetAside(path) => {
+                self.play(evl, false, Some(&path))
+            }
             RecentKind::FindDisc => self.open_finder(),
             RecentKind::ShareReport => self.hand_over_device_report(true),
             RecentKind::CopyReport => self.hand_over_device_report(false),
@@ -3973,6 +4072,12 @@ impl LauncherApp {
             RecentKind::FinderFile(path) => {
                 // Taken: back to the options, focused where it shows.
                 let taken = match self.finder_for {
+                    // The copy is made while the options show; it says when
+                    // it is ready.
+                    FinderTarget::Disc if launcher::is_disc_patch_file(&path) => {
+                        self.try_patch(&path);
+                        self.patching.is_some().then_some(Item::Play)
+                    }
                     FinderTarget::Disc => {
                         self.try_disc(&path);
                         self.disc
@@ -4044,6 +4149,12 @@ impl LauncherApp {
                     self.after_recent_change(Item::RecentRow(index));
                 }
             }
+            RecentKind::Language(offer) => {
+                self.use_language(&offer);
+                if self.patching.is_none() {
+                    self.after_recent_change(Item::RecentRow(index));
+                }
+            }
             RecentKind::OwnDisc(path) => {
                 self.try_disc(&path);
                 self.after_recent_change(Item::RecentRow(index));
@@ -4108,6 +4219,25 @@ impl LauncherApp {
             RecentKind::PatchedDisc(copy) => {
                 self.remove_patched(&copy);
             }
+            RecentKind::SetAside(path) => {
+                if self.delete_armed.as_ref() != Some(&path) {
+                    self.status = Some(vec![(
+                        "This deletes the kept game for good. Do the same again to \
+                         delete it."
+                            .into(),
+                        WARN,
+                    )]);
+                    self.delete_armed = Some(path);
+                    return;
+                }
+                self.delete_armed = None;
+                let _ = std::fs::remove_file(&path);
+                if self.pending_session.as_ref() == Some(&path) {
+                    self.pending_session = None;
+                }
+                self.status = Some(vec![("The kept game is deleted.".into(), DIM)]);
+                self.refresh_saves();
+            }
             RecentKind::Save(_)
             | RecentKind::QuickSave(_)
             | RecentKind::NewCard
@@ -4118,6 +4248,7 @@ impl LauncherApp {
             | RecentKind::AddPack
             | RecentKind::OpenPacksFolder
             | RecentKind::OwnDisc(_)
+            | RecentKind::Language(_)
             | RecentKind::ShareReport
             | RecentKind::CopyReport
             | RecentKind::DownloadPage
@@ -4204,11 +4335,20 @@ impl LauncherApp {
         if self.focus == Item::Play
             && let Some(pending) = self.pending_session.take()
         {
-            // The crashed game's copy goes with the offer; a dropped file is
-            // the player's own and stays.
-            if Self::is_crash_copy(&pending) && crate::platform::get().is_none() {
-                let _ = std::fs::remove_file(&pending);
+            // The game the player quit, or that stopped, is put away, not
+            // deleted: this is one press, and it may be hours of play.
+            if Self::is_left_off(&pending)
+                || (Self::is_crash_copy(&pending) && crate::platform::get().is_none())
+            {
+                self.status = Some(vec![match launcher::set_aside_kept(&pending) {
+                    Ok(()) => (PUT_AWAY.into(), DIM),
+                    Err(e) => (format!("The game could not be put away: {e}"), WARN),
+                }]);
+                self.refresh_saves();
+                self.win.request_redraw();
+                return;
             }
+            // A dropped file is the player's own and stays.
             self.status = Some(vec![(
                 "Session forgotten: Play starts at the title screen.".into(),
                 DIM,
@@ -4242,15 +4382,30 @@ impl LauncherApp {
             self.atlas = None;
             self.upload_font();
         }
-        if row == OptionRow::Preset {
-            // One switch over both files.
-            self.save_options();
-            self.save_settings();
-        } else if row.is_game_option() {
-            self.save_options();
-        } else {
-            self.save_settings();
+        // The preset is one switch over both files.
+        let options = row == OptionRow::Preset || row.is_game_option();
+        let settings = row == OptionRow::Preset || !row.is_game_option();
+        let handed_over = self.writer.write(
+            options.then_some(&self.options),
+            self.settings_file
+                .as_deref()
+                .filter(|_| settings)
+                .map(|f| (&self.settings, f)),
+        );
+        if !handed_over {
+            if options {
+                self.save_options();
+            }
+            if settings {
+                self.save_settings();
+            }
         }
+    }
+
+    /// Whether *Play* continues a game rather than opening the title, so
+    /// *Title screen* stands beside it.
+    fn resumes(&self) -> bool {
+        self.disc.is_some() && self.pending_session.is_some()
     }
 
     /// Every focusable control in Up / Down order.
@@ -4260,6 +4415,9 @@ impl LauncherApp {
         let mut v = Vec::new();
         for b in BUTTONS {
             v.push(b);
+            if b == Item::Play && self.resumes() {
+                v.push(Item::Title);
+            }
             if update && b == Item::Online {
                 v.push(Item::Update);
             }
@@ -4432,7 +4590,10 @@ impl LauncherApp {
 
         // Left column: the buttons, with the *Update* button beside *Play
         // online* while there is an update.
-        let split = self.update_shown();
+        let split = Split {
+            play: self.resumes(),
+            online: self.update_shown(),
+        };
         self.update_button(c, hits);
         let more = self.settings.expansion_stack.len();
         let set_bad = self.set_report.as_ref().is_some_and(|r| !r.ok());
@@ -4448,8 +4609,15 @@ impl LauncherApp {
             Panel::Controls | Panel::Device => Item::Panel,
             Panel::Recent => Item::Recent,
         };
-        for (i, item) in BUTTONS.iter().enumerate() {
-            let r = button_rect(i, c.stage.extra_w, split);
+        let extra_w = c.stage.extra_w;
+        let title = split
+            .play
+            .then(|| (&Item::Title, right_half(PLAY_INDEX, extra_w)));
+        let buttons = BUTTONS
+            .iter()
+            .enumerate()
+            .map(|(i, item)| (item, button_rect(i, extra_w, split)));
+        for (item, r) in buttons.chain(title) {
             hits.push((*item, r));
             let focused = self.focus == *item;
             let enabled = !matches!(item, Item::Play | Item::Online) || self.can_play();
@@ -4472,7 +4640,9 @@ impl LauncherApp {
                 c.outline(r, FOCUS_RING);
             }
             let label = match item {
+                Item::Play if split.play => "Resume game",
                 Item::Play => "Play",
+                Item::Title => "Title screen",
                 Item::Online => "Play online",
                 Item::ChooseDisc => {
                     if self.disc.is_some() {
@@ -4811,13 +4981,17 @@ impl LauncherApp {
             }
             None => {
                 self.focus = Item::OptFilter;
-                self.status = Some(vec![(
-                    format!(
-                        "No setting is called \"{}\". Esc clears it.",
-                        self.find.trim()
+                let none = format!("No setting matches \"{}\".", self.find.trim());
+                self.status = Some(vec![
+                    (none, WARN),
+                    (
+                        launcher::page_for(&self.find)
+                            .unwrap_or("Try a word such as slow, dark, bars or volume.")
+                            .into(),
+                        DIM,
                     ),
-                    WARN,
-                )]);
+                    ("Esc shows every setting.".into(), DIM),
+                ]);
             }
         }
     }
@@ -4843,14 +5017,24 @@ impl LauncherApp {
             (Some(d), _) => (
                 GOOD,
                 format!(
-                    "Legend of Legaia ({}) - ready{}{}",
+                    "Legend of Legaia ({}{}) - ready{}{}",
                     d.version().name(),
+                    match d.text {
+                        launcher::DiscText::Release
+                            if launcher::patched_dir().is_some_and(|p| d.path.starts_with(p)) =>
+                        {
+                            ", patched".into()
+                        }
+                        launcher::DiscText::Release => String::new(),
+                        launcher::DiscText::Patched => ", patched".into(),
+                        launcher::DiscText::Translated(l) => format!(", {}", l.english),
+                    },
                     if d.is_experimental() {
                         ", experimental"
                     } else {
                         ""
                     },
-                    if d.path != d.bin {
+                    if d.path != d.bin && d.text == launcher::DiscText::Release {
                         " (from the .cue)"
                     } else {
                         ""
@@ -5298,8 +5482,18 @@ impl LauncherApp {
                     && Self::is_crash_copy(session)
                 {
                     "Continue the game that stopped, from a copy taken shortly before. A fight \
-                     or a scene in progress starts again from before it. Delete forgets it."
+                     or a scene in progress starts again from before it. Delete puts it away."
                         .into()
+                } else if let (Some(_), Some(session)) = (&self.disc, &self.pending_session)
+                    && Self::is_left_off(session)
+                {
+                    let at = launcher::quick_save_summary(session)
+                        .map(|(place, age)| format!(" ({place}, {age})").replace(", )", ")"))
+                        .unwrap_or_default();
+                    format!(
+                        "Go on from where you quit{at}, without the title screen. Title screen \
+                         has New Game and your saves."
+                    )
                 } else if let (Some(_), Some(session)) = (&self.disc, &self.pending_session) {
                     format!(
                         "Continue the session saved in {}, past the title screen. \
@@ -5357,6 +5551,25 @@ impl LauncherApp {
                 (None, Some(offer)) => choose_disc_help(offer),
                 (None, None) => FIRST_RUN_HELP.into(),
             },
+            Item::Title
+                if self
+                    .pending_session
+                    .as_deref()
+                    .is_some_and(Self::is_crash_copy) =>
+            {
+                TITLE_HELP.into()
+            }
+            Item::Title
+                if self
+                    .pending_session
+                    .as_deref()
+                    .is_some_and(Self::is_left_off) =>
+            {
+                TITLE_HELP_LEFT_OFF.into()
+            }
+            Item::Title => "Start the game at the title screen, for a new game or a save on \
+                            your card."
+                .into(),
             Item::Online => "Start or continue a game, then host a room or join one by its \
                              address and code. In a game already running, Tab opens the same \
                              screen."
@@ -5391,8 +5604,8 @@ impl LauncherApp {
                     "These packs cannot play together: {} Enter opens Mods to change the set.",
                     r.errors.first().cloned().unwrap_or_default()
                 ),
-                (None, _) => "Expansion packs and patched discs: turn them on and off, order \
-                              and remove them. Dropping an .lxpack or .ppf here adds one."
+                (None, _) => "Expansion packs, translations and disc patches. Dropping one here \
+                              adds it: .lxpack, .ppf, .xdelta or .yaml."
                     .into(),
                 (Some(Ok(info)), None) if info.playable() => format!(
                     "{}. New Game and Continue play with it. Enter: Mods. Delete: none.",
@@ -5581,20 +5794,29 @@ impl LauncherApp {
         }
         if let Err(e) = r.render(RenderTarget::TextOnly(&overlay)) {
             log::error!("launcher render: {e:#}");
-        } else if !self.drawn {
-            self.drawn = true;
-            // The window is up and answers: what the game will need from the
-            // graphics driver can be made now.
-            if crate::platform::get().is_none()
-                && let Some(needs) = self.win.renderer().and_then(|r| r.pipeline_needs())
-            {
-                match prepare::Preparing::start(&needs) {
-                    Ok(p) => self.preparing = Some((p, 0)),
-                    Err(e) => log::warn!("launcher: {e:#}"),
-                }
+        } else {
+            if !self.drawn {
+                self.drawn = true;
+                legaia_engine_render::profile::startup("launcher: first frame");
+                log::info!("launcher: first frame drawn");
             }
-            legaia_engine_render::profile::startup("launcher: first frame");
-            log::info!("launcher: first frame drawn");
+            if std::mem::take(&mut self.prepare_due) {
+                self.start_preparing();
+            }
+        }
+    }
+
+    /// The window is up and answers: what the game will need from the
+    /// graphics driver can be made now ([`prepare`]).
+    fn start_preparing(&mut self) {
+        if self.starting || self.preparing.is_some() {
+            return;
+        }
+        if let Some(needs) = self.win.renderer().and_then(|r| r.pipeline_needs()) {
+            match prepare::Preparing::start(&needs) {
+                Ok(p) => self.preparing = Some((p, 0)),
+                Err(e) => log::warn!("launcher: {e:#}"),
+            }
         }
     }
 
@@ -5661,6 +5883,8 @@ impl ApplicationHandler for LauncherApp {
     }
 
     fn suspended(&mut self, _evl: &ActiveEventLoop) {
+        self.stop_preparing();
+        self.prepare_due = true;
         self.win.suspend();
     }
 
@@ -5668,7 +5892,12 @@ impl ApplicationHandler for LauncherApp {
         if crate::platform::get().is_some() && !self.platform_frame(evl) {
             return;
         }
+        if let Some(why) = self.writer.problem() {
+            self.status = Some(vec![(why, WARN)]);
+            self.win.request_redraw();
+        }
         self.poll_asking(evl);
+        self.poll_patching(evl);
         self.poll_game(evl);
         self.poll_update(evl);
         self.poll_preparing(evl);
@@ -5676,6 +5905,7 @@ impl ApplicationHandler for LauncherApp {
     }
 
     fn exiting(&mut self, _evl: &ActiveEventLoop) {
+        self.writer.flush();
         self.remember_placement();
     }
 
@@ -5698,6 +5928,18 @@ impl ApplicationHandler for LauncherApp {
                 _ => {}
             }
             return;
+        }
+        // A patched copy is being made: the screen says how far it is, and
+        // nothing else may start on the disc meanwhile.
+        if self.patching.is_some() {
+            match &event {
+                WindowEvent::KeyboardInput { .. }
+                | WindowEvent::MouseInput { .. }
+                | WindowEvent::MouseWheel { .. }
+                | WindowEvent::HoveredFile(_)
+                | WindowEvent::DroppedFile(_) => return,
+                _ => {}
+            }
         }
         // The desktop's file dialog has the player's attention: only Esc and a
         // dropped file reach the screen behind it.
@@ -5923,7 +6165,7 @@ impl ApplicationHandler for LauncherApp {
                     Key::Named(NamedKey::Enter) => {
                         if typing {
                             let p = PathBuf::from(clean_typed_path(&self.typed));
-                            self.try_disc(&p);
+                            self.open_path(&p);
                             self.typed_tried = !self.typed.is_empty();
                         } else {
                             // Shift+Enter is the right-click: the second
@@ -6261,16 +6503,10 @@ impl Canvas<'_> {
         self.rect(Rect::new(r.x + r.w - 1, r.y, 1, r.h), color);
     }
 
-    /// `|` is the dialog font's line break, and a byte outside ASCII has no
-    /// glyph; both are replaced so a path draws on one line.
+    /// `|` is the dialog font's line break: replaced, so a path draws on one
+    /// line.
     fn clean(text: &str) -> String {
-        text.chars()
-            .map(|c| match c {
-                '|' => '/',
-                c if c.is_ascii() => c,
-                _ => '?',
-            })
-            .collect()
+        legaia_font::builtin::encode(&text.replace('|', "/"))
     }
 
     fn width(&self, text: &str) -> i32 {
@@ -6782,8 +7018,6 @@ fn name_in_text(p: &Path) -> String {
 
 /// What a pack's own errors are for: its author, not the player.
 const PACK_ERRORS_FIX: &str = "Its author has to fix that; get a newer copy.";
-/// After a `.ppf` that is none: where a real one comes from.
-const PPF_FIX: &str = "Download or make the patch again.";
 
 /// A pack file that did not open, the name alone (a whole path pushed the
 /// reason out of the box), the reason and the way on.
@@ -6846,7 +7080,7 @@ fn drop_hint(path: &Path) -> String {
     if launcher::expansion_pack_path(path).is_some() {
         format!("Drop to play with the expansion pack {name}.")
     } else if launcher::is_disc_patch_file(path) {
-        format!("Drop to apply the disc patch {name} to a copy of your disc.")
+        format!("Drop to apply {name} to a copy of your disc.")
     } else if launcher::is_card_file(path) {
         format!("Drop to load the saves on the memory card {name}.")
     } else if launcher::is_session_file(path) {
@@ -7037,6 +7271,8 @@ fn fit_button_label(c: &Canvas, label: &str, w: i32) -> String {
     let short = match label {
         "Saves folder" => Some("Saves"),
         "Play online" => Some("Online"),
+        "Resume game" => Some("Resume"),
+        "Title screen" => Some("Title"),
         _ => None,
     };
     match short {
@@ -7084,29 +7320,38 @@ fn fit_update_label(c: &Canvas, labels: &[String], w: i32) -> String {
 /// Stage pixels kept clear between a button's edge and its label.
 const BUTTON_LABEL_MARGIN: i32 = 3;
 
+/// Which of the full-width rows another button shares ([`right_half`]).
+#[derive(Debug, Clone, Copy, Default)]
+struct Split {
+    /// *Title screen* beside *Play* ([`LauncherApp::resumes`]).
+    play: bool,
+    /// *Update* beside *Play online* ([`LauncherApp::update_shown`]).
+    online: bool,
+}
+
 /// Button `i`'s rect: the first [`FULL_BUTTONS`] take a full-width row
 /// each, the rest pair up two to a row.
-/// `extra_w` is the stage's added width ([`Stage::extra_w`]); `split`: the
-/// *Update* button shares *Play online*'s row ([`LauncherApp::update_shown`]),
-/// which then takes its left half.
-fn button_rect(i: usize, extra_w: i32, split: bool) -> Rect {
+/// `extra_w` is the stage's added width ([`Stage::extra_w`]); a row in
+/// `split` keeps its left half.
+fn button_rect(i: usize, extra_w: i32, split: Split) -> Rect {
     let r = button_rect_at(i, extra_w);
-    if split && BUTTONS[i] == Item::Online {
-        let u = update_rect(extra_w);
+    if (split.play && i == PLAY_INDEX) || (split.online && i == ONLINE_INDEX) {
+        let u = right_half(i, extra_w);
         return Rect::new(r.x, r.y, u.x - BUTTON_GAP - r.x, r.h);
     }
     r
 }
 
-/// The *Update* button's rect: the right half of *Play online*'s row, the
-/// width of a paired button.
-fn update_rect(extra_w: i32) -> Rect {
-    let row = button_rect_at(ONLINE_INDEX, extra_w);
+/// The right half of full-width button `i`'s row, the width of a paired
+/// button: *Title screen*'s beside *Play*, *Update*'s beside *Play online*.
+fn right_half(i: usize, extra_w: i32) -> Rect {
+    let row = button_rect_at(i, extra_w);
     let half = (row.w - BUTTON_GAP) / 2;
     Rect::new(row.x + row.w - half, row.y, half, row.h)
 }
 
-/// *Play online*'s index in [`BUTTONS`].
+/// *Play*'s and *Play online*'s indices in [`BUTTONS`].
+const PLAY_INDEX: usize = 0;
 const ONLINE_INDEX: usize = 1;
 /// Stage pixels between two buttons that share a row.
 const BUTTON_GAP: i32 = 4;
@@ -7492,6 +7737,7 @@ mod tests {
             path: path.to_path_buf(),
             bin: bin.to_path_buf(),
             executable: launcher::USA_EXECUTABLE.into(),
+            text: Default::default(),
         };
         let in_use = info(&bin, &bin);
         assert!(same_disc_as(
@@ -7824,7 +8070,53 @@ mod tests {
         assert!(help.w > help0.w && panel.w > panel0.w);
         assert_eq!(panel.x - (help.x + help.w), panel0.x - (help0.x + help0.w));
         assert_eq!(panel.x + panel.w, wide.width() - PAD);
-        assert_eq!(button_rect(0, wide.extra_w, false).w, help.w);
+        assert_eq!(button_rect(0, wide.extra_w, Split::default()).w, help.w);
+    }
+
+    /// While *Play* would continue a game, *Title screen* stands beside it:
+    /// drawn and hit in its own half, next in the walk, in every font, its
+    /// help whole; without such a game it is not there.
+    #[test]
+    fn a_game_to_resume_brings_the_title_screen_button() {
+        let mut app = LauncherApp::new(None, Some(DiscProblem::NotSet), Default::default(), None);
+        app.problem = None;
+        app.disc = Some(DiscInfo {
+            path: "/d/Legaia.bin".into(),
+            bin: "/d/Legaia.bin".into(),
+            executable: launcher::USA_EXECUTABLE.into(),
+            text: Default::default(),
+        });
+        app.status = None;
+        app.pending_session = None;
+        assert!(!app.order().contains(&Item::Title));
+        for session in [launcher::INTERRUPTED_SAVE, "dropped.lgsf"] {
+            app.pending_session = Some(session.into());
+            assert_eq!(app.order()[..3], [Item::Play, Item::Title, Item::Online]);
+            app.focus = Item::Play;
+            app.step_focus(1);
+            assert_eq!(app.focus, Item::Title);
+            for (font, condense, name) in fonts() {
+                let mut c = canvas_for(&font, condense);
+                let mut hits = Vec::new();
+                app.layout(&mut c, &mut hits);
+                let at = |item| hits.iter().find(|(i, _)| *i == item).unwrap().1;
+                let (play, title) = (at(Item::Play), at(Item::Title));
+                assert_eq!(play.y, title.y, "{name}: one row");
+                assert!(play.x + play.w < title.x, "{name}: side by side");
+                for (label, r) in [("Resume game", play), ("Title screen", title)] {
+                    let shown = fit_button_label(&c, label, r.w);
+                    assert!(!shown.contains('.'), "{name}: {label} as {shown}");
+                }
+                for item in [Item::Play, Item::Title] {
+                    app.focus = item;
+                    assert!(
+                        help_layout(&c, &app.help_lines(), false).fits,
+                        "{name}: {item:?}"
+                    );
+                }
+                app.focus = Item::Title;
+            }
+        }
     }
 
     #[test]
@@ -7867,7 +8159,7 @@ mod tests {
         assert!(drop_hint(Path::new("/g/run.LGSF")).contains("session saved in run.LGSF"));
         let ppf = dir.path().join("seed 12345.ppf");
         std::fs::write(&ppf, b"PPF30\x02").unwrap();
-        assert!(drop_hint(&ppf).contains("disc patch seed 12345.ppf"));
+        assert!(drop_hint(&ppf).contains("apply seed 12345.ppf"));
         std::fs::write(dir.path().join("pack.toml"), "").unwrap();
         assert!(drop_hint(dir.path()).contains("expansion pack"));
     }
@@ -7914,6 +8206,7 @@ mod tests {
             path: "/g/l.cue".into(),
             bin: "/g/l.bin".into(),
             executable: launcher::USA_EXECUTABLE.into(),
+            text: Default::default(),
         };
         let settings = LauncherSettings {
             switches: legaia_engine_session::session_switches::PersistedSwitches {
@@ -8134,6 +8427,22 @@ mod tests {
         v
     }
 
+    /// A language's name and a folder's draw every letter, accents
+    /// included, in the built-in font and in the disc's.
+    #[test]
+    fn accented_letters_take_their_own_room() {
+        for (font, condense, which) in fonts() {
+            let c = canvas_for(&font, condense);
+            for l in legaia_translate::language::LANGUAGES {
+                for ch in l.own.chars().filter(|ch| !ch.is_ascii()) {
+                    let w = c.width(&ch.to_string());
+                    assert!(w >= c.width("i"), "{which}: {ch} in {} is {w} px", l.own);
+                }
+            }
+            assert_eq!(c.width("João"), c.width("Joao"), "{which}");
+        }
+    }
+
     fn canvas_for(font: &legaia_font::Font, condense: bool) -> Canvas<'_> {
         Canvas {
             condense,
@@ -8240,6 +8549,7 @@ mod tests {
             path: path.clone(),
             bin: path.clone(),
             executable: launcher::USA_EXECUTABLE.into(),
+            text: Default::default(),
         };
         for p in problems {
             out.push((format!("{p:?}"), problem_message(&p)));
@@ -8288,22 +8598,7 @@ mod tests {
                 (PACK_ERRORS_FIX.into(), DIM),
             ],
         ));
-        out.push((
-            "not a patch".into(),
-            vec![
-                ("Legaia seed 1234567.ppf was not applied:".into(), WARN),
-                (
-                    sentence(
-                        &legaia_disc_patch::ppf::parse_ppf3(b"junk")
-                            .err()
-                            .unwrap()
-                            .to_string(),
-                    ),
-                    WARN,
-                ),
-                (PPF_FIX.into(), DIM),
-            ],
-        ));
+        out.extend(patching_messages());
         // The memory card's lines: the Saves folder help with each card
         // state, and the refusals.
         let card = |saves| launcher::CardInfo {
@@ -8439,6 +8734,60 @@ mod tests {
         out
     }
 
+    /// What the help box says of patches and languages: refusals at their
+    /// longest, the finished copy, and each language's help.
+    fn patching_messages() -> Vec<(String, Vec<Message>)> {
+        use launcher::{DiscText, PatchProblem};
+        let mut out = Vec::new();
+        for (why, fix) in [
+            (
+                "it was made for \"Legend of Legaia (Spain).bin\", not for your USA disc",
+                "Choose that disc first, then the patch again.",
+            ),
+            (
+                "the patch uses a rare kind of compression that is not supported",
+                "Apply it with the xdelta program, then choose the patched .bin here.",
+            ),
+            (
+                "it is not a Legend of Legaia language pack",
+                "A pack is a .yaml file from the project's site.",
+            ),
+            (
+                "language packs are for the USA disc, not your Germany disc",
+                "Choose a USA disc first.",
+            ),
+        ] {
+            let e = PatchProblem {
+                why: why.into(),
+                fix: Some(fix.into()),
+            };
+            out.push((
+                format!("patch refused: {why}"),
+                patching::patch_refused_status(&e),
+            ));
+        }
+        let site = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../site/lang");
+        for o in launcher::language_offers(&site) {
+            let info = DiscInfo {
+                path: o.copy_in(Path::new("/x")),
+                bin: o.copy_in(Path::new("/x")),
+                executable: launcher::USA_EXECUTABLE.into(),
+                text: DiscText::Translated(o.language),
+            };
+            let mut done =
+                patching::patched_status(&info, Some("130 lines stay English.".into()), "Enter");
+            out.push((format!("{} ready", o.language.code), done.clone()));
+            done.pop();
+            done.push(("12 older copies (5.2 GB): see Mods.".into(), DIM));
+            out.push((format!("{} ready, copies left", o.language.code), done));
+            out.push((
+                format!("{} on the Mods page", o.language.code),
+                vec![(patching::language_help(&o), DIM)],
+            ));
+        }
+        out
+    }
+
     /// Every help-box message fits whole, in both fonts: nothing the box
     /// shows is cut off mid-sentence.
     #[test]
@@ -8494,8 +8843,12 @@ mod tests {
             let mut c = canvas_for(&font, condense);
             for st in stages {
                 c.stage = st;
-                let r = update_rect(st.extra_w);
-                let online = button_rect(ONLINE_INDEX, st.extra_w, true);
+                let split = Split {
+                    play: true,
+                    online: true,
+                };
+                let r = right_half(ONLINE_INDEX, st.extra_w);
+                let online = button_rect(ONLINE_INDEX, st.extra_w, split);
                 assert_eq!(r.y, online.y, "one row");
                 assert!(online.x + online.w < r.x, "side by side");
                 assert_eq!(
@@ -8504,10 +8857,10 @@ mod tests {
                     "the gap of a paired row"
                 );
                 for i in 0..BUTTONS.len() {
-                    if i != ONLINE_INDEX {
+                    if i != ONLINE_INDEX && i != PLAY_INDEX {
                         assert_eq!(
-                            button_rect(i, st.extra_w, true),
-                            button_rect(i, st.extra_w, false)
+                            button_rect(i, st.extra_w, split),
+                            button_rect(i, st.extra_w, Split::default())
                         );
                     }
                 }
@@ -8587,6 +8940,7 @@ mod tests {
             path: "/home/player/Games/Legend of Legaia (USA).bin".into(),
             bin: "/home/player/Games/Legend of Legaia (USA).bin".into(),
             executable: launcher::USA_EXECUTABLE.into(),
+            text: Default::default(),
         };
         let mut cut = Vec::new();
         for (font, condense, name) in fonts() {
@@ -8887,7 +9241,7 @@ mod tests {
         for (font, condense, name) in fonts() {
             let c = canvas_for(&font, condense);
             for (i, _) in BUTTONS.iter().enumerate() {
-                let r = button_rect(i, 0, false);
+                let r = button_rect(i, 0, Split::default());
                 for label in labels {
                     let shown = fit_button_label(&c, label, r.w);
                     assert!(

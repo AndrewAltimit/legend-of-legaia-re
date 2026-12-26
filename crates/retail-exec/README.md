@@ -46,7 +46,8 @@ Mednafen's model), which is what a routine costs on a console's and Mednafen's
 timing. `Cpu::profile` collects routines' inclusive
 costs over a run, `Cpu::resume` runs on from a save state's CPU, and
 `pcsx_state` reads a PCSX-Redux `.sstate` (RAM, hardware window, BIOS, VRAM,
-register files) into a CPU. `frame_runner::FrameRunner` resumes a library
+register files) into a CPU. `recompiler_clock` charges data accesses as
+PCSX-Redux's recompiler does. `frame_runner::FrameRunner` resumes a library
 state frame by frame and prices each pass; the `retail-exec frame-cost`
 binary prints it:
 

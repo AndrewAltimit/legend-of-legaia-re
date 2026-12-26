@@ -204,6 +204,9 @@ export const SCENES = {
    * the follow knobs held at orbit 2.7, tilt -0.5, the view past the plateau ramp toward the
    * sea (the field ground's dropped-floor rule, docs/subsystems/renderer.md). */
   town_slope: { scene: 'town01', ticks: 120, every: 10, seat: [30 * 128 + 0x40, 22 * 128 + 0x40], knobs: [2.7, -0.5, 1.0] },
+  /* Under Rim Elm's east wall, where the map's last sheet of grass ends inside a widened view:
+   * under `--mode wide169,wide219` the grass runs on (`engine-scene::ground_sheet`). */
+  town_wall: { scene: 'town01', ticks: 120, every: 10, seat: [40 * 128 + 0x40, 40 * 128 + 0x40] },
   /* `korb3`'s gate panels with both gates open (flags 0x41B / 0x41C): their spawn pass re-stages
    * them (`4C 50 38` / `37`) and binds no clip, so both hosts draw the swapped model unposed. */
   korb3_panels: { scene: 'korb3', flags: [0x41B, 0x41C], seat: [4736, 3072], ticks: 120, every: 10 },
@@ -784,11 +787,17 @@ async function pageRun(cfg) {
       if (syncGl) { syncGl.finish(); syncGl.readPixels(0, 0, 1, 1, syncGl.RGBA, syncGl.UNSIGNED_BYTE, syncPx); }
       pc.drawImage(canvas, 0, 0, page.width, page.height);
       /* Every layer stacked over it, in stacking order: the menu overlay and a minigame's hub layer. */
-      for (const c of canvas.parentNode.querySelectorAll('canvas')) {
+      const layers = [...canvas.parentNode.querySelectorAll('canvas')];
+      const shown = (c) => !c.hidden && c.style.visibility !== 'hidden' && c.style.display !== 'none';
+      /* While the presenting canvas is up it covers the menu overlay, which that frame already
+       * holds: stacking it again doubled the alpha of a fading line. */
+      const presented = layers.some((c) => c.dataset.displayFilter && shown(c));
+      for (const c of layers) {
+        if (presented && view && c === view.menuOverlay) continue;
         /* A frame that composites its layers into GL hides their canvases by visibility. The display
          * filter's canvas is the frame as shown, not a layer of it: a PSX frame between two whole
          * scales is magnified through it, which mixed neighbouring columns of a 640-wide one. */
-        if (c !== canvas && !c.dataset.displayFilter && !c.hidden && c.style.visibility !== 'hidden' && c.style.display !== 'none') pc.drawImage(c, 0, 0, page.width, page.height);
+        if (c !== canvas && !c.dataset.displayFilter && shown(c)) pc.drawImage(c, 0, 0, page.width, page.height);
       }
       const trace = rt.debug_host_trace_text();
       const nativeB64 = await window.__pairNative(at + 1);

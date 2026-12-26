@@ -341,9 +341,11 @@ fn hunters_spring_door_image_matches_across_hosts() {
     assert!(parted.is_empty(), "hosts' images part: {parted:#?}");
 }
 
-/// Up and down across `map03`'s Buma entrance.
+/// Up and down across `map03`'s Buma entrance. The stride ends well inside
+/// the door's tile: the crossing is tested once a game pass, so a turn on its
+/// edge can leave the tile between two passes.
 fn pace_pad(t: u32, _: &World) -> u16 {
-    if (t / 60).is_multiple_of(2) { UP } else { DOWN }
+    if (t / 72).is_multiple_of(2) { UP } else { DOWN }
 }
 
 fn crossed_bumas_door_both_ways(tr: &[Frame]) -> Result<(), String> {

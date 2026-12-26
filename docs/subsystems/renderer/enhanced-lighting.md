@@ -58,6 +58,8 @@ props). Two rules set it:
   the PSX additive mode (ABR 1, `B + F`), or a semi-transparent prim whose
   baked colour is bright (`EMIT_MIN_BRIGHT`) and warm (red above blue by
   `EMIT_MIN_WARMTH`, which excludes water, glass and grey sky sheets).
+  One corner that passes is enough: a shaft fades across its quads, and the two
+  halves of a quad start on different corners.
 - **The curated table** (`EMISSIVE_MESHES`) lists what the art implies but no
   blend mode carries, keyed by a content signature of the model (object
   counts + parsed vertices, stable across scan slices, model-bank copies and

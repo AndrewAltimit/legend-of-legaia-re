@@ -47,7 +47,7 @@ The archive also contains **Legaia Explorer**, a desktop app for browsing the di
 
 ![Legaia Explorer previewing Gimard Lv3's textured battle model beside the monster list](site/assets/legaia-explorer.jpg)
 
-The two programs, `README-PLAY.txt`, the licenses and `packs/` (the bundled Sample Expansion Pack) are in the archive's top folder. The command-line programs, including the engine `legaia-engine`, are in `command-line-tools/`. `README-PLAY.txt` covers the first launch, including the macOS Gatekeeper prompt, and [`docs/tooling/releases.md`](docs/tooling/releases.md) describes the archive contents and the release build. The engine and `asset-viewer` need a GPU and, on Linux, ALSA.
+The two programs, `README-PLAY.txt`, the licenses, `packs/` (the bundled Sample Expansion Pack) and `languages/` (the community translations) are in the archive's top folder. The command-line programs, including the engine `legaia-engine`, are in `command-line-tools/`. `README-PLAY.txt` covers the first launch, including the macOS Gatekeeper prompt, and [`docs/tooling/releases.md`](docs/tooling/releases.md) describes the archive contents and the release build. The engine and `asset-viewer` need a GPU and, on Linux, ALSA.
 
 ### Use a controller
 
@@ -61,6 +61,7 @@ Xbox, PlayStation, Switch and other common USB or Bluetooth controllers work wit
 | Play the minigames on their own | Slot machine, Noa's dance, Baka Fighter, fishing, Muscle Dome | [Minigames page](https://andrewaltimit.github.io/legend-of-legaia-re/minigames.html) |
 | Get the assets out | Textures, models, music, sound banks, dialog, FMVs, data tables | `legaia-extract` and a CLI per format, or the [asset viewer](https://andrewaltimit.github.io/legend-of-legaia-re/viewer.html) and [media browser](https://andrewaltimit.github.io/legend-of-legaia-re/media.html) in the browser |
 | Randomize or mod your disc | Shuffles, tuning sliders, MIPS code hooks, custom models and textures | `legaia-patcher`, or the [ROM patcher page](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/rom-patcher.html) |
+| Play in another language | Community translations (Brazilian Portuguese, French, German, Italian, Polish, Spanish), or a `.ppf` / `.xdelta` translation patch you already have | *Mods* in the launcher or on the play page ([guide](docs/guides/installing-mods.md#playing-in-another-language)) |
 | Translate the game | Export all text to YAML, edit, reimport in place | `legaia-patcher translate`, or the [translation workbench](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/translation-workbench.html) |
 | Look things up | Enemies, characters, NPCs, magic, arts, shops, every town and kingdom in 3D | The site's data pages, starting at [enemies](https://andrewaltimit.github.io/legend-of-legaia-re/monsters.html) and the [world](https://andrewaltimit.github.io/legend-of-legaia-re/world.html) |
 | Export to Blender, Unity or VRChat | Scenes, NPCs, props, equipment and the party as `.glb` | `legaia-engine export-glb` ([guide](docs/tooling/vrchat-world-export.md)) |
@@ -95,7 +96,7 @@ Known gaps:
 
 - Some scenes and effects do not yet match the original frame for frame. The [retail comparison corpus](docs/tooling/retail-compare.md) scores the port's RAM, camera and picture against retail save states and ranks the differences.
 - The port targets the USA disc. The French, German, Italian and Spanish discs play experimentally, in their own language with the PAL battle rewards. They run at the USA disc's pace unless the *PAL speed (50 Hz)* setting is on ([PAL builds](docs/reference/pal-builds.md)). The English European and Japanese discs are recognised and refused.
-- The patcher, the randomizer, disc patches, translation packs, cheat-code lists and expansion packs are made for `SCUS-94254` only. A randomized or translated USA disc still plays, and an official PAL translation can be lifted into a USA language pack.
+- The patcher, the randomizer, language packs, cheat-code lists and expansion packs are made for `SCUS-94254` only. A disc patch made elsewhere goes onto the release it was made for. A randomized or translated USA disc still plays, and an official PAL translation can be lifted into a USA language pack.
 - Some reverse-engineering questions are unanswered: [open threads](docs/reference/open-rev-eng-threads.md).
 
 If you see a visual glitch, a mistimed animation or a stuck script, please open an [issue](https://github.com/AndrewAltimit/legend-of-legaia-re/issues) that names the scene and what you did.
@@ -201,12 +202,13 @@ Static recompilation translates the game's machine code, so the whole game runs 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="site/assets/porting-routes-dark.svg">
-    <img alt="Three ways to port a PS1 game. Decompilation starts from the executable rewritten as source, produces source that rebuilds the game, and its fidelity is proved by the byte match. Static recompilation translates the machine code, produces the original game running over a hardware model, and its fidelity is inherited. Reimplementation, this repository's route, starts from format docs and traced behaviour, produces a new engine that loads the game data, and its fidelity is measured against retail states." src="site/assets/porting-routes-light.svg" width="900">
+    <img alt="Three ways to port a PS1 game. Decompilation starts from the executable, rewritten as source, and produces source code that rebuilds the game; its accuracy is proved when the source compiles to the same bytes. Static recompilation starts from the machine code and produces the original game running over a model of the console; its accuracy is inherited, as far as that model is right. Reimplementation, this project's route, starts from formats and rules read from the disassembly and produces a new engine that loads the game's data; its accuracy is measured against recordings of the original." src="site/assets/porting-routes-light.svg" width="900">
   </picture>
 </p>
 
 A reimplementation has no PS1 underneath, so the engine can render through wgpu, run in the browser and in VR, take mods as TOML expansion packs, and express each rule as readable Rust that cites its retail address. The cost is continuing work to match retail behaviour. Every routine the port depends on must be read accurately from the disassembly, but it does not need matching source, the original compiler or a byte match, and routines the port does not use can stay unread.
 
+- [The method from end to end](docs/tooling/method-overview.md) is the short introduction: one round from the disc's bytes to a port, the comparison with the original, and a test on a real phone ([on the site](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/method-overview.html)).
 - [Decomp, recomp, reimplementation](docs/decomp-recomp-reimplementation.md) compares this engine with a static recomp of the same game ([on the site](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/decomp-recomp-reimplementation.html)).
 - [Porting by reimplementation](docs/porting-by-reimplementation.md) compares the three routes and describes the method step by step ([on the site](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/porting-by-reimplementation.html)).
 - [The retail-oracle method](docs/tooling/retail-oracle-method.md) explains how fidelity is measured with retail save states, scored channels and ratchets. It applies to any of the three routes.

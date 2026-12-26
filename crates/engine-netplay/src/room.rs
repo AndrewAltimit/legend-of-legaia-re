@@ -165,6 +165,20 @@ pub fn own_avatar(world: &World, me: PlayerId, scene: u16) -> AvatarState {
 /// swapped in around each advance, so the screens draw it.
 struct LockstepRun {
     session: LockstepSession<ModeSim>,
+    /// Host frames in a row the game has stood still waiting for another
+    /// player's pad, and the seats it waits for.
+    stalled: u32,
+    waiting_on: Vec<u8>,
+}
+
+impl LockstepRun {
+    fn new(session: LockstepSession<ModeSim>) -> Self {
+        Self {
+            session,
+            stalled: 0,
+            waiting_on: Vec::new(),
+        }
+    }
 }
 
 /// A field prop hunt in play ([`crate::field_hunt`]): the session on the
@@ -188,6 +202,10 @@ struct FieldHunt {
 
 /// Frames the host leaves a finished field hunt on screen before ending it.
 const HUNT_OVER_HOLD: u32 = 4 * 60;
+
+/// Frames a lockstep game stands still before the screen says who it waits
+/// for: long enough that an ordinary network hiccup shows nothing.
+const STALL_NOTICE_FRAMES: u32 = 45;
 
 /// What a key press does in a room ([`NetPlay::room_key`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -430,6 +448,25 @@ impl NetPlay {
             .collect();
     }
 
+    /// Who a game standing still waits for ("Waiting for Noa"), once it has
+    /// stood [`STALL_NOTICE_FRAMES`]. `None` while the game runs.
+    pub fn waiting_line(&self, world: &World) -> Option<String> {
+        let Phase::Lockstep(run) = &self.phase else {
+            return None;
+        };
+        let seat = world.expansion.mode_seat.as_deref()?;
+        if run.stalled < STALL_NOTICE_FRAMES || matches!(seat.stage, ModeStage::Results { .. }) {
+            return None;
+        }
+        let mode = seat.active()?;
+        let names: Vec<String> = run
+            .waiting_on
+            .iter()
+            .map(|&s| mode.seat_name(usize::from(s)))
+            .collect();
+        (!names.is_empty()).then(|| format!("Waiting for {}", names.join(", ")))
+    }
+
     fn note(&mut self, line: String) {
         self.chat.push(line);
         let excess = self.chat.len().saturating_sub(CHAT_LINES);
@@ -643,9 +680,14 @@ impl NetPlay {
                     return;
                 };
                 std::mem::swap(&mut run.session.sim_mut().mode, mode);
+                run.stalled = run.stalled.saturating_add(1);
                 for _ in 0..CATCH_UP {
                     match run.session.advance() {
-                        Step::Advanced { .. } => {}
+                        Step::Advanced { .. } => run.stalled = 0,
+                        Step::Stalled { waiting_on } => {
+                            run.waiting_on = waiting_on;
+                            break;
+                        }
                         Step::Desynced(d) => {
                             desync = Some(d);
                             break;
@@ -1020,7 +1062,7 @@ impl NetPlay {
         let name = net.mode.name.clone();
         let phase = if let Some(cfg) = net.lockstep_config() {
             let session = LockstepSession::new(ModeSim::new(net.mode.clone()), cfg);
-            Phase::Lockstep(Box::new(LockstepRun { session }))
+            Phase::Lockstep(Box::new(LockstepRun::new(session)))
         } else if me == host {
             Phase::ViewHost(Box::new(ViewHost::new(&net.seats, me)))
         } else if net.local_seat.is_some() {

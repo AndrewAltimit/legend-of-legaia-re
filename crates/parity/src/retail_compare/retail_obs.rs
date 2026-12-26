@@ -292,6 +292,11 @@ pub struct RetailObs {
     /// on that return, so this says which vsync of retail's frame the state
     /// was saved on - the phase a walk film resumes on.
     pub vsync_phase: u32,
+    /// The state was saved in the frame prologue `FUN_8001698C`, the frame
+    /// handler's first call (`jal` at `0x80025EF4`): none of that frame's
+    /// passes has run, and the film's first vsync runs them all
+    /// ([`Self::seat_frame_owed`]).
+    pub frame_owed: bool,
     /// The scene-change actor's countdown (`gp+0x710`, `0x8007BA28`) when a
     /// state was saved mid-departure: the actor's state 0 writes the screen
     /// byte `0x8007B648 = 0x80`, which reads `0x80` until mode `0x02`.
@@ -435,6 +440,9 @@ pub struct RetailObs {
     /// ([`retail_scroll_rects`]), handed to the image child as a
     /// `LEGAIA_SEAT_VRAM_RECTS` file.
     pub scroll_rects: Vec<SeededVramRect>,
+    /// A field state's whole VRAM, raw: what the child's scene entry finds in
+    /// the words its own files do not upload ([`Self::entry_vram_env`]).
+    pub entry_vram: Vec<u8>,
     /// The live scroller rects as the state's VRAM holds them, not
     /// taken back to the displayed frame: a film stands on the state's own
     /// instant.
@@ -510,6 +518,12 @@ pub struct RetailObs {
     /// headless sample writes them as they stand, the image child takes them
     /// back by the display lag.
     pub floor_bobs: Vec<legaia_engine_capture::field_seeds::FloorBobSeed>,
+    /// The sixteen rungs of the live floor ladder (scratchpad `0x1F80035C`).
+    /// Set by [`RetailObs::seat_view_window`].
+    pub floor_ladder: Option<[i16; 16]>,
+    /// The windowed static objects as they stand ([`retail_window_actors`]),
+    /// handed to the image child as `LEGAIA_SEAT_WINDOW_ACTORS`.
+    pub window_actors: Vec<legaia_engine_capture::field_seeds::WindowActorSeed>,
     /// Ambient walkers' live seats ([`retail_walkers`]), handed to the image
     /// child as `LEGAIA_SEAT_WALKERS`.
     pub walkers: Vec<WalkerSeed>,
@@ -566,6 +580,8 @@ pub struct RetailObs {
     /// child as `LEGAIA_SEAT_PANEL`; the texels it shows ride the
     /// `LEGAIA_SEAT_VRAM_RECTS` file beside the scroller rects.
     pub panel: Option<legaia_engine_effects::screen_fx::PanelWidget>,
+    /// The texels [`Self::panel`] samples, by rect.
+    pub panel_rects: Vec<SeededVramRect>,
     /// The scene's live scripted grade ([`retail_scene_grade`]), handed to
     /// the image child as `LEGAIA_SEAT_GRADE`, its clock taken back by the
     /// display lag.
@@ -602,6 +618,9 @@ pub struct RetailObs {
     /// The play counter's own word at the save, for a film's seat: it moves
     /// a frame step at the end of each game frame (`FUN_80016B6C`).
     pub play_word: u32,
+    /// The play time the records screen prints (`0x800845DC`), which op
+    /// `4C EE` copied from the play counter.
+    pub records_play_word: u32,
     /// The player's heading `+0x26` (retail space, `0` = -Z), when it still
     /// equals the arrival facing `_DAT_80073EFC` the entry script's `4C 3A`
     /// gave it; `None` once the pad has turned the player.
@@ -613,6 +632,12 @@ pub struct RetailObs {
     pub arrival_facing: i16,
     /// Every field-actor-ticked placement's heading ([`retail_actor_facings`]).
     pub actor_facings: Vec<ActorFacing>,
+    /// The same placements with every word the NPC census compares.
+    pub npc_rows: Vec<super::npc_census::NpcRow>,
+    /// The system flags the scene was entered on, where the recording says so
+    /// ([`super::npc_census::entry_flags`]): a record running at the save has
+    /// raised its own latch by then, and the placements read the bank before it.
+    pub entry_flags: Option<Vec<u8>>,
     /// The save-allow word `_DAT_8007B6A8` is raised: the scene is a kingdom
     /// overworld, or a capture probe poked it (the scenario's `ram_poked`
     /// names that). The seed lands the same bit, so the pause menu's Save
@@ -842,6 +867,7 @@ impl RetailObs {
             encounter_step_counter: game_anchors::u32_at(ram, 0x8007_B5FC) as i32,
             vsync_phase: game_anchors::u32_at(ram, 0x8007_A894)
                 .wrapping_sub(game_anchors::u32_at(ram, 0x8007_97D4)),
+            frame_owed: false,
             departure_countdown: (game_anchors::u8_at(ram, 0x8007_B648) == 0x80)
                 .then(|| game_anchors::u32_at(ram, 0x8007_BA28) as i32)
                 .filter(|c| (-0x20..=0x46).contains(c)),
@@ -930,6 +956,11 @@ impl RetailObs {
                 && game_anchors::u32_at(ram, ARMED_RECORD) == INCENSE_NOTICE_RECORD,
             turning_parts: if matches!(class, StateClass::Field | StateClass::WorldMap) {
                 retail_turning_parts(ram, crate::retail_compare_battle::display_lag_vsyncs(ram))
+            } else if game_mode == GAME_MODE_MAP_DISPLAY {
+                super::seeds::retail_map_pointer(
+                    ram,
+                    crate::retail_compare_battle::display_lag_vsyncs(ram),
+                )
             } else {
                 Vec::new()
             },
@@ -965,6 +996,7 @@ impl RetailObs {
                 Vec::new()
             },
             scroll_rects: Vec::new(),
+            entry_vram: Vec::new(),
             scroll_rects_now: Vec::new(),
             cell_sources: if class == StateClass::Minigame {
                 retail_cell_sources(ram)
@@ -973,6 +1005,7 @@ impl RetailObs {
             },
             cue_clut_source: None,
             panel: None,
+            panel_rects: Vec::new(),
             sprite_widgets: false,
             sprite_seats: Vec::new(),
             grade: matches!(class, StateClass::Field)
@@ -1057,6 +1090,12 @@ impl RetailObs {
             },
             floor_bobs: if matches!(class, StateClass::Field | StateClass::WorldMap) {
                 retail_floor_bobs(ram)
+            } else {
+                Vec::new()
+            },
+            floor_ladder: None,
+            window_actors: if class == StateClass::Field {
+                retail_window_actors(ram)
             } else {
                 Vec::new()
             },
@@ -1173,6 +1212,7 @@ impl RetailObs {
             play_counter: matches!(class, StateClass::Menu | StateClass::Battle)
                 .then(|| retail_play_counter(ram)),
             play_word: game_anchors::u32_at(ram, 0x8008_4570),
+            records_play_word: game_anchors::u32_at(ram, 0x8008_45DC),
             // Only while the player still faces the way the entry stood it:
             // after a pad turn the heading is walk history the seat does
             // not replay.
@@ -1183,6 +1223,12 @@ impl RetailObs {
             arrival_facing: rd16(ram, ARRIVAL_FACING),
             actor_facings: if matches!(class, StateClass::Field) {
                 retail_actor_facings(ram)
+            } else {
+                Vec::new()
+            },
+            entry_flags: None,
+            npc_rows: if matches!(class, StateClass::Field) {
+                retail_npc_rows(ram)
             } else {
                 Vec::new()
             },
@@ -1574,6 +1620,7 @@ impl RetailObs {
             && matches!(self.class, StateClass::Field | StateClass::WorldMap)
         {
             self.clut_walk = super::seeds::retail_clut_walk(ram, v);
+            self.entry_vram = v.to_vec();
         }
         // The field the battle returns to keeps its ambient parts parked in
         // VRAM ([`retail_stashed_part_vm`]).
@@ -1633,7 +1680,8 @@ impl RetailObs {
             self.sprite_widgets = retail_has_sprite_widget(ram);
             self.sprite_seats = retail_sprite_seats(ram);
             if let Some(p) = self.panel {
-                self.scroll_rects.extend(panel_source_rects(&p, v));
+                self.panel_rects = panel_source_rects(&p, v);
+                self.scroll_rects.extend(self.panel_rects.iter().cloned());
             }
             // The flipbooks' targets, on the row the displayed frame sampled.
             self.scroll_rects.extend(retail_flipbook_rects(ram, v));
@@ -1838,6 +1886,18 @@ impl RetailObs {
                 legaia_engine_capture::field_seeds::morph_weights_env(&self.morph_weights),
             ));
         }
+        if let Some(w) = &self.view_window {
+            env.push((
+                "LEGAIA_SEAT_VIEW_WINDOW",
+                legaia_engine_capture::field_seeds::view_window_env(w),
+            ));
+        }
+        if let Some(ladder) = &self.floor_ladder {
+            env.push((
+                "LEGAIA_SEAT_FLOOR_LADDER",
+                legaia_engine_capture::field_seeds::floor_ladder_env(ladder),
+            ));
+        }
         if !self.floor_bobs.is_empty() {
             let back = usize::from(self.frame_step())
                 * crate::retail_compare_battle::DISPLAY_LAG_PASSES as usize;
@@ -1849,6 +1909,12 @@ impl RetailObs {
             env.push((
                 "LEGAIA_SEAT_FLOOR_BOBS",
                 legaia_engine_capture::field_seeds::floor_bobs_env(&shown),
+            ));
+        }
+        if !self.window_actors.is_empty() {
+            env.push((
+                "LEGAIA_SEAT_WINDOW_ACTORS",
+                legaia_engine_capture::field_seeds::window_actors_env(&self.window_actors),
             ));
         }
         if !self.walkers.is_empty() {
@@ -1992,7 +2058,33 @@ impl RetailObs {
         if let Some(kv) = self.vram_rects_env(out_dir, label) {
             env.push(kv);
         }
+        if let Some(kv) = self.entry_vram_env(out_dir, label) {
+            env.push(kv);
+        }
         env
+    }
+
+    /// The state's VRAM as a `LEGAIA_SEAT_ENTRY_VRAM` file under the image work
+    /// directory, and the variable naming it.
+    ///
+    /// The GPU's memory outlives a scene load, and a scene may draw from what
+    /// the ones before it left: the ending's `town0e` paints two ground cells
+    /// through a palette at `(0, 502)` that its own files never carry and
+    /// `jouind` loaded. The child enters its scene cold, so it takes those
+    /// words from the state, under the play rule: only where the scene's files
+    /// name no rect.
+    fn entry_vram_env(
+        &self,
+        out_dir: Option<&Path>,
+        label: &str,
+    ) -> Option<(&'static str, String)> {
+        if self.entry_vram.is_empty() {
+            return None;
+        }
+        let dir = crate::retail_compare_image::work_dir(out_dir);
+        let path = dir.join(format!("{label}.entry-vram.bin"));
+        (std::fs::create_dir_all(&dir).is_ok() && std::fs::write(&path, &self.entry_vram).is_ok())
+            .then(|| ("LEGAIA_SEAT_ENTRY_VRAM", path.display().to_string()))
     }
 
     /// The captured scroller rects as a `LEGAIA_SEAT_VRAM_RECTS` file under
@@ -2466,10 +2558,27 @@ impl RetailObs {
             .flatten()
             .map(|b| [b[0] as i8, b[1] as i8, b[2] as i8, b[3] as i8]);
 
+        self.floor_ladder = (self.class == StateClass::Field)
+            .then(|| scratchpad?.get(0x35C..0x37C))
+            .flatten()
+            .map(|b| std::array::from_fn(|k| i16::from_le_bytes([b[k * 2], b[k * 2 + 1]])));
+
         self.region_box = (self.class == StateClass::Field)
             .then(|| scratchpad?.get(0x384..0x388))
             .flatten()
             .map(|b| [b[0], b[1], b[2], b[3]]);
+    }
+
+    /// The idle countdown the displayed frame held where the readout came up
+    /// on the frame still being built ([`readout_rose_since_display`]): two
+    /// passes older, so two steps short of its end.
+    fn seat_readout_rise(&mut self, ram: &[u8], scratch: Option<&[u8]>) {
+        if self.hud_countdown == Some(0)
+            && scratch.is_some_and(|s| super::seeds::readout_rose_since_display(ram, s))
+        {
+            let step = i16::from(crate::retail_compare_battle::frame_step(ram).max(1));
+            self.hud_countdown = Some(2 * step);
+        }
     }
 
     /// Read the field menu lock off a state's scratchpad story word
@@ -2789,6 +2898,7 @@ fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
                 .scratch_ram()
                 .ok()
                 .and_then(|s| retail_frame_table(ram, s));
+            obs.seat_readout_rise(ram, st.scratch_ram().ok());
             if !obs.fog.is_empty() {
                 (obs.fog, obs.fog_dt) = retail_fog_displayed(ram, obs.frame_table, obs.step_bytes);
             }
@@ -2820,16 +2930,29 @@ fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
             obs.frame_table = st
                 .scratchpad()
                 .and_then(|s| retail_frame_table(st.main_ram(), s));
+            obs.seat_readout_rise(st.main_ram(), st.scratchpad());
             if !obs.fog.is_empty() {
                 (obs.fog, obs.fog_dt) =
                     retail_fog_displayed(st.main_ram(), obs.frame_table, obs.step_bytes);
             }
             obs.seat_displayed_sidecar(&entry.path, st.main_ram());
+            if obs.vsync_phase == 0
+                && let Ok(cpu) = psx_retail_exec::pcsx_state::PcsxState::from_path(&entry.path)
+            {
+                obs.frame_owed = frame_owed(cpu.pc, cpu.in_isr, cpu.gpr[31]);
+            }
             obs.kept_bgm = entry.kept_bgm;
             obs.entered_under_flags = entry.entered_under_flags.clone();
             Ok(obs)
         }
     }
+}
+
+/// Whether a state's CPU stands in the frame prologue `FUN_8001698C`
+/// (`0x8001698C..0x80016B6C`) called off the frame handler `FUN_80025EEC`
+/// (`ra` its return, `0x80025EFC`), ahead of every pass of that frame.
+fn frame_owed(pc: u32, in_isr: bool, ra: u32) -> bool {
+    !in_isr && (0x8001_698C..0x8001_6B6C).contains(&pc) && ra == 0x8002_5EFC
 }
 
 /// The screen shake's jitter pair (`*(0x801C6EA4)` `+0x18` / `+0x1C`),
@@ -2859,6 +2982,24 @@ fn rects_overlap(a: (u16, u16, u16, u16), b: (u16, u16, u16, u16)) -> bool {
 #[cfg(test)]
 mod overlap_tests {
     use super::rects_overlap;
+
+    /// Only the frame handler's own prologue call owes the frame's passes.
+    #[test]
+    fn a_state_in_the_frame_prologue_owes_its_frame() {
+        assert!(super::frame_owed(0x8001_6990, false, 0x8002_5EFC));
+        assert!(
+            !super::frame_owed(0x8001_6990, true, 0x8002_5EFC),
+            "in a handler"
+        );
+        assert!(
+            !super::frame_owed(0x8001_6990, false, 0x8002_5F00),
+            "another caller"
+        );
+        assert!(
+            !super::frame_owed(0x8001_6B6C, false, 0x8002_5EFC),
+            "the pacer"
+        );
+    }
 
     /// Genocidal Cannon's retired `(512, 0, 64, 255)` lies inside its live
     /// scroller's `(512, 0, 128, 256)`; rects that only touch share no texel.

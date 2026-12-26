@@ -48,15 +48,22 @@
         this._touchPrompts = touch;
         rt.play_set_touch_prompts(touch);
       }
+      /* A button let go and pressed again since the last tick: the field and
+       * a fight read the pad's levels, which would show it held throughout.
+       * This frame's ticks see it up, the next frame's see the press. */
+      const again = [...this.pulse].filter((k) => this._tickHeld && this._tickHeld.has(k));
+      const up = padMaskOf(again);
       let r;
-      try { r = JSON.parse(rt.play_frame_ticks(steps, padMaskOf(this.pulse), pad)); } catch (e) {
+      try { r = JSON.parse(rt.play_frame_ticks(steps, padMaskOf(this.pulse) & ~up, pad & ~up)); } catch (e) {
         this._onEngineTrap('engine tick', e);
         return false;
       }
       /* A frame that ran a tick spent its edges; one that ran none keeps
        * them for the next. */
       if (r.ticks > 0) {
+        this._tickHeld = new Set([...this.held, ...this.pulse]);
         this.pulse.clear();
+        for (const k of again) { this.pulse.add(k); this._tickHeld.delete(k); }
         this._repack();
       }
       /* The frame's controller rumble (`BootSession::rumble_frame`). */
@@ -748,6 +755,7 @@
           || !rt.field_placed_near_culled(m[3] * d.x + m[7] * d.y + m[11] * d.z + m[15], d.placeIdx));
       }
 
+      draws = this._pushGroundSheets(rt, draws, fieldVp);
       draws = this._pushSkyBacking(rt, draws, fieldVp);
 
       /* Field party-status HUD: retail's decision kernel compares the
@@ -1098,6 +1106,17 @@
     _stageFieldPrimOrder(rt, draws) {
       if (typeof rt.play_field_prim_order !== 'function'
           || !rt.play_field_prim_order()) return;
+      /* An actor that links ten buckets nearer loses the primitives that
+       * would link in front of the ordering table, in every mode
+       * (prim_near_reject::NEAR_BASE_OTZ). */
+      const placedOrder = rt.field_placement_draw_order();
+      const nearSlots = typeof rt.play_npc_near_slots === 'function' ? rt.play_npc_near_slots() : [];
+      const playerBase = typeof rt.play_player_near_buckets === 'function' && rt.play_player_near_buckets();
+      for (const d of draws) {
+        d.nearBase = d.placeIdx !== undefined ? (placedOrder[d.placeIdx] & 2) !== 0
+          : d.npcSlot !== undefined ? nearSlots.includes(d.npcSlot)
+            : !!d.effectPlayer && playerBase;
+      }
       /* Under the PSX look the meshes link per primitive only where the
        * ground keeps retail's buckets (field_prim_link_order_under): a
        * swung, tilted or wheeled camera or F3 takes the dropped floor, and
@@ -1135,7 +1154,7 @@
         else if (d.terrainIdx !== undefined) order = terrain[d.terrainIdx] | 0;
         else if (d.npcSlot !== undefined) order = npcs.includes(d.npcSlot) ? 6 : 0;
         else if (d.effectPlayer) order = playerNear;
-        else if (d.fxFarCorner) order = 1;
+        else if (d.fxOrder) order = d.fxOrder;
         d.meanDepth = 1 + order;
       }
       /* The field and the overworld draw each ordering-table entry in link
@@ -1188,10 +1207,43 @@
       }
     }
 
+    /* A view wider than 4:3 runs open ground on past the sheet the map ends
+     * it with (`field_ground_sheet_copies`, engine-scene ground_sheet, the
+     * native window's terrain pass): copies of the sheet behind everything
+     * else on the frame. PSX mode keeps the authored map alone.
+     * Guarded against a cached WASM. */
+    _pushGroundSheets(rt, draws, vp) {
+      if (!vp || this.psxRender || typeof rt.field_ground_sheet_copies !== 'function') return draws;
+      const copies = rt.field_ground_sheet_copies(vp);
+      if (!copies.length) return draws;
+      const r = this.renderer, out = [];
+      for (let k = 0; k + 9 <= copies.length; k += 9) {
+        const d = this.staticDraws.find((t) => t.terrainIdx === copies[k]);
+        const mesh = d && r.sceneMeshes.get(d.meshId);
+        if (!mesh) continue;
+        const model = Float32Array.from(r._placementModel(d, mesh));
+        for (let c = 0; c < 16; c += 4) {
+          /* The slope to a shore, Y-down in the kernel and Y-up here. */
+          model[c + 1] -= model[c] * copies[k + 6] + model[c + 2] * copies[k + 7];
+          model[c] *= copies[k + 2];
+          model[c + 2] *= copies[k + 3];
+        }
+        model[12] += copies[k + 4];
+        model[13] -= copies[k + 8];
+        model[14] += copies[k + 5];
+        out.push({
+          meshId: d.meshId, model, nclip: copies[k + 1], farLayer: 0,
+          x: model[12], y: model[13], z: model[14], cue: d.cue, occlSolid: true,
+        });
+      }
+      return draws.concat(out);
+    }
+
     /* A view wider than 4:3 continues the scene's sky past its end
      * (`field_sky_backing`, render-kernels sky_fill, the native window's
-     * placed-object pass): copies behind everything else on the frame, each
-     * in its own far layer in the engine's order. PSX mode keeps the authored
+     * field passes): copies behind everything else on the frame, each
+     * in its own far layer in the engine's order. A dome whose foot the frame
+     * sees stands on its mirror image (`field_sky_feet`). PSX mode keeps the authored
      * sky alone.
      * Guarded against a cached WASM. */
     _pushSkyBacking(rt, draws, vp) {
@@ -1201,23 +1253,31 @@
         sky = this._skySlots = { draws: this.staticDraws, slots: new Set(rt.field_sky_slots()) };
       }
       if (!sky.slots.size) return draws;
-      const skies = draws.filter((d) => d.placeIdx !== undefined && sky.slots.has(d.meshId)
-        && this.renderer.sceneMeshes.has(d.meshId));
-      if (!skies.length) return draws;
-      const models = new Float32Array(skies.length * 16);
-      skies.forEach((d, i) => models.set(
-        this.renderer._placementModel(d, this.renderer.sceneMeshes.get(d.meshId)), i * 16));
-      const copies = rt.field_sky_backing(Uint32Array.from(skies, (d) => d.meshId), models, vp);
-      const COPY = 19; /* sky_fill::SKY_COPY_FLOATS */
       const out = [];
-      for (let k = 0; k + COPY <= copies.length; k += COPY) {
-        const d = skies[copies[k]], model = copies.subarray(k + 3, k + COPY);
-        out.push({
-          meshId: d.meshId, model, nclip: copies[k + 2], farLayer: copies[k + 1],
-          /* The scene's environment, as natively: the see-through fade never
-           * opens it and it takes ambient occlusion like the dome it copies. */
-          x: model[12], y: model[13], z: model[14], cue: d.cue, occlSolid: true,
-        });
+      const copy = (keep, ask) => {
+        const skies = draws.filter((d) => keep(d) && sky.slots.has(d.meshId)
+          && this.renderer.sceneMeshes.has(d.meshId));
+        if (!skies.length) return;
+        const models = new Float32Array(skies.length * 16);
+        skies.forEach((d, i) => models.set(
+          this.renderer._placementModel(d, this.renderer.sceneMeshes.get(d.meshId)), i * 16));
+        const copies = ask(Uint32Array.from(skies, (d) => d.meshId), models);
+        const COPY = 19; /* sky_fill::SKY_COPY_FLOATS */
+        for (let k = 0; k + COPY <= copies.length; k += COPY) {
+          const d = skies[copies[k]], model = copies.subarray(k + 3, k + COPY);
+          out.push({
+            meshId: d.meshId, model, nclip: copies[k + 2], farLayer: copies[k + 1],
+            /* The scene's environment, as natively: the see-through fade never
+             * opens it and it takes ambient occlusion like the dome it copies. */
+            x: model[12], y: model[13], z: model[14], cue: d.cue, occlSolid: true,
+          });
+        }
+      };
+      copy((d) => d.placeIdx !== undefined, (s, m) => rt.field_sky_backing(s, m, vp));
+      /* The feet of the domes, the terrain's too (sky_fill::sky_feet). */
+      if (typeof rt.field_sky_feet === 'function') {
+        copy((d) => d.placeIdx !== undefined || d.terrainIdx !== undefined,
+          (s, m) => rt.field_sky_feet(s, m, vp));
       }
       return draws.concat(out);
     }
@@ -2026,10 +2086,10 @@
           rt.play_field_fx_part_cba_tsb(i), rt.play_field_fx_part_indices(i),
           rt.play_field_fx_part_flat_rgba(i), r.dynLighting ? rt.play_field_fx_part_normals(i) : null, key);
       }
-      const far = rt.play_field_fx_part_far_corner(i);
+      const order = rt.play_field_fx_part_order(i);
       const clip = typeof rt.play_field_fx_part_clip === 'function' ? rt.play_field_fx_part_clip(i) : null;
       draws.push(Object.assign({ meshId, model: Float32Array.from(rt.play_field_fx_part_model(i)),
-        noOccl: true, nclip: 0 }, far ? { meanDepth: 2, fxFarCorner: true } : {},
+        noOccl: true, nclip: 0 }, order ? { meanDepth: 1 + order, fxOrder: order } : {},
         clip && clip.length === 16 ? { clip } : {}));
     }
 
@@ -2059,13 +2119,13 @@
           cache.set(i, c);
         }
         const verts = (c.pos.length / 3) | 0;
-        const far = !!rt.play_field_fx_part_far_corner(i);
+        const order = rt.play_field_fx_part_order(i);
         /* Streams a run can lay back to back: one uv pair, one CBA/TSB pair
          * and no colour or one colour a vertex. */
         const whole = verts > 0 && c.uv.length === verts * 2 && c.ct.length === verts * 2
           && (c.flat.length === 0 || c.flat.length === verts * 4);
-        const shape = whole ? verts + ',' + (far ? 1 : 0) + ',' + (c.flat.length ? 1 : 0) : null;
-        parts.push({ i, c, verts, far, shape, model: rt.play_field_fx_part_model(i) });
+        const shape = whole ? verts + ',' + order + ',' + (c.flat.length ? 1 : 0) : null;
+        parts.push({ i, c, verts, order, shape, model: rt.play_field_fx_part_model(i) });
       }
       let runIdx = 0;
       for (let a = 0; a < parts.length;) {
@@ -2118,7 +2178,7 @@
       }
       if (!r.setFxPartRunWorld(meshId, world)) return false;
       draws.push(Object.assign({ meshId, model: IDENTITY_MODEL, partModels: models, partVerts: verts,
-        noOccl: true, nclip: 0 }, run[0].far ? { meanDepth: 2, fxFarCorner: true } : {}));
+        noOccl: true, nclip: 0 }, run[0].order ? { meanDepth: 1 + run[0].order, fxOrder: run[0].order } : {}));
       return true;
     }
 
@@ -2179,7 +2239,7 @@
           if (!cache.fxMeshes.get(tmd)) continue;
         }
         draws.push({ meshId, model: mats.subarray(i * 16, i * 16 + 16), noOccl: true,
-          fxFarCorner: this._fxModelFar(rt, i) });
+          fxOrder: rt.play_battle_fx_model_order(i) });
       }
     }
   });

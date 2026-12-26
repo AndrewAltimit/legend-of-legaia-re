@@ -1761,12 +1761,70 @@ fn replaced_ramp_word(ram: &[u8], s: u32, start: i32, before: i32) -> Option<i16
     older.next().is_none().then_some(one)
 }
 
+/// The blend a pulsing motion stream had on the displayed frame, where the
+/// fade in slot `s` was installed inside the display lag: the fade before it
+/// was still running. The new one takes over the old one's slot, so the pool
+/// has nothing left of it, and the stream is read instead. Only a loop of
+/// fades (`0C`) and waits (`05`) closed by a jump (`01`) is taken, and only
+/// where one pair of neighbours fits the slot's two ends.
+///
+/// `bubu1`'s window light runs `0C ->0 over 6, 05 6, 0C ->0x300 over 6, 05 6`:
+/// a room state saved on the pass that turns it down holds `768`, and its
+/// frame, two passes of `2` back, drew the climb at `256`.
+// REF: FUN_80038158 (0x8003918C, op 0x0C)
+fn stream_fade_before(ram: &[u8], node: u32, s: u32, back: i32) -> Option<i32> {
+    let (start, end, total, left) = (
+        game_anchors::u32_at(ram, s + 8) as i32,
+        game_anchors::u32_at(ram, s + 0xC) as i32,
+        game_anchors::u32_at(ram, s + 0x10) as i32,
+        game_anchors::u32_at(ram, s + 0x14) as i32,
+    );
+    let before = left + back - total;
+    let stream = game_anchors::u32_at(ram, node + 0x80);
+    if total <= 0 || before <= 0 || !(0x8000_0000..0x8020_0000).contains(&stream) {
+        return None;
+    }
+    let mut fades = Vec::new();
+    let mut at = stream + STREAM_BODY;
+    loop {
+        match game_anchors::u8_at(ram, at) {
+            0x0C => {
+                fades.push((
+                    i32::from(game_anchors::u16_at(ram, at + 4)),
+                    i32::from(game_anchors::u16_at(ram, at + 6)),
+                ));
+                at += 8;
+            }
+            0x05 => at += 2,
+            0x01 if u32::from(game_anchors::u8_at(ram, at + 1)) == STREAM_BODY => break,
+            _ => return None,
+        }
+        if fades.len() > 32 {
+            return None;
+        }
+    }
+    let n = fades.len();
+    let mut fits = (0..n).filter(|&i| fades[i].0 == start && fades[(i + 1) % n].0 == end);
+    let i = fits.next()?;
+    if fits.next().is_some() || fades[i].1 <= 0 {
+        return None;
+    }
+    let (from, (to, over)) = (fades[(i + n - 1) % n].0, fades[i]);
+    Some(to + (from - to) * before.min(over) / over)
+}
+
+/// The cursor of a one-variant motion stream's first op, against the pointer
+/// the actor keeps at `+0x80`: past the variant's selector and body length.
+const STREAM_BODY: u32 = 4;
+
 /// The field actors' draw tints (`+0x74` colour, `+0x78` blend: field-VM
 /// `4C 81`, `FUN_8003C5F0`), both words as the displayed frame drew them:
 /// `(flat, colour, blend)`. A ramp-pool slot tints the colour under kind `3`
-/// and the blend under kind `2`. A tint whose tween is over is the result of
+/// and the blend under kind `2`, or `4` where a motion stream's op `0x0C`
+/// installed it. A tint whose tween is over is the result of
 /// a script that ran once, so it is listed too: `conc3` `P2[10]` cues the
-/// Mist spring's flames (flat `18`) blue and ends.
+/// Mist spring's flames (flat `18`) blue and ends. The player is listed under
+/// its field-VM id `0xF8`: `tunnelc`'s snow door leaves it an eighth white.
 /// The tick subtracts the frame step from `remaining` (`+0x14`) and stores
 /// the lerp of `start` / `end` by it, so the displayed frame's word is the
 /// same lerp `lag * step` higher, the install's `start` at most
@@ -1780,11 +1838,11 @@ fn replaced_ramp_word(ram: &[u8], s: u32, start: i32, before: i32) -> Option<i16
 pub fn retail_actor_tints(ram: &[u8]) -> Vec<(u16, u32, u16)> {
     let step = i32::from(crate::retail_compare_battle::frame_step(ram).max(1));
     let back = step * i32::from(crate::retail_compare_battle::DISPLAY_LAG_PASSES);
-    let slot = |dest: u32, kind: u16| {
+    let slot = |dest: u32, kinds: &[u16]| {
         (1..64u32).map(|i| RAMP_POOL + i * 0x20).find(|&s| {
             game_anchors::u16_at(ram, s + 0x1E) != 0
                 && game_anchors::u32_at(ram, s + 4) == dest
-                && game_anchors::u16_at(ram, s + 0x18) == kind
+                && kinds.contains(&game_anchors::u16_at(ram, s + 0x18))
         })
     };
     let displayed = |s: u32, colour: bool| -> Option<i32> {
@@ -1805,11 +1863,15 @@ pub fn retail_actor_tints(ram: &[u8]) -> Vec<(u16, u32, u16)> {
     let mut seen = std::collections::BTreeSet::new();
     crate::retail_compare_script::actor_nodes(ram)
         .into_iter()
-        .filter(|&n| Some(n) != player && game_anchors::u32_at(ram, n + 0x0C) == 0x8003_BC08)
+        .filter(|&n| Some(n) == player || game_anchors::u32_at(ram, n + 0x0C) == 0x8003_BC08)
         .filter_map(|n| {
-            let flat = game_anchors::u16_at(ram, n + 0x50);
-            let colour = slot(n + 0x74, 3);
-            let blend = slot(n + 0x78, 2);
+            let flat = if Some(n) == player {
+                0xF8
+            } else {
+                game_anchors::u16_at(ram, n + 0x50)
+            };
+            let colour = slot(n + 0x74, &[3]);
+            let blend = slot(n + 0x78, &[2, 4]);
             if !seen.insert(flat) {
                 return None;
             }
@@ -1817,7 +1879,7 @@ pub fn retail_actor_tints(ram: &[u8]) -> Vec<(u16, u32, u16)> {
                 .and_then(|s| displayed(s, true))
                 .map_or(game_anchors::u32_at(ram, n + 0x74), |v| v as u32);
             let b = blend
-                .and_then(|s| displayed(s, false))
+                .and_then(|s| stream_fade_before(ram, n, s, back).or_else(|| displayed(s, false)))
                 .map_or(game_anchors::u16_at(ram, n + 0x78), |v| v as u16);
             Some((flat, c, b))
         })
@@ -1981,6 +2043,76 @@ pub fn rewind_clip_cursor(cursor: i16, flags: u16, frames: u16, back: u16) -> i1
 /// The RAM's `+0x14` / `+0x18` is the newest tick's; the frame on the TV is
 /// [`DISPLAY_LAG_FRAMES`] older ([`walker_displayed_seat`]).
 pub fn retail_walkers(ram: &[u8]) -> Vec<WalkerSeed> {
+    let mut walkers = ambient_walkers(ram);
+    let watchers = walker_watchers(ram, &walkers);
+    walkers.extend(watchers);
+    walkers
+}
+
+/// The placements a script holds facing an ambient walker, on the bearing of
+/// that walker's **displayed** seat.
+///
+/// `geremi`'s record at `0x800E7E79` runs `CC 35 85 00 00 37` on every pass:
+/// the woman with the plant pot (flat `53`) turns with no budget toward the
+/// neighbour (flat `55`) who wanders beside her, so her heading is his
+/// `rand()` history too. The op's payload pointer stays on her node at
+/// `+0x94` once the turn has landed.
+///
+/// REF: FUN_801DE840 (`0x4C` nibble 8 sub `5` / `E` / `F`), FUN_8003774C
+fn walker_watchers(ram: &[u8], walkers: &[WalkerSeed]) -> Vec<WalkerSeed> {
+    let player = game_anchors::player_ptr(ram);
+    let mut seen: std::collections::BTreeSet<u16> = walkers.iter().map(|w| w.flat).collect();
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| Some(n) != player && game_anchors::u32_at(ram, n + 0x0C) == 0x8003_BC08)
+        .filter_map(|n| {
+            let flat = game_anchors::u16_at(ram, n + 0x50);
+            let op = game_anchors::u32_at(ram, n + 0x94);
+            (0x8000_0000..0x8020_0000).contains(&op).then_some(())?;
+            let b = |i: u32| game_anchors::u8_at(ram, op + i);
+            // The target byte, the zero budget and the bind.
+            (b(0) == 0xCC
+                && u16::from(b(1)) == flat
+                && matches!(b(2), 0x85 | 0x8E | 0x8F)
+                && [b(3), b(4)] == [0, 0])
+            .then_some(())?;
+            let bind = walkers.iter().find(|w| w.flat == u16::from(b(5)))?;
+            let at = |o: u32| game_anchors::i16_at(ram, n + o);
+            let (x, z) = (at(0x14), at(0x18));
+            // The op named above is the last one to turn her only while she
+            // still stands on its bearing.
+            let live =
+                super::scripted_seats::face_at_heading((x, z), walker_ram_seat(ram, bind.flat)?)?;
+            (live & 0x0FFF == at(0x26) as u16 & 0x0FFF).then_some(())?;
+            let heading = super::scripted_seats::face_at_heading((x, z), (bind.x, bind.z))?;
+            seen.insert(flat).then_some(WalkerSeed {
+                flat,
+                x,
+                z,
+                heading: heading & 0x0FFF,
+            })
+        })
+        .collect()
+}
+
+/// Where the RAM holds the field actor on flat index `flat`.
+fn walker_ram_seat(ram: &[u8], flat: u16) -> Option<(i16, i16)> {
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .find(|&n| {
+            game_anchors::u32_at(ram, n + 0x0C) == 0x8003_BC08
+                && game_anchors::u16_at(ram, n + 0x50) == flat
+        })
+        .map(|n| {
+            (
+                game_anchors::i16_at(ram, n + 0x14),
+                game_anchors::i16_at(ram, n + 0x18),
+            )
+        })
+}
+
+/// [`retail_walkers`] less the placements that watch one.
+fn ambient_walkers(ram: &[u8]) -> Vec<WalkerSeed> {
     let player = game_anchors::player_ptr(ram);
     let mut seen = std::collections::BTreeSet::new();
     crate::retail_compare_script::actor_nodes(ram)
@@ -2328,9 +2460,17 @@ fn retail_morphs_lagged(ram: &[u8], lag_frames: u16) -> Vec<MorphSeed> {
                 let down: Vec<i16> = (0..lanes)
                     .map(|i| game_anchors::i16_at(ram, n + 0xC8 + i * 2))
                     .collect();
-                let done_mask = game_anchors::u32_at(ram, n + 0x7C);
+                let mut done_mask = game_anchors::u32_at(ram, n + 0x7C);
                 let env = game_anchors::u16_at(ram, n + 0x62);
-                rewind_morph_weights(&mut weights, &up, &down, done_mask, env, step, lag_frames);
+                rewind_morph_weights(
+                    &mut weights,
+                    &up,
+                    &down,
+                    &mut done_mask,
+                    env,
+                    step,
+                    lag_frames,
+                );
                 let lanes = (0..lanes)
                     .map(|i| {
                         (
@@ -2371,6 +2511,25 @@ pub fn retail_floor_bobs(ram: &[u8]) -> Vec<legaia_engine_capture::field_seeds::
         .collect();
     bobs.sort_by_key(|b| b.rung);
     bobs
+}
+
+/// Every actor of the windowed static-object list (head `0x8007C36C`), as the
+/// sweep `FUN_801D7B50` seated it.
+pub fn retail_window_actors(
+    ram: &[u8],
+) -> Vec<legaia_engine_capture::field_seeds::WindowActorSeed> {
+    let mut out = Vec::new();
+    let mut p = game_anchors::u32_at(ram, 0x8007_C36C);
+    while (0x8000_0000..0x8020_0000).contains(&p) && out.len() < 0x400 {
+        out.push(legaia_engine_capture::field_seeds::WindowActorSeed {
+            descriptor: game_anchors::u16_at(ram, p + 0x60),
+            x: game_anchors::i16_at(ram, p + 0x14),
+            y: game_anchors::i16_at(ram, p + 0x16),
+            z: game_anchors::i16_at(ram, p + 0x18),
+        });
+        p = game_anchors::u32_at(ram, p);
+    }
+    out
 }
 
 /// A floor-ladder oscillator `steps` of its tick (`0x801DA9B0..0x801DAA34`) back:
@@ -2458,7 +2617,7 @@ pub fn rewind_morph_weights(
     weights: &mut [u16],
     up: &[i16],
     down: &[i16],
-    done_mask: u32,
+    done_mask: &mut u32,
     env: u16,
     step: u8,
     frames: u16,
@@ -2468,20 +2627,18 @@ pub fn rewind_morph_weights(
     if env & FROZEN != 0 || frames == 0 {
         return;
     }
-    let finishing = done_mask & 0x8000_0000 != 0;
+    let finishing = *done_mask & 0x8000_0000 != 0;
     let n = weights.len();
-    let per = i32::from(step) * i32::from(frames);
+    if !finishing {
+        rewind_morph_climb(weights, up, done_mask, step, frames);
+        return;
+    }
+    let done_mask = *done_mask;
     for (lane, slot) in weights.iter_mut().enumerate() {
         let bit = 1u32 << (lane & 0x1F);
         let peaked = done_mask & bit != 0;
         let w = i32::from(*slot as i16);
-        let rewound = if !peaked && !finishing {
-            let ramping = lane == 0 || done_mask & (1u32 << ((lane - 1) & 0x1F)) != 0;
-            if !ramping {
-                continue;
-            }
-            w - i32::from(up.get(lane).copied().unwrap_or(0)) * per
-        } else if finishing && peaked && env & HOLD == 0 {
+        let rewound = if peaked && env & HOLD == 0 {
             let next_drained = lane + 1 == n || done_mask & (1u32 << ((lane + 1) & 0x1F)) == 0;
             if !next_drained {
                 continue;
@@ -2508,6 +2665,38 @@ pub fn rewind_morph_weights(
             continue;
         };
         *slot = rewound.clamp(0, PEAK) as u16;
+    }
+}
+
+/// [`rewind_morph_weights`] while the envelope climbs, a pass at a time.
+///
+/// The lanes climb in turn, and the walk reads the done mask anew for each one
+/// (`lw v1,0x7c(s0)` at `0x8002089C`, the head of the lane loop), so the pass
+/// that clamps a lane at its peak also gives the next lane its first step. A
+/// lane one step up therefore stands a pass after its predecessor's peak: the
+/// pass before has it at `0` and the predecessor on its climb's last step. With
+/// the predecessor left at the peak, one corner of the flesh floor of
+/// `jou_room_32_102` stood `37` units too high.
+// REF: FUN_80020740
+fn rewind_morph_climb(weights: &mut [u16], up: &[i16], done_mask: &mut u32, step: u8, frames: u16) {
+    const PEAK: i32 = 0x1000;
+    let climb = |lane: usize| i32::from(up.get(lane).copied().unwrap_or(0)) * i32::from(step);
+    for _ in 0..frames {
+        let Some(k) = (0..weights.len()).find(|&l| *done_mask & (1u32 << (l & 0x1F)) == 0) else {
+            return;
+        };
+        let (w, c) = (i32::from(weights[k] as i16), climb(k));
+        if w > c {
+            weights[k] = (w - c) as u16;
+            continue;
+        }
+        weights[k] = 0;
+        if w <= 0 || k == 0 {
+            return;
+        }
+        let before = climb(k - 1).max(1);
+        weights[k - 1] = (PEAK / before * before) as u16;
+        *done_mask &= !(1u32 << ((k - 1) & 0x1F));
     }
 }
 
@@ -2879,6 +3068,7 @@ pub fn retail_sprite_arms_displayed(
                 .then(|| sprite_arm_seed(ram, p.node, lag))
                 .flatten();
             let columns = from_ram.as_ref().and_then(|s| s.columns);
+            let cell = from_ram.as_ref().and_then(|s| s.cell);
             Some(legaia_engine_core::world::ambient::SpriteArmSeed {
                 record_off,
                 pos: p.pos,
@@ -2904,6 +3094,7 @@ pub fn retail_sprite_arms_displayed(
                     from_ram.and_then(|s| s.shape)
                 },
                 columns,
+                cell,
             })
         })
         .collect()
@@ -2952,7 +3143,36 @@ fn sprite_arm_seed(
         // Set once by the part's program, so the newest pass's is the
         // displayed one's.
         columns: (!sheet).then(|| game_anchors::u16_at(ram, n + 0x9C)),
+        cell: (sheet && game_anchors::i16_at(ram, n + 0x5A) == 2)
+            .then(|| displayed_sheet_cell(ram, n))
+            .flatten(),
     })
+}
+
+/// The texture cell a flipbook sheet showed on the displayed frame, the two
+/// passes before the RAM's undone ([`super::sheet_cell`]).
+fn displayed_sheet_cell(ram: &[u8], n: u32) -> Option<[i16; 4]> {
+    use super::sheet_cell::{PREDICATE, ProgramStand, displayed_cell};
+    let start = (game_anchors::u32_at(ram, n + 0x48) & 0x1F_FFFF) as usize;
+    let record: Vec<u16> = ram
+        .get(start..(start + 0x200).min(ram.len()))?
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|b| u16::from_le_bytes(*b))
+        .collect();
+    let now = ProgramStand {
+        pc: game_anchors::i16_at(ram, n + 0x70),
+        loops: [0x88u32, 0x8A, 0x8C, 0x8E].map(|o| game_anchors::u16_at(ram, n + o)),
+        cell: [0xA8u32, 0xAA, 0xAC, 0xAE].map(|o| game_anchors::i16_at(ram, n + o)),
+    };
+    displayed_cell(
+        &record,
+        now,
+        game_anchors::i16_at(ram, n + 0x54),
+        &crate::retail_compare_battle::display_pass_steps(ram),
+        game_anchors::u32_at(ram, PREDICATE),
+    )
 }
 
 /// A field part's render scale `+0x72` as the displayed frame held it, `lag`
@@ -3013,6 +3233,7 @@ pub fn retail_mesh_parts(
                 pose: Vec::new(),
                 shape: None,
                 columns: None,
+                cell: None,
             })
         })
         .collect()
@@ -3046,6 +3267,7 @@ pub fn retail_mesh_parts_displayed(
                 pose: Vec::new(),
                 shape: None,
                 columns: None,
+                cell: None,
             })
         })
         .collect()
@@ -3159,6 +3381,36 @@ pub fn retail_turning_parts(
             })
         })
         .collect()
+}
+
+/// The word the map display keeps its pointer's node in, which its tick reads
+/// to call the node's handler (`lw a0,-0x878(v0)` at `0x801CEC2C`, `v0 =
+/// 0x801D0000`).
+const MAP_POINTER_NODE: u32 = 0x801C_F788;
+
+/// The map display's pointer with its render banks taken back the display lag,
+/// as [`retail_turning_parts`] takes an ambient part's: it turns a step a
+/// frame from the moment the display opens. Empty where no pointer is up.
+pub fn retail_map_pointer(
+    ram: &[u8],
+    lag: u16,
+) -> Vec<legaia_engine_core::world::ambient::AmbientBankSeed> {
+    use legaia_engine_core::world::ambient::AmbientBankSeed;
+    let n = game_anchors::u32_at(ram, MAP_POINTER_NODE);
+    if !(0x8000_0000..0x8020_0000).contains(&n)
+        || game_anchors::u32_at(ram, n + 0x0C) != PART_TICK
+        || game_anchors::u32_at(ram, n + 0x10) & 0x8 != 0
+    {
+        return Vec::new();
+    }
+    let rot = [0x24u16, 0x26, 0x28].map(|o| {
+        crate::retail_compare_battle::ram_read::displayed_part_halfword(ram, n, o, i32::from(lag))
+            as i16
+    });
+    vec![AmbientBankSeed {
+        record_off: AmbientBankSeed::MAP_POINTER,
+        rot,
+    }]
 }
 
 /// Every live ambient part on a retail state's actor lists with its move-VM
@@ -3500,6 +3752,50 @@ pub fn retail_frame_table(ram: &[u8], scratch: &[u8]) -> Option<(usize, usize)> 
     Some((prims.len() + undecoded, fog))
 }
 
+/// The frame-buffer records' ordering-table pointers: buffer `b`'s stands at
+/// `0x8007BF30 + b * 0x74 + 0x70` (`0x80016AAC..0x80016AE8`).
+const BUFFER_TABLES: [u32; 2] = [0x8007_BFA0, 0x8007_C014];
+
+/// Whether the field readout `FUN_801D0D38` first drew on the frame the CPU
+/// is building: its table holds the readout's `LV` chip and the table of the
+/// frame before it does not. The frame on screen is older still, so it shows
+/// no readout, though the idle countdown already reads `0`.
+pub fn readout_rose_since_display(ram: &[u8], scratch: &[u8]) -> bool {
+    let word = |o: usize| {
+        scratch
+            .get(o..o + 4)
+            .and_then(|b| b.try_into().ok())
+            .map(u32::from_le_bytes)
+    };
+    let Some(now) = word(0x3F4) else {
+        return false;
+    };
+    let len = word(0x3A4).map_or(0, |w| w >> 16) as usize;
+    let tables = BUFFER_TABLES.map(|a| game_anchors::u32_at(ram, a));
+    let Some(before) = tables.iter().position(|&t| t == now).map(|i| tables[1 - i]) else {
+        return false;
+    };
+    if len == 0 || tables.iter().any(|t| (t & 0xFFE0_0000) != 0x8000_0000) {
+        return false;
+    }
+    let has_chip = |table: u32| {
+        let head = (table & 0x1F_FFFF) as usize + (len - 1) * 4;
+        psx_ram_image::prim_pool::chain_walk(ram, 0x8000_0000, head)
+            .iter()
+            .any(|c| {
+                matches!(
+                    c.prim,
+                    psx_ram_image::prim_pool::Prim::Sprt {
+                        uv: (0xC0, 0x56),
+                        clut: 0x7FC1,
+                        ..
+                    }
+                )
+            })
+    };
+    has_chip(now) && !has_chip(before)
+}
+
 /// The `4C E1` text balloon's handler word (`FUN_801DA7F0`, field overlay),
 /// which the place-name banner shares.
 const BALLOON_TICK: u32 = 0x801D_A7F0;
@@ -3587,10 +3883,15 @@ pub fn retail_balloon(
             _ => None,
         }
     };
-    let Some(live) = nodes.iter().find(|b| !b.killed && b.timer < b.total) else {
+    let drawn_at = |b: &RetailBalloonNode| undo(b.timer).and_then(undo).and_then(undo);
+    // A balloon that ran out inside the two passes since is still on screen
+    // (`kor3_room_107_9` holds `Elevator 4F` at `121` of `120`).
+    let on_screen =
+        |b: &RetailBalloonNode| b.timer < b.total || drawn_at(b).is_some_and(|t| t < b.total);
+    let Some(live) = nodes.iter().find(|b| !b.killed && on_screen(b)) else {
         return Some(None);
     };
-    let drawn = undo(live.timer).and_then(undo).and_then(undo);
+    let drawn = drawn_at(live);
     if let Some(t) = drawn.filter(|&t| t >= 1) {
         return Some(Some(live.at(t)));
     }
@@ -4176,8 +4477,10 @@ fn strobe_loop(words: &[i16]) -> Option<(Vec<i16>, usize)> {
     Some((syn, body))
 }
 
-/// How many words of a cycler's record [`cycler_displayed_adds`] reads.
-const CYCLER_PROGRAM_WORDS: u32 = 256;
+/// How many words of a cycler's record [`cycler_displayed_adds`] reads, and of
+/// a flipbook's [`retail_flipbook_rects`]: `juui2`'s sixteen-row water closes
+/// its loop at word `260`.
+const CYCLER_PROGRAM_WORDS: u32 = 512;
 
 /// One decoded move-VM instruction of a cycler's loop body.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -5258,6 +5561,35 @@ mod object_tilt_tests {
         assert_eq!(steps(Some((3, 2))), [3, 3, 3]);
     }
 
+    /// A pulsing stream's fade back down, installed on the state's own pass:
+    /// two passes of `2` back the climb before it stood at `256`.
+    #[test]
+    fn a_fade_installed_inside_the_lag_reads_the_one_before_it() {
+        use super::{RAMP_POOL, STREAM_BODY, stream_fade_before};
+        const NODE: u32 = 0x8008_077C;
+        const STREAM: u32 = 0x8013_9382;
+        let slot = RAMP_POOL + 3 * 0x20;
+        let mut r = vec![0u8; 0x20_0000];
+        let mut put = |va: u32, b: &[u8]| {
+            let at = (va & 0x1F_FFFF) as usize;
+            r[at..at + b.len()].copy_from_slice(b);
+        };
+        put(NODE + 0x80, &STREAM.to_le_bytes());
+        put(
+            STREAM + STREAM_BODY,
+            &[
+                0x0C, 0, 0, 0, 0, 0, 6, 0, 5, 6, 0x0C, 0, 0, 0, 0, 3, 6, 0, 5, 6, 1, 4,
+            ],
+        );
+        for (o, v) in [(4, NODE + 0x78), (8, 768), (0xC, 0), (0x10, 6), (0x14, 6)] {
+            put(slot + o, &u32::to_le_bytes(v));
+        }
+        assert_eq!(stream_fade_before(&r, NODE, slot, 4), Some(256));
+        // Past the install the slot's own lerp holds.
+        r[((slot + 0x14) & 0x1F_FFFF) as usize] = 2;
+        assert_eq!(stream_fade_before(&r, NODE, slot, 4), None);
+    }
+
     /// A live word short of the records up is a walk under way, and only once
     /// the table holds a sheet.
     #[test]
@@ -5353,5 +5685,34 @@ mod displayed_ramp_heading_tests {
         );
         assert_eq!(displayed_ramp_heading(&ram(7, 4, 2729), NODE, 2), None);
         assert_eq!(displayed_ramp_heading(&ram(10, 4, 2728), NODE, 2), None);
+    }
+}
+
+#[cfg(test)]
+mod map_pointer_tests {
+    use super::*;
+
+    /// The display's pointer is read off its own word, its yaw taken back a
+    /// turn step per vsync of lag; a halted or absent node seats nothing.
+    #[test]
+    fn the_pointer_is_read_off_the_displays_own_word() {
+        const NODE: u32 = 0x8008_1A0C;
+        let mut ram = vec![0u8; 0x20_0000];
+        let mut put = |a: u32, b: &[u8]| {
+            let o = (a & 0x1F_FFFF) as usize;
+            ram[o..o + b.len()].copy_from_slice(b);
+        };
+        put(MAP_POINTER_NODE, &NODE.to_le_bytes());
+        put(NODE + 0x0C, &PART_TICK.to_le_bytes());
+        put(NODE + 0x5A, &1i16.to_le_bytes());
+        put(NODE + 0x26, &6528i16.to_le_bytes());
+        put(NODE + 0x82, &256i16.to_le_bytes());
+        let seats = retail_map_pointer(&ram, 0);
+        assert_eq!(seats.len(), 1);
+        assert_eq!(seats[0].rot, [0, 6528, 0]);
+        assert!(retail_map_pointer(&ram, 4)[0].rot[1] < 6528);
+        ram[(NODE as usize & 0x1F_FFFF) + 0x10] = 8;
+        assert!(retail_map_pointer(&ram, 0).is_empty());
+        assert!(retail_map_pointer(&vec![0u8; 0x20_0000], 0).is_empty());
     }
 }

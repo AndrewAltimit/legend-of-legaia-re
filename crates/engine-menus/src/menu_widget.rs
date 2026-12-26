@@ -336,6 +336,32 @@ impl MenuWidgetState {
         d.size = (d.size.0, h);
     }
 
+    /// Stamp the Options value popup's record (window 47) with the `y` and
+    /// height its row and choices give it, ahead of the program that creates
+    /// it. A no-op before the table installs.
+    ///
+    /// REF: FUN_801DA9F8 (`0x801DABC0..0x801DAC00`)
+    pub fn stamp_options_popup(&mut self, y: i32, h: i32) {
+        const POPUP: usize = legaia_game_tables::menu_windows::window_ids::OPTIONS_POPUP;
+        if let Some(d) = self.descriptors.get_mut(POPUP) {
+            d.home = vm::Position::new(d.home.x, y as i16);
+            d.size = (d.size.0, h as i16);
+        }
+    }
+
+    /// The `(y, h)` [`Self::stamp_options_popup`] left on the popup's
+    /// descriptor, `None` before the table installs.
+    pub fn options_popup_stamp(&self) -> Option<(i32, i32)> {
+        self.descriptors
+            .get(legaia_game_tables::menu_windows::window_ids::OPTIONS_POPUP)
+            .map(|d| (i32::from(d.home.y), i32::from(d.size.1)))
+    }
+
+    /// Window `id`'s descriptor home, `None` before the table installs.
+    pub fn home(&self, id: u8) -> Option<vm::Position> {
+        self.descriptors.get(usize::from(id)).map(|d| d.home)
+    }
+
     fn descriptor(&self, id: u8) -> WidgetDescriptor {
         self.descriptors
             .get(id as usize)

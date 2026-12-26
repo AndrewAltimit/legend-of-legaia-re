@@ -466,7 +466,7 @@ impl<S: AudioSink> BootSession<S> {
     /// window kernel's word a frame late, the Save / Load grid and the list
     /// kernel's windows the frame's own (`World::screen_edge_with`).
     pub fn pause_menu_edge(&mut self, edge: u16, sub: Option<&FieldMenuSubsession>) -> u16 {
-        self.host.world.screen_edge_with(edge, cursor_lags(sub))
+        menu_edge(&mut self.host.world, edge, sub)
     }
 
     /// Drive one frame of the open pause menu, both levels. Returns `true`
@@ -492,8 +492,7 @@ impl<S: AudioSink> BootSession<S> {
         // window kernel's cursor auto-repeat folded in (`gp+0x86C`).
         let pad = &self.host.world.input;
         let edge = pad.pad() & !pad.pad_prev();
-        let lags = cursor_lags(self.field_menu_sub.as_ref());
-        let mut pressed = self.host.world.screen_edge_with(edge, lags);
+        let mut pressed = menu_edge(&mut self.host.world, edge, self.field_menu_sub.as_ref());
         // Retail's sub-screens read nothing while a window slides
         // (`_DAT_8007BB80`); the lock is stepped every menu frame.
         if !pause_slide_gate(
@@ -648,13 +647,39 @@ fn reset_pause_slide_lock(world: &mut legaia_engine_core::world::World) {
     world.menu.widgets.reset();
 }
 
+/// The edge word the root list or the sub-screen `sub` reads: the screen's
+/// own (`World::screen_edge_with`), where L1 confirms and L2 cancels. Three
+/// of the port's own screens keep them: the Journal's pages, the Status
+/// screen's member step outside the retail-faithful mode, and the Key Config
+/// screen, where a key bound to L2 is one to bind and not a cancel.
+fn menu_edge(
+    world: &mut legaia_engine_core::world::World,
+    edge: u16,
+    sub: Option<&FieldMenuSubsession>,
+) -> u16 {
+    use legaia_engine_system::pad::PadButton;
+    if matches!(sub, Some(FieldMenuSubsession::Save(_))) {
+        return world.card_screen_edge(edge);
+    }
+    let l1 = PadButton::L1.mask();
+    let own = match sub {
+        Some(FieldMenuSubsession::Config(s)) if s.key_rebind().is_some() => {
+            l1 | PadButton::L2.mask()
+        }
+        Some(FieldMenuSubsession::Journal { .. }) => l1,
+        Some(FieldMenuSubsession::Status(_)) if world.toggles.immediate_pad => l1,
+        _ => 0,
+    };
+    world.screen_edge_with(edge, cursor_lags(sub), own)
+}
+
 /// Whether the open pause-menu screen's cursor reads the window kernel's word
 /// a frame late: the pickers do (`FUN_801D688C` runs ahead of the kernel's
-/// pass). The Save / Load grid reads the frame's own edge, and so does a list
-/// window, whose kernel `FUN_80032A44` steps inside that pass.
+/// pass). A list window's cursor reads the frame's own edge: its kernel
+/// `FUN_80032A44` steps inside that pass. (The Save / Load screen reads
+/// another word, `World::card_screen_edge`.)
 fn cursor_lags(sub: Option<&FieldMenuSubsession>) -> bool {
     !sub.is_some_and(|s| {
-        matches!(s, FieldMenuSubsession::Save(_))
-            || legaia_engine_menu_runtime::field_menu_dispatch::kernel_list_row(s).is_some()
+        legaia_engine_menu_runtime::field_menu_dispatch::kernel_list_row(s).is_some()
     })
 }

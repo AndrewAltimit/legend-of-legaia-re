@@ -655,22 +655,28 @@ fn status_page_draws(
     )
 }
 
-/// The options value popup's per-open content rect: x / w off window 0x0B's
-/// descriptor, y / h stamped from the hovered row of the main window.
+/// The options value popup's per-open content rect: x / w off window 47's
+/// descriptor, y / h stamped from the hovered row of the main window. While
+/// the popup is on the window list it stands where the walker has it.
 pub fn options_popup_rect(
     ctx: &PauseMenuCtx<'_>,
     popup: &legaia_engine_menus::options::OptionsPopup,
 ) -> (i32, i32, i32, i32) {
     use legaia_game_tables::menu_windows::window_ids;
-    let (px, _, pw, _) = ctx.rects.rect(window_ids::OPTIONS_POPUP);
-    let (_, sy, _, _) = ctx.rects.rect(window_ids::OPTIONS_MAIN);
-    legaia_engine_menus::options::options_popup_content_rect(
+    let (px, _, pw, _) = ctx.rects.home_rect(window_ids::OPTIONS_POPUP);
+    let (_, sy, _, _) = ctx.rects.home_rect(window_ids::OPTIONS_MAIN);
+    let (hx, hy, w, h) = legaia_engine_menus::options::options_popup_content_rect(
         sy,
         px,
         pw,
         popup.row,
         popup.choices.len(),
-    )
+    );
+    let (x, y) = ctx
+        .rects
+        .live_origin(window_ids::OPTIONS_POPUP)
+        .unwrap_or((hx, hy));
+    (x, y, w, h)
 }
 
 /// The Options screen's row / value text off the menu overlay's pool
@@ -732,6 +738,11 @@ fn options_view_draws(
     if leaving {
         (m.cursor, m.row_y_off, m.popup) = (0, 0, None);
     }
+    let window = legaia_game_tables::menu_windows::window_ids::OPTIONS_POPUP;
+    let left = !leaving && m.popup.is_none() && ctx.rects.live_origin(window).is_some();
+    if left {
+        m.popup = s.left_popup().cloned();
+    }
     let row_views: Vec<ui::OptionsRowView<'_>> = m
         .rows
         .iter()
@@ -756,6 +767,7 @@ fn options_view_draws(
         rect: options_popup_rect(ctx, &p),
         choices: &popup_choices,
         cursor: p.cursor,
+        left,
     });
     let rebind_pairs: Vec<(&str, &str, &str)> = m
         .rebind
@@ -1534,6 +1546,7 @@ pub fn arts_editor_draws(
 /// screen - retail draws it beside the header tab only off the title.
 /// `side` is the room the widescreen UI layout has past the stage
 /// (`SaveSelectOverlayView::side`), `0` where it does not place the screen.
+/// `text` is the disc's wording of the screen (`World::menu`'s `save_text`).
 #[allow(clippy::too_many_arguments)]
 pub fn save_select_overlay_draws(
     flow: &legaia_engine_menus::save_screen::SaveScreenFlow,
@@ -1544,7 +1557,9 @@ pub fn save_select_overlay_draws(
     scale: u32,
     location_tab: Option<&str>,
     side: i32,
+    text: &legaia_game_tables::save_text::SaveScreenText,
 ) -> Option<ui::SaveSelectOverlayDraws> {
+    let (old_filename, time) = (text.get("Old Filename"), text.get("Time "));
     let m = flow.overlay_model(s)?;
     let rows: Vec<ui::SaveSelectRow<'_>> = s
         .slots()
@@ -1594,6 +1609,7 @@ pub fn save_select_overlay_draws(
             old_filename: b.old_filename,
             play_time: b.play_time_hms(),
             members: &member_views,
+            labels: [&old_filename, &time],
         }),
         caption: p.caption,
         caption_icon: p.caption_icon,
@@ -1602,6 +1618,7 @@ pub fn save_select_overlay_draws(
         grid_t: p.grid_t,
     });
     let view = ui::SaveSelectOverlayView {
+        text: Some(text),
         side,
         title: m.title,
         rows: &rows,
@@ -1620,10 +1637,13 @@ pub fn save_select_overlay_draws(
             line_y: b.line_y,
             work: b.work,
             slide_t: b.slide_t,
+            x_t: b.x_t,
             progress_t: b.progress_t,
+            fade_t: b.fade_t,
         }),
         preview,
         confirm: m.confirm,
+        confirm_t: m.confirm_t,
         location_tab,
     };
     Some(ui::save_select_overlay_draws(

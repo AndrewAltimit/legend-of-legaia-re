@@ -68,10 +68,7 @@ impl World {
                 // list first (`jal 0x801D99BC` at `0x801E640C`, the unload at
                 // `0x801E6418`): the teardown's closing records go, and the
                 // line's is the list's only one.
-                self.battle.action_hud_close = None;
-                self.battle.target_plaque_glide = None;
-                self.battle.target_plaque_close_seat = None;
-                self.battle.landed_banner = None;
+                self.battle.drop_closed_action_hud();
             }
             self.battle.unload_message_banner(element);
             return;
@@ -80,6 +77,15 @@ impl World {
             && let Some(text) = self.absorb_banner_text()
         {
             self.battle.message_banner = Some(BattleMessageBanner::raised(element, text, 0));
+        }
+        // The action SM's one raise of the timed element is the "No effect."
+        // pass (`FUN_801F3C34`). It stores no hold: its id goes into
+        // `ctx[+0x18]`, and the action's teardown unloads it.
+        if element == TIMED_MESSAGE_ELEMENT && self.battle.message_banner.is_none() {
+            self.raise_timed_message(
+                legaia_engine_battle_vm::move_no_effect_guard::NO_EFFECT_TEXT_VA,
+                0,
+            );
         }
     }
 

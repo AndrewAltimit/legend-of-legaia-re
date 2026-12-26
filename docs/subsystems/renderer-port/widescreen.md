@@ -128,6 +128,12 @@ the screen primitives' native centre and the flipped scene pass of the
 320 x 240 canvas. Its pillarbox draws bars over a full-width frame, so it
 has no inset stage.
 
+A clean frame draws nothing on that grid, but its test for sheets past the
+polygon-size limit measures spans in stage pixels, so it takes the stage's
+width too, on both hosts (`psx_stage_width`, the page's
+`TmdRenderer._stageWidth`). Measured against `320`, a sheet of `dohaty`'s mist
+beside the lens read half as wide as it is and covered the picture in blocks.
+
 **Culls.** Retail rejects what falls outside the 4:3 screen. A cull that
 only decides what is drawn widens with the view; one that feeds game state,
 rand order or the frame-cost model keeps its 4:3 answer. The draw culls take
@@ -252,19 +258,35 @@ inside the widened picture, with the clear colour past it. The kernel
 sky shells in the vertical plane through the eye and the outline, so the part
 past the outline mirrors the part before it and the two meet without a step.
 
+- A shell is a dome or a flat upright panel of 1900 by 1200 units or more
+  (`scene_assembly::sky_shell`); `son`'s sky is a panel 2560 units square.
 - All the shells of a frame share one plane a side. `opurud` hangs one dome in
   front of another, and two planes left a tile of horizon between them.
 - The outline is where most rows of the picture's edge end. A row that crosses
   the dome's lower rim ends anywhere, and is left out.
+- A dome narrows to its crown. A picture that takes the crown in, as `taiku`'s
+  first view of the Floating Castle does, has rows at its top that end sooner,
+  and the reflection leaves a notch there. One more reflection, in the plane of
+  the soonest of those ends, stands behind it.
 - The reflections draw behind the whole frame, then the unreflected shells
   behind those, each in its own far layer
   (`pin_to_far_bucket_layer`, the page's `farLayer`). The last back the panels
   the polygon-size limit skips past the 4:3 picture.
 - A 4:3 view, the PSX mode and the overworld draw none of it.
 
-The empty space under the dome's rim, left of the cliff in the first seconds of
-that shot, has no sky to mirror and stays black. So do the corners of
-`opdeene`'s forest shot at 21:9, where the authored floor ends in a stepped edge.
+**The foot of a dome sky.** `dohaty`'s opaque sky ends level with the sea, and the
+sea ends short of it. Between them the disc draws one more ring: the sky mirrored,
+fading to black, blended over what lies behind. Retail's view hides it behind the
+tower. From the *Far* camera the ring blends over the clear colour and reads as a
+black band along the horizon, so `sky_fill::sky_feet` puts the mirrored dome itself
+behind the ring, in the level plane the opaque faces end at.
+
+- It draws from a distance preset, at any shape, and never in PSX mode. A shot at
+  retail's distance keeps the disc's ring alone, as `korout`'s dark water has it.
+- A dome without a blended ring has no foot. What is dark under it is the scene's own,
+  as the doorway in `ropeway2`'s pyramid is.
+- The eye has to stand above that plane, and the scene has to clear to a dark
+  colour. A scene that clears to a sky colour ends its picture in it on purpose.
 
 **A battle's mist ribbon.** The mist round an arena is a ring of upright panels
 that face inward. A camera backed out past the ring sees the near ones from
@@ -281,13 +303,124 @@ flash spans columns `-21..341`, and a wide view showed its edges as a bar on eac
 side. On a clean wide view `effect_draws::widen_screen_washes` grows such a ring
 about its own centre on both hosts. It takes only a ring of a single colour that
 covers every corner of the 4:3 picture: anything smaller, tilted or shaded is a
-thing in the scene. Zora's tunnel (Dark Typhoon) is one, and its rim shows at 21:9.
+thing in the scene. Zora's tunnel (Dark Typhoon) is one. It fills the 4:3 picture
+and no more, so on a 16:9 or 21:9 view its rim shows on both sides, against black
+through the cast and against the red wash at its end.
+
+**A tunnel's mouth.** Gimard's fire tunnel and the disc behind Horn are flat rings
+square to the lens, lit at the outer rim, whose rim stands just past the corners of
+the 4:3 picture. A wide view showed the rim at both sides, with nothing beyond it.
+`effect_draws::carry_ring_past_rim` adds a copy of the ring turned inside out about
+that rim, so the texture runs on without a seam; the ring itself is not touched. The
+rim has to be one closed loop round the picture, which leaves out a spray of loose
+shards, and the hole at most `0.78` of the rim, which leaves out a shockwave: a thin
+band that grows across the screen until it has left it (Vera, Iota, Gilium).
+
+Iota's vortex is two textured discs on one plane, a hexagon and a decagon, and
+Swordie's wash is an octagon of the same kind. A disc has no hole to turn out, so its
+bands past a fifth of the way to the rim (`DISC_BAND`) are carried on instead, in the
+rim's colour. A disc that falls off to black at the rim, or has no bands, ends where
+the game ends it. Both hosts take the copy from the same function.
+
+A plane square to the lens recedes toward the sides of a wide view, where the battle
+stage's shell curves in. At 21:9 the shell's foot stood in front of Swordie's wash as
+a dark wedge at the right edge. The faces of a frame's one carried sheet that lie
+outside the 4:3 picture therefore come nearer (`effect_draws::bring_margin_faces_nearer`),
+each whole and along its own view rays, so they cover the same pixels. Sheets that
+share a plane, as Iota's do, keep it.
+
+**The battle ground under the lens.** The console's polygon-size limit skips a tile
+that spans the eye. On a low camera (Swordie's close shot) those tiles lie past the
+4:3 picture, and a wide view showed their place black in the lower corners. A clean
+battle frame keeps every tile of the ground grid; the near plane cuts it.
+
+**Swordie's split sheet.** The cast opens on two opaque grey panels that cut the
+320x224 picture along a slash and fall apart. A wide view showed the battlefield
+beside them, and any clean view showed it on the sixteen lines below them.
+`cast_swordie::swordie_split_margins` carries each panel's outer side and foot on
+past the retail frame, and `swordie_streak_margin` the slash with them. All of it
+stands outside the 320x224 picture, so the retail frame is the same.
 
 **The overworld's sea.** A kingdom's ground ends with its `128 x 128` cells,
 and a 21:9 map display reaches past them at the eastern coast. Where a line's
 outermost cell is open sea, `engine-scene::sea_apron` repeats the line's last
 four cells outward for 24 more, so the sea runs on. The mesh takes the extra
 cells when the scene loads, unless the session is held to the original game.
+
+**The overworld's sky under a distance preset.** Retail's sky band is 128 rows hung
+off the horizon point of the camera, and the terrain covers its foot. The *Far* and
+*Farther* camera draw the terrain from an eye pulled back in depth, so the band hangs
+off that eye too (`world_map_sky::sky_band_spanning`). Off retail's own eye it stood ten
+rows high at *Far*, and a line of the clear colour ran between `map03`'s sea and sky.
+From *Farther* the map's edge stands lower than the band reaches at all, so its last row
+carries on down behind the terrain (`screen_prim::sky_band_foot_prims`). At retail's
+distance neither applies.
+
+**Open ground past a town.** Some maps end their open ground with flat sheets
+laid off the floor grid: Rim Elm's grass east of its wall is one sheet of
+`512 x 1792` units, and the river town (`bubu1`, `bubu2`) backs its south bank
+with three. A 4:3 picture stays inside them. A wide one shows the clear colour
+past their ends, and in the gap between Rim Elm's wall and its sheet.
+`engine-scene::ground_sheet` repeats such a sheet round the piece of floor grid
+it borders:
+
+- A sheet is flat, fills its own rectangle, measures at least `512` units a
+  side, and lies off the grid within eight cells of it. A room's floor lies on
+  the grid and is never taken for one.
+- Every other copy is mirrored, so the shading baked into the sheet meets
+  itself at each seam. A mirrored copy draws with the reflected `NCLIP` side.
+- The copies draw in a far layer behind the whole frame, so they cover the clear
+  colour and nothing the map draws.
+- They end at water. A flat translucent sheet past one end of the ground (Rim
+  Elm's sea) blends over whatever is behind it, and grass there turned the sea
+  green. The last copy is stretched to the water's edge and slopes down to it.
+- Only the sheets beside the ground under the camera's focus, or within eight
+  cells of it, are repeated. A room elsewhere on the same map keeps its black
+  surround.
+- A 4:3 view, the PSX mode and the overworld draw none of them.
+
+**Open ground on the floor grid.** A map lays its places side by side on one
+`128 x 128` grid, and a forest or a bank ends where its cells do. Retail's
+picture stops short of that edge; a wide one showed the ground cut off on a
+straight or stepped line with the clear colour beyond (`suimon`, `vell`,
+`vozz`, `retona`, `deene`). `engine-scene::ground_apron` runs each row of such a
+piece on for up to 24 cells, mirrored about its last cell and level with it:
+
+- A piece is open ground when it holds at least `400` cells joined edge to edge
+  and fills 60% of the rectangle round it. Room floors hold under `200`, and a
+  cave's passages leave most of their rectangle empty.
+- The scene must clear to a colour. Maps shown to their edge have one near their
+  ground's (`(8, 8, 8)` in the forests, `(168, 168, 176)` in `suimon`); rooms and
+  halls clear to black and keep their black surround. `opdeene`, the opening's
+  forest, is `deene`'s map and sets no colour; it is named as open ground
+  (`FORESTS_UNDER_BLACK`).
+- Where that colour is near black (no channel over `16`), the piece also runs on
+  for 12 rows past its near and far ends, and the corners and notches of its
+  outline are filled, with the one-cell gaps the map leaves under its trees. A
+  cell repeats the ground nearest to it along its row or its column. A larger
+  gap inside a piece is a pit or a stream and stays. Under a light clear colour
+  the ground keeps its horizon, as `suimon`'s does beside the castle.
+- The ends draw only in a shot that looks down over the whole picture (the top
+  edge falls at least `0.15` per unit forward). `retona`'s Genesis Tree is shot
+  lower, with mountains and sky behind the ground, and only its sides run on.
+- A clear colour with its blue at least 24 over its red is a sky, and the ground
+  ends in it. The Sky Gardens (`teien`, `edteien`) are 400 cells of
+  lawn behind a wall; carried on, the lawn stood out over the wall as a shelf of grass
+  in the air.
+- Only the piece under the camera's focus is continued, a side row stops where it
+  meets another piece, and the cells draw in the ground's far bucket, under
+  everything the map draws. Past the walk region's box the ground crop takes the
+  neighbouring pieces away, and the ends' apron runs on over their cells there.
+- The piece's own columns past the walk region's box draw with it. The ground
+  crop ends at that box, and `vozz`'s western forest has four columns outside
+  it, so the apron alone stood off from the ground it continues.
+- A 4:3 view, the PSX mode, the overworld and a session held to the original
+  game draw none of it.
+
+Left as authored: `son`'s gaps show its dark blue clear colour between the rocks
+and read as sky; the caves of `retona` and `deene` stand in near black and read as
+darkness; `balden`'s street ends in a small black corner under a black clear
+colour.
 
 Rooms that end past the old edge. Some interiors (`balden2`, `bylon`,
 `dolk2`, `nilboa2`, `rayman`, `retock`, `rugi`, `koin4`, `kor4`) are

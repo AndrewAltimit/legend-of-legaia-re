@@ -114,6 +114,16 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
+    /// The backdrop mesh's normals, one copy's mirrored onto the other
+    /// (`stage_shell_mesh`), for the enhanced light.
+    pub fn play_battle_backdrop_normals(&self) -> Vec<f32> {
+        self.battle_render
+            .as_ref()
+            .and_then(|b| b.backdrop.as_ref())
+            .map(|m| m.mesh.normals.iter().flatten().copied().collect())
+            .unwrap_or_default()
+    }
+
     /// The NCLIP word the page draws the fixed backdrop mesh under
     /// (`legaia_engine_scene_host::scene_host::backdrop_shell_nclip`): copy A
     /// keeps its front faces only, and the mesh carries a both-sided copy B

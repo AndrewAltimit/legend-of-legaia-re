@@ -429,6 +429,7 @@ credit = (band countdown + 2)          0x40 on the frame a rhythm matches
   <h2>Hub menu, frame rate and session states</h2>
   <h3 id="hub">Hub menu</h3>
   <p>Triangle or Select at the idle shore opens a five-row picker: back to fishing, help (two pages), the rod / lure select, the prize counter, and leave. The tackle screen opens on the equipped lure; accept equips the highlighted lure or rod (rods are listed only when owned). The help pages are 14 and 15 lines of text read from the overlay.</p>
+  <p>A held direction walks the lists: after 32 vsyncs, then every 8. The D-pad turns the angler only at the open shore, so the view behind the menu stands still.</p>
   <details class="disclosure">
     <summary>Frame rate: how long a game frame lasts here</summary>
     <div class="disclosure-body">
@@ -518,7 +519,7 @@ credit = (band countdown + 2)          0x40 on the frame a rhythm matches
     <tbody>
       <tr><td class="hex">0x0A</td><td>Run-loop init: tension, line depth and the spawn latch are zeroed, the cast power is seeded at <code>0x40</code>.</td></tr>
       <tr><td class="hex">0x0B</td><td>Fade in from black over six frames, reading no pad; jumps to the no-lure screen when the party owns no lure. Every return to the shore (a break, an empty line, an accepted catch) comes back through it.</td></tr>
-      <tr><td class="hex">0x0C</td><td>Idle shore. Cross or Square starts the cast, with the confirm cue; Triangle or Select opens the hub menu. The D-pad turns the lead angler (and the camera) in <code>0x40</code> steps between <code>0x700</code> and <code>0x900</code>.</td></tr>
+      <tr><td class="hex">0x0C</td><td>Idle shore. Cross or Square starts the cast, with the confirm cue; Triangle or Select opens the hub menu. The D-pad turns the lead angler (and the camera) in <code>0x40</code> steps between <code>0x700</code> and <code>0x900</code>. No other state turns him, the hub and the point exchange included.</td></tr>
       <tr><td class="hex">0x0D</td><td>Wind-up: for thirteen frames the camera dollies in over the water and tilts down, leaving the shore party behind the eye.</td></tr>
       <tr><td class="hex">0x14</td><td>Power meter bounces between <code>0x20</code> and <code>0x1000</code>; Cross or Square locks it, sounds the cast's swish and spawns the rod, lure and line.</td></tr>
       <tr><td class="hex">0x15</td><td>Lure in flight. Landing raises the splash cue and adds one to the lifetime cast counter.</td></tr>

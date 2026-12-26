@@ -49,6 +49,7 @@ legaia-engine-audio.workspace = true
 legaia-engine-session = { workspace = true, features = ["party-override"] }
 legaia-expansion-format.workspace = true
 legaia-disc-patch.workspace = true
+legaia-translate.workspace = true
 legaia-engine-screens.workspace = true
 legaia-engine-run-rules.workspace = true
 legaia-engine-netplay.workspace = true
@@ -132,6 +133,11 @@ bench-alloc = []
 # default: it needs the DLSS SDK at build time and its runtime library beside
 # the binary. crates/engine-shell/README.md#dlss-builds.
 dlss = ["legaia-engine-render/dlss"]
+# The test control server (`src/control.rs`): a script drives the running game
+# over a local socket. Off by default and in no release
+# (`scripts/ci/check-no-test-control.py`); Linux and Android only.
+# docs/tooling/android.md#test-control.
+test-control = ["legaia-engine-render/test-control"]
 
 # SIGPIPE reset in the bin's main() so piping stdout into `head` exits
 # quietly instead of panicking on a broken pipe.

@@ -291,8 +291,22 @@ fn object_unit_cycles(classes: &str) -> Option<f64> {
     Some(c as f64)
 }
 /// A drawn model actor: its list entry's path (`148`) and the model set-up
-/// (`1297`).
-const NPC_CYCLES: i64 = 148 + 1297;
+/// `FUN_8001B964` runs around its objects (`691..696` on every shadowless
+/// model of `son` `P2`'s film state at vsync `400`).
+const NPC_CYCLES: i64 = 148 + MODEL_SETUP_CYCLES;
+const MODEL_SETUP_CYCLES: i64 = 696;
+/// The drop shadow a model's flag word asks for (`+0x10 & 0x01020000` with
+/// `0x00200000` clear, `0x8001BE20..0x8001BE4C`), drawn at the end of the
+/// model's own pass: `FUN_8001C394`'s four cells. Every shadowed model of
+/// `concnow_field_door_hop`, `balden2_field_door_hop` and
+/// `koin1_field_route_walk` costs `1772` (`retail-exec actor-units`) where
+/// a shadowless one costs `696`.
+const MODEL_SHADOW_CYCLES: i64 = 1772 - 696;
+/// A model object's dispatcher draw through the plain set-up (`176`), and
+/// what the depth-cued one adds (`243`, the colour word split and the far
+/// colour loaded, `0x80043498..0x8004351C`).
+const PLAIN_DISPATCH_DRAW_CYCLES: i64 = 176;
+const CUED_DISPATCH_EXTRA_CYCLES: i64 = 243 - 176;
 /// A model object a raised `+0x42` sends through the clip arm
 /// (`0x8001BC34..0x8001BD88`): the object path's own share (`919`, no
 /// dispatcher draw), `FUN_8001C204` (`1610`, every call) and the TMD
@@ -344,18 +358,24 @@ const SHATTER_QUAD_CYCLES: i64 = SHATTER_CYCLES[3] as i64;
 /// A placed actor (`1202`), and each of its meshes (`75` and a dispatcher
 /// draw, `200`).
 const PLACED_CYCLES: i64 = 1202;
-const PLACED_MESH_CYCLES: i64 = 75 + 200;
+const PLACED_MESH_CYCLES: i64 = PLACED_MESH_OWN_CYCLES + 200;
+const PLACED_MESH_OWN_CYCLES: i64 = 75;
 /// The field ripple's band emitter `FUN_801D7EA0`: a fixed `224` bands of
 /// two `POLY_FT4` each, `896` linked primitives, `119574` cycles on every
 /// frame of a `ropeway` `P2[31]` retail state (`retail-exec frame-cost
 /// --funcs 801D7EA0`, vsync `60` of the cutscene film).
 const RIPPLE_BANDS_CYCLES: i64 = 119_574;
-/// The draw's morph substitution: per object, the `FUN_8001C604` call
-/// (`396` besides its copy, `rim_elm_zoom_intro_pcsx`'s four tide meshes)
-/// and the object path's own share (`son_field_door_hop`'s `56` objects on
-/// the stage cost `1252` against the pool's `919`); a vertex the call
-/// copies (`22`), a vertex `FUN_8005B038` blends (`61`).
-const MORPH_CALL_CYCLES: i64 = 396 + 333;
+/// The draw's morph substitution `FUN_8001C604`, one call an object: its
+/// own path (`140`) and its call site (`22`, `0x8001BC54..0x8001BC60`), each
+/// armed lane (`40`, `0x8001C6D8..0x8001C768`), each group record of the
+/// lane's entry (`26`, `0x8001C70C..0x8001C754`) and each record that names
+/// the object (`28`, its set-up and `FUN_8005B038`'s ends). `son` `P2`'s
+/// models read `235` a call on one lane of two records, `bubu2` `P2[2]`'s
+/// `422` on three lanes that all match.
+pub fn morph_call_cycles(objects: u32, lanes: u32, records: u32, matched: u32) -> u32 {
+    objects * (162 + 40 * lanes + 26 * records) + 28 * matched
+}
+/// A vertex the substitution copies, and one `FUN_8005B038` blends.
 const MORPH_COPY_CYCLES: i64 = 22;
 const MORPH_VERTEX_CYCLES: i64 = 61;
 /// A move-VM part on draw kind `4`, its sprite-emitter draw through the
@@ -379,6 +399,26 @@ const SPRITE_PART_CYCLES: i64 = 3071;
 /// mean.
 const SPRITE_PART_DRAWN_CYCLES: i64 = 2_868;
 const SPRITE_PART_OVERWORLD_CYCLES: i64 = 148;
+/// What a plain quad the leaf's off-screen test drops saves: the thirty-five
+/// such parts of `songi_pre` at vsync `500` cost `2638` each. The probe
+/// `FUN_8001B73C` passes each of them on its first point; a part it misses
+/// runs all nine (`420` cycles to `141`), which takes the saving back:
+/// `2844..2853` on `garmel`'s thirty-two, `2884` on `koin6`'s twelve.
+const SPRITE_PART_OFF_CYCLES: i64 = 230;
+/// The cull radius `+0x58` the part spawner `FUN_80021B04` writes
+/// (`0x80021C7C..0x80021C84`): the probe's box reaches `0x2000` either side
+/// of a part.
+pub(super) const SPAWNED_PART_RADIUS: i16 = 0x7F;
+/// A plain quad's list entry outside its on-screen probe and its leaf:
+/// `retail-exec frame-cost --marks` leaves the same `2245` on every such
+/// part of `doman`, `songi`, `nilboa`, `koin6` and `garmel`.
+pub(super) const SPRITE_ARM_CYCLES: i64 = 2_245;
+/// The part of a sprite's entry its position decides: the on-screen probe
+/// `FUN_8001B73C`, `11` more when it misses (the `+0x10 & 4` test,
+/// `0x8001B1F0..0x8001B200`), and its quad's `leaf`.
+pub(super) fn sprite_path_cycles((hit, probe): (bool, i32), leaf: u32) -> u32 {
+    probe as u32 + if hit { 0 } else { 11 } + leaf
+}
 const SPRITE_PART_NEAR_CYCLES: i64 = 705;
 const SHEET_PART_CYCLES: i64 = 832;
 const SHEET_CYCLES: i64 = 1_215;
@@ -441,32 +481,58 @@ pub const STATIC_ARM_SCALED_CYCLES: i64 = 699 - 267;
 pub const STATIC_ARM_FACING_CYCLES: i64 = 646 - 176;
 /// The on-screen probe `FUN_8001B73C` as those plain rings ran it: a hit on
 /// its third point.
-pub const ONSCREEN_PROBE_RING_CYCLES: i32 = 183;
-/// What the on-screen probe `FUN_8001B73C` costs by the point it leaves on
-/// (`first`, [`actor_box_first_on_screen`](super::field_frame_cost::actor_box_first_on_screen)):
-/// `145` cycles on its first point, `19` a point that fails before it and
-/// `59` for each later `RTPT` batch of three, `414` when all nine fail.
-/// Interpreter calls on the two states above read `145`, `164`, `183`,
-/// `381` and `414`; a point that fails on its row test costs a few more
-/// (`439` once).
-pub fn onscreen_probe_cycles(first: Option<u32>) -> i32 {
-    match first {
-        Some(i) => 145 + 19 * i as i32 + 59 * (i as i32 / 3),
-        None => 414,
+pub const ONSCREEN_PROBE_RING_CYCLES: i32 = 179;
+/// Where a probe point fails (`0x8001B7EC..0x8001B824` and its two copies):
+/// off the screen's columns, above its rows, or below them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProbeMiss {
+    Column,
+    Above,
+    Below,
+}
+impl ProbeMiss {
+    const fn cycles(self) -> i32 {
+        match self {
+            Self::Column => 19,
+            Self::Above => 28,
+            Self::Below => 32,
+        }
     }
 }
-/// A placed object the static arm draws (draw kind `5`), its own path
-/// outside its mesh, by the branches it takes: `724` cycles, the on-screen
-/// probe's exit, the scaled set-up and the camera-relative matrix. Read off
-/// `korb3` `P2[2]`'s film state at vsync `3760` (`retail-exec actor-draws`),
-/// where the class mean [`PLACED_CYCLES`] is `48..54` cycles over an object
-/// that fails all nine probe points and `328..334` over one that leaves on
-/// the first.
-const PLACED_STATIC_CYCLES: i32 = 724;
-pub fn placed_static_arm_cycles(probe: Option<u32>, scaled: bool, facing: bool) -> u32 {
-    (PLACED_STATIC_CYCLES
-        + onscreen_probe_cycles(probe)
-        + if scaled {
+/// What the on-screen probe `FUN_8001B73C` costs over the points it tests:
+/// each point's miss, `None` for the hit it leaves on. Counted off the
+/// disassembly: `117` for the call and its first `RTPT`, `77` and `45` for
+/// the second and third, a miss by the test that takes it, and `24` for the
+/// hit. `retail-exec marks` reads the same on every actor of `uru`, `korb3`,
+/// `nilboa` and `conc3` (`141` on a first-point hit; `410` with all nine off
+/// the columns, `9` more for each one above and `13` for each below).
+pub fn onscreen_probe_cycles(points: impl IntoIterator<Item = Option<ProbeMiss>>) -> i32 {
+    let mut c = 117;
+    for (i, p) in points.into_iter().enumerate() {
+        c += match i {
+            3 => 77,
+            6 => 45,
+            _ => 0,
+        };
+        match p {
+            Some(miss) => c += miss.cycles(),
+            None => return c + 24,
+        }
+    }
+    c
+}
+/// An object the static arm draws (draw kind `5`), its whole list entry
+/// outside its meshes, by the branches it takes (`0x8001ADF4..0x8001B704`):
+/// `747` cycles, `11` less at render scale `0` (which skips the depth test)
+/// and `11` more when the probe misses (the `+0x10 & 4` test), beside the
+/// probe, the scaled set-up and the camera-relative matrix. `retail-exec
+/// marks` reads each stretch the same on every static object of `korb3`,
+/// `uru`, `nilboa`, `conc3` and `vozz`.
+const STATIC_ARM_CYCLES: i32 = 747;
+pub fn placed_static_arm_cycles(probe: (bool, i32), scale: u16, facing: bool) -> u32 {
+    let (hit, probe) = probe;
+    (STATIC_ARM_CYCLES + probe + if hit { 0 } else { 11 } - if scale == 0 { 11 } else { 0 }
+        + if scale != 0x1000 {
             STATIC_ARM_SCALED_CYCLES as i32
         } else {
             0
@@ -477,6 +543,32 @@ pub fn placed_static_arm_cycles(probe: Option<u32>, scaled: bool, facing: bool) 
             0
         }) as u32
 }
+/// A list entry whose `+0x10 & 4` box test finds it off screen: the probe
+/// and the walk around it.
+pub const PROBE_CULLED_ENTRY_CYCLES: i32 = 128;
+/// What the same test adds to a model that passes it
+/// (`0x8001AED0..0x8001AED8`, `0x8001B190`).
+pub const PROBE_MODEL_ENTRY_CYCLES: i32 = 18;
+/// An entry the walk drops at its flag test (`0x8001AE58`), one of the
+/// system entries that skip the view transform too (`0x8001AE04`), and how
+/// many of those the lists hold.
+const LIST_DROPPED_CYCLES: i64 = 61;
+const LIST_SYSTEM_CYCLES: i64 = 50;
+const LIST_SYSTEM_ENTRIES: i64 = 5;
+/// A CLUT-walk actor's list entry (`FUN_8001ADA4` case `0xB`): `103` cycles
+/// while its accumulator is under the frame's hold, `1541..1544` on the
+/// frame it copies its cell (`retail-exec actor-draws` on `map01`'s and
+/// `map03`'s eight).
+const CLUT_WALK_CYCLES: i64 = 103;
+const CLUT_WALK_COPY_CYCLES: i64 = 1541 - CLUT_WALK_CYCLES;
+/// A drawn model's own entry, where [`NPC_CYCLES`] holds [`LIST_ENTRY_CYCLES`]
+/// apart.
+const MODEL_ENTRY_CYCLES: i64 = 123;
+/// A placed object posed through a clip (draw kind `1`), outside its mesh:
+/// its entry, the model set-up without a shadow (`687`) and the blended
+/// pose (`563`, `korb3_field_walk`'s seven such objects), less the
+/// [`PLACED_MESH_OWN_CYCLES`] the mesh count carries.
+const PLACED_POSED_CYCLES: i64 = MODEL_ENTRY_CYCLES + 687 + 563 - PLACED_MESH_OWN_CYCLES;
 const DEFAULT_ARM_COLUMN_CYCLES: i64 = 233;
 const DEFAULT_ARM_COLUMN_PACKET_CYCLES: i64 = 381;
 const DEFAULT_ARM_BUILD_PACKET_CYCLES: i64 = 291;
@@ -499,10 +591,17 @@ const DEFAULT_ARM_SHAPE2_BUILD_PACKET_EXTRA_CYCLES: i64 = (3519 - 788) / 4 - 291
 /// prices above less their build and plain multiply).
 const OVERWORLD_DEFAULT_ARM_PART_EXTRA_CYCLES: i64 = 92;
 const OVERWORLD_DEFAULT_ARM_PACKET_EXTRA_CYCLES: i64 = 86;
-/// A fog record, its half-sheets kept (`233`) and culled (`149`); each
-/// record emits two.
-const FOG_RECORD_CYCLES: i64 = 655;
-const FOG_KEPT_CYCLES: i64 = 233;
+/// A fog record's step `FUN_8003F3FC` outside its two half-sheets
+/// (`retail-exec frame-cost --hist 8003F3FC`: `580..593` a record on
+/// `map03_field_door_hop`, `son_arrival_from_doman`, `bubu2_field_door_hop`
+/// and `retona_field_card_boot`), and a half-sheet by its exit from
+/// `FUN_8003F86C`, counted off the disassembly: linked (`255`, `30` more for
+/// the overworld's bend at `0x8003F96C..0x8003F9A0`; one under the visible
+/// rows skips the link and costs `4` more), or dropped at a side (`147` /
+/// `155`).
+const FOG_RECORD_CYCLES: i64 = 585;
+const FOG_KEPT_CYCLES: i64 = 255;
+const FOG_BEND_CYCLES: i64 = 30;
 const FOG_CULLED_CYCLES: i64 = 149;
 
 /// The player's model when the scene's table lacks it: one model
@@ -700,6 +799,43 @@ pub(super) fn script_actor_tick_cycles(arm: TickHeightArm, clip: TickClip) -> u3
         }
 }
 
+/// One tick of an actor's motion program `FUN_80038158` (`0x8003BD98`), by
+/// the op it stands on: `None` where the head's gates return before the
+/// first op (`0x80038188..0x800381F4`). Each is the op's mean call over the
+/// cost states and the film states (`retail-exec frame-cost --calls` with
+/// the op byte marked at `0x80038308`, `750` calls): `111` gated, `263`
+/// waiting (sd `34`), `520` in a wander (sd `125`), `316` in a facing ramp.
+/// The other ops are too few to part and take their pooled mean. The call
+/// is `4` more.
+pub(super) fn motion_program_tick_cycles(op: Option<u8>) -> u32 {
+    4 + match op {
+        None => 111,
+        Some(0x05) => 263,
+        Some(0x18) => 520,
+        Some(0x04) => 316,
+        Some(0x03 | 0x19 | 0x20) => 459,
+        Some(_) => 560,
+    }
+}
+
+/// [`script_actor_tick_cycles`] with the motion program apart from the clip:
+/// the clip advance alone, and the program's own `program` cycles
+/// ([`motion_program_tick_cycles`], none where the actor holds none).
+pub(super) fn script_actor_tick_split_cycles(
+    arm: TickHeightArm,
+    clip: TickClip,
+    program: u32,
+) -> u32 {
+    script_actor_tick_cycles(arm, TickClip::None)
+        + match clip {
+            TickClip::None => 0,
+            TickClip::Object => 148,
+            TickClip::IdleNpc | TickClip::Npc => 160,
+            TickClip::Advance => 205,
+        }
+        + program
+}
+
 /// A culled actor's tick by the cull test it fails first: the region box's
 /// four, then the window's.
 const CULLED_TICK_CYCLES: [u32; 8] = [245, 258, 271, 284, 300, 313, 326, 341];
@@ -866,6 +1002,16 @@ const BOX_GLYPH_CYCLES: i64 = 232;
 const BOX_TYPING_CYCLES: i64 = 1_957;
 const BOX_HIDDEN_GLYPH_CYCLES: i64 = 52;
 const BOX_MARK_CYCLES: i64 = 290;
+/// The option picker beside the box: its frame's emitter call (`34` packets
+/// on a two-row picker, `189` cycles each, a border tile more a side for
+/// each row past the second) and the pager's own path around it. Read off
+/// `bylon` `P2[17]`'s state at vsync `4080` (`retail-exec frame-cost
+/// --calls`): `5926` cycles in the emitter, and `2989` in the pager's own
+/// path where a page at rest takes `1679`. Its rows go through the box's
+/// row printer ([`BOX_ROW_CYCLES`], [`BOX_GLYPH_CYCLES`]).
+const PICKER_SKIN_CYCLES: i64 = 5_926;
+const PICKER_SKIN_ROW_CYCLES: i64 = BOX_SKIN_CYCLES - PICKER_SKIN_CYCLES;
+const PICKER_PAGER_CYCLES: i64 = 2_989 - 1_679;
 const HUD_MEMBER_CYCLES: i64 = 6_565;
 
 /// The narration crawl's roller `FUN_80037174`, an actor tick on every frame
@@ -898,6 +1044,86 @@ const HUD_DIGIT_CYCLES: i64 = 330;
 /// `388.3` over `2850`), mean `300`.
 const OVERWORLD_GROUND_CELL_CYCLES: i64 = 300;
 
+/// A cell of the overworld's ground window by the path `FUN_801F89B8` takes
+/// on it, in PCSX-Redux cycles counted off the disassembly
+/// (`0x801F8B28..0x801F8E74`). `prev` holds the cell's two corners on the
+/// column before (row `r`, row `r + 1`) and `new` the two it transforms, each
+/// the screen pair after the curvature table's bend and `SZ`. The tests run in
+/// order - every corner under the screen, left of it, right of it, the first
+/// new corner nearer than `0x40`, both windings of the bent corners - and the
+/// cell that passes them links under the depth cue past `0x5000` and the
+/// deepest corner's bucket.
+pub(super) fn overworld_ground_cell_cycles(
+    prev: [(i32, i32, i32); 2],
+    new: [(i32, i32, i32); 2],
+) -> i64 {
+    /// The loop's head, the transform and the first edge's first corner.
+    const HEAD: i64 = 170;
+    /// The step to the next column.
+    const TAIL: i64 = 22;
+    // The order each edge test reads the corners in.
+    let c = [new[0], new[1], prev[0], prev[1]];
+    let mut cycles = HEAD;
+    // An edge's set-up and first corner (the head holds the first edge's),
+    // then `4` a further corner, and `4` to leave once every one is outside.
+    for (edge, set_up) in [(0, 0), (1, 20), (2, 10)] {
+        let outside = |&&(x, y, _): &&(i32, i32, i32)| match edge {
+            0 => y >= 0xF0,
+            1 => x <= 0,
+            _ => x >= 0x140,
+        };
+        let held = c.iter().take_while(outside).count() as i64;
+        cycles += set_up + 4 * held;
+        if held == 4 {
+            return cycles + TAIL;
+        }
+    }
+    cycles += 10;
+    if new[0].2 < 0x40 {
+        return cycles + TAIL;
+    }
+    let nclip = |a: (i32, i32, i32), b: (i32, i32, i32), d: (i32, i32, i32)| {
+        i64::from(a.0) * i64::from(b.1 - d.1)
+            + i64::from(b.0) * i64::from(d.1 - a.1)
+            + i64::from(d.0) * i64::from(a.1 - b.1)
+    };
+    cycles += 25;
+    if nclip(new[0], new[1], prev[1]) <= 0 {
+        cycles += 6;
+    } else {
+        cycles += 25;
+        if nclip(new[0], prev[0], prev[1]) < 0 {
+            return cycles + 4 + TAIL;
+        }
+    }
+    // The packet: the cue's clamp and each corner past the deepest so far.
+    cycles += 115 + if new[0].2 <= 0x5000 { 2 } else { 0 };
+    let mut top = prev[0].2;
+    for z in [new[0].2, new[1].2, prev[1].2] {
+        if z > top {
+            top = z;
+            cycles += 2;
+        }
+    }
+    cycles + TAIL
+}
+/// A row of it: the first two corners' transform (`0x801F8A48..0x801F8B24`)
+/// and the row's step (`0x801F8E78..0x801F8E8C`), then the emitter's own
+/// entry and return.
+const OVERWORLD_GROUND_ROW_CYCLES: i64 = 138;
+const OVERWORLD_GROUND_FIXED_CYCLES: i64 = 122;
+
+/// What a drawn overworld cell costs past the field's drawn cell: the depth
+/// cue it takes off its own view depth (`0x801F71F8..0x801F7220`).
+const OVERWORLD_CELL_CUE_CYCLES: i64 = 26;
+/// The sweep outside its cells: the prologue, the window clamp and the
+/// camera and light matrices around the loop.
+const OVERWORLD_SWEEP_FIXED_CYCLES: i64 = 3_979;
+/// A primitive group's bank pick on the overworld over the field's: the
+/// curvature table's pointer loaded and stored (`0x800435E8..0x80043600`
+/// against `0x800435D4..0x800435E4`).
+const OVERWORLD_GROUP_EXTRA_CYCLES: i64 = 6;
+
 /// A kingdom overworld's decoration draw (`FUN_801F69D8`): a drawn cell's own
 /// path past the loop's test (`363` cycles, `0x801F6ED8..0x801F7230`), and
 /// its dispatcher draw and primitives through PROT 0901's leaf bank, which
@@ -926,17 +1152,76 @@ const OVERWORLD_ACTOR_PRIM_CYCLES: i64 = 244;
 /// `22.6` across two. A third adds a vblank's handler (`11` hblanks).
 const FRAME_INTERRUPT_X100: [i64; 3] = [215, 1376, 2262];
 const VBLANK_HANDLER_X100: i64 = 1100;
+/// [`FRAME_INTERRUPT_X100`] on the recompiler's clock
+/// ([`recompiler_saved_cycles`]): the ring sample `retail-exec frame-cost
+/// --recompiler-clock` reads with the interrupts, the pad exchange and the
+/// GPU's DMA taken, less the one it reads with none, over the quiet frames
+/// of `160` states. A vblank adds `11.6` hblanks and the second costs what
+/// the first does; the rest is the DMA completions'.
+const RECOMPILER_INTERRUPT_X100: [i64; 3] = [260, 1420, 2580];
+
+/// The interrupt time by the vblanks a frame's time spans, on either clock.
+fn interrupt_by_vblanks_x100(n: i64, recompiler: bool) -> i64 {
+    let table = if recompiler {
+        &RECOMPILER_INTERRUPT_X100
+    } else {
+        &FRAME_INTERRUPT_X100
+    };
+    match n {
+        0..=2 => table[n as usize],
+        _ => table[2] + (n - 2) * VBLANK_HANDLER_X100,
+    }
+}
+
+/// The cycles PCSX-Redux's recompiler leaves off the frame `f` describes.
+///
+/// Every per-unit figure in this module is on the interpreter's clock: two
+/// cycles an instruction and one a data access. The recompiler, which the
+/// walk films run on, charges no access whose base register it knows as a
+/// constant in the block it is compiling (`recompileLoad`, `recSW`), so a
+/// routine that reads globals through `lui` costs less there and a leaf that
+/// walks pointers costs the same. Each saving is one path's cycles on the
+/// two clocks (`retail-exec field-units` and `frame-cost`, with and without
+/// `--recompiler-clock`).
+fn recompiler_saved_cycles(f: &FieldFrameFeatures) -> i64 {
+    let n = |v: u32| i64::from(v);
+    let drawn = n(f.decoration_draws);
+    let boxed = (n(f.decoration_box_cells) - drawn).max(0);
+    let outside = (n(f.decoration_loop_cells) - n(f.decoration_box_cells)).max(0);
+    // The box test loads a corner bound through `lui` ahead of each of its
+    // four compares: a cell saves one an executed compare. The cells outside
+    // average `2.9`.
+    let decoration = 87 + boxed * 5 + outside * 29 / 10 + drawn * 7;
+    let ground = 20;
+    let fog = n(f.fog_walked) * (16 + 2 * 9);
+    let models = n(f.npc_models) + i64::from(f.player.is_some() && !f.player_near_rejected);
+    let objects = n(f.npc_objects) + f.player.map_or(0, |m| i64::from(m.objects));
+    let actors = models * 17
+        + objects * 14
+        + n(f.placed_draws) * 3
+        + n(f.placed_objects) * 10
+        + n(f.sprite_parts) * 45
+        + n(f.clut_walkers)
+        + n(f.clut_walkers_fired) * 75;
+    // The tick handlers: the player's, a script actor's, the system
+    // script's, the pager's, and a part's.
+    let tick = 64
+        + n(f.tick_actors) * 8
+        + 31
+        + if f.box_drawn > 0 { 200 } else { 34 }
+        + n(f.parts) * 5
+        + n(f.lights_scripted) * 293
+        + n(f.lights_filled) * 415
+        + if f.hud_members > 0 { 440 } else { 0 };
+    decoration + ground + fog + actors + tick
+}
 
 /// The interrupt time, in hblanks x 100, inside a field frame whose time
 /// (interrupts in) is `total_x100`: [`frame_interrupt_x100`] read the other
 /// way, by the vblanks the time spans. What a priced frame's own work is,
 /// interrupts out, is `total - frame_interrupt_in_x100(total)`.
-pub fn frame_interrupt_in_x100(total_x100: i64) -> i64 {
-    let n = (total_x100 / (263 * 100)).clamp(0, 8);
-    match n {
-        0..=2 => FRAME_INTERRUPT_X100[n as usize],
-        _ => FRAME_INTERRUPT_X100[2] + (n - 2) * VBLANK_HANDLER_X100,
-    }
+pub fn frame_interrupt_in_x100(total_x100: i64, recompiler: bool) -> i64 {
+    interrupt_by_vblanks_x100((total_x100 / (263 * 100)).clamp(0, 8), recompiler)
 }
 
 /// The score calc's price of one note-on, on PCSX-Redux's scale: the
@@ -1054,17 +1339,17 @@ pub const SCORE_KEY_ON_FLUSH_CYCLES: i64 = 1_014;
 
 /// What a note-on costs a PCSX-Redux film's frame past
 /// [`SCORE_NOTE_ON_CYCLES`], the interpreter's price of its calls. Read off
-/// the frame-cost films (`13,428` game frames under the `0x2D0` rung): each
-/// frame's measured time less the model's price, less its film's median
-/// over frames that span no note, against the note-ons of the vblanks the
-/// frame's time spans, rises `0.43` hblanks a note (the median ratio over
-/// the `774` frames with a burst; `0.45` by least squares, which the few
-/// eight-note frames pull up), with a spread of about `5` hblanks a frame
-/// at any count. The films measure the whole
+/// the frame-cost films: each frame's measured time less the model's price,
+/// less its film's median over frames that span no note, against the
+/// note-ons of the vblanks the frame's time spans, rises `0.13` hblanks a
+/// note (the median ratio over the frames with a burst). The vblank's other
+/// score work (attribute events, layered voices, the flush) has prices of
+/// its own; read without them, the same ratio is `0.43` and charges that
+/// work twice. The films measure the whole
 /// interrupt on the emulator's clock, as [`FRAME_INTERRUPT_X100`] is read,
 /// so this is the same scale's share of a note that the profiled calls do
 /// not see.
-pub const SCORE_NOTE_ON_FILM_EXCESS_CYCLES: i64 = 925;
+pub const SCORE_NOTE_ON_FILM_EXCESS_CYCLES: i64 = 280;
 
 /// What the score's volume fade adds to one vblank's calc, in cycles:
 /// `FUN_80062F98` runs `24551` cycles while `FUN_80062004`'s decrescendo is
@@ -1165,11 +1450,8 @@ pub const VSYNC_RETURN_OFFSET_X100: i64 = VBLANK_HANDLER_X100;
 /// solved upward from none. With `from_return` the time counts from the
 /// `VSync` return [`VSYNC_RETURN_OFFSET_X100`] into the vsync, so each
 /// vblank lands that much sooner in the work.
-pub fn frame_interrupt_x100(work_x100: i64, from_return: bool) -> i64 {
-    let irq = |n: i64| match n {
-        0..=2 => FRAME_INTERRUPT_X100[n as usize],
-        _ => FRAME_INTERRUPT_X100[2] + (n - 2) * VBLANK_HANDLER_X100,
-    };
+pub fn frame_interrupt_x100(work_x100: i64, from_return: bool, recompiler: bool) -> i64 {
+    let irq = |n: i64| interrupt_by_vblanks_x100(n, recompiler);
     let offset = if from_return {
         VSYNC_RETURN_OFFSET_X100
     } else {
@@ -1189,23 +1471,19 @@ pub fn vblanks_spanned(cost: i32) -> u16 {
     (from_edge / (263 * 100)).clamp(0, 8) as u16
 }
 
-/// A frame of `cost` hblanks that already takes `n` vblanks, with its start
-/// held `delay` hblanks past the quiet return: each further vblank it now
+/// A frame of `x100` hblanks x 100 that already takes `n` vblanks, with its start
+/// held `delay_x100` past the quiet return: each further vblank it now
 /// reaches adds that vblank's interrupt ([`frame_interrupt_x100`]'s step),
 /// which can reach the next. The settled cost and count.
-pub fn settle_vblanks(cost: i32, n: u16, delay: i32) -> (i32, u16) {
-    let mut n = n.max(vblanks_spanned(cost));
-    let mut x100 = i64::from(cost) * 100;
-    let irq = |n: u16| match n {
-        0..=2 => FRAME_INTERRUPT_X100[usize::from(n)],
-        _ => FRAME_INTERRUPT_X100[2] + (i64::from(n) - 2) * VBLANK_HANDLER_X100,
-    };
-    let start = VSYNC_RETURN_OFFSET_X100 + i64::from(delay) * 100;
+pub fn settle_vblanks(mut x100: i64, n: u16, delay_x100: i64, recompiler: bool) -> (i64, u16) {
+    let mut n = n.max(vblanks_spanned((x100 / 100) as i32));
+    let irq = |n: u16| interrupt_by_vblanks_x100(i64::from(n), recompiler);
+    let start = VSYNC_RETURN_OFFSET_X100 + delay_x100;
     while n < 8 && x100 + start >= 263 * 100 * (i64::from(n) + 1) {
         x100 += irq(n + 1) - irq(n);
         n += 1;
     }
-    ((x100 / 100) as i32, n)
+    (x100, n)
 }
 
 /// A data-ready interrupt of a streaming CD read, on PCSX-Redux's clock:
@@ -1242,6 +1520,13 @@ const OTHER_HBLANKS: i64 = 4;
 /// `5.6..6.3`): the master driver around its passes (`2.4..2.6`) and the
 /// pacer's measure past it (`3.6..4.0`).
 const OTHER_MEASURED_X100: i64 = 550;
+/// The same work on the recompiler's clock: the frame driver around its
+/// passes (`2.2`), the pacer's measure past it (`3.75`, the ring sample over
+/// the driver's own cycles) and `0.75` more that the walk films' samples
+/// hold over the same frames replayed from their own states, the same
+/// whether the frame spans no vblank, one or two (`546` samples; its source
+/// is not traced).
+const RECOMPILER_OTHER_X100: i64 = 220 + 375 + 75;
 
 /// The frame time, in hblanks, a field frame that draws `f` costs on
 /// PCSX-Redux's clock, priced from the derived per-unit table: the work of
@@ -1255,6 +1540,11 @@ const OTHER_MEASURED_X100: i64 = 550;
 /// moves a pass's price by up to `6%`.
 pub fn derived_field_frame_cost(f: &FieldFrameFeatures) -> i32 {
     derived_field_frame_parts(f)[5]
+}
+
+/// [`derived_field_frame_cost`] in hblanks x 100, unrounded.
+pub fn derived_field_frame_cost_x100(f: &FieldFrameFeatures) -> i64 {
+    derived_field_frame_split(f).1
 }
 
 /// A decoration-loop cell outside the walk box, by the test that drops it
@@ -1347,6 +1637,11 @@ const fn clip_prim(kept: bool) -> i64 {
 /// (the tick passes, the cyclers and the fitted other work), and the whole price
 /// with the interrupt term.
 pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
+    derived_field_frame_split(f).0
+}
+
+/// [`derived_field_frame_parts`] and the whole frame's time in hblanks x 100.
+fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64) {
     // On a kingdom overworld every mesh primitive the actor passes and the
     // sweep draw goes through PROT 0901's leaf bank.
     let kinds = |k: &[u32; 12], w: &[i64; 12]| -> i64 {
@@ -1387,7 +1682,26 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
     // pass's loop, every cell of the span on its `99`-cycle test and a drawn
     // cell `363` more, and its draws through the dispatcher into PROT 0901's
     // leaf bank (`0x801F7644..0x801F8690`).
-    let decoration = if f.overworld {
+    let decoration = if f.overworld && f.overworld_paths {
+        // The same loop as the field's: a drawn cell's own path, the box's
+        // tests and the drops cost what the field's do.
+        let rest: i64 = f
+            .decoration_kinds
+            .iter()
+            .zip(&f.decoration_outcome_kinds)
+            .map(|(a, b)| n(a.saturating_sub(*b)))
+            .sum();
+        OVERWORLD_SWEEP_FIXED_CYCLES
+            + n(f.decoration_rows) * 24
+            + (n(f.decoration_box_cells) - n(f.decoration_draws)).max(0) * 99
+            + f.decoration_outside_cycles.map_or(outside * 54, i64::from)
+            + n(f.decoration_drop_cycles)
+            + n(f.decoration_draw_cycles)
+            + n(f.decoration_draws) * OVERWORLD_CELL_CUE_CYCLES
+            + n(f.decoration_groups) * (GROUP_CYCLES + OVERWORLD_GROUP_EXTRA_CYCLES)
+            + rest * OVERWORLD_PRIM_CYCLES
+            + (f.decoration_outcome_cycles_x10 / 10) as i64
+    } else if f.overworld {
         790 + n(f.decoration_rows) * 24
             + n(f.decoration_box_cells) * 99
             + outside * 54
@@ -1407,9 +1721,44 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
     // A kingdom overworld's ground (`FUN_801F89B8`): a cell of the window
     // costs its two corners' `RTPT` and the link or the early drop that
     // follows.
-    let ground = ground + n(f.overworld_ground_cells) * OVERWORLD_GROUND_CELL_CYCLES;
+    let ground = ground
+        + if f.overworld_ground_cycles > 0 {
+            OVERWORLD_GROUND_FIXED_CYCLES
+                + n(f.overworld_ground_rows) * OVERWORLD_GROUND_ROW_CYCLES
+                + n(f.overworld_ground_cycles)
+        } else {
+            n(f.overworld_ground_cells) * OVERWORLD_GROUND_CELL_CYCLES
+        };
+    // The actor passes' groups take the overworld bank's pick too.
+    let overworld_groups = if f.overworld_paths {
+        n(f.npc_groups)
+            + n(f.placed_groups)
+            + n(f.mesh_part_groups)
+            + f.player
+                .filter(|_| !f.player_near_rejected && !f.player_clipped)
+                .map_or(0, |m| i64::from(m.groups))
+    } else {
+        0
+    };
     let actors = 5 * 120
-        + (n(f.tick_actors) + n(f.parts) + LIST_FIXED_ENTRIES) * LIST_ENTRY_CYCLES
+        + overworld_groups * OVERWORLD_GROUP_EXTRA_CYCLES
+        + n(f.clut_walkers) * CLUT_WALK_CYCLES
+        + n(f.clut_walkers_fired) * CLUT_WALK_COPY_CYCLES
+        + match f.list_dropped {
+            // The entries by what the walk does with them: a drawn one's
+            // stands in its own price.
+            Some(dropped) => {
+                n(dropped) * LIST_DROPPED_CYCLES
+                    + n(f.parts) * LIST_ENTRY_CYCLES
+                    + LIST_SYSTEM_ENTRIES * LIST_SYSTEM_CYCLES
+                    + n(f.list_probe_cycles)
+                    - (n(f.npc_models) + 1) * (NPC_CYCLES - MODEL_ENTRY_CYCLES - MODEL_SETUP_CYCLES)
+            }
+            None => {
+                (n(f.tick_actors) + n(f.parts) + LIST_FIXED_ENTRIES)
+                    * LIST_ENTRY_CYCLES
+            }
+        }
         + match (f.player, f.player_clipped) {
             // Its list entry is among the fixed ones.
             _ if f.player_near_rejected || f.player_scale0 => 0,
@@ -1423,7 +1772,7 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
                 let k: [u32; 12] = m.kinds.map(u32::from);
                 NPC_CYCLES
                     + match f.player_object_path_cycles {
-                        Some(c) => i64::from(m.objects) * DISPATCH_DRAW_CYCLES + i64::from(c),
+                        Some(c) => i64::from(m.objects) * PLAIN_DISPATCH_DRAW_CYCLES + i64::from(c),
                         None => i64::from(m.objects) * NPC_OBJECT_CYCLES,
                     }
                     + i64::from(m.groups) * GROUP_CYCLES
@@ -1452,7 +1801,12 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         + n(f.mesh_part_groups) * GROUP_CYCLES
         + kinds(&f.mesh_part_kinds, &ACTOR_PRIM_CYCLES)
         + kinds(&f.mesh_part_cued_kinds, &ACTOR_OFFTEST_PRIM_CYCLES)
-        + n(f.placed_draws).saturating_sub(n(f.placed_static_draws)) * PLACED_CYCLES
+        + n(f.placed_draws).saturating_sub(n(f.placed_static_draws))
+            * if f.list_dropped.is_some() {
+                PLACED_POSED_CYCLES
+            } else {
+                PLACED_CYCLES
+            }
         + n(f.placed_static_cycles)
         + n(f.placed_objects) * PLACED_MESH_CYCLES
         + n(f.placed_groups) * GROUP_CYCLES
@@ -1471,8 +1825,13 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         )
         + (f.placed_outcome_cycles_x10 / 10) as i64
         + n(f.npc_models) * NPC_CYCLES
-        + (n(f.npc_objects) - n(f.npc_path_objects)).max(0) * NPC_OBJECT_CYCLES
-        + n(f.npc_path_objects) * DISPATCH_DRAW_CYCLES
+        + n(f.model_shadows) * MODEL_SHADOW_CYCLES
+        + n(f.cued_objects) * CUED_DISPATCH_EXTRA_CYCLES
+        + n(f.npc_static_cycles)
+        + n(f.npc_static_objects) * (PLACED_MESH_OWN_CYCLES + PLAIN_DISPATCH_DRAW_CYCLES)
+        + (n(f.npc_objects) - n(f.npc_path_objects) - n(f.npc_static_objects)).max(0)
+            * NPC_OBJECT_CYCLES
+        + n(f.npc_path_objects) * PLAIN_DISPATCH_DRAW_CYCLES
         + n(f.npc_object_path_cycles)
         + n(f.npc_groups) * GROUP_CYCLES
         + kinds(
@@ -1503,6 +1862,7 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
                 .saturating_sub(n(f.sprite_skipped_parts))
                 .saturating_sub(n(f.sprite_near_parts))
                 .saturating_sub(n(f.sprite_sheet_parts))
+                .saturating_sub(n(f.sprite_pathed_parts))
                 * (SPRITE_PART_DRAWN_CYCLES
                     + if f.overworld {
                         SPRITE_PART_OVERWORLD_CYCLES
@@ -1510,6 +1870,9 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
                         0
                     })
                 + n(f.sprite_scaled_parts) * STATIC_ARM_SCALED_CYCLES
+                - n(f.sprite_off_parts) * SPRITE_PART_OFF_CYCLES
+                + n(f.sprite_pathed_parts) * SPRITE_ARM_CYCLES
+                + n(f.sprite_path_cycles)
                 + n(f.sprite_near_parts).saturating_sub(n(f.sprite_sheet_near_parts))
                     * SPRITE_PART_NEAR_CYCLES
                 + (n(f.sprite_sheet_near_parts) + n(f.sprite_sheet_parts)) * SHEET_PART_CYCLES
@@ -1548,12 +1911,12 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         } else {
             0
         }
-        + n(f.morph_calls) * MORPH_CALL_CYCLES
+        + n(f.morph_call_cycles)
         + n(f.morph_copied) * MORPH_COPY_CYCLES
         + n(f.morph_vertices) * MORPH_VERTEX_CYCLES;
-    let fog = n(f.fog) * FOG_RECORD_CYCLES
-        + n(f.fog_quads) * FOG_KEPT_CYCLES
-        + (2 * n(f.fog) - n(f.fog_quads)).max(0) * FOG_CULLED_CYCLES;
+    let fog = n(f.fog_walked) * FOG_RECORD_CYCLES
+        + n(f.fog_kept) * (FOG_KEPT_CYCLES + if f.overworld { FOG_BEND_CYCLES } else { 0 })
+        + (2 * n(f.fog_walked) - n(f.fog_kept)).max(0) * FOG_CULLED_CYCLES;
     let tick = if let (true, Some((_, actors))) = (f.player_locked, f.tick_path_cycles) {
         TICK_PLAYER_LOCKED_CYCLES + n(actors) * TICK_PLAYER_LOCKED_ACTOR_CYCLES
     } else if let (Some(_), walk) = (f.tick_path_cycles, f.player_walk_cycles) {
@@ -1676,6 +2039,17 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         } else {
             0
         };
+    // The option picker's own window.
+    let tick = tick
+        + if f.picker_rows > 0 {
+            PICKER_SKIN_CYCLES
+                + (n(f.picker_rows) - 2).max(0) * PICKER_SKIN_ROW_CYCLES
+                + PICKER_PAGER_CYCLES
+                + n(f.picker_rows) * BOX_ROW_CYCLES
+                + n(f.picker_glyphs) * BOX_GLYPH_CYCLES
+        } else {
+            0
+        };
     // The narration crawl's roller.
     let tick = tick
         + if f.crawl_live {
@@ -1693,18 +2067,23 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         + n(f.cycler_texels) * COST_PER_CYCLER_TEXEL
         + n(f.cycler_zero_texels) * COST_PER_CYCLER_ZERO_TEXEL
         - n(f.cycler_grey_texels) * COST_SAVED_PER_CYCLER_GREY_TEXEL;
-    let work_x100 = cycles * 10_000 / CYCLES_PER_HBLANK_X100
-        + (ticked >> 10) * 100
-        + if f.other_measured {
-            OTHER_MEASURED_X100
-        } else {
-            OTHER_HBLANKS * 100
-        };
+    let other_x100 = match (f.other_measured, f.recompiler) {
+        (true, true) => RECOMPILER_OTHER_X100,
+        (true, false) => OTHER_MEASURED_X100,
+        _ => OTHER_HBLANKS * 100,
+    };
+    let saved = if f.recompiler {
+        recompiler_saved_cycles(f)
+    } else {
+        0
+    };
+    let work_x100 =
+        (cycles - saved) * 10_000 / CYCLES_PER_HBLANK_X100 + (ticked >> 10) * 100 + other_x100;
     // Each 263 hblanks of work takes one vblank interrupt and the vsync's
     // others.
     let irq = i64::from(VBLANK_INTERRUPT_CYCLES + OTHER_INTERRUPT_CYCLES_PER_VSYNC);
     let total_x100 = if f.irq_by_vblank {
-        work_x100 + frame_interrupt_x100(work_x100, f.irq_from_return)
+        work_x100 + frame_interrupt_x100(work_x100, f.irq_from_return, f.recompiler)
     } else {
         work_x100 + work_x100 * irq * 100 / (263 * CYCLES_PER_HBLANK_X100)
     };
@@ -1713,15 +2092,17 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
     } else {
         total_x100
     };
+    let total_x100 = total_x100.clamp(0, FIELD_FRAME_COST_MAX * 100);
     let hb = |c: i64| (c * 100 / CYCLES_PER_HBLANK_X100) as i32;
-    [
+    let parts = [
         hb(decoration),
         hb(ground),
         hb(actors),
         hb(fog),
         hb(tick) + ((ticked >> 10) + OTHER_HBLANKS) as i32,
-        (total_x100 / 100).clamp(0, FIELD_FRAME_COST_MAX) as i32,
-    ]
+        (total_x100 / 100) as i32,
+    ];
+    (parts, total_x100)
 }
 
 #[cfg(test)]
@@ -1748,15 +2129,38 @@ mod tests {
         // The frame's edge from the return is at `515`.
         assert_eq!(vblanks_spanned(507), 1);
         assert_eq!(vblanks_spanned(516), 2);
-        assert_eq!(settle_vblanks(507, 1, 0), (507, 1), "a quiet start");
-        let (cost, n) = settle_vblanks(508, 1, 8);
+        assert_eq!(
+            settle_vblanks(50_700, 1, 0, false),
+            (50_700, 1),
+            "a quiet start"
+        );
+        let (x100, n) = settle_vblanks(50_800, 1, 800, false);
+        let cost = x100 / 100;
         assert_eq!(n, 2);
         assert_eq!(
-            i64::from(cost),
+            cost,
             508 + (FRAME_INTERRUPT_X100[2] - FRAME_INTERRUPT_X100[1]) / 100
         );
         // A frame whose price already took the vblank pays it once.
-        assert_eq!(settle_vblanks(cost, 2, 8), (cost, 2));
+        assert_eq!(settle_vblanks(x100, 2, 800, false), (x100, 2));
+    }
+
+    /// The hundredths a price carries decide a frame at the edge: truncated
+    /// to whole hblanks, this one ends a vblank early.
+    #[test]
+    fn the_hundredths_carry_a_frame_over_the_edge() {
+        let edge = 263 * 100 * 2 - VSYNC_RETURN_OFFSET_X100;
+        let delay = 790;
+        assert_eq!(settle_vblanks(edge - delay - 1, 1, delay, false).1, 1);
+        assert_eq!(settle_vblanks(edge - delay, 1, delay, false).1, 2);
+    }
+
+    /// `FUN_8001C604` walks every blend lane's records on each object: its
+    /// fixed work, a lane's, a record's and a matching record's.
+    #[test]
+    fn a_morph_call_costs_its_lanes_and_records() {
+        assert_eq!(morph_call_cycles(1, 0, 0, 0), 162);
+        assert_eq!(morph_call_cycles(10, 1, 2, 3), 10 * (162 + 40 + 52) + 84);
     }
 
     /// A probe costs its call with no candidate, and each candidate by the
@@ -1887,6 +2291,20 @@ mod tests {
         assert!(tick(&unframed) < tick(&page), "no skin is cheaper");
         assert!(tick(&unframed) > tick(&none));
         assert!(tick(&typing) > tick(&page), "typing costs more");
+        // `bylon` `P2[17]` at vsync `4080`: three rows of `53` glyphs and a
+        // picker of two rows, `43206` cycles in the pager.
+        let asked = FieldFrameFeatures {
+            box_rows: 3,
+            box_glyphs: 53,
+            box_mark: false,
+            picker_rows: 2,
+            picker_glyphs: 46,
+            ..page
+        };
+        let d = derived_field_frame_split(&asked).1 - derived_field_frame_split(&none).1;
+        // The idle call and the class mean it replaces leave the sum.
+        let want = (43_206 - TICK_PAGER_MEAN_CYCLES) * 100 / 2146;
+        assert!((d - want).abs() < 150, "{d} against {want}");
     }
 
     /// A default-arm part's tick is the same routine's: `uru` `P2[34]`'s
@@ -1927,11 +2345,23 @@ mod tests {
     /// rings' price reads `12084`.
     #[test]
     fn a_column_part_pays_the_static_arm_paths_it_takes() {
-        assert_eq!(onscreen_probe_cycles(Some(0)), 145);
-        assert_eq!(onscreen_probe_cycles(Some(1)), 164);
-        assert_eq!(onscreen_probe_cycles(Some(2)), ONSCREEN_PROBE_RING_CYCLES);
-        assert_eq!(onscreen_probe_cycles(Some(6)), 377);
-        assert_eq!(onscreen_probe_cycles(None), 414);
+        let probe = |misses: &[ProbeMiss], hit: bool| {
+            onscreen_probe_cycles(misses.iter().map(|&m| Some(m)).chain(hit.then_some(None)))
+        };
+        use ProbeMiss::{Above, Below, Column};
+        assert_eq!(probe(&[], true), 141);
+        assert_eq!(probe(&[Column; 2], true), ONSCREEN_PROBE_RING_CYCLES);
+        assert_eq!(probe(&[Column; 9], false), 410);
+        assert_eq!(probe(&[Above; 9], false), 491);
+        assert_eq!(
+            probe(
+                &[
+                    Below, Below, Below, Below, Below, Below, Below, Below, Column
+                ],
+                false
+            ),
+            514
+        );
         let plain = FieldFrameFeatures {
             sprite_parts: 6,
             default_arm_parts: 6,
@@ -1946,7 +2376,7 @@ mod tests {
             static_arm_paths: true,
             default_arm_column_scaled_parts: 6,
             default_arm_column_facing_parts: 6,
-            default_arm_column_probe_cycles: 6 * (414 - ONSCREEN_PROBE_RING_CYCLES),
+            default_arm_column_probe_cycles: 6 * (410 - ONSCREEN_PROBE_RING_CYCLES),
             ..plain
         };
         let cycles = |f: &FieldFrameFeatures| {
@@ -2059,7 +2489,7 @@ mod tests {
             npc_groups: 285,
             list_actors: 41,
             parts: 1,
-            morph_calls: 56,
+            morph_call_cycles: morph_call_cycles(56, 1, 2, 8),
             morph_copied: 893,
             morph_vertices: 120,
             ..FieldFrameFeatures::default()
@@ -2363,25 +2793,26 @@ mod tests {
     }
 
     /// `ropeway` `P2[31]`'s nine-note vblank: the keys in the frame that
-    /// spans it, the flush in the frame that spans the next.
+    /// spans it (`505` hblanks against `488` around it), the flush in the
+    /// frame that spans the next.
     #[test]
     fn a_vblank_prices_its_keys_and_the_flush_before() {
         assert_eq!(score_vblank_x100(0, 0), 0);
         let keys = score_vblank_x100(9, 0);
-        assert!((2_000..=2_100).contains(&keys), "{keys}");
+        assert!((1_700..=1_800).contains(&keys), "{keys}");
         let flush = score_vblank_x100(0, 9);
         assert!((420..=430).contains(&flush), "{flush}");
         assert!(keys + flush <= score_note_ons_x100(9) + 50);
     }
 
     /// Ten note-ons in one vblank: `korout_field_door_hop`'s burst, about
-    /// `23` hblanks of score calc on the interpreter's scale and `4.5` more
+    /// `23` hblanks of score calc on the interpreter's scale and `1.3` more
     /// on the films'.
     #[test]
     fn a_note_burst_prices_its_note_ons() {
         assert_eq!(score_note_ons_x100(0), 0);
         let ten = score_note_ons_x100(10);
-        assert!((2_700..=2_800).contains(&ten), "{ten}");
+        assert!((2_400..=2_450).contains(&ten), "{ten}");
     }
 
     /// The crawl prices its pass, its drawn lines and their bytes, and the
@@ -2460,22 +2891,71 @@ mod tests {
     /// each boundary.
     #[test]
     fn a_frames_interrupts_step_by_the_vblanks_it_spans() {
-        assert_eq!(frame_interrupt_x100(200 * 100, false), 215);
+        assert_eq!(frame_interrupt_x100(200 * 100, false, false), 215);
         // `260 + 2.2` stays inside the first vblank; `261 + 2.2` crosses it.
-        assert_eq!(frame_interrupt_x100(260 * 100, false), 215);
-        assert_eq!(frame_interrupt_x100(261 * 100, false), 1376);
-        assert_eq!(frame_interrupt_x100(480 * 100, false), 1376);
-        assert_eq!(frame_interrupt_x100(662 * 100, false), 2262);
-        assert_eq!(frame_interrupt_x100(780 * 100, false), 2262 + 1100);
+        assert_eq!(frame_interrupt_x100(260 * 100, false, false), 215);
+        assert_eq!(frame_interrupt_x100(261 * 100, false, false), 1376);
+        assert_eq!(frame_interrupt_x100(480 * 100, false, false), 1376);
+        assert_eq!(frame_interrupt_x100(662 * 100, false, false), 2262);
+        assert_eq!(frame_interrupt_x100(780 * 100, false, false), 2262 + 1100);
         // From the `VSync` return the first vblank lands `11` hblanks
         // sooner: `249 + 2.2` stays inside it, `250 + 2.2` crosses, and so
         // on past each rung (`nilboa` `P2[11]`'s box frames, about `257` of
         // work, run `269..286` on retail).
-        assert_eq!(frame_interrupt_x100(249 * 100, true), 215);
-        assert_eq!(frame_interrupt_x100(250 * 100, true), 1376);
-        assert_eq!(frame_interrupt_x100(257 * 100, true), 1376);
-        assert_eq!(frame_interrupt_x100(500 * 100, true), 1376);
-        assert_eq!(frame_interrupt_x100(504 * 100, true), 2262);
+        assert_eq!(frame_interrupt_x100(249 * 100, true, false), 215);
+        assert_eq!(frame_interrupt_x100(250 * 100, true, false), 1376);
+        assert_eq!(frame_interrupt_x100(257 * 100, true, false), 1376);
+        assert_eq!(frame_interrupt_x100(500 * 100, true, false), 1376);
+        assert_eq!(frame_interrupt_x100(504 * 100, true, false), 2262);
+    }
+
+    /// On the recompiler's clock the second vblank costs what the first does,
+    /// and only the loads it leaves off come out of the work.
+    #[test]
+    fn the_recompiler_clock_charges_a_vblank_alike() {
+        let at = |n| interrupt_by_vblanks_x100(n, true);
+        assert_eq!((at(1) - at(0), at(2) - at(1)), (1160, 1160));
+        let f = FieldFrameFeatures {
+            decoration_draws: 40,
+            decoration_box_cells: 60,
+            decoration_loop_cells: 100,
+            ..FieldFrameFeatures::default()
+        };
+        let more = FieldFrameFeatures {
+            decoration_draws: 41,
+            decoration_box_cells: 61,
+            decoration_loop_cells: 101,
+            ..f
+        };
+        assert_eq!(
+            recompiler_saved_cycles(&more) - recompiler_saved_cycles(&f),
+            7
+        );
+    }
+
+    /// The figures `retail-exec` reads: a part off the screen's top whose
+    /// probe misses on all nine points (`doman`), one off its side whose
+    /// second point hits (`songi`), one drawn with a point above
+    /// (`nilboa`).
+    #[test]
+    fn a_sprite_part_costs_its_probe_and_its_leaf() {
+        let part = |probe, leaf| SPRITE_ARM_CYCLES as u32 + sprite_path_cycles(probe, leaf);
+        assert_eq!(part((false, 410), 193), 2_859);
+        assert_eq!(part((true, 160), 233), 2_638);
+        assert_eq!(part((false, 419), 323), 2_998);
+    }
+
+    /// A motion program's call goes by the op it stands on.
+    #[test]
+    fn a_motion_program_costs_its_op() {
+        let ops = [None, Some(5), Some(4), Some(3), Some(0x18), Some(1)];
+        let c = ops.map(motion_program_tick_cycles);
+        assert!(c.is_sorted(), "{c:?}");
+        let arm = TickHeightArm::Bare;
+        assert_eq!(
+            script_actor_tick_split_cycles(arm, TickClip::None, 0),
+            script_actor_tick_cycles(arm, TickClip::None)
+        );
     }
 
     /// The party HUD's panel costs its column per member and each printed

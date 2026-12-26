@@ -1,11 +1,11 @@
 //! End-to-end: load every CDNAME scene, walk every typed asset class
-//! (MES → message bytes; SEQ → header magic; TMD → object count), and
+//! (SEQ → header magic; TMD → object count), and
 //! confirm the SceneHost composes them through the documented retail
 //! offsets without panicking.
 //!
 //! This test catches whole-chain regressions that per-class unit tests
 //! miss - it's the smoke that proves `SceneHost::open_extracted` →
-//! `load_scene` → `SceneAssets::build` → `mes_message_bytes` /
+//! `load_scene` → `SceneAssets::build` →
 //! `bgm_seq_bytes` / `tmds` all produce well-formed payloads on real
 //! disc data.
 //!
@@ -26,7 +26,7 @@ fn extracted_dir() -> Option<PathBuf> {
 }
 
 #[test]
-fn scene_chain_resolves_mes_seq_tmd_across_corpus() {
+fn scene_chain_resolves_seq_tmd_across_corpus() {
     let Some(extracted) = extracted_dir() else {
         eprintln!("[skip] extracted/ missing");
         return;
@@ -43,11 +43,9 @@ fn scene_chain_resolves_mes_seq_tmd_across_corpus() {
     scene_names.sort();
     scene_names.dedup();
 
-    let mut scenes_with_mes = 0usize;
     let mut scenes_with_seq = 0usize;
     let mut scenes_with_tmd = 0usize;
     let mut scenes_with_vab = 0usize;
-    let mut total_mes_messages = 0usize;
     let mut total_seq_entries = 0usize;
     let mut total_tmds = 0usize;
     let mut total_vab_entries = 0usize;
@@ -57,7 +55,6 @@ fn scene_chain_resolves_mes_seq_tmd_across_corpus() {
     let mut vab_magic_ok = 0usize;
     let mut vab_parse_ok = 0usize;
     let mut vab_parse_bad = 0usize;
-    let mut sample_mes_text: Option<(String, u16, usize)> = None;
     let mut sample_vab: Option<(String, u32, usize)> = None;
 
     for scene_name in &scene_names {
@@ -65,19 +62,6 @@ fn scene_chain_resolves_mes_seq_tmd_across_corpus() {
             continue;
         }
         let assets = host.assets().expect("scene loaded");
-
-        if let Some(mes) = &assets.mes {
-            scenes_with_mes += 1;
-            let n = mes.message_count();
-            total_mes_messages += n;
-            // Probe: text_id 0 should resolve and have at least one byte.
-            if let Some(bytes) = mes.message_bytes(0)
-                && !bytes.is_empty()
-                && sample_mes_text.is_none()
-            {
-                sample_mes_text = Some((scene_name.clone(), 0, bytes.len()));
-            }
-        }
 
         let total_seq = assets.seq_entries.len() + assets.seq_in_stream_entries.len();
         if total_seq > 0 {
@@ -215,32 +199,20 @@ fn scene_chain_resolves_mes_seq_tmd_across_corpus() {
     }
 
     eprintln!(
-        "[chain] scenes={} mes={} seq={} tmd={} vab={}",
+        "[chain] scenes={} seq={} tmd={} vab={}",
         scene_names.len(),
-        scenes_with_mes,
         scenes_with_seq,
         scenes_with_tmd,
         scenes_with_vab
     );
     eprintln!(
-        "[chain] total_mes_messages={} total_seq={} (magic-ok={}, magic-bad={}) total_tmds={} total_objs={}",
-        total_mes_messages,
-        total_seq_entries,
-        seq_magic_ok,
-        seq_magic_bad,
-        total_tmds,
-        tmd_obj_count
+        "[chain] total_seq={} (magic-ok={}, magic-bad={}) total_tmds={} total_objs={}",
+        total_seq_entries, seq_magic_ok, seq_magic_bad, total_tmds, tmd_obj_count
     );
     eprintln!(
         "[chain] total_vab_entries={} (magic-ok={}, parse-ok={}, parse-bad={})",
         total_vab_entries, vab_magic_ok, vab_parse_ok, vab_parse_bad
     );
-    if let Some((scene, id, len)) = &sample_mes_text {
-        eprintln!(
-            "[chain] sample MES: scene='{}' text_id={} bytes={}",
-            scene, id, len
-        );
-    }
     if let Some((scene, idx, ps)) = &sample_vab {
         eprintln!(
             "[chain] sample VAB: scene='{}' entry={} programs={}",
@@ -257,14 +229,6 @@ fn scene_chain_resolves_mes_seq_tmd_across_corpus() {
     );
     assert!(total_tmds > 1000, "total TMDs too low: {total_tmds}");
     assert!(scenes_with_seq > 0, "no SEQ-bearing scenes detected");
-    // MES is rarer per scene - many scenes are pure asset bundles. The
-    // important property is "we found *some* dialog containers and they
-    // resolve to non-empty bytes".
-    assert!(scenes_with_mes > 0, "no MES-bearing scenes detected");
-    assert!(
-        sample_mes_text.is_some(),
-        "no MES container resolved a non-empty text_id 0"
-    );
     // Every SEQ entry we probed must carry the pQES magic.
     assert_eq!(
         seq_magic_bad, 0,

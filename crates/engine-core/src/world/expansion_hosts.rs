@@ -185,8 +185,10 @@ impl World {
     pub fn expansion_dormant_pack_id(&self) -> Option<String> {
         let block = self.expansion.quests.dormant.as_deref()?;
         let progress = ExpansionProgress::decode(block)?;
-        let active = self.expansion.pack.as_ref().map(|p| p.manifest.id.as_str());
-        (active != Some(progress.pack_id.as_str())).then_some(progress.pack_id)
+        let active = self.expansion.pack.as_ref();
+        active
+            .is_none_or(|p| p.member_version(&progress.pack_id).is_none())
+            .then_some(progress.pack_id)
     }
 
     /// A New Game: the active pack starts over with fresh progress (its
@@ -276,7 +278,7 @@ impl World {
             log::warn!("expansion: this save was made with pack '{id}', which is not loaded");
             self.expansion
                 .toasts
-                .push(format!("Saved with expansion '{id}' - not loaded"));
+                .push(format!("Pack '{id}' is off. Its progress is kept."));
         }
     }
 }

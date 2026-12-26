@@ -575,6 +575,7 @@ impl Renderer {
             &sc.plan,
         );
         walk_semi_prims(&mut semi_prims, walk.as_ref());
+        self.mark_wrapping_prims(&mut semi_prims, &sc.tail, colors);
         let index_buf = self.mesh_buffers.upload(
             &self.device,
             &self.queue,
@@ -800,6 +801,7 @@ impl Renderer {
             )
         };
         walk_semi_prims(&mut semi_prims, walk.as_ref());
+        self.mark_wrapping_prims(&mut semi_prims, &sc.tail, colors);
         let index_buf = self.mesh_buffers.upload(
             &self.device,
             &self.queue,

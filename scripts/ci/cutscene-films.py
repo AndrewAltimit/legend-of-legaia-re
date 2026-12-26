@@ -30,6 +30,8 @@ The set is also a ratchet, held to `scripts/ci/cutscene-baseline.json`:
     scripts/ci/cutscene-films.py --propose /tmp/cs.json          # a candidate baseline
     scripts/ci/cutscene-films.py --bless                         # write the committed baseline
 
+Another set (`--set`, `--cache`) is held to a baseline of its own, `--baseline`.
+
 A film's row holds the stops the engine makes (`made`, which may not fall),
 the lag on the last op both made (`last`, whose magnitude may not rise), the
 widest lag (`widest`) and the vsyncs the camera is off (`camera`), which may
@@ -75,7 +77,17 @@ def films(path=SET):
             # A seventh field is a pad schedule (`A-B:BTN` spans), for a beat behind a door that is walked into.
             film = {"name": name, "state": state, "frames": int(frames), "pad": pad[0] if pad else None}
             # A story film's row ends `- - -`: nothing is placed, and the scene the state stands in runs on.
-            yield film | (dict(x=None, z=None, flat=None) if x == "-" else dict(x=int(x), z=int(z), flat=int(flat)))
+            if x == "-":
+                yield film | dict(x=None, z=None, heading=None, flat=None)
+                continue
+            # `Z:H` places the player with a heading, which also moves the camera's focus and opens the map window.
+            z, _, h = z.partition(":")
+            yield film | dict(x=int(x), z=int(z), heading=int(h) if h else None, flat=int(flat))
+
+
+def poke(film):
+    """The placement as `LEGAIA_POKE` and `LEGAIA_RC_WALK_POKE` take it."""
+    return ":".join(str(v) for v in (POKE_AT, film["x"], film["z"], film["heading"]) if v is not None)
 
 
 def rows(path):
@@ -267,7 +279,7 @@ def run_engine(a, film):
     if a.film_anchor and (costs := opening_costs(a.cache, film)) and "LEGAIA_RC_ANCHOR_FILM" not in env:
         env["LEGAIA_RC_ANCHOR_FILM"] = ",".join(costs)
     if film["x"] is not None:
-        env["LEGAIA_RC_WALK_POKE"] = f"{POKE_AT}:{film['x']}:{film['z']}"
+        env["LEGAIA_RC_WALK_POKE"] = poke(film)
     # Retail's own frame step and random word, a vsync at a time: what stays off is not the pacing model's.
     env.update({f"LEGAIA_SEAT_WALK_{k.upper()}": str(Path(a.cache).resolve() / film["name"] / "walk_film.csv")
                 for k in a.seat})
@@ -288,7 +300,7 @@ def record(a, film):
         os.environ, LEGAIA_PAD_SCRIPT=film["pad"] or "", LEGAIA_PAGE_AFTER=str(PAGE_AFTER),
         LEGAIA_SHOT_EVERY=str(a.shots))
     if film["x"] is not None:
-        env["LEGAIA_POKE"] = f"{POKE_AT}:{film['x']}:{film['z']}"
+        env["LEGAIA_POKE"] = poke(film)
     with open(out / "probe.log", "w") as log:
         subprocess.run(
             ["timeout", "--kill-after=5", "1500", "bash", str(REPO / "scripts/pcsx-redux/run_probe.sh"),
@@ -392,7 +404,8 @@ def self_test():
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--only", help="comma list of film names")
-    ap.add_argument("--set", default=str(SET), help="another film list (its recordings go with --cache); no ratchet")
+    ap.add_argument("--set", default=str(SET), help="another film list (its recordings go with --cache); its ratchet needs --baseline")
+    ap.add_argument("--baseline", help="the baseline another --set is held to (default: the committed set's)")
     ap.add_argument("--cache", default=str(CACHE), help="where the retail sides are kept")
     ap.add_argument("--library", default=str(REPO / "saves/library"), help="the save-state library the engine side seeds from")
     ap.add_argument("--manifest", default=str(REPO / "scripts/scenarios.toml"), help="the scenario manifest that names its states")
@@ -422,7 +435,8 @@ def main():
     a = ap.parse_args()
     if a.self_test:
         return self_test()
-    if a.propose and Path(a.propose).resolve() == BASELINE.resolve():
+    baseline = Path(a.baseline) if a.baseline else BASELINE
+    if a.propose and Path(a.propose).resolve() == baseline.resolve():
         sys.exit("--propose writes a candidate; --bless writes the committed baseline")
     if not set(a.seat) <= {"step", "rand"}:
         ap.error("--seat takes step and rand")
@@ -434,8 +448,8 @@ def main():
     if ratchet:
         a.record = False
     only = set(a.only.split(",")) if a.only else None
-    if ratchet and Path(a.set).resolve() != SET.resolve():
-        ap.error("the baseline holds the committed set only")
+    if ratchet and (Path(a.set).resolve() == SET.resolve()) != (baseline.resolve() == BASELINE.resolve()):
+        ap.error("the committed baseline holds the committed set only: another set names its own with --baseline")
     todo = [f for f in films(a.set) if only is None or f["name"] in only]
 
     def held(f):
@@ -512,8 +526,8 @@ def main():
         Path(a.json).write_text(json.dumps(results, indent=1) + "\n")
     if not ratchet:
         return 0
-    names = [f["name"] for f in films() if only is None or f["name"] in only]
-    full = json.loads(BASELINE.read_text())["films"] if BASELINE.exists() else {}
+    names = [f["name"] for f in films(a.set) if only is None or f["name"] in only]
+    full = json.loads(baseline.read_text())["films"] if baseline.exists() else {}
     base = {k: v for k, v in full.items() if k in names}
     failures, rises = compare(base, rows_by, errors, names)
     bt = totals([base[n] for n in names if n in base])
@@ -525,7 +539,7 @@ def main():
     for line in rises:
         print(f"  [above] {line}")
     if a.propose or a.bless:
-        target = BASELINE if a.bless else Path(a.propose)
+        target = baseline if a.bless else Path(a.propose)
         target.write_text(json.dumps({"films": propose(full, rows_by)}, indent=2) + "\n")
         print(f"[{'bless' if a.bless else 'propose'}] {target}")
     return 1 if (a.check and failures) else 0

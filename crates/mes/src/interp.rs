@@ -11,8 +11,7 @@
 //! Substitution opcodes carry a [`SubstituteKind`] so engines can route
 //! them to the right name table without having to re-decode the raw byte.
 
-use crate::{Format, MesBlob, SubstituteOpcode, Token, TokenIter, iter_tokens, parse};
-use anyhow::{Result, bail};
+use crate::{SubstituteOpcode, Token, TokenIter, iter_tokens};
 use serde::Serialize;
 
 /// Semantic kind of a `0xC1..=0xC5` / `0xC7` substitution. Distinct from
@@ -96,36 +95,6 @@ pub struct Interpreter<'a> {
 }
 
 impl<'a> Interpreter<'a> {
-    /// Build an interpreter that walks bytecode starting at the offset
-    /// for message `index` in a [`Format::Compact`] blob.
-    pub fn new_compact(blob: &'a MesBlob, buf: &'a [u8], message_index: usize) -> Result<Self> {
-        if blob.format != Format::Compact {
-            bail!(
-                "this operation only supports the Compact MES variant; \
-                 this input parsed as the {} variant (no per-message offset table)",
-                blob.format.name()
-            );
-        }
-        let table = blob.offset_table.as_ref().ok_or_else(|| {
-            anyhow::anyhow!("compact blob has no offset table - was it parsed correctly?")
-        })?;
-        let entry = table
-            .get(message_index)
-            .copied()
-            .ok_or_else(|| anyhow::anyhow!("message index {message_index} out of range"))?;
-        let bytecode_offset = blob.bytecode_offset.ok_or_else(|| {
-            anyhow::anyhow!("compact blob has no bytecode offset - parse failure?")
-        })?;
-        let pc = bytecode_offset + entry as usize;
-        if pc >= buf.len() {
-            bail!(
-                "computed pc {pc} (bytecode @ {bytecode_offset} + entry {entry}) is past buffer end {}",
-                buf.len()
-            );
-        }
-        Ok(Self::new_at(buf, pc))
-    }
-
     /// Build an interpreter that walks bytecode starting at `pc` (a byte
     /// offset into `buf`).
     pub fn new_at(buf: &'a [u8], pc: usize) -> Self {
@@ -213,35 +182,6 @@ fn event_from_token(token: Token) -> MesEvent {
         Token::Control(b) => MesEvent::Control(b),
         Token::Truncated(op) => MesEvent::Truncated(op),
     }
-}
-
-/// Convenience: parse, look up message at `index`, drain all events.
-pub fn extract_message(buf: &[u8], index: usize) -> Result<Vec<MesEvent>> {
-    let blob = parse(buf)?;
-    let mut interp = Interpreter::new_compact(&blob, buf, index)?;
-    Ok(interp.collect_events())
-}
-
-/// Yield every message in a [`Format::Compact`] blob.
-pub fn extract_all_messages(buf: &[u8]) -> Result<Vec<Vec<MesEvent>>> {
-    let blob = parse(buf)?;
-    if blob.format != Format::Compact {
-        bail!(
-            "this operation only supports the Compact MES variant; \
-             this input parsed as the {} variant (no per-message offset table)",
-            blob.format.name()
-        );
-    }
-    let table_len = blob.offset_table.as_ref().map(|t| t.len()).unwrap_or(0);
-    let mut out = Vec::new();
-    for i in 0..table_len {
-        let mut interp = match Interpreter::new_compact(&blob, buf, i) {
-            Ok(it) => it,
-            Err(_) => break,
-        };
-        out.push(interp.collect_events());
-    }
-    Ok(out)
 }
 
 /// A frame-paced dialog player. Wraps an [`Interpreter`] and surfaces
@@ -343,40 +283,6 @@ impl<'a> DialogPlayer<'a> {
     }
 }
 
-/// Per-message validation outcome.
-#[derive(Debug, Clone, Copy, Serialize)]
-pub struct MessageValidation {
-    pub message_index: usize,
-    pub events: usize,
-    pub stats: EventStats,
-    pub looks_valid: bool,
-}
-
-/// Walk every message in a [`Format::Compact`] blob and report parse
-/// health.
-pub fn validate_compact(buf: &[u8]) -> Result<Vec<MessageValidation>> {
-    let messages = extract_all_messages(buf)?;
-    let mut out = Vec::with_capacity(messages.len());
-    for (i, evs) in messages.iter().enumerate() {
-        let stats = EventStats::from_events(evs);
-        let total = evs.len();
-        let truncated = stats.truncated;
-        // Heuristic: <= 5% Truncated events == well-formed. A Truncated
-        // event only occurs at end-of-buffer for an incomplete 2-byte
-        // op, so a high count is a strong "this isn't real bytecode"
-        // signal. (Old "Unknown" heuristic doesn't apply - every byte
-        // now classifies into a typed Token.)
-        let looks_valid = total == 0 || (truncated as f32 / total as f32) <= 0.05;
-        out.push(MessageValidation {
-            message_index: i,
-            events: total,
-            stats,
-            looks_valid,
-        });
-    }
-    Ok(out)
-}
-
 /// Counted summary of an event sequence.
 #[derive(Debug, Clone, Copy, Default, Serialize)]
 pub struct EventStats {
@@ -412,27 +318,15 @@ impl EventStats {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::COMPACT_MAGIC;
 
-    fn build_compact_with_program(prog: &[u8]) -> Vec<u8> {
-        let mut buf = vec![0u8; crate::compact::OFFSET_TABLE_END + prog.len()];
-        buf[0..4].copy_from_slice(&COMPACT_MAGIC.to_le_bytes());
-        buf[crate::compact::OFFSET_TABLE_OFFSET] = 0;
-        buf[crate::compact::OFFSET_TABLE_OFFSET + 1] = 0;
-        buf[crate::compact::OFFSET_TABLE_OFFSET + 2] = 0;
-        let past_end = (prog.len() + 1000) as u32;
-        buf[crate::compact::OFFSET_TABLE_OFFSET + 3] = past_end as u8;
-        buf[crate::compact::OFFSET_TABLE_OFFSET + 4] = (past_end >> 8) as u8;
-        buf[crate::compact::OFFSET_TABLE_OFFSET + 5] = (past_end >> 16) as u8;
-        buf[crate::compact::OFFSET_TABLE_END..].copy_from_slice(prog);
-        buf
+    fn events(prog: &[u8]) -> Vec<MesEvent> {
+        Interpreter::new_at(prog, 0).collect_events()
     }
 
     #[test]
     fn interpreter_emits_glyphs_and_terminator() {
         let prog = [0x21, 0x22, 0x00];
-        let buf = build_compact_with_program(&prog);
-        let evs = extract_message(&buf, 0).unwrap();
+        let evs = events(&prog);
         assert_eq!(
             evs,
             vec![
@@ -446,8 +340,7 @@ mod tests {
     #[test]
     fn interpreter_emits_substitutes_with_kind() {
         let prog = [0xC1, 0x05, 0xC3, 0x10, 0xC4, 0x20, 0x00];
-        let buf = build_compact_with_program(&prog);
-        let evs = extract_message(&buf, 0).unwrap();
+        let evs = events(&prog);
         assert_eq!(
             evs,
             vec![
@@ -471,8 +364,7 @@ mod tests {
     #[test]
     fn interpreter_emits_spacing_and_skip() {
         let prog = [0xCE, 0x42, 0xCF, 0x99, 0x00];
-        let buf = build_compact_with_program(&prog);
-        let evs = extract_message(&buf, 0).unwrap();
+        let evs = events(&prog);
         assert_eq!(
             evs,
             vec![
@@ -486,8 +378,7 @@ mod tests {
     #[test]
     fn interpreter_emits_wide_glyph() {
         let prog = [0xC0, 0x10, 0xCA, 0x20, 0x00];
-        let buf = build_compact_with_program(&prog);
-        let evs = extract_message(&buf, 0).unwrap();
+        let evs = events(&prog);
         assert_eq!(
             evs,
             vec![
@@ -502,8 +393,7 @@ mod tests {
     fn interpreter_emits_control_byte() {
         // 0x80..0x9F are "Control" events (likely page-break / wait).
         let prog = [0x21, 0x88, 0x22, 0x00];
-        let buf = build_compact_with_program(&prog);
-        let evs = extract_message(&buf, 0).unwrap();
+        let evs = events(&prog);
         assert_eq!(
             evs,
             vec![
@@ -518,8 +408,7 @@ mod tests {
     #[test]
     fn interpreter_halts_at_end_of_message() {
         let prog = [0x21, 0x00, 0x22, 0x00];
-        let buf = build_compact_with_program(&prog);
-        let evs = extract_message(&buf, 0).unwrap();
+        let evs = events(&prog);
         assert_eq!(
             evs,
             vec![MesEvent::Glyph(0x21), MesEvent::EndOfMessage(0x00),]
@@ -529,9 +418,7 @@ mod tests {
     #[test]
     fn interpreter_run_past_end_keeps_walking() {
         let prog = [0x21, 0x00, 0x22, 0x00];
-        let buf = build_compact_with_program(&prog);
-        let blob = parse(&buf).unwrap();
-        let mut interp = Interpreter::new_compact(&blob, &buf, 0).unwrap();
+        let mut interp = Interpreter::new_at(&prog, 0);
         interp.run_past_end = true;
         let evs = interp.collect_events();
         assert_eq!(
@@ -598,37 +485,17 @@ mod tests {
         assert_eq!(s.end_of_message, 1);
     }
 
-    #[test]
-    fn extract_all_messages_walks_table_entries() {
-        let prog = [0x21, 0x00, 0x00, 0x00, 0x00, 0x22, 0x00];
-        let mut buf = build_compact_with_program(&prog);
-        // Override second offset table entry to point at index 5.
-        buf[crate::compact::OFFSET_TABLE_OFFSET + 3] = 5;
-        buf[crate::compact::OFFSET_TABLE_OFFSET + 4] = 0;
-        buf[crate::compact::OFFSET_TABLE_OFFSET + 5] = 0;
-        let messages = extract_all_messages(&buf).unwrap();
-        assert_eq!(
-            messages[0],
-            vec![MesEvent::Glyph(0x21), MesEvent::EndOfMessage(0x00)]
-        );
-        assert_eq!(
-            messages[1],
-            vec![MesEvent::Glyph(0x22), MesEvent::EndOfMessage(0x00)]
-        );
-    }
-
-    // --- DialogPlayer / validate_compact ----------------------------------
+    // --- DialogPlayer ----------------------------------
 
     fn player_at_start(buf: &[u8]) -> DialogPlayer<'_> {
-        let interp = Interpreter::new_at(buf, crate::compact::OFFSET_TABLE_END);
+        let interp = Interpreter::new_at(buf, 0);
         DialogPlayer::new(interp)
     }
 
     #[test]
     fn dialog_player_emits_one_glyph_per_tick_at_unity_pace() {
         let prog = [0x21, 0x22, 0x00];
-        let buf = build_compact_with_program(&prog);
-        let mut player = player_at_start(&buf);
+        let mut player = player_at_start(&prog);
         assert_eq!(player.tick(), PlayerState::Glyph(0x21));
         assert_eq!(player.tick(), PlayerState::Glyph(0x22));
         assert_eq!(player.tick(), PlayerState::Done);
@@ -638,8 +505,7 @@ mod tests {
     #[test]
     fn dialog_player_paces_glyphs_at_3_frames_per_glyph() {
         let prog = [0x21, 0x22, 0x00];
-        let buf = build_compact_with_program(&prog);
-        let mut player = player_at_start(&buf);
+        let mut player = player_at_start(&prog);
         player.set_glyphs_per_frame(3);
         assert_eq!(player.tick(), PlayerState::Idle);
         assert_eq!(player.tick(), PlayerState::Idle);
@@ -653,8 +519,7 @@ mod tests {
     fn dialog_player_pauses_on_control_byte() {
         // Control byte 0x88 (in 0x80..0x9F) triggers PageBreak.
         let prog = [0x21, 0x88, 0x22, 0x00];
-        let buf = build_compact_with_program(&prog);
-        let mut player = player_at_start(&buf);
+        let mut player = player_at_start(&prog);
         assert_eq!(player.tick(), PlayerState::Glyph(0x21));
         assert_eq!(player.tick(), PlayerState::PageBreak);
         assert_eq!(player.tick(), PlayerState::WaitingForInput);
@@ -669,8 +534,7 @@ mod tests {
     #[test]
     fn dialog_player_emits_wide_glyph() {
         let prog = [0xC0, 0xAA, 0x00];
-        let buf = build_compact_with_program(&prog);
-        let mut player = player_at_start(&buf);
+        let mut player = player_at_start(&prog);
         assert_eq!(player.tick(), PlayerState::WideGlyph(0xC0, 0xAA));
         assert_eq!(player.tick(), PlayerState::Done);
     }
@@ -678,8 +542,7 @@ mod tests {
     #[test]
     fn dialog_player_routes_substitute_through_control() {
         let prog = [0xC1, 0x05, 0x00];
-        let buf = build_compact_with_program(&prog);
-        let mut player = player_at_start(&buf);
+        let mut player = player_at_start(&prog);
         match player.tick() {
             PlayerState::Control(MesEvent::Substitute {
                 kind: SubstituteKind::CharacterName,
@@ -693,8 +556,7 @@ mod tests {
     #[test]
     fn dialog_player_treats_glyphs_per_frame_zero_as_one() {
         let prog = [0x21, 0x00];
-        let buf = build_compact_with_program(&prog);
-        let mut player = player_at_start(&buf);
+        let mut player = player_at_start(&prog);
         player.set_glyphs_per_frame(0);
         assert_eq!(player.glyphs_per_frame, 1);
         assert_eq!(player.tick(), PlayerState::Glyph(0x21));
@@ -703,23 +565,10 @@ mod tests {
     #[test]
     fn dialog_player_after_done_keeps_returning_done() {
         let prog = [0x00];
-        let buf = build_compact_with_program(&prog);
-        let mut player = player_at_start(&buf);
+        let mut player = player_at_start(&prog);
         assert_eq!(player.tick(), PlayerState::Done);
         for _ in 0..5 {
             assert_eq!(player.tick(), PlayerState::Done);
         }
-    }
-
-    #[test]
-    fn validate_compact_flags_clean_messages_as_valid() {
-        // Build a blob with one clean message of 2 glyphs + end.
-        let prog = [0x21, 0x22, 0x00];
-        let buf = build_compact_with_program(&prog);
-        let report = validate_compact(&buf).unwrap();
-        // First message: clean.
-        assert!(report[0].looks_valid);
-        assert_eq!(report[0].stats.glyphs, 2);
-        assert_eq!(report[0].stats.truncated, 0);
     }
 }

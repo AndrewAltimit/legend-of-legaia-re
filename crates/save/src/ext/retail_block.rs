@@ -317,6 +317,9 @@ impl SaveFile {
         // The save summary the load screen's preview reads, derived from
         // the fields just written as retail's composer derives it.
         if sc_block.len() >= crate::card::RETAIL_LIVE_STATE_SIZE {
+            // A save that never was a retail block has no pad bindings, and
+            // neither has one lifted from a block written without them.
+            crate::card::seed_retail_pad_bindings(sc_block)?;
             crate::card::write_retail_save_summary(sc_block)?;
         }
         Ok(())

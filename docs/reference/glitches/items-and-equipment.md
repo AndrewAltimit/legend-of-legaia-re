@@ -748,6 +748,11 @@ the walk starts. For the flute rows the kill flag is forced, since the roll is 1
 | Lippian, roll forced to fail | no HP, clip or accumulator change on the target, living or dead |
 | card and flute counts | the card `3 -> 2` at commit, `-> 3` at state `0x3E`; the flute `3 -> 2` and no return |
 
+The hang needs none of the pokes. `autorun_point_card_ally_pad.lua` walks the same path on pad input alone from
+`battle_menu_rugi_barra_retail`, whose party owns the card and `1307371` earned points, with a cancelled Healing Leaf
+cursor leaving the ally in the target byte. State `0x51` holds to the end of the run on the user and on another member,
+and passes in `81` vsyncs when the card goes to the monster.
+
 In the hang the screenshots show the "Points returned" caption still up, the HP bar at its old value and the camera
 at a different angle in each frame. In the kill-on-self runs the user is the last living member, so the standing
 character is followed by the party-defeat message and the title screen. The dead-ally rows were run with the user as
@@ -1228,11 +1233,14 @@ In Snowdrift Cave this cannot happen. The Mushroom, the only monster there whose
 about 240 HP, which only Noa healing Terra gives, and its swing does at most about 25 to Noa, short of half her HP; a
 second monster adding its hits must die in the same span, which uses the one action Noa would heal Terra with.
 
-The one open path is Drake's overworld, which Noa crosses with Terra on her way to Mt. Rikuroa: a Hornet left alone
-of a Hornet triple at 1 to 3 HP, passing about one roll in 1,200, while Terra stands by on her turn. Whether that walk
-reaches the Hornets' region has not been settled. Evidence: disassembly, the scenes' formation and region tables and
-the `terra_party_battle` capture for reachability, and the `crates/retail-exec` interpreter for what the pass writes
-and what the window draws. The win itself has not been captured.
+The rest of the walk to Mt. Rikuroa cannot produce it either. The monster that downs Noa has used its turn, so it must
+flee next round before Terra, whose turn-order key is at least 46; the species on that route reach 37 at most. The
+Hornets of Drake's overworld are fast enough, but their region is closed off by the Ravine's doors until long after
+Terra leaves ([level-up](../../subsystems/level-up.md#xp-distribution)). A code that keeps Terra in the party or
+places the fight elsewhere can still reach it.
+
+Evidence: disassembly, the scenes' collision grids, doors, formation and region tables and the `terra_party_battle`
+capture for reachability, and the `crates/retail-exec` interpreter for what the pass writes and what the window draws.
 
 ### In the port
 

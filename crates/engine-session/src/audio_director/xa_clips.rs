@@ -330,6 +330,12 @@ impl<S: AudioSink> AudioDirector<S> {
             self.xa_stats.clips_unstaged += 1;
             return None;
         };
+        // Taken whether or not the clip can play: a start timed for this clip
+        // says nothing about the next one.
+        let start_delay = self.xa_start_base.take().map_or_else(
+            || legaia_engine_audio::xa_start_delay(u32::from(ch), self.xa_seeking),
+            |base| base + u32::from(ch) * legaia_engine_audio::shout::XA_CHANNEL_SECTOR,
+        ) + std::mem::take(&mut self.xa_start_lead);
         let staged = self.xa_channel_staged(slot, ch)
             || self.stage_xa_channel_from_shout_bank(slot, ch)
             || self.stage_xa_channel_lazily(slot, ch, duration_sectors);
@@ -337,10 +343,6 @@ impl<S: AudioSink> AudioDirector<S> {
             self.xa_stats.clips_unstaged += 1;
             return None;
         }
-        let start_delay = self.xa_start_base.take().map_or_else(
-            || legaia_engine_audio::xa_start_delay(u32::from(ch), self.xa_seeking),
-            |base| base + u32::from(ch) * legaia_engine_audio::shout::XA_CHANNEL_SECTOR,
-        ) + std::mem::take(&mut self.xa_start_lead);
         if !staged {
             // The drive is on it from here; its sound lands when the host has
             // read it ([`Self::install_xa_span`]).

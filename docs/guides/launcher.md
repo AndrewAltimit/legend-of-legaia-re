@@ -11,11 +11,12 @@ your saves, and starts the game.
 | Button | Does |
 |---|---|
 | *Play* | [Starts the game](#starting-the-game) at its title screen |
+| *Resume game* and *Title screen* | Take the place of *Play* once you have [quit a game](#going-on-where-you-quit), after a game [stopped with an error](troubleshooting.md#continue-where-you-were), or when a session file is waiting. The first goes on with that game, the second opens the title and keeps it |
 | *Play online* | Starts the game at the [multiplayer screen](playing-online.md) |
 | *Update to x.y.z* | Appears when a newer release is out. Installs it and opens the launcher again |
 | *Choose disc...*, later *Change disc...* | [Chooses the disc image](#choosing-the-disc) |
 | *Options* | Shows [the options](#finding-a-setting) on the right |
-| *Mods* | Turns [expansion packs and disc patches](installing-mods.md#the-mods-page) on and off. Reads *Mods: 1 on* while a pack is on, and *Mods: error* when the packs cannot load together |
+| *Mods* | Turns [expansion packs, translations and disc patches](installing-mods.md#the-mods-page) on and off. Reads *Mods: 1 on* while a pack is on, and *Mods: error* when the packs cannot load together |
 | *Controls* | [Changes the keys and controller buttons](playing-and-viewing.md#change-the-keys-and-buttons) |
 | *Recent*, or *Continue* when you have a save | Lists your [discs, saves and memory cards](#recent-discs-saves-and-cards) |
 | *Saves folder* | Opens the folder with your saves |
@@ -28,6 +29,26 @@ gold bar marks the one on show.
 
 Type a word, such as *volume*, and the list shows only the settings it names,
 or those whose help mentions it. `Esc` shows every setting again.
+
+You can also type what is wrong. The list then shows the settings that bear on
+it:
+
+| Type | Lists |
+|---|---|
+| *slow*, *lag*, *fps* | *Resolution*, *Automatic quality* and the effects that cost the most |
+| *blurry*, *jagged* | *Resolution*, the texture, anti-aliasing and sharpening settings |
+| *black bars* | *Aspect*, *Pixel-exact scaling* and *Pillarbox cutscenes* |
+| *dark*, *bright* | The lighting, colour and display filter settings |
+| *text size* | *Window size* and *UI layout* |
+| *quiet*, *loud* | The volumes |
+| *controller* | *Stick dead zone* and the movement settings |
+| *difficulty* | Enemy strength and attacks, experience and gold |
+
+For keys, languages and saves, it names the page that has them.
+
+A grey setting has no effect at the moment, and its help says why. With *Look
+and feel* on *Original*, most settings stay as in the original game and cannot
+be changed until you set it to *Enhanced*.
 
 The line above the list says how many settings you changed. Press `Enter` on
 it, click it or press Cross to list only those. `Delete` or Square puts one
@@ -79,8 +100,10 @@ the USA disc.
 
 ### Other files you can open
 
-Expansion packs, disc patches, memory cards and `.lgsf` session files can be
-opened in the same ways. A session file starts the game from that point the
+Expansion packs, disc patches (`.ppf`, `.xdelta`), language packs (`.yaml`),
+memory cards and `.lgsf` session files can be opened in the same ways. A disc
+patch or language pack is applied to a copy of your disc ([Playing in another
+language](installing-mods.md#playing-in-another-language)). A session file starts the game from that point the
 next time you press *Play*; `Delete` on *Play* cancels it.
 
 ### Accepted discs
@@ -100,12 +123,12 @@ fails, the launcher says why and keeps the disc you had (*Disc not changed*):
 |---|---|
 | A French, German, Italian or Spanish disc | Accepted as experimental: *Legend of Legaia (France) - ready, experimental* ([PAL builds](../reference/pal-builds.md#supported-features)). |
 | The English European or Japanese disc | Refused: *Legend of Legaia (Europe) does not play here*, with its serial and the releases that play. |
-| A disc that boots another executable | Refused, with the name of that executable and the releases that play. A randomized or translated USA disc is accepted. |
+| A disc that boots another executable | Refused, with the name of that executable and the releases that play. A randomized or translated USA disc is accepted: *Legend of Legaia (USA, patched) - ready*, or the language in place of *patched*. |
 | A disc that is not a PlayStation game (no `SYSTEM.CNF`) | It is not a PlayStation game disc. |
 | An image whose `PROT.DAT` is missing or whose `SCUS_942.54` is damaged | The image is damaged or partial; make it again. |
 | An image shorter than its own file table says | The image is incomplete, with how much of the disc it contains. A copy or download probably stopped early. |
 | A 2048-byte `.iso` | The file leaves out the movie and voice sectors. |
-| A compressed `.chd`, an EBOOT `.pbp`, an ECM image, an archive, a patch file | The type of file, and that it is not a raw disc image. |
+| A compressed `.chd`, an EBOOT `.pbp`, an ECM image, an archive | The type of file, and that it is not a raw disc image. |
 | A `.cue` whose `.bin` was renamed | The name of the `.bin` beside it, if there is only one. |
 
 ### The file finder
@@ -114,8 +137,8 @@ With a controller, or on a desktop without a file window, *Choose disc...*
 opens the launcher's own file finder. From the keyboard, open it with *Find a
 disc on this computer...* on the *Recent* page.
 
-- It lists the folders and the `.bin` and `.cue` files, also `.img`, `.iso`
-  and `.mdf`, starting in the folder of your last disc, or in Downloads or
+- It lists the folders, the `.bin` and `.cue` files, also `.img`, `.iso` and
+  `.mdf`, and disc patches and language packs, starting in the folder of your last disc, or in Downloads or
   your home folder. A `.cue` with its `.bin` beside it is one row, the `.bin`.
 - Below them are your home folder, Downloads, Desktop, Documents, the
   program's folder and each drive.
@@ -140,6 +163,8 @@ DuckStation's `memcards`, Mednafen's `sav`, RetroArch's `saves` and ePSXe's
 |---|---|---|---|
 | Discs | The last few discs, marked *In use*, *Ready* or *Not found*, and *Find a disc on this computer...* | Switch to it | Forget it |
 | Continue your game / Continue from card 2 | The quick save, then every save on the card, longest played first, with leader, level, place and play time | Start the game on it, without the title screen (`play-window --resume-save`) | - |
+| ... *Where you quit* | The game as you last quit it | Continue it | Delete it (press twice) |
+| ... *Kept game* | A game you quit or that stopped, before you played a different one. Up to 20 | Continue it | Delete it (press twice) |
 | Memory cards | The last few cards, and *Mount a memory card...* | Mount it as card 2, or take it out | Forget it |
 
 To switch discs without opening the page, right-click *Choose disc...* or
@@ -152,6 +177,30 @@ works.
 the launcher closes too. If the game stops with an error, the launcher comes
 back and says why
 ([troubleshooting](troubleshooting.md#the-game-stopped-with-an-error-or-crashed)).
+
+### Going on where you quit
+
+When you quit during a game, it is kept as it is. The next time, the launcher
+shows *Resume game* in place of *Play*, with the place and how long ago you
+quit, and starts there without the title screen. A quit during a fight or a
+cutscene goes on from shortly before it. The quit prompt says which: *The
+launcher's Resume game goes on from here*, or *What you have not saved will be
+lost* when nothing is kept.
+
+This does not replace saving. The copy is `left-off.lgsf` in the saves folder,
+and the next quit replaces it when that game went on from it. If it is a
+different game, for example another save you loaded, the one that was there
+moves to the *Continue* page as a *Kept game* instead. `Delete` on *Resume
+game* also moves it there. The saves folder holds up to 20 kept games. After
+that, the one kept longest ago is deleted for the next, and the launcher says
+so once there are 20.
+
+*Back to title* on the `F12` Tools page and leaving an online room by quitting
+keep the game in the same way.
+
+Nothing is kept with *No enhancements* on, on the game-over screen, before the
+first moment you could save, or in a game that was not started from the
+launcher (from Legaia Explorer or a terminal, for example).
 
 ### Loading bars
 

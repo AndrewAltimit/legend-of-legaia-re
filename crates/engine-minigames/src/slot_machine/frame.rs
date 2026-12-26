@@ -34,8 +34,6 @@ impl SlotMachine {
     // PORT: FUN_801cf0d8 (the per-frame state dispatch: state 1 spin, state 3
     //       stops, state 4 the timed tally)
     pub fn frame(&mut self, packed: u32) -> SlotFrameOutcome {
-        use legaia_engine_system::pad::{PACK_CIRCLE, PACK_CROSS, PACK_SQUARE, PACK_TRIANGLE};
-        let on = |m: u16| packed & u32::from(m) != 0;
         // The routine opens on a `rand()` it throws away (`jal 0x80056798` at
         // `0x801CF100`), so the feature roll's draws depend on the frame the
         // bet went down.
@@ -44,6 +42,16 @@ impl SlotMachine {
         // off what the frame before left.
         self.marquee_at_open = Some((self.marquee(), self.anticipation));
         let phase = self.phase();
+        let opened = (self.menu_state, self.entry_fade);
+        let out = self.frame_arms(packed, phase);
+        self.frame_drawn = Some(self.drawn_by_arm(phase, opened));
+        out
+    }
+
+    /// The frame's state arm, for the state `phase` it opened in.
+    fn frame_arms(&mut self, packed: u32, phase: SlotPhase) -> SlotFrameOutcome {
+        use legaia_engine_system::pad::{PACK_CIRCLE, PACK_CROSS, PACK_SQUARE, PACK_TRIANGLE};
+        let on = |m: u16| packed & u32::from(m) != 0;
         // State 3 takes the frame's stops ahead of its integrator
         // (`FUN_801D2114` at `0x801CF74C..0x801CF7DC`, then `jal 0x801D0554`),
         // so a Stop press plans from the row the reel stood on and the roll-in

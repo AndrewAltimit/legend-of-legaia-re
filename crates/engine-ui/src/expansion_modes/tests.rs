@@ -525,3 +525,34 @@ fn mode_toasts_sit_clear_of_the_in_world_huds_bottom_band() {
         assert!(l.y + LINE <= MODE_HUD_BOTTOM_BAND, "a toast at row {}", l.y);
     }
 }
+
+/// The box is opaque and the screens' text draws over every panel: the race's
+/// standings read through it.
+#[test]
+fn no_text_of_the_game_reads_through_the_quit_prompt() {
+    let m = build("builtin-race");
+    let (open, asked) = (strings(&m, false), strings(&m, true));
+    assert!(has(&open, "Order"), "{open:?}");
+    assert!(!has(&asked, "Order"), "{asked:?}");
+    assert!(has(&asked, "Lap 1/2"), "above the box: {asked:?}");
+    assert!(has(&asked, "Nothing is won by leaving early."));
+}
+
+/// A bubble over a networked game: every quad of its box links in front of
+/// every quad of the game's screen, or the box is lost behind it.
+#[test]
+fn a_bubble_stands_in_front_of_the_game() {
+    let ots = |prims: Vec<legaia_render_kernels::screen_prim::ScreenPrim>| -> Vec<u32> {
+        prims.iter().map(|p| p.ot_index()).collect()
+    };
+    let lines: Vec<_> = (0..4).map(|i| (format!("Noa cheers {i}"), 0)).collect();
+    let bubble = ots(super::netplay::net_reaction_prims(&lines));
+    for id in ["builtin-race", "builtin-poker"] {
+        let game = ots(mode_screen_prims(&ModeScreen::Playing {
+            mode: &build(id),
+            log: &[],
+            quit_prompt: false,
+        }));
+        assert!(bubble.iter().max() < game.iter().min(), "{id}");
+    }
+}

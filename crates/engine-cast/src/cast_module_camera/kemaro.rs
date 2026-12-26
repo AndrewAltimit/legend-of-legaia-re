@@ -181,6 +181,11 @@ pub fn kemaro_direct(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats) 
         let y = i32::from(st.victim_body.unwrap_or(seats.victim).y);
         st.part_height = (y * 4 / 3) as i16;
     }
+    // Arm 12's pass zeroes the halfword arm 13 latches on
+    // (`sh zero,-0x6D08(v0)` at `0x801F7BB8`).
+    if phase == 12 && !held {
+        st.kemaro_shake = 0;
+    }
     // Arm 6 puts the name up on the pass its ramp reaches `0x1000`.
     if phase == 6 && !held && ramp_before < 0x1000 {
         base.caption = Some(ModuleCaption::SpellName);
@@ -192,6 +197,7 @@ pub fn kemaro_direct(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats) 
     // resets the word, and retail's latch `0x801F92F8` stays raised.
     if phase == 13 && pass_word <= SPEED_SCALAR << 5 && ramp_before == 0 {
         st.ramp = 1;
+        st.kemaro_shake = 1;
         base.spawns = &KEMARO_ARM13_SPAWNS;
     }
     // Retail drains the whole pass in one `subu` and then tests the word, so
@@ -243,6 +249,21 @@ fn kemaro_arm4_shake(st: &mut ModuleCamState, base: ArmDirection, drained: i32) 
         drift: Some(d),
         rest_drift: Some(Some(rate)),
         ..base
+    }
+}
+
+/// The victim's quiver of arms `0x12` and `0x13`: every pass bumps the halfword
+/// [`ModuleCamState::kemaro_shake`] mod `32`, and the anim node's cursor
+/// `+0x68` goes up two on the passes that read `0` and `2` and back down on `1`
+/// and `3` (`0x801F86E4..0x801F8758`). Arm 13 left the word at `1`, so the
+/// victim starts two passes up and down and shakes twice every thirty-two.
+/// Returns what the pass adds to the cursor.
+pub fn kemaro_quiver(shake: &mut u16) -> i16 {
+    *shake = shake.wrapping_add(1) & 0x1F;
+    match *shake {
+        0 | 2 => 2,
+        1 | 3 => -2,
+        _ => 0,
     }
 }
 
@@ -322,6 +343,26 @@ fn kemaro_pass(phase: u8, seats: ModuleCamSeats, st: &ModuleCamState) -> ArmDire
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The `0x90` recording's cursor from arm 16's `48`: `50`, `48`, then 29
+    /// passes still, then `50`, `48`, `50`, `48`.
+    #[test]
+    fn the_victim_quivers_twice_every_thirty_two_passes() {
+        let mut shake = 1;
+        let mut cursor = 48i16;
+        let mut moves = Vec::new();
+        for pass in 0..34 {
+            let d = kemaro_quiver(&mut shake);
+            cursor += d;
+            if d != 0 {
+                moves.push((pass, cursor));
+            }
+        }
+        assert_eq!(
+            moves,
+            [(0, 50), (1, 48), (30, 50), (31, 48), (32, 50), (33, 48)]
+        );
+    }
 
     #[test]
     fn kemaro_arm_4_drifts_only_above_its_threshold_and_shoots_on_the_pass() {

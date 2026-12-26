@@ -1,18 +1,17 @@
 //! Title screen state machine.
 //!
-//! Drives the boot-time UI: title fade-in → "Press Start" → main menu
-//! (New Game / Continue / Options) → hand off to either field boot or
+//! Drives the boot-time UI: the title washes in from white on its menu
+//! (New Game / Continue), then hands off to either field boot or
 //! save-select. Engines render via the existing renderer text overlay;
 //! audio host fires the title-music BGM through the BGM director.
 //!
 //! ## States
 //!
-//! - [`TitlePhase::FadeIn`] - opening fade from black. No input
-//!   accepted; advances on a frame counter.
-//! - [`TitlePhase::PressStart`] - "Press START" prompt with cursor blink.
-//!   Start (or Cross) advances to the main menu.
-//! - [`TitlePhase::MainMenu`] - three-row menu (New Game / Continue /
-//!   Options). Up/Down move the cursor; Cross confirms.
+//! - [`TitlePhase::MainMenu`] - the NEW GAME / CONTINUE rows. Up / Down move
+//!   the cursor; Start, L1 or Cross confirms. A title that opens through
+//!   retail's entry reads no input until its white wash is spent
+//!   ([`TitleSession::entry_wash_level`]).
+//! - [`TitlePhase::Attract`] - the opening movie owns the screen.
 //! - [`TitlePhase::Done`] - the player chose; engine inspects
 //!   [`TitleSession::outcome`].
 //!
@@ -23,23 +22,24 @@
 //!
 //! ## What is retail's and what is the port's
 //!
-//! The menu half runs retail's own law: [`TitleSession::tick`] packs its
+//! The menu runs retail's own law: [`TitleSession::tick`] packs its
 //! booleans into the repacked pad word and steps
 //! [`crate::title_overlay::TitleMenuState`], the port of the
 //! title tick's `AttractIdle` (`0x10`) block. That gets both hosts the
 //! retail cursor step + wrap, the `Start | L1 | Cross` confirm mask, the
 //! `0x21` / `0x20` cue pair, and the attract countdown's input-freeze
-//! band, from one kernel.
+//! band, from one kernel. So does the entry: `Init` -> `0x11`
+//! `AttractDelay`, which drains the white wash -> `0x10` `AttractIdle`,
+//! after the logos, after the attract movie and after a party wipe alike.
+//! The strip table carries a PRESS START BUTTON record, but the tick never
+//! draws it, and there is no prompt in front of the menu.
 //!
-//! Three things around it are the port's own and are named as such:
+//! Notes on the graph, and what is the port's own:
 //!
-//! - [`TitlePhase::FadeIn`] / [`TitlePhase::PressStart`] are the port's
-//!   staging. Retail's own entry is `Init` -> `0x11` `AttractDelay` ->
-//!   `0x10` `AttractIdle`, and the attract countdown runs from the moment
-//!   `AttractIdle` is up - so the port's prompt runs the same countdown by
-//!   the same rules (freeze band, any-bit re-arm, fire on underflow) and
-//!   a player who never presses Start still gets the movie. The movie
-//!   returns to whichever of the two the countdown fired from.
+//! - The menu's attract countdown runs from the moment `AttractIdle` is up.
+//!   Its last sixteen frames read no pad, dim the card and take the audio
+//!   level down with it ([`TitleSession::card_shade`],
+//!   [`TitleSession::music_level`]).
 //!   The sub-mode **word** is `0x801F0204`
 //!   (`0x801DD920` / `0x801DD97C` are the *instruction* addresses of the
 //!   two stores), and the `0x02` arm is unreachable on retail because
@@ -67,12 +67,6 @@
 /// Phase of the title state machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TitlePhase {
-    FadeIn {
-        frames_remaining: u16,
-    },
-    PressStart {
-        blink_phase: u16,
-    },
     MainMenu {
         cursor: u8,
     },
@@ -103,21 +97,21 @@ pub enum TitleOutcome {
 /// Per-frame input bundle.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TitleInput {
+    /// Up / Down: the frame's press or the pad pump's auto-repeat pulse
+    /// (retail ORs the two words, `0x801DD3F8..0x801DD40C`).
     pub up: bool,
     pub down: bool,
     pub cross: bool,
     pub start: bool,
-    pub circle: bool,
+    /// Any button at all is held this frame: it re-arms the attract
+    /// countdown (`_DAT_8007B850`, `0x801DDC74`).
+    pub held: bool,
 }
 
 /// Events emitted per `tick` call. Engines fold these into HUD blips
 /// and audio-cue triggers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TitleEvent {
-    /// Title fade-in completed; engines start the BGM ramp.
-    FadeInDone,
-    /// Player pressed Start at the prompt; menu opens.
-    StartPressed,
     /// Cursor moved in the main menu.
     CursorMoved { row: u8 },
     /// Player confirmed a menu row.
@@ -139,10 +133,6 @@ pub enum TitleEvent {
 #[derive(Debug, Clone)]
 pub struct TitleSession {
     phase: TitlePhase,
-    /// Frames the [`TitlePhase::FadeIn`] phase lasts. Default 90 (1.5s).
-    pub fade_in_frames: u16,
-    /// Cursor blink period in frames. Default 30 (0.5s).
-    pub blink_period: u16,
     /// Number of menu rows. Default 2 (New Game / Continue). Retail
     /// only carries those two rows; Options is reached through the
     /// in-game field menu, not from the title screen.
@@ -157,9 +147,6 @@ pub struct TitleSession {
     /// each host for itself; both shipped hosts set it. See the module
     /// docs for why it is not on by default.
     pub attract_enabled: bool,
-    /// The attract fired from the port's Press Start prompt rather than
-    /// from the menu, so [`Self::finish_attract`] returns there.
-    attract_from_prompt: bool,
     /// Retail's own front-end tick state, stepped alongside the session so
     /// the host can ask which sub-mode of `FUN_801DD35C` the title is in.
     ///
@@ -168,36 +155,35 @@ pub struct TitleSession {
     /// the boot lands in `0x11` `AttractDelay` and then `0x10`
     /// `AttractIdle`, which is what a cold-boot capture sees.
     tick: crate::title_overlay::TitleTickState,
-    /// The entry wash `_DAT_8007BAB4` of a title entered through CARD INIT
-    /// with the screen black behind it (a party wipe's): the level the
-    /// `AttractDelay` arm drains by `8` a frame while the tick's head draws
-    /// it as an additive white quad. `0` on a title that opened without one.
+    /// The entry wash `_DAT_8007BAB4` of a title entered through CARD INIT:
+    /// the level the `AttractDelay` arm drains by `8` a frame while the
+    /// tick's head draws it as an additive white quad. `0` on a title that
+    /// opened without one.
     entry_wash: i32,
+    /// The audio level the last tick stored ([`Self::music_level`]).
+    level: Option<u8>,
 }
 
 impl TitleSession {
     pub fn new() -> Self {
         Self {
-            phase: TitlePhase::FadeIn {
-                frames_remaining: 90,
-            },
-            fade_in_frames: 90,
-            blink_period: 30,
+            phase: TitlePhase::MainMenu { cursor: 0 },
             rows: crate::title_overlay::TITLE_MENU_ROWS,
             continue_enabled: true,
             menu: crate::title_overlay::TitleMenuState::new(),
             attract_enabled: false,
-            attract_from_prompt: false,
             tick: Self::cold_boot_tick(),
             entry_wash: 0,
+            level: None,
         }
     }
 
-    /// The title a party wipe lands on: retail's own entry, with none of the
-    /// port's staging in front of it.
+    /// The title as retail's front end enters it, opened on `row`: the menu
+    /// coming up out of white, every row live, the attract countdown armed.
     ///
-    /// MAIN INIT's wipe arm stores CARD INIT with the entry word raised
-    /// (`0x8003B5D0` / `0x8003B5E0`), the SCUS stager seeds the wash level
+    /// Every entry is CARD INIT with the entry word raised - the boot after
+    /// the logos, the return from the attract movie, MAIN INIT's wipe arm
+    /// (`0x8003B5D0` / `0x8003B5E0`). The SCUS stager seeds the wash level
     /// `_DAT_8007BAB4` with `0x100` (`0x8002579C`), and the title tick
     /// `FUN_801DD35C` runs `Init` -> `0x11` `AttractDelay` -> `0x10`
     /// `AttractIdle`. Every frame's head draws the level, clamped to `0xFF`,
@@ -205,17 +191,17 @@ impl TitleSession {
     /// (`FUN_80024EE4(0, 1, level * 0x10101)`, `0x801DD38C..0x801DD3E8`), and
     /// `AttractDelay` takes `8 * frame_scalar` off it (`0x801DDAD8..0x801DDAEC`),
     /// so the NEW GAME / CONTINUE menu comes up out of white over 32 frames
-    /// and reads no button until the level is spent. A PCSX-Redux film of a
-    /// wipe on `map01` has the first white frame `442` vsyncs behind the
-    /// battle's exit and the card at full ink `34` later, on the menu with
-    /// the row counter where the last title left it.
+    /// and reads no button until the level is spent. PCSX-Redux films of a
+    /// cold boot and of a wipe on `map01` both show it.
+    ///
+    /// `row` is the row counter `_DAT_8007B820` a host carries across titles
+    /// in its `legaia_engine_mode::mode::ModeSeat::title_row`. Retail never
+    /// resets the counter, so a later title opens on whichever row the last
+    /// one held.
     ///
     // REF: FUN_801DD35C (the wash `0x801DD38C..0x801DD3E8`, AttractDelay `0x801DDA90..0x801DDB08`)
-    pub fn for_front_end_after_wipe(row: u8) -> Self {
-        let mut s = Self::for_front_end_at(row);
-        s.phase = TitlePhase::MainMenu {
-            cursor: s.row_counter(),
-        };
+    pub fn for_front_end_at(row: u8) -> Self {
+        let mut s = Self::for_front_end_returned(row);
         s.entry_wash = crate::title_overlay::ATTRACT_DELAY_SEED;
         s
     }
@@ -269,32 +255,45 @@ impl TitleSession {
         self.menu.sfx
     }
 
-    /// The title session a shipped host's front end opens: every row live
-    /// and the attract countdown armed.
+    /// [`Self::for_front_end_at`] on NEW GAME: the cold boot's title.
+    pub fn for_front_end() -> Self {
+        Self::for_front_end_at(0)
+    }
+
+    /// The title a screen over it hands back to (a backed-out Continue, the
+    /// options, the rules screen): the menu already up on `row`, no wash.
     ///
-    /// Both hosts open every title through this - the cold boot, a return
-    /// from Options or a backed-out Continue, and the post-wipe title.
     /// CONTINUE is live whatever the card rack holds, as in retail: the
     /// Continue screen is where a player inserts or imports a card and reads
     /// what is on it, so a title that greyed the row on an empty rack kept a
     /// player with a save to bring from ever reaching it. On the two-row
     /// menu a greyed CONTINUE also made Up / Down wrap back onto NEW GAME,
     /// which reads as dead arrow keys.
-    pub fn for_front_end() -> Self {
+    pub fn for_front_end_returned(row: u8) -> Self {
         let mut s = Self::new();
         s.attract_enabled = true;
+        s.menu.row_counter = i32::from(row) % i32::from(s.rows.max(1));
+        s.phase = TitlePhase::MainMenu {
+            cursor: s.row_counter(),
+        };
         s
     }
 
-    /// [`Self::for_front_end`] opened on `row` - the row counter
-    /// `_DAT_8007B820` a host carries across titles in its
-    /// `legaia_engine_mode::mode::ModeSeat::title_row`. Retail never resets the counter,
-    /// so a later title (a party wipe's, a backed-out Continue's) opens on
-    /// whichever row the last one held.
-    pub fn for_front_end_at(row: u8) -> Self {
-        let mut s = Self::for_front_end();
-        s.menu.row_counter = i32::from(row) % i32::from(s.rows.max(1));
-        s
+    /// The brightness the card draws at: `0x80` at rest, falling to black
+    /// over the last sixteen frames of the attract countdown
+    /// ([`crate::title_overlay::backdrop_shade`]).
+    pub fn card_shade(&self) -> u8 {
+        crate::title_overlay::backdrop_shade(1, self.menu.countdown, 0, 0).unwrap_or(0)
+    }
+
+    /// The live audio level the last tick stored, or `None` when it left the
+    /// level alone: inside the attract countdown's freeze band retail stores
+    /// `countdown * 16` in `_DAT_8007B910` every frame, so the theme fades out
+    /// with the card (`0x801DDC94..0x801DDCAC`).
+    ///
+    // REF: FUN_801DD35C
+    pub fn music_level(&self) -> Option<u8> {
+        self.level
     }
 
     /// The row counter as it stands (`0` NEW GAME, `1` CONTINUE) - what a
@@ -327,16 +326,10 @@ impl TitleSession {
         }
     }
 
-    /// Force-skip to the [`TitlePhase::PressStart`] phase. Used by
-    /// engines that pre-load assets while the fade-in animates and
-    /// want to drop the player directly at the prompt.
-    pub fn skip_fade_in(&mut self) {
-        self.phase = TitlePhase::PressStart { blink_phase: 0 };
-    }
-
     /// One-frame tick.
     pub fn tick(&mut self, input: TitleInput) -> Vec<TitleEvent> {
         let mut events = Vec::new();
+        self.level = None;
         // `AttractDelay` under the entry wash: the level drains and nothing
         // reads the pad. The frame that finds it spent stores `AttractIdle`
         // and re-arms the countdown (`0x801DDABC..0x801DDAD4`); the menu is
@@ -350,70 +343,12 @@ impl TitleSession {
         }
         let phase = self.phase;
         match phase {
-            TitlePhase::FadeIn { frames_remaining } => {
-                if frames_remaining > 0 {
-                    self.phase = TitlePhase::FadeIn {
-                        frames_remaining: frames_remaining - 1,
-                    };
-                } else {
-                    self.phase = TitlePhase::PressStart { blink_phase: 0 };
-                    events.push(TitleEvent::FadeInDone);
-                }
-            }
-            TitlePhase::PressStart { blink_phase } => {
-                use crate::title_overlay::{
-                    ATTRACT_FMV_ID, ATTRACT_INPUT_FREEZE_BELOW, COUNTDOWN_RESET_VALUE,
-                };
-                self.phase = TitlePhase::PressStart {
-                    blink_phase: (blink_phase + 1) % self.blink_period,
-                };
-                // Retail has no prompt phase - `AttractIdle`'s countdown
-                // runs from the moment the title is up - so the prompt
-                // spends the same countdown by the same rules as
-                // `TitleMenuState::step`: no input inside the freeze band,
-                // any held bit re-arms, one frame per tick, fire on
-                // underflow.
-                let (_, held) = Self::pad_words(input);
-                let frozen = self.menu.countdown < ATTRACT_INPUT_FREEZE_BELOW;
-                if !frozen && (input.start || input.cross) {
-                    // The cursor opens on NEW GAME whether or not a save
-                    // exists. Retail's row counter `_DAT_8007B820` is only
-                    // ever stepped by the title's own Up / Down arm; the one
-                    // other writer, init.pak's card scan (`0x801CF1DC` /
-                    // `0x801CF300`), raises it to CONTINUE only when its
-                    // match count `0x801F3978` is non-zero - and the scan
-                    // (`FUN_801CFF68`) compares each file against
-                    // "BISCUS-94254PRO-" (`0x801D098C`), a prefix no US save
-                    // (`BASCUS-94254PRO-`) carries. The `title_attract`
-                    // capture shows it: nine US saves in the directory table
-                    // at `0x801F39A4`, count `0`, row `0`.
-                    self.phase = TitlePhase::MainMenu {
-                        cursor: self.menu.row_counter.clamp(0, 1) as u8,
-                    };
-                    events.push(TitleEvent::StartPressed);
-                }
-                if held != 0 {
-                    self.menu.countdown = COUNTDOWN_RESET_VALUE as i32;
-                }
-                self.menu.countdown -= 1;
-                if self.menu.countdown < 0 {
-                    if self.attract_enabled {
-                        events.push(TitleEvent::AttractTimeout);
-                        self.attract_from_prompt = true;
-                        self.phase = TitlePhase::Attract {
-                            fmv_id: ATTRACT_FMV_ID,
-                            playing: false,
-                        };
-                    }
-                    self.menu.countdown = COUNTDOWN_RESET_VALUE as i32;
-                }
-            }
             TitlePhase::MainMenu { cursor } => {
-                // Cancel is the port's own row-return; retail's `0x10`
-                // block has no cancel arm at all.
-                if input.circle {
-                    self.phase = TitlePhase::PressStart { blink_phase: 0 };
-                    return events;
+                let countdown = self.menu.countdown;
+                if self.attract_enabled
+                    && countdown < crate::title_overlay::ATTRACT_INPUT_FREEZE_BELOW
+                {
+                    self.level = Some((countdown * 16).clamp(0, 0xFF) as u8);
                 }
                 self.menu.row_counter = cursor as i32;
                 let (edge, held) = Self::pad_words(input);
@@ -463,7 +398,6 @@ impl TitleSession {
                         Vm::AttractFired => {
                             if self.attract_enabled {
                                 events.push(TitleEvent::AttractTimeout);
-                                self.attract_from_prompt = false;
                                 // Retail's arm hands the screen to the
                                 // opening movie: `_DAT_8007BA78 = 0` then
                                 // master game mode `0x1A`.
@@ -523,26 +457,26 @@ impl TitleSession {
         }
     }
 
+    /// A frame of the attract movie: the title does not run under it and
+    /// stores no level. The silence it stored as the movie took over would
+    /// otherwise still stand when the theme starts again.
+    pub fn attract_frame(&mut self) {
+        self.level = None;
+    }
+
     /// Return from the attract movie to the title, the way retail does:
     /// the front-end re-enters through `Init` with the entry word at
-    /// `2`, which still takes the `0x11` -> `0x10` arm, so the player
-    /// lands back on the live title with the countdown re-armed and the
-    /// cursor on row 0. Which of the port's two staging phases that is
-    /// follows the one the countdown fired from: the menu, or the Press
-    /// Start prompt.
+    /// `2`, which still takes the `0x11` -> `0x10` arm, so the title comes
+    /// up out of white again with the countdown re-armed and the cursor on
+    /// the row it was on (`_DAT_8007B820` is not reset).
     pub fn finish_attract(&mut self) {
         if matches!(self.phase, TitlePhase::Attract { .. }) {
+            let row = self.row_counter();
             self.menu = crate::title_overlay::TitleMenuState::new();
-            // Retail re-enters the front-end through `Init` with the entry
-            // word still non-zero, so the sub-mode walks `0x11` -> `0x10`
-            // again rather than resuming where the movie interrupted it.
+            self.menu.row_counter = i32::from(row);
             self.tick = Self::cold_boot_tick();
-            self.phase = if self.attract_from_prompt {
-                TitlePhase::PressStart { blink_phase: 0 }
-            } else {
-                TitlePhase::MainMenu { cursor: 0 }
-            };
-            self.attract_from_prompt = false;
+            self.phase = TitlePhase::MainMenu { cursor: row };
+            self.entry_wash = crate::title_overlay::ATTRACT_DELAY_SEED;
         }
     }
 
@@ -551,8 +485,9 @@ impl TitleSession {
     /// and the held word the attract countdown re-arms from.
     ///
     /// The bit layout is Legaia's repacked pad word (`FUN_8001822C`):
-    /// `0x1000` Up, `0x4000` Down, `0x40` Cross, `0x04` L1, `0x20`
-    /// Circle, `0x800` Start.
+    /// `0x1000` Up, `0x4000` Down, `0x40` Cross, `0x04` L1, `0x800` Start.
+    /// A button the menu does not read stands as Select (`0x100`) in the
+    /// held word.
     fn pad_words(input: TitleInput) -> (u16, u16) {
         let mut w = 0u16;
         if input.up {
@@ -567,10 +502,7 @@ impl TitleSession {
         if input.start {
             w |= 0x0800;
         }
-        if input.circle {
-            w |= 0x0020;
-        }
-        (w, w)
+        (w, if input.held { w | 0x0100 } else { w })
     }
 
     /// Walk past a row the host disabled. Port-only; retail lets every
@@ -607,15 +539,30 @@ impl Default for TitleSession {
 mod tests {
     use super::*;
 
+    const IDLE: TitleInput = TitleInput {
+        up: false,
+        down: false,
+        cross: false,
+        start: false,
+        held: false,
+    };
+    const CROSS: TitleInput = TitleInput {
+        cross: true,
+        ..IDLE
+    };
+    const DOWN: TitleInput = TitleInput { down: true, ..IDLE };
+    const UP: TitleInput = TitleInput { up: true, ..IDLE };
+
     #[test]
-    fn a_wipes_title_washes_in_on_the_menu_and_reads_no_button_under_the_wash() {
-        let mut s = TitleSession::for_front_end_after_wipe(1);
+    fn a_front_end_title_washes_in_on_the_menu_and_reads_no_button_under_the_wash() {
+        let mut s = TitleSession::for_front_end_at(1);
+        assert!(s.continue_enabled && s.attract_enabled);
         assert_eq!(s.phase(), TitlePhase::MainMenu { cursor: 1 });
         assert_eq!(s.entry_wash_level(), Some(0xFF), "0x100 clamps to 0xFF");
         let press = TitleInput {
             cross: true,
             up: true,
-            ..Default::default()
+            ..IDLE
         };
         let mut levels = vec![];
         while let Some(l) = s.entry_wash_level() {
@@ -627,100 +574,26 @@ mod tests {
         assert_eq!(&levels[..3], &[0xFF, 0xF8, 0xF0]);
         assert_eq!(levels.last(), Some(&8));
         // The menu is live from the next frame: CONTINUE confirms.
-        let ev = s.tick(TitleInput {
-            cross: true,
-            ..Default::default()
-        });
-        assert!(ev.contains(&TitleEvent::ContinueSelected));
-        // A title opened any other way has no wash.
-        assert_eq!(TitleSession::for_front_end().entry_wash_level(), None);
+        assert!(s.tick(CROSS).contains(&TitleEvent::ContinueSelected));
+        // A title a screen over it hands back to is already up.
+        let back = TitleSession::for_front_end_returned(1);
+        assert_eq!(back.entry_wash_level(), None);
+        assert_eq!(back.phase(), TitlePhase::MainMenu { cursor: 1 });
     }
 
-    #[test]
-    fn fade_in_completes() {
-        let mut s = TitleSession::new();
-        s.fade_in_frames = 3;
-        s.phase = TitlePhase::FadeIn {
-            frames_remaining: 3,
-        };
-        let mut events = Vec::new();
-        for _ in 0..4 {
-            events.extend(s.tick(TitleInput::default()));
-        }
-        assert!(matches!(s.phase(), TitlePhase::PressStart { .. }));
-        assert!(events.iter().any(|e| matches!(e, TitleEvent::FadeInDone)));
-    }
-
-    #[test]
-    fn skip_fade_in_drops_to_prompt() {
-        let mut s = TitleSession::new();
-        s.skip_fade_in();
-        assert!(matches!(s.phase(), TitlePhase::PressStart { .. }));
-    }
-
-    #[test]
-    fn front_end_session_keeps_continue_live_and_arms_attract() {
-        let s = TitleSession::for_front_end();
-        assert!(s.continue_enabled && s.attract_enabled);
-    }
-
-    /// The US build's title opens on NEW GAME even with saves on the card:
-    /// init.pak's scan matches "BISCUS-94254PRO-", which no US save carries,
-    /// so the row counter stays `0` (the `title_attract` capture: nine US
-    /// saves, count `0x801F3978 = 0`, row `0x8007B820 = 0`). This test used to
-    /// assert the cursor opened on CONTINUE.
     /// Retail's row counter outlives the title: a title opened at the row
-    /// the last one held opens its menu there, and reports it back.
+    /// the last one held opens its menu there, and reports it back. The first
+    /// opens on NEW GAME even with saves on the card: the only writer besides
+    /// Up / Down is init.pak's scan, which matches "BISCUS-94254PRO-", a
+    /// prefix no US save carries.
     #[test]
     fn a_later_title_opens_on_the_row_the_last_one_held() {
-        let mut first = TitleSession::for_front_end();
-        first.skip_fade_in();
-        first.tick(TitleInput {
-            start: true,
-            ..Default::default()
-        });
-        first.tick(TitleInput {
-            down: true,
-            ..Default::default()
-        });
+        let mut first = TitleSession::for_front_end_returned(0);
+        assert_eq!(first.phase(), TitlePhase::MainMenu { cursor: 0 });
+        first.tick(DOWN);
         assert_eq!(first.row_counter(), 1);
-        let mut again = TitleSession::for_front_end_at(first.row_counter());
-        again.skip_fade_in();
-        again.tick(TitleInput {
-            start: true,
-            ..Default::default()
-        });
+        let again = TitleSession::for_front_end_at(first.row_counter());
         assert_eq!(again.phase(), TitlePhase::MainMenu { cursor: 1 });
-    }
-
-    #[test]
-    fn start_press_opens_menu_on_new_game_even_with_saves() {
-        let mut s = TitleSession::new();
-        s.skip_fade_in();
-        let events = s.tick(TitleInput {
-            start: true,
-            ..Default::default()
-        });
-        assert!(s.continue_enabled);
-        match s.phase() {
-            TitlePhase::MainMenu { cursor } => assert_eq!(cursor, 0),
-            _ => panic!("expected MainMenu"),
-        }
-        assert!(events.contains(&TitleEvent::StartPressed));
-    }
-
-    #[test]
-    fn no_save_data_starts_at_new_game() {
-        let mut s = TitleSession::without_save_data();
-        s.skip_fade_in();
-        s.tick(TitleInput {
-            start: true,
-            ..Default::default()
-        });
-        match s.phase() {
-            TitlePhase::MainMenu { cursor } => assert_eq!(cursor, 0),
-            _ => panic!(),
-        }
     }
 
     #[test]
@@ -729,190 +602,75 @@ mod tests {
         // pressing Down wraps right back to NewGame - that's the
         // intended UX (don't land on a greyed-out row).
         let mut s = TitleSession::without_save_data();
-        s.skip_fade_in();
-        s.tick(TitleInput {
-            start: true,
-            ..Default::default()
-        });
-        s.tick(TitleInput {
-            down: true,
-            ..Default::default()
-        });
-        match s.phase() {
-            TitlePhase::MainMenu { cursor } => assert_eq!(cursor, 0),
-            _ => panic!(),
-        }
+        assert_eq!(s.phase(), TitlePhase::MainMenu { cursor: 0 });
+        s.tick(DOWN);
+        assert_eq!(s.phase(), TitlePhase::MainMenu { cursor: 0 });
     }
 
     #[test]
     fn confirm_emits_menu_confirmed_and_specific() {
         let mut s = TitleSession::new();
-        s.skip_fade_in();
-        s.tick(TitleInput {
-            start: true,
-            ..Default::default()
-        });
-        // The cursor opens on New Game; Down moves it to Continue.
-        s.tick(TitleInput {
-            down: true,
-            ..Default::default()
-        });
-        let events = s.tick(TitleInput {
-            cross: true,
-            ..Default::default()
-        });
+        s.tick(DOWN);
+        let events = s.tick(CROSS);
         assert!(events.contains(&TitleEvent::MenuConfirmed { row: 1 }));
         assert!(events.contains(&TitleEvent::ContinueSelected));
         assert_eq!(s.outcome(), Some(TitleOutcome::Continue));
-    }
-
-    #[test]
-    fn attract_fires_from_the_prompt_and_returns_to_it() {
-        use crate::title_overlay::{ATTRACT_FMV_ID, COUNTDOWN_RESET_VALUE};
         let mut s = TitleSession::new();
-        s.attract_enabled = true;
-        s.skip_fade_in();
-        let reset = COUNTDOWN_RESET_VALUE as i32;
-        let mut fired_at = None;
-        for frame in 0..=reset + 1 {
-            if s.tick(TitleInput::default())
-                .contains(&TitleEvent::AttractTimeout)
-            {
-                fired_at = Some(frame);
-                break;
-            }
-        }
-        assert_eq!(
-            fired_at,
-            Some(reset),
-            "0x5DC idle frames on the prompt fire it"
-        );
-        assert_eq!(s.attract_pending(), Some(ATTRACT_FMV_ID));
-        s.mark_attract_started();
-        assert!(s.attract_playing());
-        s.finish_attract();
-        assert!(
-            matches!(s.phase(), TitlePhase::PressStart { .. }),
-            "a movie that fired from the prompt returns to the prompt"
-        );
-        assert_eq!(s.attract_countdown(), reset);
-        // ...and one that fired from the menu returns to the menu.
-        s.tick(TitleInput {
-            start: true,
-            ..Default::default()
-        });
-        assert!(matches!(s.phase(), TitlePhase::MainMenu { .. }));
-        for _ in 0..=reset + 1 {
-            if s.attract_pending().is_some() {
-                break;
-            }
-            s.tick(TitleInput::default());
-        }
-        assert!(s.attract_pending().is_some());
-        s.finish_attract();
-        assert!(matches!(s.phase(), TitlePhase::MainMenu { cursor: 0 }));
-    }
-
-    #[test]
-    fn prompt_countdown_re_arms_on_any_input_and_only_fires_when_enabled() {
-        use crate::title_overlay::COUNTDOWN_RESET_VALUE;
-        let reset = COUNTDOWN_RESET_VALUE as i32;
-        let mut s = TitleSession::new();
-        s.skip_fade_in();
-        for _ in 0..100 {
-            s.tick(TitleInput::default());
-        }
-        assert_eq!(s.attract_countdown(), reset - 100);
-        // Down does nothing on the prompt except re-arm the countdown.
-        s.tick(TitleInput {
-            down: true,
-            ..Default::default()
-        });
-        assert!(matches!(s.phase(), TitlePhase::PressStart { .. }));
-        assert_eq!(s.attract_countdown(), reset - 1);
-        // With the flag off the underflow only re-arms.
-        let mut events = Vec::new();
-        for _ in 0..=reset + 1 {
-            events.extend(s.tick(TitleInput::default()));
-        }
-        assert!(matches!(s.phase(), TitlePhase::PressStart { .. }));
-        assert!(!events.contains(&TitleEvent::AttractTimeout));
-        assert!(s.attract_countdown() > 0);
-    }
-
-    #[test]
-    fn prompt_ignores_start_inside_the_freeze_band() {
-        use crate::title_overlay::{ATTRACT_INPUT_FREEZE_BELOW, COUNTDOWN_RESET_VALUE};
-        let mut s = TitleSession::new();
-        s.attract_enabled = true;
-        s.skip_fade_in();
-        s.menu.countdown = ATTRACT_INPUT_FREEZE_BELOW - 1;
-        let events = s.tick(TitleInput {
-            start: true,
-            ..Default::default()
-        });
-        assert!(matches!(s.phase(), TitlePhase::PressStart { .. }));
-        assert!(!events.contains(&TitleEvent::StartPressed));
-        // A held bit still re-arms inside the band, as in the menu kernel.
-        assert_eq!(s.attract_countdown(), COUNTDOWN_RESET_VALUE as i32 - 1);
-    }
-
-    #[test]
-    fn circle_returns_to_press_start() {
-        let mut s = TitleSession::new();
-        s.skip_fade_in();
-        s.tick(TitleInput {
-            start: true,
-            ..Default::default()
-        });
-        s.tick(TitleInput {
-            circle: true,
-            ..Default::default()
-        });
-        assert!(matches!(s.phase(), TitlePhase::PressStart { .. }));
+        s.tick(CROSS);
+        assert_eq!(s.outcome(), Some(TitleOutcome::NewGame));
     }
 
     #[test]
     fn cursor_wraps_around() {
-        // Two-row menu (NewGame / Continue). Start press lands cursor
-        // on NewGame (0); Up wraps to Continue (1); Up again comes back
-        // to NewGame (0).
         let mut s = TitleSession::new();
-        s.skip_fade_in();
-        s.tick(TitleInput {
-            start: true,
-            ..Default::default()
-        });
-        s.tick(TitleInput {
-            up: true,
-            ..Default::default()
-        });
-        match s.phase() {
-            TitlePhase::MainMenu { cursor } => assert_eq!(cursor, 1),
-            _ => panic!(),
-        }
-        s.tick(TitleInput {
-            up: true,
-            ..Default::default()
-        });
-        match s.phase() {
-            TitlePhase::MainMenu { cursor } => assert_eq!(cursor, 0),
-            _ => panic!(),
-        }
+        s.tick(UP);
+        assert_eq!(s.phase(), TitlePhase::MainMenu { cursor: 1 });
+        s.tick(UP);
+        assert_eq!(s.phase(), TitlePhase::MainMenu { cursor: 0 });
     }
 
+    /// The last sixteen frames of the countdown take the card to black and
+    /// the audio level down with it: a retail film of the attract holds the
+    /// sequence volume (half the level) at 127, 120, 112 .. 16, then the
+    /// movie's mode.
     #[test]
-    fn outcome_new_game() {
-        let mut s = TitleSession::new();
-        s.skip_fade_in();
-        s.tick(TitleInput {
-            start: true,
-            ..Default::default()
-        });
-        s.tick(TitleInput {
-            cross: true,
-            ..Default::default()
-        });
-        assert_eq!(s.outcome(), Some(TitleOutcome::NewGame));
+    fn the_card_and_the_level_fade_out_ahead_of_the_attract_movie() {
+        let mut s = TitleSession::for_front_end_returned(1);
+        let (mut shades, mut levels) = (vec![], vec![]);
+        while s.attract_pending().is_none() {
+            s.tick(IDLE);
+            if let Some(l) = s.music_level() {
+                levels.push(l);
+                shades.push(s.card_shade());
+            } else {
+                assert_eq!(s.card_shade(), 0x80);
+            }
+        }
+        assert_eq!(levels.len(), 17);
+        assert_eq!(&levels[..3], &[0xFF, 0xF0, 0xE0]);
+        assert_eq!(levels.last(), Some(&0));
+        assert_eq!(&shades[..3], &[0x78, 0x70, 0x68]);
+        s.mark_attract_started();
+        s.finish_attract();
+        assert_eq!(s.phase(), TitlePhase::MainMenu { cursor: 1 });
+        assert_eq!(s.entry_wash_level(), Some(0xFF), "in from white again");
+        s.tick(IDLE);
+        assert_eq!(s.music_level(), None);
+    }
+
+    /// Any held button keeps the attract away, one the menu does not read
+    /// included.
+    #[test]
+    fn a_held_button_re_arms_the_countdown() {
+        let mut s = TitleSession::for_front_end_returned(0);
+        for _ in 0..100 {
+            s.tick(IDLE);
+        }
+        let armed = crate::title_overlay::COUNTDOWN_RESET_VALUE as i32;
+        assert_eq!(s.attract_countdown(), armed - 100);
+        let events = s.tick(TitleInput { held: true, ..IDLE });
+        assert!(events.is_empty());
+        assert_eq!(s.phase(), TitlePhase::MainMenu { cursor: 0 });
+        assert_eq!(s.attract_countdown(), armed - 1);
     }
 }

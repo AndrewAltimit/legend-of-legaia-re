@@ -72,12 +72,9 @@ Field offsets are pinned by a fusion of three sources:
                                            ; while experience stayed 0). Seeded per
                                            ; char to reach(L2): Vahn 121, Noa 102,
                                            ; Gala 140.
-+0x008  u8[8]    header_tail              ; (not named as a field; the per-spell
-                                           ; u32 counter array `+0x08 + i*4` starts
-                                           ; here - see the `+0x161..` note).
-                                           ; Starts at +0x008: +0x004 is a u32, so
-                                           ; +0x006/+0x007 are its high halfword,
-                                           ; not tail bytes.
++0x008  u8[8]    header_tail              ; the first two words of the per-spell
+                                           ; u32 counter array `+0x08 + i*4` (see
+                                           ; the `+0x161..` note)
 +0x010  u8[228]  stat_block_unmapped      ; (function partially mapped via
                                            ; FUN_80042558; not all bytes named)
 +0x0F4  u8[16]   ability_bits             ; OR'd into 0x80074358 by the

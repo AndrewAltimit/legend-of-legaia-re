@@ -13,18 +13,33 @@
 //! The process ends when its input closes, so it never outlives the
 //! launcher; *Play* closes it, and the game goes on from what is in the
 //! cache.
+//!
+//! A phone app has one process, its window is never resized, and the
+//! GPU-driver guard answers for a fault at the next launch
+//! (`legaia_engine_render::renderer::gpu_guard`). There a thread does it, and
+//! stops while the app is in the background, where the guard does not watch.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 use anyhow::{Context, Result};
 
-/// A preparing process and how far it is.
+/// A preparation under way and how far it is.
 pub(super) struct Preparing {
-    child: Child,
+    by: By,
     percent: Arc<AtomicU8>,
+}
+
+/// Who prepares.
+enum By {
+    Process(Child),
+    /// A thread, which stops at the next pipeline once `stop` is set.
+    Thread {
+        stop: Arc<AtomicBool>,
+        thread: std::thread::JoinHandle<()>,
+    },
 }
 
 /// The line the process prints as it goes on, before the percentage.
@@ -34,6 +49,39 @@ impl Preparing {
     /// Start preparing for `needs`
     /// ([`legaia_engine_render::Renderer::pipeline_needs`]).
     pub(super) fn start(needs: &str) -> Result<Self> {
+        log::info!("launcher: preparing the graphics for {needs}");
+        if crate::platform::get().is_some() {
+            Self::start_thread(needs)
+        } else {
+            Self::start_process(needs)
+        }
+    }
+
+    fn start_thread(needs: &str) -> Result<Self> {
+        let percent = Arc::new(AtomicU8::new(0));
+        let stop = Arc::new(AtomicBool::new(false));
+        let (p, s, needs) = (percent.clone(), stop.clone(), needs.to_string());
+        let thread = std::thread::Builder::new()
+            .name("legaia-prepare".into())
+            .spawn(move || {
+                let done =
+                    legaia_engine_render::Renderer::prepare_pipelines(&needs, |built, total| {
+                        p.store((built * 100 / total.max(1)) as u8, Ordering::Relaxed);
+                        !s.load(Ordering::Relaxed)
+                    });
+                match done {
+                    Ok(all) => log::info!("launcher: graphics preparation ended (all: {all})"),
+                    Err(e) => log::warn!("launcher: graphics preparation: {e:#}"),
+                }
+            })
+            .context("start the graphics preparation")?;
+        Ok(Self {
+            by: By::Thread { stop, thread },
+            percent,
+        })
+    }
+
+    fn start_process(needs: &str) -> Result<Self> {
         let exe = std::env::current_exe().context("locate the legaia-engine executable")?;
         let mut cmd = Command::new(exe);
         cmd.args(["prepare-graphics", "--needs", needs])
@@ -53,15 +101,22 @@ impl Preparing {
                 }
             });
         }
-        log::info!("launcher: preparing the graphics for {needs}");
-        Ok(Self { child, percent })
+        Ok(Self {
+            by: By::Process(child),
+            percent,
+        })
     }
 
-    /// How much is done, in percent; `None` once the process has ended,
-    /// whichever way it did: the game builds what is missing itself.
+    /// How much is done, in percent; `None` once it has ended, whichever way
+    /// it did: the game builds what is missing itself.
     pub(super) fn percent(&mut self) -> Option<u8> {
-        match self.child.try_wait() {
-            Ok(None) => Some(self.percent.load(Ordering::Relaxed)),
+        let percent = self.percent.load(Ordering::Relaxed);
+        let child = match &mut self.by {
+            By::Process(child) => child,
+            By::Thread { thread, .. } => return (!thread.is_finished()).then_some(percent),
+        };
+        match child.try_wait() {
+            Ok(None) => Some(percent),
             Ok(Some(status)) => {
                 log::info!("launcher: graphics preparation ended ({status})");
                 None
@@ -70,13 +125,18 @@ impl Preparing {
         }
     }
 
-    /// Tell the process to stop: it finishes the pipeline it is on, keeps
-    /// what it has built and ends.
-    pub(super) fn stop(mut self) {
-        drop(self.child.stdin.take());
-        std::thread::spawn(move || {
-            let _ = self.child.wait();
-        });
+    /// Tell it to stop: it finishes the pipeline it is on, keeps what it has
+    /// built and ends. Does not wait for that.
+    pub(super) fn stop(self) {
+        match self.by {
+            By::Process(mut child) => {
+                drop(child.stdin.take());
+                std::thread::spawn(move || {
+                    let _ = child.wait();
+                });
+            }
+            By::Thread { stop, .. } => stop.store(true, Ordering::Relaxed),
+        }
     }
 }
 
@@ -102,6 +162,7 @@ pub(crate) fn run(needs: &str) -> Result<()> {
             // The launcher may be gone: nothing to tell it then.
             let _ = writeln!(std::io::stdout(), "{PROGRESS}{percent}");
         }
+        true
     })?;
     // As a run with a window ends: not through the driver's destructors.
     crate::window::exit_process(0)

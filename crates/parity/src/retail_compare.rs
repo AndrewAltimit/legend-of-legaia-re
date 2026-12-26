@@ -67,6 +67,7 @@ pub mod film_window;
 mod minigame_film;
 mod minigame_run;
 mod movie_run;
+mod npc_census;
 mod pause_menu_drive;
 pub mod resident_disc;
 mod retail_obs;
@@ -75,6 +76,7 @@ mod score_seat;
 pub use score_seat::{score_blank_cycles_after, score_blank_cycles_after_state};
 mod cycler_trace;
 mod scripted_seats;
+mod sheet_cell;
 mod walk_film;
 mod walk_rewind;
 pub use cycler_trace::cycler_traced_adds;
@@ -86,6 +88,7 @@ mod tests;
 pub use baseline_report::*;
 pub use corpus_run::*;
 pub use engine_run::*;
+pub use npc_census::{NpcRow, plan_casts, retail_npc_rows};
 pub use pause_menu_drive::*;
 pub use retail_obs::*;
 pub use save_flags::*;
@@ -179,7 +182,7 @@ pub enum StateClass {
     Menu,
     /// STR movie modes (`0x1A` / `0x1B`).
     Cutscene,
-    /// `OTHER MODE` (`0x19`): the minigames.
+    /// `OTHER MODE` (`0x19`) and its load (`0x18`): the minigames.
     Minigame,
     /// Anything else (boot / logo modes), or a state whose anchors do not
     /// read.
@@ -223,7 +226,9 @@ impl StateClass {
             // press that opens it.
             0x17 | 0x0D => StateClass::Menu,
             0x1A | 0x1B => StateClass::Cutscene,
-            0x19 => StateClass::Minigame,
+            // `0x18` is `0x19`'s load: the overlay's words are up, no frame of
+            // it has run.
+            0x18 | 0x19 => StateClass::Minigame,
             _ => StateClass::Other,
         }
     }

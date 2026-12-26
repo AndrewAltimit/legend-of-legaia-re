@@ -86,6 +86,26 @@ impl EquipSession {
         }
     }
 
+    /// Whether this frame's directions push the cursor cue `0x21`: the slot
+    /// browse is the row picker (Up and Down), the candidate list the list
+    /// kernel.
+    ///
+    /// REF: FUN_801D99F0, FUN_801D9C14
+    pub fn sounds_direction(&self, pressed: u16) -> bool {
+        match self.state {
+            EquipState::SlotPicker { .. } => crate::menu_cues::picker_sounds_direction(pressed),
+            EquipState::ItemPicker { slot, cursor } => {
+                crate::pause_screens::list_kernel_sounds_direction(
+                    usize::from(cursor),
+                    self.items_for_slot(slot).len(),
+                    pressed,
+                    crate::pause_screens::LIST_PAGE_ROWS,
+                )
+            }
+            EquipState::Done => false,
+        }
+    }
+
     /// Apply a per-frame input.
     pub fn input(&mut self, input: EquipInput) {
         match self.state {

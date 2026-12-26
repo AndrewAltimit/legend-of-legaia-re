@@ -45,7 +45,7 @@
 //! battle's exit fade left - retail spends it in the field init's scene
 //! reads (mode `2`), CARD INIT's (mode `0x16`) and the title tick's `Init` -
 //! and then the title, which washes in from white on its menu
-//! (`legaia_engine_title::title::TitleSession::for_front_end_after_wipe`).
+//! (`legaia_engine_title::title::TitleSession::for_front_end_at`).
 //! Both hosts construct a [`GameOverSession`] off
 //! `legaia_engine_core::world::World::game_over` (native `BootUiState::GameOver`, the
 //! browser's post-battle overlay) and route [`GameOverOutcome::ReturnToTitle`]

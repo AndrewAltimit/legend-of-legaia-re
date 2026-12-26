@@ -11,7 +11,7 @@ the desktop build's title when LEGAIA_ENGINE_BIN names a desktop
 legaia-engine), New Game, the opening skipped, the first field reached, a
 walk, the field menu opened and closed; the app sent to the background
 (the interrupted-game save), killed, started again and the game continued
-where it was; suspend and resume, sleep and wake, the controller unplugged
+where it was, after a trip to the title that keeps it; suspend and resume, sleep and wake, the controller unplugged
 and plugged back in. The field's frame rate is sampled and reported.
 """
 
@@ -270,7 +270,43 @@ def disc_tier(run, disc):
     pad.close()
     pad = Pad(d, "xbox")
     log.state("launcher", touch="false", timeout=30)
-    pad.tap("start")
+
+    # The title is one button down; the interrupted game is set aside for it.
+    pad.hat(0, 1)
+    st = log.state("launcher", timeout=30)
+    check("Title screen is beside Resume game", st["focus"] == "Title", st["focus"])
+    d.screenshot("resume-or-title")
+    pad.tap("south")
+    st = log.state("window", timeout=300, screen="title")
+    check("Title screen opens the title past an interrupted game", st["screen"] == "title", st)
+    saved = d.sh(f"run-as {PACKAGE} ls files", check=False)
+    check("the interrupted game is kept", "interrupted-1.lgsf" in saved)
+    d.sh("input keyevent KEYCODE_HOME")
+    log.state("window", away="true", timeout=60)
+    run.stop()
+    run.start()
+    log.wait("first frame drawn", 300)
+    st = log.state("launcher", timeout=60)
+    check("a title left behind is no interrupted game", "interrupted" not in st["status"], st["status"])
+
+    # Back to it through the Continue page: its first row.
+    pad.close()
+    pad = Pad(d, "xbox")
+    for _ in range(12):
+        st = log.state("launcher", timeout=30)
+        if st["focus"] == "Recent":
+            break
+        pad.hat(0, 1)
+    pad.tap("south")
+    pad.hat(1, 0)
+    st = log.state("launcher", timeout=30)
+    for _ in range(12):
+        if st["focus"].startswith("RecentRow"):
+            break
+        pad.hat(0, 1)
+        st = log.state("launcher", timeout=30)
+    d.screenshot("continue-page")
+    pad.tap("south")
     st = log.state("window", timeout=300, screen="game")
     for _ in range(30):
         # The first 3D frame compiles the CPU renderer's draw code while the

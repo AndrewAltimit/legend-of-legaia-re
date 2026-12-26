@@ -12,7 +12,8 @@ of them.
   (which executable `SYSTEM.CNF` boots). `disc::synth` builds the tiny
   synthetic discs the disc-free tests here and in `legaia-patcher` run
   against.
-- `ppf` - the PPF 3.0 patch writer / reader (the portable deliverable).
+- `ppf` - the PPF 3.0 patch writer (the portable deliverable) and the reader of PPF 1.0 to 3.0, which also tells whether a patch fits an image.
+- `vcdiff` - the reader of `.xdelta` (VCDIFF) patches, with the DJW and LZMA packing `xdelta3` writes.
 - `space_ledger` - the ledger of the SCUS and overlay regions the code mods
   and the translation importer claim, with the runtime buffers no claim may
   overlap.

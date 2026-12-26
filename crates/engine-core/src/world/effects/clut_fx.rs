@@ -109,9 +109,29 @@ impl World {
     /// Bank one drawn frame of `step` vsyncs for the CLUT walkers. Capped,
     /// so a host that never drains it winds up no backlog.
     pub(crate) fn owe_clut_walk_step(&mut self, step: u8) {
+        self.terrain.clut_walk_fired = self
+            .terrain
+            .clut_walk_clocks
+            .iter_mut()
+            .map(|w| u32::from(w.bank(step)))
+            .sum();
         if self.terrain.clut_walk_steps.len() < 64 {
             self.terrain.clut_walk_steps.push(step.max(1));
         }
+    }
+
+    /// How many of the scene's CLUT-walk actors copy a cell on the frame the
+    /// field opens now, or on the one in flight when `drawn`.
+    pub(crate) fn clut_walkers_due(&self, drawn: bool) -> u32 {
+        if drawn {
+            return self.terrain.clut_walk_fired;
+        }
+        let step = self.clock.frame_step;
+        self.terrain
+            .clut_walk_clocks
+            .iter()
+            .filter(|w| w.due(step))
+            .count() as u32
     }
 
     /// The walkers' clock for this vsync: a frame the field driver opened,

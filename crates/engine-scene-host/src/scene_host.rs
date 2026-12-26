@@ -510,6 +510,9 @@ pub struct SceneHost {
     /// close of the battle score and the field track's start wait for the
     /// init's own clock ([`scene_entry::BattleReturnBgm`]). `None` outside such a hold.
     pub(crate) bgm_battle_return: Option<scene_entry::BattleReturnBgm>,
+    /// The battle return closes no score: the fight ran on the field's
+    /// own source (battle sound set `-1`).
+    pub(crate) bgm_return_kept_source: bool,
     /// The director's occupant is the ending theme
     /// ([`legaia_engine_system::mode_entry_init::FIELD_BGM_TWO_PART_ID`]),
     /// which retail installs on sound source 10 (`0x800705BC`), not the

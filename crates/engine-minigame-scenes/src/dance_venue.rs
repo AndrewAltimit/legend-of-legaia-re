@@ -539,6 +539,27 @@ pub struct VenuePlacement {
     /// A terrain or decoration cell rather than a placed object: its `TR`
     /// floors under the eye words.
     pub cell: bool,
+    /// The view depth the actor walk draws this object from
+    /// ([`Self::near_culled`]); `None` for a cell, which that walk never sees.
+    pub near_depth: Option<i32>,
+}
+
+impl VenuePlacement {
+    /// Whether retail drops this object whole for standing at the eye.
+    ///
+    /// The hall's props, marker tiles and other floor actors go through the
+    /// field's actor draw walk, which skips one whose origin is nearer than a
+    /// fixed view depth or behind the eye: `0xA0` on the static arm (draw
+    /// kind `5`, `0x8001B1A8..0x8001B1DC`), `0xA1` on the posed one (kind
+    /// `1`, `0x8001AE94..0x8001AEB8`). The camera track flies through the
+    /// smoke columns and the beams, and their quads fill the frame there.
+    ///
+    /// REF: FUN_8001ADA4
+    pub fn near_culled(&self, view: &FieldCameraView) -> bool {
+        let at = [self.psx[12], self.psx[13], self.psx[14]];
+        self.near_depth
+            .is_some_and(|near| ((view.eye_space(at)[2] * VENUE_WORLD_SCALE).floor() as i32) < near)
+    }
 }
 
 impl VenueDraw {
@@ -555,12 +576,72 @@ impl VenueDraw {
             psx[12 + i] = at[i];
             clean[12 + i] = at[i] + self.lift[i];
         }
+        // A bound clip draws posed, a marker tile's (`6..=9`) aside.
+        let posed = (1..6).contains(&d.anim_id);
         VenuePlacement {
             psx,
             clean,
             far_corner: d.far_corner_order,
             cell: !self.placed,
+            near_depth: (self.placed && !d.near_reject_exempt).then_some(if posed {
+                0xA1
+            } else {
+                0xA0
+            }),
         }
+    }
+}
+
+impl VenueDraw {
+    /// [`Self::placement`] under the frame's camera: a record whose flags
+    /// turn it to the camera ([`EnvDraw::view_skip`]) keeps its place and
+    /// takes the camera's angle on the flagged axes. The hall's four smoke
+    /// columns are such placed objects (`0x100`, the yaw left out).
+    ///
+    /// REF: FUN_8001ADA4, FUN_801F7088
+    pub fn placement_from(&self, view: &FieldCameraView) -> VenuePlacement {
+        use legaia_render_kernels::gte;
+        let mut p = self.placement();
+        let skip = self.draw.view_skip;
+        if skip == 0 {
+            return p;
+        }
+        let cam = gte::PartCameraPose {
+            pitch: view.pitch,
+            yaw: view.yaw,
+            roll: view.roll,
+            focus: view.focus,
+            tr_unit: view.tr_eye,
+            base_scale: gte::FIELD_BASE_SCALE,
+        };
+        let turned = if self.placed {
+            gte::placed_object_facing_model(skip, &p.psx, Some(&cam))
+        } else {
+            gte::decoration_cell_basis(skip, Some(&cam)).map(|b| {
+                let mut m = p.psx;
+                for c in 0..3 {
+                    for r in 0..3 {
+                        m[c * 4 + r] = (0..3).map(|k| b[r][k] * p.psx[c * 4 + k]).sum();
+                    }
+                }
+                m
+            })
+        };
+        if let Some(m) = turned {
+            for c in [0, 4, 8] {
+                p.clean[c..c + 3].copy_from_slice(&m[c..c + 3]);
+            }
+            p.psx = m;
+        }
+        p
+    }
+}
+
+impl VenuePlacement {
+    /// An object-local corner in world space, as the clean frame places it.
+    pub fn world(&self, v: [f32; 3]) -> [f32; 3] {
+        let m = &self.clean;
+        std::array::from_fn(|r| m[r] * v[0] + m[4 + r] * v[1] + m[8 + r] * v[2] + m[12 + r])
     }
 }
 

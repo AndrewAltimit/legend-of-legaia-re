@@ -520,6 +520,21 @@ impl LegaiaRuntime {
                 &mut [&mut battle_layer.sprites, &mut battle.texts, &mut tutorial],
                 &battle_layer.glides,
             );
+            // The glides retail steps once a battle pass, on the phase the
+            // smooth battle camera draws the fight at.
+            let (pass, lag) = self.scene_host.host().map_or((None, 0.0), |h| {
+                (
+                    legaia_engine_battle_hud::command_glide_frame(&h.world),
+                    h.world.battle_draw_lag(),
+                )
+            });
+            self.hud_present.draw(
+                pass,
+                lag,
+                (surface_w, surface_h),
+                (&mut battle_layer.sprites, &battle_layer.runs),
+                (&mut battle.texts, &battle.runs),
+            );
             // Where two pieces cross, the lower key stands on top, words and
             // plate (`legaia_engine_ui::hud_stack`).
             ui::hud_stack::stack(
@@ -565,6 +580,15 @@ impl LegaiaRuntime {
         // The shop-family frames and atlas sprites (the fallback panel's gold
         // frame first, under its own rows).
         sprites.extend(shop_sprites);
+        // The end-of-game records screen's icons, the native window's call.
+        if let Some(h) = self.scene_host.host() {
+            sprites.extend(legaia_engine_screens::field_screens::field_window_sprites(
+                &h.world,
+                chrome,
+                surface_w.max(1),
+                surface_h.max(1),
+            ));
+        }
         // The Boss Rush intermission and result's windows - the composition
         // the native window draws too (`run_rules_chrome_sprites`).
         if let (Some(rects), Some(h)) = (chrome, self.scene_host.host()) {

@@ -1045,6 +1045,10 @@ pub(crate) fn seat_sounding_score<S: AudioSink>(session: &BootSession<S>, ram: &
     let bank = TrackBank::load(&session.host);
     let audio = RetailAudio::from_ram(ram, &bank, None);
     let Some(track) = audio.music_slot().and_then(|s| s.track) else {
+        eprintln!(
+            "score seat: the state's score is no known track ({:?})",
+            audio.seqs
+        );
         return false;
     };
     let Some(d) = session.bgm.as_ref() else {
@@ -1099,6 +1103,10 @@ pub(crate) fn seat_sounding_score<S: AudioSink>(session: &BootSession<S>, ram: &
             return false;
         }
     }
+    eprintln!(
+        "score seat: event {} wait {} off by {nearest} on the first pass, not met on the second",
+        pos.event, pos.wait
+    );
     false
 }
 
@@ -1134,12 +1142,16 @@ pub(crate) fn seat_film_score<S: AudioSink>(session: &mut BootSession<S>, ram: &
 /// stand: a vsync's budget at the disc's fastest tempo.
 const SEAT_WAIT_REACH: i64 = 250;
 
-/// [`seat_sounding_score`] off a Mednafen state file, for a play-window child
-/// that holds no retail RAM (`LEGAIA_SEAT_SCORE_STATE`).
+/// [`seat_sounding_score`] off a state file of either emulator, for a play-window
+/// child that holds no retail RAM (`LEGAIA_SEAT_SCORE_STATE`, the cast film's
+/// voice log).
 pub fn seat_sounding_score_from_state<S: AudioSink>(
     session: &BootSession<S>,
     state: &std::path::Path,
 ) -> bool {
+    if let Ok(st) = psx_pcsx_redux::SaveState::from_path(state) {
+        return seat_sounding_score(session, st.main_ram());
+    }
     psx_mednafen::SaveState::from_path(state)
         .ok()
         .and_then(|st| st.main_ram().ok().map(<[u8]>::to_vec))

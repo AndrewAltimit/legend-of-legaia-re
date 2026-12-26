@@ -151,6 +151,10 @@ function buildSemiTail(indices, cbaTsb) {
     prim[k] = prims[k];
     prim[k + 1] = bucketStart[prims[k]] + prims[k + 1];
     prim[k + 2] = prims[k + 2];
+    /* `psx_blend::tsb_links_at_mean`, by prim slot; absent when none is. */
+    if ((cbaTsb[indices[prims[k + 2]] * 2 + 1] & 0x4200) === 0x4200) {
+      (prim.linksAtMean || (prim.linksAtMean = new Uint8Array(prims.length / 3)))[k / 3] = 1;
+    }
   }
   return { indices: out, ranges, prims: prim };
 }
@@ -229,7 +233,7 @@ function semiPrimKey(indices, i, positions, plan, mx, my, mz, mw) {
 /* `psx_blend::SemiPrim::link_entry`: the entry the primitive of the triangle
  * at `indices[i]` links at, its corners found as `semiPrimKey` finds them. */
 const linkSz = new Int32Array(4);
-function semiPrimEntry(indices, i, positions, plan, mx, my, mz, mw, link) {
+function semiPrimEntry(indices, i, positions, plan, mx, my, mz, mw, link, atMean) {
   const a = indices[i], b = indices[i + 1], c = indices[i + 2];
   let n = 3, v0 = a, v1 = b, v2 = c, v3 = c;
   if (plan && plan.length * 3 === positions.length * 5 && plan[a * 5 + 4] === 4) {
@@ -244,7 +248,7 @@ function semiPrimEntry(indices, i, positions, plan, mx, my, mz, mw, link) {
     return cornerSz(mx, my, mz, mw, positions[o], positions[o + 1], positions[o + 2], link.szPerW);
   };
   linkSz[0] = sz(v0); linkSz[1] = sz(v1); linkSz[2] = sz(v2); linkSz[3] = sz(v3);
-  return otEntry(linkSz, n, link.farCorner, link.shift) + link.deeper;
+  return otEntry(linkSz, n, link.farCorner && !atMean, link.shift) + link.deeper;
 }
 
 /* Key and sort a mesh's semi prims for this frame's `mvp` (column-major)
@@ -258,10 +262,12 @@ function orderSemiPrims(o, indices, positions, mvp, plan, link) {
   const n = o.seq.length;
   const mx = f32(mvp[3]), my = f32(mvp[7]), mz = f32(mvp[11]), mw = f32(mvp[15]);
   if (link) {
+    const atMean = o.prims.linksAtMean;
     const rank = o.rank || (o.rank = new Uint32Array(n));
     for (let k = 0; k < n; k++) {
       const i = o.prims[k * 3 + 2];
-      o.key[k] = semiPrimEntry(indices, i, positions, plan, mx, my, mz, mw, link.of ? link.of(k) : link);
+      o.key[k] = semiPrimEntry(indices, i, positions, plan, mx, my, mz, mw, link.of ? link.of(k) : link,
+        !!atMean && atMean[k] === 1);
       rank[k] = link.ordinals ? link.ordinals[indices[i]] : 0;
       o.order[k] = k;
     }
@@ -338,6 +344,9 @@ function shadowGlWriteState(gl) {
     return realGet(p);
   };
   gl.canvas.addEventListener('webglcontextrestored', () => {
+    /* The programs and the extension object went with the old context. */
+    delete gl.__parallelCompile;
+    delete gl.__pendingPrograms;
     s.color = realGet(gl.COLOR_WRITEMASK);
     s.depth = realGet(gl.DEPTH_WRITEMASK);
     s.viewport = realGet(gl.VIEWPORT);
@@ -601,9 +610,9 @@ class TmdRenderer {
     this.locLogDepthOn = gl.getUniformLocation(this.program, 'u_log_depth_on');
     /* Whole-draw far bucket (a placement's `farBucket`, the battle grid). */
     this.locFarSlice = gl.getUniformLocation(this.program, 'u_far_slice');
+    this.locNearBase = gl.getUniformLocation(this.program, 'u_near_base');
     /* A coplanar-lifted draw's depth pull on a clean frame (`_stageDepthLift`). */
     this.locDepthLift = gl.getUniformLocation(this.program, 'u_depth_lift');
-    this.locLightEye = gl.getUniformLocation(this.program, 'u_light_eye');
     /* Opt-in log-depth write (setLogDepth); off on every page but play. */
     this.logDepth = false;
     this.lastLogDepth = false;
@@ -727,6 +736,8 @@ class TmdRenderer {
     this.gteSat = [0, 0, 0, 0];
     /* A widened PSX stage's width (PlayView._psxWideStage), 0 for 4:3. */
     this.psxWideStage = 0;
+    /* Whether the canvas is the game's own view (false in VR). */
+    this.viewStage = true;
     /* The single-mesh path's link order (the dance hall's frame, as the
      * native window's prim_link_order for SceneMode::Dance): under PSX mode
      * and an engine view-projection each primitive takes its corners' mean
@@ -1521,7 +1532,7 @@ class TmdRenderer {
      * and on a page that never stages one). The orbit framing has no GTE. */
     if (this.locGteSat) {
       const g = this.mvpOverride && this.gteSat ? this.gteSat : null;
-      gl.uniform4f(this.locGteSat, g ? g[0] : 0, g ? g[1] : 0, this._singleLinkTotal, this.psxWideStage || 0);
+      gl.uniform4f(this.locGteSat, g ? g[0] : 0, g ? g[1] : 0, this._singleLinkTotal, this._stageWidth(w, h));
     }
     if (this.locTaaJitter) gl.uniform2f(this.locTaaJitter, 0, 0);
     /* Nor does it NCLIP-reject: `u_nclip_cull` is a scene-pass word too

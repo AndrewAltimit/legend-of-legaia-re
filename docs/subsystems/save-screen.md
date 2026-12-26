@@ -21,6 +21,19 @@ writing states; function addresses are identical across the captures). Record
 format detail is on [`save-record.md`](../formats/save-record.md); the
 portrait sheet on [`save-icon.md`](../formats/save-icon.md).
 
+Sections of this page:
+[Summary](#summary),
+[Outer dispatcher (`FUN_801DC6B4`)](#outer-dispatcher-fun_801dc6b4),
+[Globals used](#globals-used),
+[Sub-screen function pointer table](#sub-screen-function-pointer-table),
+[Card flow](#card-flow),
+[The save block](#the-save-block),
+[Scene after a load, and Continue](#scene-after-a-load-and-continue),
+[Availability of the Save row](#availability-of-the-save-row),
+[Screen drawing](#screen-drawing),
+[Debug character-parameter editor (`FUN_801D6E18`)](#debug-character-parameter-editor-fun_801d6e18),
+[Sub-screen `0x15` - the per-character list screen (`FUN_801DA2A0`)](#sub-screen-0x15---the-per-character-list-screen-fun_801da2a0).
+
 <a id="at-a-glance"></a>
 
 ## Summary
@@ -548,6 +561,10 @@ leaves the panel only once the card op is done **and** `_DAT_801F01D0` reads
 `0x1000 / 0x20 = 128` sixtieth-second units; the write arm waits on the card
 alone.
 
+How long a write takes is therefore the memory card's own speed. On a
+PCSX-Redux film the panel stands about `150` vsyncs over a save; the port holds
+it `COMMIT_WORK_FRAMES`, a shorter beat of its own.
+
 **The result line.** "Save successful." / "Load successful."
 (`0x801DF920..0x801DF9B0`), or "Unable to save." / "Unable to load data." on a
 failed op, drawn as `FUN_801E3EE0(msg, 0xA0, 0x60)` in a box
@@ -557,7 +574,11 @@ failed op, drawn as `FUN_801E3EE0(msg, 0xA0, 0x60)` in a box
 stores cue `0x20` (`0x801DF91C`). A successful Load's line is the
 `LaunchFade` arm (sub-mode `0x16`): past the hold its ramp word `0x801EF154`
 climbs `0x100` a frame and the load lands at `0x1200`, so the line stays up
-eighteen more frames, a press only starting the ramp early. Under the title's
+eighteen more frames, a press only starting the ramp early. The line fades to
+black over the ramp: the dispatcher's top pushes one full-screen subtract of
+`min(ramp >> 4, 0xFF)` at the front ordering-table link
+(`0x801DD774..0x801DD7B8`), ahead of the arm that steps the word, so the line
+shows undimmed for ninety-one frames (`SaveSelectSession::result_fade_t`). Under the title's
 entry word the arm also fades the title theme out
 ([audio](audio/state-sweep.md#the-load-fades-the-title-theme)). A clean write takes the
 same line: the write arm leaves sub-mode `3` for `0x17` and then, with no
@@ -617,7 +638,8 @@ base-plus-displacement access in any image (`find-address-word-refs.py --prot`,
 (`COMMIT_WORK_FRAMES`, then `COMMIT_RESULT_FRAMES` = 90; a Load holds
 `COMMIT_LOAD_WORK_FRAMES`). A Save's beat holds on its last write frame until
 the host has written: `SaveScreenFlow::save_request` hands each host the rack
-cell while the panel is up and `finish_save_request` reports the real outcome
+cell once the panel is home (writing under the sliding panel would re-read the
+grid, and the overwrite question behind it would change its text) and `finish_save_request` reports the real outcome
 (a failure returns to the grid) and drops the port's block cache, so the grid
 re-reads the card. A Load's block was read for the grid already; a block whose
 sum fails (`SlotSnapshot::damaged`) answers the beat with
@@ -682,6 +704,19 @@ up while the check runs and down once it ends, clamped `0..=0x1000`, and the
 dialog draws while it is non-zero (`0x801DD6B8..0x801DD76C`). So the dialog
 slides back out to the right over sixteen frames as the grid opens, while
 the pill composite's timer `0x801EF194` stays landed.
+
+The info panel stands empty for as long as that timer is up: its drawer takes
+the empty mode while `0x801EF160` is non-zero (`0x801E0978..0x801E0988`), so
+the block's text appears on the frame the dialog is gone.
+
+The Yes / No box slides on `0x801EF1A4` (mode `3`, up from below the screen).
+The question (sub-mode `0x0E`, `0x801DEC40`) adds the frame step `<< 8` and
+reads the pad only from `0x1000`. Its way back is the grid's own arm
+(`0x0B`, `0x801DEA5C`), which takes the step off again and reads the pad only
+once the timer is spent. The box stays landed under the transfer panel, whose
+quad darkens it with the rest, and goes when that panel parks. The port's
+timer is `SaveSelectSession::confirm_t`; a film of an overwrite refused with No
+matches on every pass *(disassembly + capture)*.
 
 Circle on the grid runs the way in backwards (sub-mode `0x14`, `0x801DE030..0x801DE060`). The block
 cursor goes back to cell 0, the fade `0x801EF1A0` falls by the frame step `<< 8`, which sends the
@@ -1317,11 +1352,23 @@ reads on retail's load screen and in the BIOS card browser:
 | `0x400` | `0x80084540` | the current scene's raw CDNAME define, a `u32` | rewritten by `FUN_8001D7F8` on a scene change; the library cards hold the define of the `0x408` label |
 | `0x418` | `0x80084558` | the scene's own label, lower-cased | the packet `FUN_8001FD44` copies `0x80084548` into it after its resolver has overwritten that buffer with the destination, so every retail block holds the active label here; the engine seats it on scene entry (`PartyState::previous_scene`, `LGXC`) |
 
-What such a block still leaves zero are the banner name's bytes after its NUL,
-the play clock's sub-second ticks (the engine keeps whole seconds; a window
-still in the same second keeps its ticks), and
-unnamed words at `0x300..0x308`, `0x480`, `0x4A4..0x4D1`, `0x4E4..0x4EC` and
-`0x590..0x59C`. Which of those a resumed retail game reads is open.
+The composer also seeds the four pad-binding words at `0x590..0x59C` (confirm `0x44`, cancel
+`0x21`, menu `0x10`, run `0x48`; `card::seed_retail_pad_bindings`) in any block that holds none.
+The New Game init `FUN_80034A6C` is their one writer on the disc, and the card load copies the
+window over it, so a block with zeros there resumes on retail with no working buttons: a cold-booted
+disc reaches field-run from such a card with all four masks at `0`, and Triangle does not open the
+menu, where the same card with its bindings does (`capture`).
+
+What such a block still leaves zero are the banner name's bytes after its NUL and the play clock's
+sub-second ticks (the engine keeps whole seconds; a window still in the same second keeps its ticks),
+and these words, none of which a resumed game needs from the card (`disassembly`):
+
+| SC span | RAM | Contents | Why a zero is safe |
+|---|---|---|---|
+| `0x300` | `0x80084440` | the minigames' and arena's running coin tally, added to the coin bank on a return | a tally of one visit; the arena init clears it (`0x801CEB94`) |
+| `0x304` | `0x80084444` | the last battle's round count, copied from `ctx[+0x28A]` (`0x8004EEF4`) | read by the arena's settlement only, after a battle has written it |
+| `0x4A4..0x4D3` | `0x800845E4` | the parked `x`, `y`, `z` and heading of the three members of a split party, rewritten every frame by the swap controller's state 0 (`0x801D2848..0x801D28A0`) | the controller's spawner reads it back only with system flag `0x0D` set (`0x801D2DCC..0x801D2E30`), which is a split in progress |
+| `0x4E4..0x4EC` | `0x80084624` | the Door of Light's return triple | the pause menu re-reads the region record that holds it when it opens (`0x801F12F8`) |
 
 Retail loads both kinds. A cold-booted retail disc in PCSX-Redux
 ([`autorun_boot_continue.lua`](../../scripts/pcsx-redux/autorun_boot_continue.lua),
@@ -1708,8 +1755,10 @@ Port: `save_select::interpolate_anim` is the lerp and
 `SaveSelectSession::slide_anim_t()` the timer for modes 0 and 2, which the
 port runs off one timer. The pill composite interpolates
 `(136, 96) -> (24, 40)` (mode 2 with the `-24` shift applied to the start)
-for either card; the port draws each pill once, so the at-rest double pass is
-not modelled. `save_slide::the_card_pills_slide_where_the_port_draws_them`
+for either card. At rest retail draws each pill twice, subtracting its silhouette
+and adding its texels, both at the pre-roll's grey: at full grey that is the pill
+itself, and while the grey ramps the title shows through. The port draws one quad
+that covers twice as fast as it brightens. `save_slide::the_card_pills_slide_where_the_port_draws_them`
 holds the pill quads to retail's packets;
 `now_checking_{panel,text}_draws_for` take the mode-0 `x` offset and
 `confirm_dialog_{panel,text}_draws_for` the mode-3 `y` offset.
@@ -1849,22 +1898,26 @@ The linear seed both are re-derived from on entry (`_DAT_8007B7CC`, divided by
 `0xB7CC` displacement has three references in every extracted image, all in
 this tick.
 
-#### The two card notices
+#### The card notices
 
 A block scan that counts no save ends on a notice instead of the grid's own
-input (`FUN_801DD35C`). Both stand over the grid, whose cells all draw dim and
+input (`FUN_801DD35C`). They stand over the grid, whose cells all draw dim and
 without the hand while one is up (`0x801E0798..0x801E07C4`), and the info panel under
-it is empty:
+it is empty. A port that never answers ends its grace on a third, over neither:
 
 | Sub-mode | When | Line | `y` |
 |---|---|---|---|
 | `0x0C` (`0x801DE680`) | a Load off a card with no Legend of Legaia save | "No Legend of Legaia data on this MEMORY CARD" | `0x6A` |
 | `0x0D` (`0x801DE728`) | a Save onto a card with no save of the game's and no free block | "Not enough free blocks on MEMORY CARD" | `0x64` |
+| `0x08` (`0x801DE4A4`) | no card answers, in either direction | "No MEMORY CARD inserted" | `0x6A` |
 
 The line is centred at `x = 0xA0` in a box 13 pixels per two bytes wide, as the
 commit's result line is. A face button, `L1` or `L2` (mask `0xF5` on the packed
 edge word) queues the confirm cue `0x20` and goes to sub-mode `0x14`, the card
-ports. Port: `save_screen::CardNotice` and `SaveScreenFlow::card_notice`.
+ports. The frame that takes the press still draws the box. Under `0x08` a card put
+in starts the check again (sub-mode `0x07`). An unformatted card has its own lines
+(`0x0A`, `0x0F`); neither port host mounts one. Port: `save_screen::CardNotice` and
+`SaveScreenFlow::card_notice`, `SaveSelectSession::set_card_missing`.
 
 Port of the caption selector: `save_select::{SlotContent, SlotInfoMode}` +
 `engine-ui::slot_info_caption_draws_for`; `SlotInfoMode::for_grid_cell` is the

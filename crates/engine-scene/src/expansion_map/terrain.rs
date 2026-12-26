@@ -335,9 +335,8 @@ fn tile_mesh(
                 }
                 (g, sf)
             };
-            // The hosts drop a prim whose texels read as all-zero words (an
-            // unwritten page); a sub-quad samples so few that a dark patch of
-            // a texture can, so a quad with such a sub-prim draws whole.
+            // The hosts drop a prim whose page nothing uploaded; a quad with
+            // such a sub-prim draws whole.
             let visible = |prims: &[ModelPrim]| {
                 vram.is_none_or(|v| {
                     prims

@@ -52,6 +52,16 @@ pub fn color_prim_glows(blend: u16, color: [u8; 3]) -> bool {
     blend & SEMI_BIT != 0 && bright_warm(color)
 }
 
+/// Whether one triangle is tagged as glow: one of its corners passes `glows`
+/// on its colour. A gouraud quad's halves start on different corners, so one
+/// corner alone would tag half of a shaft that fades across its faces and
+/// leave a saw-tooth of the other half to the point lights (`retockin`'s
+/// window light).
+fn any_corner(colors: &[[u8; 3]], tri: &[u32; 3], glows: impl Fn([u8; 3]) -> bool) -> bool {
+    tri.iter()
+        .any(|&i| colors.get(i as usize).is_some_and(|&c| glows(c)))
+}
+
 /// Which prims of a curated [`EmissiveMesh`] glow.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CuratedTexels {
@@ -307,7 +317,7 @@ impl Bounds {
 /// Tag the glowing prims of a textured VRAM mesh (`cba_tsb` / `colors` /
 /// `uvs` parallel per vertex, `indices` a triangle list) by setting
 /// [`EMISSIVE_BIT`] on every corner of each glowing prim: the blend rule
-/// ([`textured_prim_glows`]) always, plus `curated`'s texel rule when the
+/// ([`textured_prim_glows`] at any corner) always, plus `curated`'s texel rule when the
 /// mesh is a curated entry. Returns the number of triangles tagged and the
 /// model-space centre of the curated prims.
 pub fn tag_emissive_vram(
@@ -339,7 +349,7 @@ pub fn tag_emissive_vram(
         if by_curated {
             bounds.add(positions, tri);
         }
-        if by_curated || textured_prim_glows(tsb, c) {
+        if by_curated || any_corner(colors, tri, |c| textured_prim_glows(tsb, c)) {
             set_emissive(cba_tsb, tri);
             n += 1;
         }
@@ -368,7 +378,7 @@ pub fn tag_emissive_color(
         if by_curated {
             bounds.add(positions, tri);
         }
-        if by_curated || color_prim_glows(w, c) {
+        if by_curated || any_corner(colors, tri, |c| color_prim_glows(w, c)) {
             for &i in tri {
                 if let Some(w) = blend.get_mut(i as usize) {
                     *w |= EMISSIVE_BIT;
@@ -473,7 +483,10 @@ pub fn tag_emissive_hybrid(
             let c = [flat[i0 * 4], flat[i0 * 4 + 1], flat[i0 * 4 + 2]];
             (
                 curated.is_some_and(|e| curated_prim_glows(e.texels, c, None)),
-                color_prim_glows(tsb, c),
+                tri.iter().any(|&i| {
+                    let rgb = flat.get(i as usize * 4..i as usize * 4 + 3);
+                    rgb.is_some_and(|c| color_prim_glows(tsb, [c[0], c[1], c[2]]))
+                }),
             )
         } else {
             let corner: Vec<[u8; 2]> = tri
@@ -485,9 +498,7 @@ pub fn tag_emissive_hybrid(
                 curated.is_some_and(|e| {
                     curated_prim_glows(e.texels, c, Some((vram, cba, tsb, &corner)))
                 }),
-                mesh.colors
-                    .get(i0)
-                    .is_some_and(|&c| textured_prim_glows(tsb, c)),
+                any_corner(&mesh.colors, tri, |c| textured_prim_glows(tsb, c)),
             )
         };
         if by_curated {

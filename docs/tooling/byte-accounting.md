@@ -23,6 +23,17 @@ flowchart LR
     S --> G["byte-account-coverage.py<br/>ratchet"]
 ```
 
+Sections of this page:
+[Running it](#running-it),
+[Method](#method),
+[Owner vocabulary](#owner-vocabulary),
+[Residue shapes](#residue-shapes),
+[Overlay code images](#overlay-code-images),
+[Interpreting a report](#interpreting-a-report),
+[Ranked residue across the whole TOC](#ranked-residue-across-the-whole-toc),
+[Ratcheting the figure](#ratcheting-the-figure),
+[Tests](#tests).
+
 ## Running it
 
 ```bash

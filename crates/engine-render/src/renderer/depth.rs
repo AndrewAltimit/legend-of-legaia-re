@@ -157,15 +157,21 @@ pub fn pin_to_far_bucket(mvp: glam::Mat4) -> glam::Mat4 {
 
 /// How many draws may overlap in the far bucket
 /// ([`pin_to_far_bucket_layer`]).
-pub const FAR_BUCKET_LAYERS: usize = 3;
+pub const FAR_BUCKET_LAYERS: usize = 5;
 
 /// The reversed depth of each layer.
-const FAR_BUCKET_LAYER_DEPTHS: [f32; FAR_BUCKET_LAYERS] = [8.0e-5, 5.0e-5, 2.0e-5];
+const FAR_BUCKET_LAYER_DEPTHS: [f32; FAR_BUCKET_LAYERS] = [8.0e-5, 6.5e-5, 5.0e-5, 3.5e-5, 2.0e-5];
 
 /// What a layer's depth gains over `w`: a panel is cut where `w` falls to it,
 /// and of two panels of one layer the nearer stands in front. At the distance
 /// of a sky it is less than the step between layers.
-const FAR_BUCKET_LAYER_NEAR: f32 = 2.0e-2;
+///
+/// It is small because a layer may also hold ground the eye all but touches.
+/// In one of `town01`'s story shots the lens stands under a unit over a copy of
+/// the grass sheet (`legaia_engine_scene::ground_sheet`), so the sheet fills the
+/// picture below the horizon at a `w` near `1`, and a gain of a hundredth put
+/// it in front of the town.
+const FAR_BUCKET_LAYER_NEAR: f32 = 1.0e-4;
 
 /// [`pin_to_far_bucket`] for one of up to [`FAR_BUCKET_LAYERS`] draws that
 /// overlap behind the scene (`legaia_render_kernels::sky_fill::sky_backing`):
@@ -448,7 +454,8 @@ mod reverse_z_tests {
             assert!(told(reverse_z(pin_to_far_bucket(proj * view))), "{k}");
             assert!(!told(reverse_z(proj * view)), "{k}");
             // ...on each layer, and no point of one reaches the next.
-            let layers = [0, 1, 2].map(|n| reverse_z(pin_to_far_bucket_layer(proj * view, n)));
+            let layers =
+                [0, 1, 2, 3, 4].map(|n| reverse_z(pin_to_far_bucket_layer(proj * view, n)));
             assert!(layers.iter().all(|&m| told(m)), "{k}");
             let depths = layers.map(|m| {
                 let mut span = (f32::INFINITY, f32::NEG_INFINITY);
@@ -468,11 +475,8 @@ mod reverse_z_tests {
                 }
                 span
             });
-            assert!(
-                depths[0].0 > depths[1].1 && depths[1].0 > depths[2].1,
-                "{k}"
-            );
-            assert!(depths[2].0 > DEPTH_CLEAR, "{k}");
+            assert!(depths.windows(2).all(|d| d[0].0 > d[1].1), "{k}");
+            assert!(depths[4].0 > DEPTH_CLEAR, "{k}");
             // ...and the near plane cuts it before the eye.
             for m in layers {
                 // The depth row where the `w` row is zero.
@@ -483,6 +487,21 @@ mod reverse_z_tests {
                 let at_eye = m.w_axis.z - m.w_axis.w * (col.z / col.w);
                 assert!((at_eye / FAR_BUCKET_LAYER_NEAR - 1.0).abs() < 0.01, "{k}");
             }
+        }
+    }
+
+    /// A copy of the ground just under the lens stays behind the scene: the
+    /// layer's depth holds down to a `w` of one unit.
+    #[test]
+    fn a_layer_the_eye_all_but_touches_stays_behind_the_scene() {
+        let proj = glam::camera::rh::proj::directx::perspective(1.0, 16.0 / 9.0, 4.0, 1_000_000.0);
+        let (sheet, plain) = (reverse_z(pin_to_far_bucket_layer(proj, 0)), reverse_z(proj));
+        let depth = |m: glam::Mat4, w: f32| {
+            let c = m * glam::Vec4::new(0.0, -0.3, -w, 1.0);
+            c.z / c.w
+        };
+        for w in [1.0, 3.0, 40.0] {
+            assert!(depth(sheet, w) < depth(plain, 20_000.0), "{w}");
         }
     }
 

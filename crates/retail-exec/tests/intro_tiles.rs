@@ -237,10 +237,22 @@ fn the_tile_emitter_and_dispatcher_match_emit_tile() {
         seat_render_state(&mut cpu);
         load_matrix(&mut cpu);
         cpu.mem.wr8(FRAME_STEP, 1);
+        // The ten words behind the object's groups end its list, and the
+        // emitter clears them each call (`0x801D10AC..0x801D10B8`).
+        for w in 0..10 {
+            cpu.mem
+                .wr32(SCRATCH_BASE + 0x5_DC30 + 0xF0 + 4 * w, rng.next());
+        }
         // A scaled clock at zero holds the record: only the packet runs.
         assert_eq!(cpu.call(EMIT, &[TILES, 0]), Stop::Returned);
         let mut prims = Vec::new();
         emit_tile(&rec, &mut prims);
+        if rec.progress < 0x1000 {
+            for w in 0..10 {
+                let word = cpu.mem.rd32(SCRATCH_BASE + 0x5_DC30 + 0xF0 + 4 * w);
+                assert_eq!(word, 0, "round {round} list end {w}");
+            }
+        }
         let ctx = format!("round {round} record {rec:?}");
         drawn += compare_packets(&mut cpu.mem, &prims, &format!("emitter, {ctx}"));
 
@@ -259,14 +271,21 @@ fn the_tile_emitter_and_dispatcher_match_emit_tile() {
 
 #[test]
 fn the_tile_shatter_matches_its_emitter() {
-    differential!(prot(979, TICK));
+    differential!(prot(979, TICK), prot(979, EMIT));
     let Some(mut cpu) = intro_cpu() else {
         return;
     };
+    // The per-tile emitter is a `jal` from the tick.
+    cpu.watched.insert(EMIT);
     let mut rng = Rng(0x5449_4C45);
     let (mut drawn, mut retired, mut moved) = (0usize, 0usize, 0usize);
     for round in 0..16 {
-        let elapsed = 1 + rng.below(0x40) as i16;
+        // The first round stands on the transition's opening frame.
+        let elapsed = if round == 0 {
+            0
+        } else {
+            1 + rng.below(0x40) as i16
+        };
         let step = 1 + rng.below(4) as u8;
         let mut grid = TileGrid {
             vertices: Vec::new(),

@@ -186,21 +186,34 @@ impl PlayWindowApp {
         &mut self,
         cells: Option<&legaia_engine_scene::field_view_window::ViewCells>,
     ) {
-        let Some(cells) = cells else {
-            self.ground_crop = None;
-            return;
-        };
-        let stamp = cells.stamp();
-        if self.ground_crop.as_ref().is_some_and(|(s, _)| *s == stamp) {
-            return;
-        }
+        let widened = self.view_widen() > 1.0;
         let (Some(src), Some(r)) = (self.ground_src.as_ref(), self.win.renderer.as_ref()) else {
             self.ground_crop = None;
             return;
         };
+        // Open ground past its piece of map, on a wide clean frame.
+        let apron = legaia_engine_scene::ground_apron::under(
+            &src.hf,
+            widened && !r.link_entries_active(),
+            &self.session.camera.globals,
+            self.session.host.world.presentation.clear_rgb,
+        );
+        if cells.is_none() && apron.is_none() {
+            self.ground_crop = None;
+            return;
+        }
+        let stamp = legaia_engine_scene::ground_apron::stamp(cells.map_or(0, |c| c.stamp()), apron);
+        if self.ground_crop.as_ref().is_some_and(|(s, _)| *s == stamp) {
+            return;
+        }
         let v = &src.vmesh;
-        let indices =
-            legaia_engine_scene::field_ground::crop_indices(&v.positions, &v.indices, Some(cells));
+        let mut indices =
+            legaia_engine_scene::field_ground::crop_indices(&v.positions, &v.indices, cells);
+        if let Some(a) = apron {
+            indices.extend(legaia_engine_scene::ground_apron::indices(
+                &src.hf, a, cells,
+            ));
+        }
         if let Some(d) = self.draw_census.as_mut() {
             d.ground_crop = Some(legaia_engine_system::draw_census::MeshCensus::from_mesh(
                 &v.positions,

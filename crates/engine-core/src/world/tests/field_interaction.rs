@@ -258,6 +258,38 @@ fn interaction_probe_waits_out_the_text_touch_hold() {
     assert_eq!(world.dialog.touch_hold, 0, "the scene reset zeroes it");
 }
 
+/// Both holds pay the whole frame step on the vsync that opens a game frame and
+/// nothing between two (`DAT_1F800393`, `0x801D1618..0x801D1690`), so a hold
+/// armed inside a frame keeps all of itself for the next.
+#[test]
+fn the_player_holds_drain_a_frame_step_a_game_frame() {
+    use legaia_engine_field::field_warp_tile::SCRIPT_RELEASE_HOLD_FRAMES;
+
+    let mut world = World::new();
+    world.clock.frame_step = 3;
+    world.clock.game_tick_live = true;
+    world.locomotion.warp.hold = SCRIPT_RELEASE_HOLD_FRAMES;
+    world.dialog.touch_hold = 4;
+    let mut seen = Vec::new();
+    for vsync in 0..7 {
+        world.clock.game_tick_fired = vsync % 3 == 2;
+        world.drain_player_holds();
+        seen.push((world.locomotion.warp.hold, world.dialog.touch_hold));
+    }
+    assert_eq!(
+        seen,
+        [
+            (16, 4),
+            (16, 4),
+            (13, 1),
+            (13, 1),
+            (13, 1),
+            (10, 0),
+            (10, 0)
+        ]
+    );
+}
+
 /// A script context that engages the player refuses the talk: the field tick
 /// skips the whole pad controller - the interact probe inside it included -
 /// while the player's `+0x10 & 0x80000` is up (`FUN_801D1344`

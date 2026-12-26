@@ -30,7 +30,7 @@ pub(super) const ADD_PACK_HELP: &str =
 
 /// The Mods page's line with no patched disc: the disc picker takes a patch
 /// too ([`LauncherApp::open_path`]).
-pub(super) const NO_PATCHES: &str = "None: Change disc takes a .ppf too.";
+pub(super) const NO_PATCHES: &str = "None: Change disc takes patches too.";
 
 /// How often the device page reads the controllers again.
 const DEVICE_REFRESH: Duration = Duration::from_millis(80);
@@ -64,6 +64,10 @@ impl LauncherApp {
             }
         }
         self.poll_pick();
+        #[cfg(feature = "test-control")]
+        if self.control_frame(evl) {
+            return false;
+        }
         if !self.win.renderer().is_some_and(|r| r.has_surface()) {
             // Nothing to draw on: look again shortly (the copy of a picked
             // file reports while the picker's screen is still up).
@@ -113,6 +117,58 @@ impl LauncherApp {
         // The overlay's picture may have changed under a still screen.
         self.win.request_redraw();
         true
+    }
+
+    /// The test control server's requests that act on the launcher
+    /// ([`crate::control`]). `true` once the game was started.
+    #[cfg(feature = "test-control")]
+    fn control_frame(&mut self, evl: &ActiveEventLoop) -> bool {
+        use serde_json::json;
+        while let Some(mut req) = crate::control::poll() {
+            let mut args = std::mem::take(&mut req.args);
+            let status = |l: &Self| -> Vec<String> {
+                (l.status.iter().flatten())
+                    .map(|(t, _)| t.clone())
+                    .collect()
+            };
+            let r = match req.cmd.as_str() {
+                "disc" => args.str("path").and_then(|p| {
+                    args.finish()?;
+                    self.open_path(Path::new(&p));
+                    match &self.disc {
+                        Some(d) if d.path.ends_with(&p) || Path::new(&p) == d.path => {
+                            Ok(json!({"disc": file_name_of(&d.path)}))
+                        }
+                        _ => Err(format!("not taken: {}", status(self).join(" "))),
+                    }
+                }),
+                "state" => args.finish().map(|()| {
+                    json!({
+                        "screen": "launcher",
+                        "disc": self.disc.as_ref().map(|d| file_name_of(&d.path)),
+                        "status": status(self),
+                        "version": legaia_release_version::VERSION,
+                        "platform": std::env::consts::OS,
+                    })
+                }),
+                "play" => args.opt_bool("frozen").and_then(|frozen| {
+                    args.finish()?;
+                    crate::control::set_start_frozen(frozen.unwrap_or(false));
+                    self.play(evl, false, None);
+                    if self.mobile.launch.is_some() {
+                        Ok(json!({"starting": true}))
+                    } else {
+                        Err(format!("not started: {}", status(self).join(" ")))
+                    }
+                }),
+                c => Err(format!("`{c}` needs a running game: `play` first")),
+            };
+            req.answer(r.map(Into::into));
+            if self.mobile.launch.is_some() {
+                return true;
+            }
+        }
+        false
     }
 
     fn mobile_event(&mut self, e: Ui, evl: &ActiveEventLoop) {
@@ -322,7 +378,8 @@ impl LauncherApp {
         if self.disc.is_some() && saved.is_file() {
             self.pending_session = Some(saved.to_path_buf());
             self.focus = Item::Play;
-            let line = "Your game was interrupted. Play continues where you were.";
+            let line = "Your game was interrupted. Resume game continues where you were; \
+                        Title screen starts another and keeps this one.";
             match &mut self.status {
                 Some(s) => s.insert(0, (line.into(), GOOD)),
                 None => self.status = Some(vec![(line.into(), GOOD)]),
@@ -447,7 +504,17 @@ impl LauncherApp {
             match self.focus {
                 Item::Play if self.disc.is_some() && self.pending_session.is_some() => {
                     "Continue the game that was interrupted, where you were. Your memory card \
-                     saves are on the title screen as always."
+                     saves are on the title screen, which the button beside this one opens."
+                }
+                Item::Title => TITLE_HELP,
+                Item::RecentRow(i)
+                    if matches!(
+                        self.recent.get(i).map(|e| &e.kind),
+                        Some(RecentKind::SetAside(_))
+                    ) =>
+                {
+                    "A game that was interrupted before you started another. Tap to continue it \
+                     where it was. Hold, twice, to delete it."
                 }
                 Item::Play if self.disc.is_some() => {
                     "Start the game at the title screen. In the game, Back, the menu button or \

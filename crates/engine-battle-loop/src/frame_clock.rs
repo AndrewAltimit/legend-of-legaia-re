@@ -2159,6 +2159,12 @@ impl RetailStepTrack {
         frame.map(|(step, _)| step)
     }
 
+    /// Whether the recording holds a frame under a battle-end state (`0xE0`
+    /// and up).
+    pub fn names_the_end(&self) -> bool {
+        self.frames.keys().any(|&(state, _)| state >= 0xE0)
+    }
+
     /// The pass [`Self::next_step`] last counted left the action SM under
     /// another key than the one it was asked on: a part's stager call stepped
     /// the module's phase in the frame tail, after the SM half of the pass

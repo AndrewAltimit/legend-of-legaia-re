@@ -600,7 +600,7 @@ impl World {
     /// state's displayed frame drew it. A `4C 81` fade's phase is the time
     /// since the op, which the replay re-times, and a finished one is history
     /// where the record that ran it has ended. A placed object takes the pair
-    /// on its own channel. The tween is dropped: the frame is the capture's.
+    /// on its own channel, and flat `0xF8` is the player. The tween is dropped: the frame is the capture's.
     /// Returns whether the seat changed what the actor draws with.
     pub fn seed_actor_tint(&mut self, flat: u16, colour: u32, blend: u16) -> bool {
         if let Some(c) = self
@@ -616,10 +616,14 @@ impl World {
             c.ctx.field_78 = blend;
             return true;
         }
-        let Some(slot) = self.ambient_seat_slot(flat) else {
+        use legaia_engine_field::object_tint::ActorTintKey;
+        let key = if flat == 0xF8 {
+            ActorTintKey::Player
+        } else if let Some(slot) = self.ambient_seat_slot(flat) {
+            ActorTintKey::Npc(usize::from(slot))
+        } else {
             return false;
         };
-        let key = legaia_engine_field::object_tint::ActorTintKey::Npc(usize::from(slot));
         let held = self.field_vm.actor_tints.get(&key);
         if blend == held.map_or(0, |t| t.blend)
             && (blend == 0 || held.is_some_and(|t| t.colour == colour & 0x00FF_FFFF))

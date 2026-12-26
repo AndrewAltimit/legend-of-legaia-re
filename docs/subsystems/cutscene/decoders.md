@@ -184,3 +184,16 @@ The audio cursor is the master clock. The decoded PCM is staged into the audio o
 (`cutscene_av::due_video_frame` over `AudioOut::xa_cursor_secs`), so the picture stays locked to
 the soundtrack instead of free-running on a wall-clock timer that drifts against the hardware
 audio rate. With no audio track the same function falls back to a wall-clock position.
+
+The picture runs six vsyncs behind the sound (`MOVIE_PICTURE_LAG_SECS`), as in retail. The drive
+plays a frame's XA sectors as it reads them, but each pass of `FUN_801CF098` starts the MDEC on
+frame `n`, then waits for frame `n + 1` to arrive and unpacks it, and only then swaps the display
+to `n` (`0x801CF2F0..0x801CF4BC`). Recorded in mednafen with
+[`movie-av.py`](../../tooling/mednafen-automation.md#timing-a-movies-picture-against-its-sound),
+frame `n` of each of the nine movies first shows `0.099..0.109` s after sample `n / 15 s` of its
+track. The track plays at full level: `0.68` on a recorder whose own scale is `0.75`, through the
+CD resampler's `0.907`.
+
+The end frame of a dispatch record is never shown. Fetching it raises the latch at `0x801CF788`,
+and the pass that fetched it shows the frame before and leaves, muting the CD input. A segment is
+therefore `[start_frame, end_frame)` (`fmv_dispatch::fmv_segment_window`).

@@ -14,13 +14,18 @@ impl<'a> FieldScreenHost for FieldHostImpl<'a> {
             self.world.rumble.write_or_ramp(sub, target, ticks);
             return;
         }
-        // Sub-D: the audio duck `_DAT_8007B910 = (value * _DAT_8008457C) >>
-        // 12`, a fraction of the configured level in `1/0x1000` - handed to
-        // the session's duck as a percentage. The director ramps it its own
-        // way (one retail unit a frame), not over the op's `ticks`.
+        // Sub-D: the live audio level `_DAT_8007B910 = (value *
+        // _DAT_8008457C) >> 12`, stored outright or ramped over the op's
+        // ticks by the shared pool (`0x801E16F0..0x801E1764`). The cell is
+        // the session's, so the operands are handed to it.
         if sub == 0xD {
-            let pct = (i64::from(target) * 100 / 0x1000).clamp(0, 255) as u8;
-            self.world.audio.field_duck_pct = Some(pct);
+            self.world
+                .audio
+                .field_levels
+                .push(crate::world::FieldAudioLevel::Script {
+                    share: target,
+                    ticks,
+                });
             return;
         }
         // Subs A..C: the field ripple's words, in every field scene
@@ -184,8 +189,8 @@ mod audio_duck_tests {
     use legaia_engine_vm::field::FieldCtx;
 
     /// `4C 4D 00 0C 00 00`: `_DAT_8007B910 = (0xC00 * level) >> 12`, three
-    /// quarters of the configured level, handed to the session as `75`%;
-    /// the MAN loader's reset brings it back to `100`.
+    /// quarters of the configured level, handed to the session's cell; the
+    /// MAN loader's reset rests it.
     #[test]
     fn op_4c_4d_ducks_the_audio_and_a_scene_load_restores_it() {
         let mut w = World::new();
@@ -197,9 +202,14 @@ mod audio_duck_tests {
             &[0x4C, 0x4D, 0x00, 0x0C, 0x00, 0x00],
             0,
         );
-        assert_eq!(w.take_field_audio_duck(), Some(75));
-        assert_eq!(w.take_field_audio_duck(), None);
+        use crate::world::FieldAudioLevel::{Rest, Script};
+        let stored = Script {
+            share: 0xC00,
+            ticks: 0,
+        };
+        assert_eq!(w.take_field_audio_levels(), [stored]);
+        assert!(w.take_field_audio_levels().is_empty());
         w.man_load_actor_reset();
-        assert_eq!(w.take_field_audio_duck(), Some(100));
+        assert_eq!(w.take_field_audio_levels(), [Rest]);
     }
 }

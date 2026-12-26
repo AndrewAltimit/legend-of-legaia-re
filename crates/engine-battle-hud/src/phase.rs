@@ -51,8 +51,28 @@ pub enum BattleHudPhase {
 /// pre-action holds (`0x00` / `0x0A` / `0x0B`) and the end-of-action gate
 /// (`0x5A`) are outside: retail's `rage` capture, taken in `0x0A`, carries no
 /// live widget handle.
+///
+/// `0xFD` is inside. The boss-transition arm parks the machine there from
+/// `0x50`, ahead of the `0x51` teardown, so the last blow's damage total and
+/// the target's plaque stand until the defeat module resets the list.
 pub fn battle_action_in_flight(state: u8) -> bool {
-    matches!(state, 0x0C..=0x52 | 0x64..=0x6B | 0x6E..=0x71)
+    matches!(state, 0x0C..=0x52 | 0x64..=0x6B | 0x6E..=0x71 | 0xFD)
+}
+
+/// The battle frame on screen while the round prompt or a command surface is
+/// up under the smooth battle camera, `None` otherwise: the key the hosts
+/// draw those surfaces' glides between two frames by
+/// (`legaia_engine_ui::hud_present`). An action's own plates carry the phase
+/// in their seats already (`battle_action_plaque_dy`,
+/// `battle_target_plaque_dy`, `battle_readout_bar_dy`), so carrying them on
+/// the placed list too would move them unevenly.
+pub fn command_glide_frame(world: &legaia_engine_core::world::World) -> Option<u64> {
+    matches!(
+        battle_hud_phase(world),
+        BattleHudPhase::RoundPrompt | BattleHudPhase::CommandEntry
+    )
+    .then(|| world.battle_draw_frame())
+    .flatten()
 }
 
 /// The Done band's closing glides while they are on screen
@@ -92,6 +112,25 @@ pub(crate) fn flute_flees(world: &legaia_engine_core::world::World) -> bool {
             .action_hud_close
             .as_ref()
             .is_some_and(|c| c.plaque.is_some())
+}
+
+/// Whether a party wipe was raised from inside a cast, ahead of the Done
+/// band's teardown.
+///
+/// PROT 0961's arm 5 does it (`0x801F7734..0x801F7740`). It destroys the
+/// party panels' windows `0x27..=0x29` and the move label's `0x21`
+/// (`FUN_800319A8`, `0x801F7704..0x801F774C`) and nothing else, so the
+/// caster's plaque stands beside the loss line until the end's fade has
+/// covered both.
+pub fn battle_end_cut_the_cast(world: &legaia_engine_core::world::World) -> bool {
+    use legaia_engine_battle_vm::battle_action::BattleEndCause;
+    let wiped = world
+        .battle
+        .victory
+        .is_some_and(|v| v.cause == BattleEndCause::PartyWipe);
+    wiped
+        && battle_action_in_flight(world.battle_ctx.action_state)
+        && !world.battle.action_hud_wiped
 }
 
 /// The HUD phase this frame is in ([`BattleHudPhase`]).

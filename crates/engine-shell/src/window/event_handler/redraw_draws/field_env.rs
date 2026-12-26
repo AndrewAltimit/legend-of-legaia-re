@@ -93,6 +93,48 @@ impl<'m> DrawCtx<'_, 'm> {
         note_layer("npcs", out.draws.len(), out.color_draws.len());
     }
 
+    /// Whether this frame draws the feet of its dome skies.
+    fn sky_feet_due(&self) -> bool {
+        !self.in_world_map
+            && legaia_render_kernels::sky_fill::sky_feet_due(
+                self.app.session.camera.blended_distance_scale(),
+                self.app.session.host.world.frame_clear_rgb(),
+            )
+    }
+
+    /// The foot of the dome sky `mesh_idx` drawn at `model`, if it is one
+    /// (`legaia_render_kernels::sky_fill::sky_feet`).
+    fn push_sky_foot(
+        &self,
+        draws: &mut Vec<SceneDraw<'m>>,
+        nclip_marks: &mut Vec<(usize, u32)>,
+        mesh_idx: usize,
+        model: &Mat4,
+    ) {
+        let (Some(shell), Some(mesh)) = (
+            self.app.field_sky_shells.get(&mesh_idx),
+            self.store.meshes.get(mesh_idx),
+        ) else {
+            return;
+        };
+        let nclip = legaia_engine_field::camera_frame::nclip_cull_mode(
+            self.cutscene_cam.is_some(),
+            self.app.session.frame_draw_mode(),
+        );
+        for copy in legaia_render_kernels::sky_fill::sky_feet(&[(shell, *model)], &self.cam, nclip)
+        {
+            nclip_marks.push((draws.len(), copy.nclip));
+            draws.push(SceneDraw {
+                mesh,
+                mvp: legaia_engine_render::pin_to_far_bucket_layer(
+                    self.cam * copy.model,
+                    copy.layer,
+                ),
+                cue: None,
+            });
+        }
+    }
+
     /// The field ground (or its visible-tile crop) and the terrain tiles,
     /// textured and untextured, with camera-facing decoration cells.
     pub(super) fn push_field_terrain(
@@ -115,6 +157,7 @@ impl<'m> DrawCtx<'_, 'm> {
             color_occl_fade_marks,
             link_rank_marks,
             color_link_rank_marks,
+            nclip_marks,
             ..
         } = out;
         let fade = app.occl_fade.borrow();
@@ -122,6 +165,7 @@ impl<'m> DrawCtx<'_, 'm> {
         // A frame drawn by entry takes no coplanar depth lift
         // (`FieldDrawLifts::depth_draw`).
         let linked = self.r.link_entries_active();
+        let feet = !linked && self.sky_feet_due();
         use legaia_engine_field::camera_frame::{OverworldLinkClass as Link, overworld_link_rank};
         use legaia_engine_scene::field_occlusion::OCCLUDER_LIST_TERRAIN;
         // Bulk ground FIRST: the `.MAP` floor-grid
@@ -136,8 +180,7 @@ impl<'m> DrawCtx<'_, 'm> {
         // FIELD_WORLD_FLIP provides the single net Y
         // negation, so elevated tiers (e.g. the tier -192
         // cliff-top town core) render ABOVE sea-level
-        // tier-0 cells, matching retail. Pipelines don't
-        // cull, so winding is immaterial.
+        // tier-0 cells, matching retail.
         // Under the visible-tile crop the cropped copy draws
         // instead (`sync_ground_crop`).
         // (`sync_ground_crop` keeps it `None` while no crop applies.)
@@ -148,6 +191,8 @@ impl<'m> DrawCtx<'_, 'm> {
         if layer_on("hf")
             && let Some(hf_mesh) = ground
         {
+            // Retail's ground pass has no facing test (`field_ground::GROUND_NCLIP`).
+            nclip_marks.push((draws.len(), legaia_engine_scene::field_ground::GROUND_NCLIP));
             // The ground emitter runs last in the decoration sweep.
             link_rank_marks.push((draws.len(), overworld_link_rank(Link::Ground, (0, 0))));
             draws.push(SceneDraw {
@@ -237,6 +282,37 @@ impl<'m> DrawCtx<'_, 'm> {
                         mvp: cam * model,
                         cue: None,
                     });
+                    if feet {
+                        self.push_sky_foot(draws, nclip_marks, *mesh_idx, &model);
+                    }
+                }
+            }
+            // Open ground runs on past the sheet the map ends it with, behind
+            // everything else on a wide clean frame (`ground_sheet`).
+            if !linked && app.view_widen() > 1.0 {
+                let g = &app.session.camera.globals.0;
+                let focus = [-g[6] as f32, -g[8] as f32];
+                for copy in app.field_ground_sheets.copies(focus, &cam) {
+                    let (mesh_idx, model) = &app.field_terrain_draws[copy.draw];
+                    if let Some(mesh) = store.meshes.get(*mesh_idx) {
+                        if copy.reflected() {
+                            let nclip = legaia_render_kernels::sky_fill::reflected_nclip(
+                                legaia_engine_field::camera_frame::nclip_cull_mode(
+                                    cutscene_cam.is_some(),
+                                    app.session.frame_draw_mode(),
+                                ),
+                            );
+                            nclip_marks.push((draws.len(), nclip));
+                        }
+                        draws.push(SceneDraw {
+                            mesh,
+                            mvp: legaia_engine_render::pin_to_far_bucket_layer(
+                                cam * copy.turn() * *model,
+                                0,
+                            ),
+                            cue: None,
+                        });
+                    }
                 }
             }
         }
@@ -255,7 +331,9 @@ impl<'m> DrawCtx<'_, 'm> {
                 ) {
                     continue;
                 }
-                if let Some(mesh) = store.color_meshes.get(*mesh_idx) {
+                let mesh = (store.field_morph_color_live.get(mesh_idx))
+                    .or_else(|| store.color_meshes.get(*mesh_idx));
+                if let Some(mesh) = mesh {
                     color_order_marks.push((
                         color_draws.len(),
                         record_order(app.field_terrain_color_cell_keys.get(di)) + DRAW_ORDER_CELL,
@@ -334,6 +412,7 @@ impl<'m> DrawCtx<'_, 'm> {
         // A wide view continues the sky past its end (`sky_fill`). A PSX-mode
         // frame drawn by entry keeps the authored sky alone.
         let widened = !linked && !self.in_world_map && app.view_widen() > 1.0;
+        let feet = !linked && self.sky_feet_due();
         let frame_nclip = legaia_engine_field::camera_frame::nclip_cull_mode(
             self.cutscene_cam.is_some(),
             app.session.frame_draw_mode(),
@@ -514,11 +593,14 @@ impl<'m> DrawCtx<'_, 'm> {
                 // all: the lanes ride the drawn model
                 // (`World::object_morph_draw_slots`) - `vell`'s Bridge
                 // Grass grows as the swapped-in bridge.
-                let swapped_idx = object_swaps
-                    .get(di)
-                    .copied()
-                    .flatten()
-                    .and_then(|id| app.field_pack_meshes.get(id).copied().flatten());
+                let swapped_idx = match object_swaps.get(di).copied().flatten() {
+                    Some(id) => match app.field_pack_meshes.get(id).copied().flatten() {
+                        Some(m) => Some(m),
+                        // The new model has no textured half.
+                        None => continue,
+                    },
+                    None => None,
+                };
                 // A placed object whose own morph lanes part from the
                 // slot's shared morph draws its own staged mesh
                 // (`World::object_morph_splits`): retail stages each actor's
@@ -588,6 +670,9 @@ impl<'m> DrawCtx<'_, 'm> {
                         mvp,
                         cue: object_cue(record),
                     });
+                    if feet {
+                        self.push_sky_foot(draws, nclip_marks, *mesh_idx, model);
+                    }
                     if widened && let Some(shell) = app.field_sky_shells.get(mesh_idx) {
                         skies.push((shell, *model));
                         sky_draws.push((mesh, object_cue(record)));
@@ -720,13 +805,26 @@ impl<'m> DrawCtx<'_, 'm> {
                     );
                     c * m
                 };
-                let color_idx = object_color_swaps
-                    .get(di)
+                // A swapped-in model with no untextured half leaves none of
+                // the old one's behind (`rikuroa`'s cave mouth at `(97, 57)`).
+                let color_idx = match object_color_swaps.get(di).copied().flatten() {
+                    Some(id) => match app.field_pack_color_meshes.get(id).copied().flatten() {
+                        Some(m) => m,
+                        None => continue,
+                    },
+                    None => *mesh_idx,
+                };
+                // The morph of the textured half's draw, on this half.
+                let own_morph = (app.field_placement_color_records.get(di))
                     .copied()
                     .flatten()
-                    .and_then(|id| app.field_pack_color_meshes.get(id).copied().flatten())
-                    .unwrap_or(*mesh_idx);
-                if let Some(mesh) = store.color_meshes.get(color_idx) {
+                    .and_then(|r| u16::try_from(r).ok())
+                    .and_then(|r| store.field_morph_color_obj.get(&(r, color_idx)))
+                    .and_then(|sig| store.field_morph_color_sig.get(&(color_idx, *sig)));
+                let mesh = own_morph
+                    .or_else(|| store.field_morph_color_live.get(&color_idx))
+                    .or_else(|| store.color_meshes.get(color_idx));
+                if let Some(mesh) = mesh {
                     if let Some(c) = object_key(record).and_then(|k| effect_clip(k, model)) {
                         color_clip_marks.push((color_draws.len(), c));
                     }

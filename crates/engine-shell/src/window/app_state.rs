@@ -311,9 +311,8 @@ pub(in crate::window) fn startup_hint_line(cross: &str, circle: &str) -> String 
     format!("{cross}: confirm  {circle}: back  F12: settings  Esc: quit")
 }
 
-/// [`startup_hint_line`] over the title, which asks for a button by name
-/// (PRESS START BUTTON) that no key is called: the key Start is on comes
-/// first. The title has nothing to back out of, so Circle gives Start its
+/// [`startup_hint_line`] over the title, whose menu takes Start as it takes
+/// Cross: the key Start is on comes first. The title has nothing to back out of, so Circle gives Start its
 /// room, and a first Esc says to press it again
 /// ([`QUIT_CONFIRM_WINDOW`]), so the line names one press.
 pub(in crate::window) fn title_hint_line(start: &str, cross: &str) -> String {
@@ -351,6 +350,12 @@ pub(in crate::window) fn opening_skip_hint_line(select: &str) -> String {
         select
     };
     format!("Hold {select} to skip the opening")
+}
+
+/// [`startup_hint_line`] for the on-screen controls, whose menu button opens
+/// the settings.
+pub(in crate::window) fn startup_hint_line_touch(cross: &str, circle: &str) -> String {
+    format!("{cross}: confirm  {circle}: back  Menu button: settings")
 }
 
 pub(in crate::window) fn startup_hint_line_pad(
@@ -434,11 +439,12 @@ pub(super) struct PlayWindowApp {
     /// The renderer's pipelines are all built: until then a redraw shows the
     /// loading screen and runs no tick ([`Self::draw_pipeline_loading`]).
     pub(super) pipelines_ready: bool,
-    /// Presses are dropped until this instant: the second after the loading
-    /// screen ends and after the New Game rules screen opens, so a player
-    /// mashing Start through the front end cannot confirm a screen they have
-    /// not seen ([`Self::quiet_input`]). Never set on a scripted run.
-    pub(super) input_quiet_until: Option<std::time::Instant>,
+    /// Keeps presses made before a screen could be seen out of it
+    /// ([`Self::close_gate`]).
+    pub(super) screen_gate: legaia_engine_session::screen_gate::ScreenGate,
+    /// A headless test drives this window as a player would, so its gates
+    /// close although it is a scripted run.
+    pub(super) gates_when_scripted: bool,
     /// The loading screen drew on the last redraw.
     pub(super) loading_shown: bool,
     /// *Automatic quality* ([`crate::window::auto_quality`]).
@@ -482,6 +488,8 @@ pub(super) struct PlayWindowApp {
     /// screen. `None` when the disc isn't loaded (pinned fallback rects
     /// in [`MENU_WINDOW_FALLBACK`] apply).
     pub(super) menu_window_table: Option<legaia_game_tables::menu_windows::MenuWindowTable>,
+    /// The battle HUD's last two passes (`legaia_engine_ui::hud_present`).
+    pub(super) hud_present: std::cell::RefCell<legaia_engine_ui::hud_present::HudPresent>,
     /// The pause menu's carry of the screen a press leaves, one per draw
     /// list (`legaia_engine_ui::pause_menu::PauseScreenCarry`).
     pub(super) pause_text_carry: std::cell::RefCell<legaia_engine_ui::pause_menu::PauseScreenCarry>,
@@ -530,6 +538,9 @@ pub(super) struct PlayWindowApp {
     /// mesh substitutes this upload - the native side of the
     /// `FUN_8001C604` render substitution.
     pub(super) field_morph_live: std::collections::HashMap<usize, UploadedVramMesh>,
+    /// The untextured halves of the same morphs, keyed by `color_meshes`
+    /// index.
+    pub(super) field_morph_color_live: std::collections::HashMap<usize, UploadedColorMesh>,
     /// The scene's meshes were uploaded at rest since the last morph pass:
     /// it stages every pack slot with a live lane, not the dirty ones alone,
     /// since a held morph never marks its slot dirty again.
@@ -542,13 +553,17 @@ pub(super) struct PlayWindowApp {
     /// onto its own draw (`FUN_8001ADA4` -> `FUN_8001C604`). Rebuilt each
     /// frame (the map keeps its allocation).
     pub(super) field_morph_obj: std::collections::HashMap<(u16, usize), u64>,
+    /// `field_morph_obj` for the untextured halves (`color_meshes` index).
+    pub(super) field_morph_color_obj: std::collections::HashMap<(u16, usize), u64>,
     /// The per-object morph meshes, one per `(uploaded-mesh index, lane-set
     /// key)`: objects on equal lanes share one. Dropped once no object
     /// draws it.
     pub(super) field_morph_sig: std::collections::HashMap<(usize, u64), UploadedVramMesh>,
+    /// `field_morph_sig` for the untextured halves (`color_meshes` index).
+    pub(super) field_morph_color_sig: std::collections::HashMap<(usize, u64), UploadedColorMesh>,
     /// This frame's new per-object morph meshes, waiting for the renderer.
     /// Cleared and refilled each frame (the buffer is kept).
-    pub(super) pending_object_morphs: Vec<((usize, u64), legaia_tmd::mesh::VramMesh)>,
+    pub(super) pending_object_morphs: Vec<(u64, field_render::prop_animation::MorphedSlotMesh)>,
     /// Untextured (`F*`/`G*`) vertex-colour meshes for field props whose prims
     /// carry per-vertex colours instead of UVs (the textured VRAM-mesh path
     /// drops them). Parallel render list to `meshes`.
@@ -602,6 +617,9 @@ pub(super) struct PlayWindowApp {
     /// Drawn in `SceneMode::Field` UNDER the placed buildings so the town rests
     /// on its ground instead of floating over the bare clear colour.
     pub(super) field_terrain_draws: Vec<(usize, Mat4)>,
+    /// The open-ground sheets among them, which a view wider than retail's
+    /// repeats round the map (`legaia_engine_scene::ground_sheet`).
+    pub(super) field_ground_sheets: legaia_engine_scene::ground_sheet::GroundSheets,
     /// The field's **light-source** row shading
     /// (`legaia_engine_field::field_lit_mesh`): per env mesh with lit-row
     /// vertices, the CPU mesh + its lit vertices (keyed by `meshes` index),
@@ -1117,6 +1135,9 @@ pub(super) struct PlayWindowApp {
     /// Never write the options or bindings files: set by the headless
     /// window, whose key presses are a test's, not a player's.
     pub(super) persist_disabled: bool,
+    /// The test control server's half of the window ([`crate::control`]).
+    #[cfg(feature = "test-control")]
+    pub(super) control: super::control_host::ControlHost,
     /// The title's NEW GAME opens the New Game rules screen first (off in
     /// retail-faithful mode, where NEW GAME is retail's straight start).
     pub(super) run_rules_screen: bool,

@@ -263,6 +263,7 @@ fn the_naming_screen_steps_and_draws_as_retail_does() {
                 char_index: ch as usize,
                 line: port.line as u8,
                 hand_bob: (0, 0),
+                slide_y: port.slide.offset_y(),
             };
             // Retail's draws, laid out with the port's primitives. The
             // working name is the name escape `C1 <char>`, which the string

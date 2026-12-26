@@ -422,6 +422,7 @@ fn options_draws_popup_lists_choices() {
         rect: (170, 62, 128, 35),
         choices: &["Close", "Normal", "Far"],
         cursor: 1,
+        left: false,
     };
     let draws = options_draws_for(&font, &rows, 0, Some(&popup), false, (24, 40));
     // Popup choice text starts at the retail +0x14 inset with a 13-px
@@ -462,6 +463,7 @@ fn options_popup_hides_the_settings_text_under_it() {
         rect: (170, 52, 128, 35),
         choices: &["Close", "Normal", "Far"],
         cursor: 1,
+        left: false,
     };
     let bare = options_draws_for(&font, &rows, 0, None, false, (24, 40));
     let with = options_draws_for(&font, &rows, 0, Some(&popup), false, (24, 40));

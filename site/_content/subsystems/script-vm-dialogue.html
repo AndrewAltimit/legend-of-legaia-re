@@ -351,7 +351,7 @@
   <h3 id="one-talker-has-no-pre-run-cursor">A record without a pre-run cursor</h3>
   <p><code>dolk2</code> <code>P1[13]</code> opens on <code>38 87 00</code> (face the compass point) rather than <code>24</code> / <code>25</code>. The load slice's first-opcode gate (<code>0x8003A480..0x8003A48C</code>) skips it, and its cursor stays on that first opcode: the capture <code>dolk2_field_door_hop</code> holds <code>+0x9E = 9</code>.</p>
   <dl class="rpe">
-    <dt class="rpe-retail">Retail</dt><dd>Run from there, a first talk executes the <code>38</code> and the <code>21</code> behind it and ends with nothing said, and the second talk speaks <em>(inferred from the cursor and the state machine's run loop; no film of the two presses)</em>.</dd>
+    <dt class="rpe-retail">Retail</dt><dd>Run from there, a first talk executes the <code>38</code> and the <code>21</code> behind it and ends with nothing said, and the second talk speaks. A capture shows both presses: the first moves the cursor from <code>9</code> to <code>13</code> with no box, and the second opens the greeting.</dd>
     <dt class="rpe-port">Port</dt><dd>The port enters it at the static scan's estimate, one past that <code>21</code>, and speaks on the first press. It is the one place the port keeps the kinder reading over retail's, pinned by the same test file.</dd>
   </dl>
 </section>

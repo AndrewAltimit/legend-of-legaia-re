@@ -112,7 +112,7 @@ fn parsers_never_panic_on_malformed_input() {
     });
     // MES.
     total += run("mes::parse", &[], |b| {
-        let _ = legaia_mes::parse(b);
+        let _ = legaia_mes::iter_tokens(b, 0).count();
     });
     // LZS container + raw decompress across a range of declared output sizes.
     total += run("lzs::parse_container", &[], |b| {

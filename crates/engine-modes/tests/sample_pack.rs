@@ -176,6 +176,14 @@ fn sample_pack_racers_carry_their_names() {
     let race = ActiveMode::build(&m, &c, "drake-circuit", 1, &BuildOptions::default()).unwrap();
     let names: Vec<String> = (0..4).map(|s| race.seat_name(s)).collect();
     assert_eq!(names, ["You", "Lysa", "Brannoc", "Old Pell"]);
+    // The race's event lines use the same names, not "Seat N".
+    let mut race = race;
+    let mut log = Vec::new();
+    for _ in 0..60 * 120 {
+        log.extend(race.tick(&[0; 4]));
+    }
+    assert!(log.iter().any(|l| l.starts_with("Lysa")), "{log:?}");
+    assert!(!log.iter().any(|l| l.contains("Seat ")), "{log:?}");
     // A race naming no rivals falls back on the stock names, never "Seat N".
     let mut bare = m.clone();
     bare.races.iter_mut().for_each(|r| r.rivals.clear());

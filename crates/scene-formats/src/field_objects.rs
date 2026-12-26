@@ -146,8 +146,8 @@ pub const CELL_VISIBLE: u16 = 0x2000;
 pub const CELL_WALK_VISIBLE: u16 = 0x1000;
 /// Object-index-grid cell bit `0x8000`: the field ground pass's **depth-sort**
 /// flag. PROT 0900's ground emitter (`FUN_801F6D48`, and its depth-cued twin
-/// `FUN_801F69EC`) links a cell carrying it into the ordering-table bucket its
-/// own minimum projected `Z` picks; a cell without it goes into the fixed far
+/// `FUN_801F69EC`) links a cell carrying it into the ordering-table bucket the
+/// farthest of its last three corners picks; a cell without it goes into the fixed far
 /// bucket `(0x3FF6 >> ot_shift) * 4` (`andi s0,s5,0x8000` / `beqz` at
 /// `0x801F6F94`, the far-bucket pointer `s6` formed at `0x801F6D68`). The far
 /// bucket is the last the GPU walks first, so such a cell draws **under
@@ -814,6 +814,24 @@ pub struct WalkHeightfield {
     /// every cell on its own corners (`legaia_engine_field::overworld_draw_order`)
     /// and leaves this `false`. Empty on a heightfield built without it.
     pub far_bucket: Vec<bool>,
+    /// The port's continuations of the map's open ground
+    /// (`legaia_engine_scene::ground_apron`), whose vertices follow the
+    /// map's. Empty as built.
+    pub aprons: Vec<GroundApron>,
+}
+
+/// The quads one open piece of ground is continued by, outside its cells.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct GroundApron {
+    /// The piece's own cells, `[x0, z0, x1, z1]` inclusive.
+    pub bounds: [i32; 4],
+    /// The first vertex of each of the piece's cells.
+    pub cells: Vec<u32>,
+    pub indices: Vec<u32>,
+    /// The first vertices of quads laid over other pieces' cells.
+    pub over: Vec<u32>,
+    /// The piece is open ground though its scene clears to black.
+    pub under_black: bool,
 }
 
 /// The GP0 modulation colour every retail ground primitive carries: neutral

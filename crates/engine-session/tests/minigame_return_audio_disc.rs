@@ -12,7 +12,7 @@
 //!
 //! Disc-gated: skips and passes when `LEGAIA_DISC_BIN` is unset.
 
-use legaia_engine_audio::{SPU_INTERNAL_RATE, TestAudioSink};
+use legaia_engine_audio::{AudioSink, SPU_INTERNAL_RATE, TestAudioSink};
 use legaia_engine_mode::minigame_entry::MinigameSubId;
 use legaia_engine_mode::mode::SceneMode;
 use legaia_engine_session::session::FieldLiveOpts;
@@ -21,6 +21,8 @@ use legaia_engine_system::input::PadButton;
 
 /// The marker the cabinets' records raise ahead of their warps.
 const CABINET_MARKER: u16 = 0x4B7;
+/// The marker the disco's contest raises ahead of its warp.
+const DANCE_MARKER: u16 = 0x59C;
 
 type Session = BootSession<TestAudioSink>;
 
@@ -101,4 +103,52 @@ fn the_casinos_track_plays_across_the_slot_machines_return() {
     // Retail's mode 2 on this return: `351` vsyncs.
     assert!(hold.abs_diff(350) <= 3, "{hold}");
     assert!(quiet < 30, "{quiet} silent frames");
+}
+
+/// The dance's own song plays from the battle source, which the return ramps
+/// down (`0x801D6B44..0x801D6B80`) and only the next track's walk closes
+/// (`0x8002474C..0x80024760`). `koin3` parks the word under the contest's
+/// marker, so nothing cuts the fade short.
+#[test]
+fn the_dances_song_fades_out_under_a_parked_return() {
+    let Some(mut s) = session() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
+        return;
+    };
+    s.host.world.toggles.pin_retail();
+    s.enter_scene_live("koin3", &FieldLiveOpts::default())
+        .expect("enter koin3");
+    for _ in 0..60 {
+        frame(&mut s, 0);
+    }
+    s.host.world.system_flag_set(DANCE_MARKER);
+    s.host
+        .world
+        .request_minigame_warp(MinigameSubId::Dance.sub_id());
+    let volume = |s: &Session| {
+        let sink = s.bgm.as_ref().expect("audio").audio();
+        sink.sequencer_progress().map(|p| p.master_vol)
+    };
+    for _ in 0..1200 {
+        frame(&mut s, 0);
+    }
+    assert_eq!(s.host.world.mode, SceneMode::Dance);
+    let full = volume(&s).expect("the dance's song");
+    s.host.world.close_minigame_round_trip();
+    let mut last = full;
+    let mut floor = None;
+    for t in 0..600 {
+        frame(&mut s, 0);
+        let Some(v) = volume(&s) else {
+            assert!(last <= 1, "cut at volume {last} of {full}, frame {t}");
+            break;
+        };
+        last = v;
+        if v <= 1 {
+            floor = Some(t);
+            break;
+        }
+    }
+    eprintln!("[ran] volume {full}, faded out by frame {floor:?}");
+    assert!(floor.is_some(), "the song never faded, volume {last}");
 }

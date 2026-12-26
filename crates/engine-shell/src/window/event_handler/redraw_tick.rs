@@ -12,12 +12,22 @@ use legaia_engine_session::TickOwner;
 /// short black does.
 const CAST_SKIP_FRAME_TIME: std::time::Duration = std::time::Duration::from_millis(40);
 
+/// The most wall time one redraw hands the stepper, which keeps less.
+pub(in crate::window) const FRAME_TIME_MAX_MS: u64 = 100;
+
 impl PlayWindowApp {
     /// Drain this redraw's sim ticks (the shared `frame_step::SimStepper`
     /// rule, or one tick under a `--screenshot` capture), ending a finished
     /// windowed movie first.
     pub(in crate::window) fn run_frame_ticks(&mut self) {
-        let dt = self.win.advance_tick(100);
+        let dt = self.win.advance_tick(FRAME_TIME_MAX_MS);
+        self.run_frame_after(dt);
+    }
+
+    /// [`Self::run_frame_ticks`] on a frame `dt` after the last one, which a
+    /// headless window hands in (`HeadlessPlayWindow::frame_after`). Returns
+    /// the ticks it ran.
+    pub(in crate::window) fn run_frame_after(&mut self, dt: std::time::Duration) -> u32 {
         // The shared frame-step rule (`frame_step::SimStepper`): whole 1/60 s
         // ticks, at most four a frame, and a backlog past four dropped rather
         // than carried - the browser page drains through the same kernel.
@@ -29,6 +39,15 @@ impl PlayWindowApp {
         // world `rand()` stream, used to run here per redraw as well; it is a
         // per-tick session step now - `BootSession::step_field_fog`.)
         let ticks = if self.screenshot.is_some() { 1 } else { ticks };
+        #[cfg(feature = "test-control")]
+        let ticks = self.control_ticks(ticks);
+        // The score keeps step with the ticks, whatever they are spent on: a
+        // menu, a panel or a movie holds the world and not the music.
+        if self.screenshot.is_none()
+            && let Some(out) = self.session.audio.as_ref()
+        {
+            out.follow_game(ticks, true);
+        }
         if let Some(line) = self.pacing.frame(ticks, self.sim_stepper.locked_quantum()) {
             log::debug!("{line}");
         }
@@ -44,17 +63,82 @@ impl PlayWindowApp {
         self.poll_pack_watch();
         self.platform_frame();
         self.desktop_frame();
+        self.keep_audio_device();
         self.poll_gamepad();
-        if self
-            .input_quiet_until
-            .is_some_and(|t| std::time::Instant::now() < t)
-        {
-            self.drop_loading_input();
-        }
+        #[cfg(feature = "test-control")]
+        self.control_pad();
         self.run_sim_ticks(ticks);
+        #[cfg(feature = "test-control")]
+        self.control_after_ticks();
         // The frame's rumble, after its ticks (`BootSession::rumble_frame`).
         if let Some(gp) = self.gamepad.as_mut() {
             gp.set_rumble(self.session.rumble_frame());
+        }
+        ticks
+    }
+
+    /// A frame of a loading screen, which runs no tick: the music on under it
+    /// neither waits for the game nor counts its distance to it. Left
+    /// following, it fell silent half a second in and what was left of the
+    /// title's track came back as the game opened.
+    pub(in crate::window) fn score_runs_alone(&self) {
+        if let Some(out) = self.session.audio.as_ref() {
+            out.let_go_of_game();
+        }
+    }
+
+    /// The window got (`true`) or lost the keyboard focus.
+    ///
+    /// Losing focus drops every held key, as the browser page's `blur`
+    /// handler does: the release of a key held while the window lost focus
+    /// never arrives here, so the player kept walking into a wall until the
+    /// key was pressed and released again. The controller is forgotten too
+    /// (`StandardGamepad::reset`, the page's `legaiaResetGamepad`): a button
+    /// still held re-enters on the next poll as a fresh press, not a stuck
+    /// one.
+    pub(in crate::window) fn focus_changed(&mut self, focused: bool) {
+        if focused {
+            if std::mem::take(&mut self.focus_paused) {
+                self.hold_audio_for_focus(false);
+                self.show_notice("Resumed".to_string());
+            }
+            return;
+        }
+        // *Pause when not focused*: hold the world until the player is back.
+        // Never under a scripted run (it counts ticks to its frame) or in a
+        // room (the peers wait on this machine).
+        if super::focus_loss_pauses(
+            self.options_state.pause_on_focus_loss,
+            self.scripted_run(),
+            self.netplay.is_some(),
+        ) {
+            self.focus_paused = true;
+            self.hold_audio_for_focus(true);
+        }
+        let prev = self.pad | self.gamepad_held;
+        self.pad = 0;
+        self.keys_down.clear();
+        self.gamepad_held = 0;
+        if let Some(gp) = self.gamepad.as_mut() {
+            gp.reset();
+        }
+        self.pad_taps.clear();
+        if prev != 0
+            && let Some(log) = self.record_log.as_mut()
+        {
+            log.record_transition(self.session.frames, 0);
+        }
+    }
+
+    /// Headphones unplugged or a dock left on a desktop: the sound goes on
+    /// from the device that is the default now. (A phone's own frame,
+    /// `platform_frame`, does it off the screen's state too.)
+    fn keep_audio_device(&self) {
+        if crate::platform::get().is_none()
+            && let Some(out) = self.session.audio.as_ref()
+            && out.recover_device()
+        {
+            log::info!("audio: the output changed; opened it again");
         }
     }
 
@@ -117,7 +201,12 @@ impl PlayWindowApp {
             self.show_notice(format!("Controller disconnected: {name}"));
         }
         let before = self.pad | self.gamepad_held;
+        // Let go since the last poll: the level fell, or the button was down
+        // then and reports a press of its own now.
+        let let_go =
+            (before & !(self.pad | poll.edges.held)) | (poll.taps & self.gamepad_held & !self.pad);
         self.gamepad_held = poll.edges.held;
+        self.pad_taps.release(let_go);
         self.pad_taps.press(poll.edges.pressed | poll.taps);
         let after = self.pad | self.gamepad_held;
         if after != before
@@ -125,6 +214,21 @@ impl PlayWindowApp {
         {
             log.record_transition(self.session.frames, after);
         }
+    }
+
+    /// Take a windowed movie down and let the world go on from it.
+    pub(in crate::window) fn end_windowed_movie(&mut self) {
+        // Stop the cutscene audio and give the score back whatever the
+        // movie took from it - nothing, when it ducked nothing.
+        self.end_movie_audio();
+        self.session.host.world.finish_cutscene();
+        // Retail does NOT resume the trigger scene after a mid-game FMV -
+        // the master dispatch writes a next-scene CDNAME label
+        // (`town01` -> fmv 1 -> `town0b`). The shared kernel performs the
+        // transfer; without it the window put the player back where the
+        // movie started.
+        self.apply_fmv_handoff();
+        self.cutscene = None;
     }
 
     /// Run `ticks` sim ticks as one redraw's drain: end a finished windowed
@@ -141,25 +245,20 @@ impl PlayWindowApp {
             .as_ref()
             .is_some_and(|c| c.skipped || c.idx >= c.frames.len())
         {
-            // Stop the cutscene audio and give the score back whatever the
-            // movie took from it - nothing, when it ducked nothing.
-            self.end_movie_audio();
-            self.session.host.world.finish_cutscene();
-            // Retail does NOT resume the trigger scene after a mid-game FMV -
-            // the master dispatch writes a next-scene CDNAME label
-            // (`town01` -> fmv 1 -> `town0b`). The shared kernel performs the
-            // transfer; without it the window put the player back where the
-            // movie started.
-            self.apply_fmv_handoff();
-            self.cutscene = None;
+            self.end_windowed_movie();
         }
         // A key tapped between two redraws is set and cleared before any
         // tick samples `pad`; the latch hands it to this frame's first tick
         // as one held tick (`PadTapLatch`, the browser page's `pulse`).
         // The keyboard's held word, plus the controller's (`poll_gamepad`).
         let key_pad = self.pad;
-        let held_pad = key_pad | self.gamepad_held;
-        let first_tick_pad = self.pad_taps.take_frame_word(held_pad);
+        // A button let go and pressed again reads up here and pressed on the
+        // next frame's ticks.
+        let taps_before = self.pad_taps;
+        let legaia_engine_system::input::FramePad {
+            first: first_tick_pad,
+            rest: held_pad,
+        } = self.pad_taps.take_frame(key_pad | self.gamepad_held);
         // The controller's way to the settings panel; the frame it opens on
         // already belongs to the panel, so Start never reaches the pause menu.
         if !self.hotkey_help
@@ -191,6 +290,9 @@ impl PlayWindowApp {
         // *Pause when not focused* holds the world as the panel does, and
         // keeps saying so on the notice line (a stream shows the window).
         if self.focus_paused {
+            if let Some(c) = self.cutscene.as_mut() {
+                c.movie_clock.hold();
+            }
             self.show_notice(
                 if crate::platform::get().is_some() {
                     "Paused"
@@ -199,6 +301,12 @@ impl PlayWindowApp {
                 }
                 .to_string(),
             );
+        }
+        #[cfg(feature = "test-control")]
+        if self.control.frozen()
+            && let Some(c) = self.cutscene.as_mut()
+        {
+            c.movie_clock.hold();
         }
         let run_ticks = if self.cutscene.is_some()
             || panel_holds
@@ -209,11 +317,22 @@ impl PlayWindowApp {
         } else {
             ticks
         };
+        // Presses made before the screen now up could be seen are not for it
+        // (`close_gate`). The panel, a movie and a paused window read the
+        // word ahead of the screen.
+        let (first_tick_pad, held_pad) =
+            if panel_holds || self.focus_paused || self.cutscene.is_some() {
+                (first_tick_pad, held_pad)
+            } else {
+                let takes = self.screen_gate.step(first_tick_pad, run_ticks);
+                (takes, held_pad & takes)
+            };
         // A display faster than the 60 Hz sim redraws between two ticks, and
         // a press that arrived on such a redraw and was let go before the
         // next tick would reach nobody: it stays latched for that tick.
         if run_ticks == 0 && !panel_holds && !self.focus_paused && self.cutscene.is_none() {
-            self.pad_taps.press(first_tick_pad & !self.prev_pad);
+            self.pad_taps
+                .untake(taps_before, first_tick_pad & !self.prev_pad);
         }
         // A movie holds the world's ticks, not the game's vsyncs: retail's
         // play counter runs under one (the movie pair's mode word carries
@@ -425,6 +544,7 @@ impl PlayWindowApp {
             overlay_open: self.menu_runtime.is_open(),
             overlay_suspends: self.menu_runtime.suspends_field(),
             pause_menu_ready: true,
+            pad_taken: self.multiplayer_pad_taken(),
             held: self.pad,
         };
         let owner = self.session.claim_tick(claims, pressed_edge);
@@ -1197,6 +1317,30 @@ impl PlayWindowApp {
                     &sc.battle_bars,
                     sc.battle_approach_yaw,
                 );
+            }
+        }
+        // A seeded party cast waits for the round's prompt, and an ambush
+        // plays a round ahead of it. A caster that round felled stands up on
+        // the capture's bars, or the cast never begins
+        // (`battle_deene_approach_m167_07070607060606`: Noa at `638` HP under
+        // Lapis's first strike). A harness seat.
+        if let Some(sc) = self.screenshot.as_ref()
+            && !sc.battle_bars.is_empty()
+        {
+            let world = &mut self.session.host.world;
+            let felled = world.battle.inflight_seed.as_ref().is_some_and(|seed| {
+                seed.caster < world.party.party_count
+                    && world
+                        .actors
+                        .get(usize::from(seed.caster))
+                        .is_some_and(|a| a.battle.hp == 0)
+            });
+            if felled
+                && world.mode == SceneMode::Battle
+                && world.battle.flow
+                    == legaia_engine_battle_menus::battle_flow::BattleFlowState::TurnPrompt
+            {
+                legaia_engine_capture::bar_seeds::revive_felled_seats(world, &sc.battle_bars);
             }
         }
         // A film that opens on a granted flee re-seats the party's bars on

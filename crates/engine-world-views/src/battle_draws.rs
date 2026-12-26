@@ -914,6 +914,37 @@ pub fn battle_body_color_mesh_placed(
     Some(mesh)
 }
 
+/// Give a blending body's untextured half the draw mode each primitive finds
+/// in the GPU's register this frame (`BattleState::body_draw_modes`), over
+/// the one mode its own textured packets carry. Runs after the colour word's
+/// blend, whose ABR reaches a textured page and never an untextured packet.
+/// `mesh` is the unclipped build of `tmd`. Without a walk the half keeps its
+/// body's mode.
+pub fn carry_body_draw_modes(
+    world: &World,
+    actor_idx: usize,
+    tmd: &legaia_tmd::Tmd,
+    raw: &[u8],
+    mesh: &mut legaia_tmd::mesh::ColorMesh,
+) {
+    let Some(modes) = world
+        .battle
+        .body_draw_modes
+        .iter()
+        .find(|m| usize::from(m.slot) == actor_idx)
+    else {
+        return;
+    };
+    legaia_tmd::mesh::carry_untextured_prim_abrs(mesh, tmd, raw, |object, n| {
+        modes
+            .prims
+            .iter()
+            .filter(|(o, _)| usize::from(*o) == object)
+            .nth(n)
+            .and_then(|(_, m)| *m)
+    });
+}
+
 /// An after-image ghost's **untextured half**: [`battle_body_color_mesh`]
 /// under the ghost word, posed with `bones` and placed by `place` where the
 /// ghost's textured half is. The walk `FUN_80049348` re-runs the body's own

@@ -87,7 +87,8 @@ See `ghidra/scripts/funcs/800243f0.txt`, `800266e0.txt`, `80026520.txt`.
 ## Stages and timing
 
 A track started mid-scene is first heard a little over a second after the op, because stage 3
-waits 56 vsyncs on the CD read whatever the bank's length. The poller runs one stage per call and
+waits 56 vsyncs on the CD read whatever the bank's length (on PCSX-Redux, whose drive does not
+model the head's travel; a drive that seeks takes [longer](#a-seeking-drive)). The poller runs one stage per call and
 one call per game frame, through the table at `0x800108C8`:
 
 | Stage | Arm | Does |
@@ -184,6 +185,17 @@ behind a commit three passes after the commit's frame ([`kor5`](case-notes.md#co
 The read sets the length of the walk and the settle does not: stage 3 waits 56 vsyncs on every
 entry, from 27 sectors to 101, so the time does not follow the entry's size. The old track's slot
 closes at stage 2, about six vsyncs in.
+
+<a id="a-seeking-drive"></a>
+### Read time on a seeking drive
+
+Where the head stands decides the rest. Mednafen's drive, stepped a vsync at a time through the
+opening's `opurud`, goes from the scene's block (sector `25 967`) to the battle effect file
+(`48 016`) and then to the track (`52 131`), and stage 3 holds `66` vsyncs. The port computes the
+seek and the read from the head's last place (`World::field_read_vsyncs`,
+`battle_cd_drive::seeking_read_cycles`) under a console's or Mednafen's timing
+(`WorldToggles::field_cd_timing`), for the swap and for the battle pre-stage's reads. With PCSX-Redux's
+timing, or with the load pauses skipped, it keeps the 56.
 
 ### Port of the swap
 

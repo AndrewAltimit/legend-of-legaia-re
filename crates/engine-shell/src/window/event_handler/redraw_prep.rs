@@ -11,7 +11,7 @@ use super::redraw_passes::CutsceneCam;
 /// them.
 pub(super) struct FramePrep {
     /// VDF vertex-morph pack meshes to re-upload this frame.
-    pub field_morph_rebuilds: Vec<(usize, legaia_tmd::mesh::VramMesh)>,
+    pub field_morph_rebuilds: Vec<field_render::prop_animation::MorphedSlotMesh>,
     /// Op-`0x4B` morphs on clip-less placed NPCs.
     pub npc_morph_rebuilds: Vec<(
         u8,
@@ -88,6 +88,13 @@ impl PlayWindowApp {
             let mode = self.session.host.world.mode;
             if mode == legaia_engine_mode::mode::SceneMode::Battle {
                 sc.seat_return_part_vm_armed.set(true);
+                // A film's encounter step counter, the RAM's
+                // (`LEGAIA_DIAG_RETURN_STEP_COUNTER`): no fight writes it, and
+                // the return tops up one below 487 with two `rand()` draws.
+                if let Some(n) = sc.seat_return_step_counter.take() {
+                    self.session.host.world.set_encounter_step_counter(n);
+                    log::info!("capture: seated the encounter step counter {n}");
+                }
             } else if sc.seat_return_part_vm_armed.get()
                 && mode == legaia_engine_mode::mode::SceneMode::Field
                 && let Some(mut parts) = sc.seat_return_part_vm.take()
@@ -275,7 +282,7 @@ impl PlayWindowApp {
             // (`LEGAIA_SEAT_ARRIVAL_GONE`): a replay reaches its first strike
             // inside their life, a fight rounds further on does not.
             if due && sc.seat_arrival_gone.take() {
-                self.session.host.world.retire_arrival_spawns();
+                self.session.host.world.retire_stage_spawns();
             }
             // ... and the effect pool's billboards where retail's walker had
             // put them (`LEGAIA_SEAT_EFFECT_CHILDREN`).
@@ -344,8 +351,14 @@ impl PlayWindowApp {
             if sc.seat_sideband_seek.is_some() {
                 self.session.host.world.casting.sideband_first_seek_seat = sc.seat_sideband_seek;
             }
+            if sc.seat_sideband_stage.is_some() {
+                self.session.host.world.casting.sideband_stage_seat = sc.seat_sideband_stage;
+            }
             if sc.seat_drive_seek.is_some() {
                 self.session.host.world.casting.drive_seek_seat = sc.seat_drive_seek;
+            }
+            if sc.seat_summon_read.is_some() {
+                self.session.host.world.casting.summon_read_seat = sc.seat_summon_read;
             }
             if sc.seat_capture_read.is_some() {
                 self.session.host.world.casting.capture_read_seat = sc.seat_capture_read;
@@ -840,6 +853,13 @@ impl PlayWindowApp {
                         m.env,
                     );
                 }
+                if let Some(w) = sc.seat_view_window {
+                    let view = self.session.host.world.npcs.cull_view.as_mut();
+                    self.session.camera.seat_unset_view_window(view, w);
+                }
+                if let Some(ladder) = sc.seat_floor_ladder {
+                    self.session.host.world.seed_floor_rungs(ladder);
+                }
                 if !sc.seat_floor_bobs.is_empty() {
                     let bobs: Vec<_> = sc
                         .seat_floor_bobs
@@ -848,6 +868,11 @@ impl PlayWindowApp {
                         .collect();
                     self.session.host.world.seed_floor_ladder(&bobs);
                 }
+                self.session.host.world.seed_window_spawn_ladder(
+                    sc.seat_window_actors
+                        .iter()
+                        .map(|a| (a.descriptor, (a.x, a.y, a.z))),
+                );
                 self.session.host.world.seed_morph_weight_actors(
                     sc.seat_morph_weights
                         .iter()
@@ -1933,12 +1958,29 @@ impl PlayWindowApp {
             // decode had `battle_map02_ogre_power_charge_mid_cast`'s Ogre on
             // `(-821, -703)` where the state's reads `(-801, -681)`.
             // The strike band re-derives its pairs off the seated poses above
-            // (its attacker re-faces on them every pass), so it keeps those.
+            // (its attacker re-faces on them every pass), so it keeps those -
+            // but for `0x14` itself: the seed pass has just moved the
+            // formation, no draw has run since, and the pass that follows
+            // measures its range (`FUN_8004E2F0`) and separates the bodies
+            // (`FUN_80051078`) on the pairs of the draw before it
+            // (`battle_jou_approach_m149_06` reads its target out of reach
+            // and walks; `battle_garmel_approach_m076_08080909` pushes its
+            // target `5` units off).
+            // A spell film's come off the image at its cast begin, ahead of
+            // that pass's draw: a body the turn's hand-off had just put back
+            // on its seat holds the pair of the draw before there, and this
+            // pass decodes the new one
+            // (`battle_korb2_ghost_knight_strike`'s target, `(-58, -264)` to
+            // `(44, -69)`).
             if seat_now
                 && let Some(pairs) = sc.seat_body_pairs.take()
-                && !(0x14..=0x20).contains(&world.battle_ctx.action_state)
+                && !(0x15..=0x20).contains(&world.battle_ctx.action_state)
             {
-                world.seat_battle_body_pairs(&pairs);
+                if on_gate {
+                    world.seat_battle_body_pairs(&pairs);
+                } else {
+                    world.seat_battle_body_pairs_ahead_of_draw(&pairs);
+                }
             }
             // ... and the passes behind the gate in the after-image history
             // (`LEGAIA_DIAG_FILM_GHOST_RING`): the film's first ghosts are
@@ -1953,17 +1995,15 @@ impl PlayWindowApp {
             // ... and the near-camera ghosts as its RAM holds them
             // (`LEGAIA_FILM_GHOSTS`, the ghosted slots): the gate pass's test
             // read the replay's camera, so a body beside the seated pose drew
-            // solid until the next pass. A harness seat.
-            if on_gate
-                && seat_now
-                && let Some(slots) = sc.film_ghosts.take()
-            {
+            // solid until the next pass. A spell film takes the ones of the
+            // image at its cast begin. A harness seat.
+            if seat_now && let Some(slots) = sc.film_ghosts.take() {
                 world.seat_battle_ghosts(&slots);
             }
-            // An injected film's first pass tested retail's camera of the
-            // pass before, where the child's stood on its own command shot: a
-            // body beside the closing command close-up drew solid for a pass.
-            // A harness seat.
+            // A film with no such image: its first pass tested retail's
+            // camera of the pass before, where the child's stood on its own
+            // command shot: a body beside the closing command close-up drew
+            // solid for a pass. A harness seat.
             if !on_gate
                 && seat_now
                 && let Some(pose) = sc.film_ghost_pose.take()

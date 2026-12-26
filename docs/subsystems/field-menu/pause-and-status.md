@@ -450,8 +450,9 @@ info lines at `(WX + 0xC, +0xE)`; a Moves row's `Command:` tag in ink 1, its arr
 from `WX + 0x3C` in the ink its `0xFF XX` markers stage, and its description at
 `(WX + 0xC, WY + h - 0x1A)`. A Moves name's `0xCF XX` restages the ink its AP then
 prints in, so a Miracle Art's row reads in ink 9. Lines of a `|` string stand 14
-apart on the frames, where `FUN_8003CD00` itself steps `0x0D`; the last pixel is
-not traced.
+apart: the renderer `FUN_80036888` takes the byte `0x7C` itself (`0x80036924`) and
+adds `0xE` to its pen (`0x80036934`). `FUN_8003CD00`'s `0x0D` (`0x8003CD84`) is its
+step between strings split by a control byte.
 
 **Scroll widgets** (submenus 2 and 3, instr `801d477c..801d4838`): up arrow
 (ICO `0x67`) when `_DAT_8007bb90 > 0` and down arrow (ICO `0x68`) when rows

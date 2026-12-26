@@ -293,6 +293,63 @@ pub fn resolve_env_draws(
     resolve_placed_env_draws(env_tmds, placements, floor_lut, None)
 }
 
+/// [`crate::scene_resources::ResolvedTmd::entry_idx`] of a mesh
+/// [`lay_cell_meshes`] made: no PROT entry's.
+pub const CELL_MESH_ENTRY: u32 = u32::MAX;
+
+/// Lay a copy of every mesh a field map's grid cells draw that holds more than
+/// one object, cut to its first, past the end of `res.tmds`.
+///
+/// The cell sweep makes one draw a cell, of the entry at the model's `+0xC`:
+/// its first object (`addiu s4, v0, 0xC` at `0x801F7818`, the one
+/// `jal 0x80043390` at `0x801F78CC`). A placed object draws them all, and the
+/// two can share a mesh, so the model itself stays whole. `conc3`'s broken
+/// fence at `(87, 109)` shows one of its two halves. The copy's `offset` is the
+/// index of the mesh it was cut from. An expansion map's cells draw whole.
+///
+/// REF: FUN_801F7088, FUN_80043390
+pub fn lay_cell_meshes(scene: &Scene, index: &ProtIndex, res: &mut SceneResources) {
+    if scene.overrides.is_some() || crate::scene::is_world_map_scene(&scene.name) {
+        return;
+    }
+    let Ok(Some(cells)) = scene.field_terrain_tiles(index) else {
+        return;
+    };
+    let placed = legaia_scene_formats::field_objects::FLAG_PLACED;
+    let cells: Vec<_> = cells
+        .into_iter()
+        .filter(|p| p.flags & placed == 0)
+        .collect();
+    let (draws, _) = resolve_env_draws(&env_pack_tmd_indices(scene, res), &cells, None);
+    let used: std::collections::BTreeSet<usize> = draws.iter().map(|d| d.res_tmd).collect();
+    for at in used {
+        let mesh = &res.tmds[at];
+        let mut rest = mesh.tmd.objects.iter().skip(1);
+        if rest.all(|o| o.primitives_byte_size == 0) {
+            continue;
+        }
+        let mut cut = mesh.clone();
+        cut.tmd.objects.truncate(1);
+        cut.entry_idx = CELL_MESH_ENTRY;
+        cut.offset = at;
+        res.tmds.push(cut);
+    }
+}
+
+/// Point a field map's cell draws at the copies [`lay_cell_meshes`] laid.
+pub fn draw_first_objects(cells: &mut [EnvDraw], res: &SceneResources) {
+    let laid = |t: &(usize, &crate::scene_resources::ResolvedTmd)| t.1.entry_idx == CELL_MESH_ENTRY;
+    let cut: HashMap<usize, usize> = (res.tmds.iter().enumerate())
+        .filter(laid)
+        .map(|(i, t)| (t.offset, i))
+        .collect();
+    for d in cells {
+        if let Some(&i) = cut.get(&d.res_tmd) {
+            d.res_tmd = i;
+        }
+    }
+}
+
 /// World-space bounding box of a scene's static environment draws.
 ///
 /// Each mesh's object-local vertex extent is carried through its own
@@ -374,7 +431,12 @@ pub fn env_draws_world_aabb(
     }
 
     if let Some(g) = ground {
-        for p in &g.positions {
+        // The map's own quads, not the apron a wide view adds past them.
+        for p in g
+            .indices
+            .iter()
+            .filter_map(|&i| g.positions.get(i as usize))
+        {
             for ax in 0..3 {
                 lo[ax] = lo[ax].min(p[ax]);
                 hi[ax] = hi[ax].max(p[ax]);

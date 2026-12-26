@@ -49,6 +49,8 @@ pub fn cmd_play_window(
     fidelity: super::LaunchFidelity,
     debug_seeds: super::DebugSeeds,
 ) -> Result<()> {
+    #[cfg(feature = "test-control")]
+    crate::control::start();
     cmd_play_window_with_record(
         scene,
         extracted_root,
@@ -445,6 +447,7 @@ pub(super) fn cmd_play_window_with_record(
         screenshot.is_some(),
     )?;
 
+    let resumed_file = debug_seeds.resume_save.clone();
     let mut app = assemble_play_window(PlayWindowLaunch {
         scene,
         extracted_root,
@@ -481,6 +484,10 @@ pub(super) fn cmd_play_window_with_record(
         record_to,
     })?;
 
+    if let Some(copy) = resumed_file.and_then(|p| std::fs::read(p).ok()) {
+        app.resumes_copy(&copy);
+    }
+
     // A player's window reads controllers; a scripted capture's pad word
     // belongs to its script.
     // Its window chrome too: the start-up key hint is for a player, and a
@@ -515,12 +522,11 @@ pub(super) fn cmd_play_window_with_record(
     }
     if crate::platform::get().is_some() {
         // The launcher is this process's other window; it opens next.
-        app.forget_interrupted_save();
+        app.leave_platform_game();
         return Ok(());
     }
-    // The player left the game by choice: nothing to continue after it.
     if app.from_launcher {
-        app.forget_interrupted_save();
+        app.leave_game();
     }
     if app.to_launcher {
         drop(app);
@@ -762,6 +768,7 @@ pub(super) fn assemble_play_window(launch: PlayWindowLaunch<'_>) -> Result<PlayW
     {
         scene_res.vram = res.vram.clone();
     }
+    apply_entry_vram_seed(&mut session, &mut scene_res);
     log::info!(
         "play-window: scene '{}', {} TMDs, {} TIMs",
         scene,

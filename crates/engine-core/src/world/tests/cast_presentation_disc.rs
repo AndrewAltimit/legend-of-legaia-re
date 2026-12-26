@@ -188,6 +188,37 @@ fn doomsday_arms_its_starfield_at_the_step_and_parks_its_scroll() {
     assert_eq!(w.casting.module_pres.wash.scroll, parked);
 }
 
+/// PROT 0961's arm 4 leaves a held white over the picture. Arm 5 kills it and
+/// fades white out only on the branch a standing party takes
+/// (`0x801F7624..0x801F7678`): a wipe keeps the white up behind the battle's
+/// own exit.
+#[test]
+fn dead_end_crisis_holds_its_white_over_a_wipe() {
+    let body = Some(legaia_engine_cast::cast_module_camera::DEAD_END_CRISIS_BODY);
+    for wiped in [false, true] {
+        let Some(mut w) = band_world() else {
+            eprintln!("[skip] LEGAIA_DISC_BIN unset or extracted/ incomplete");
+            return;
+        };
+        w.party.party_count = 1;
+        if w.actors.is_empty() {
+            w.actors.push(crate::world::Actor::default());
+        }
+        w.actors[0].battle.hp = u16::from(!wiped);
+        w.fire_cast_presentation(961, body, None, 4, 4, false);
+        w.fire_cast_presentation(961, body, None, 4, 5, false);
+        let white = |w: &World| {
+            let f = &w.casting.module_pres.fades;
+            assert_eq!(f.len(), 1);
+            f[0].site
+        };
+        let held = white(&w);
+        w.fire_cast_presentation(961, body, None, 5, 5, false);
+        w.fire_cast_presentation(961, body, None, 5, 6, false);
+        assert_eq!(white(&w) == held, wiped, "wiped {wiped}");
+    }
+}
+
 /// PROT 0906 (Gizam) arm 12's pass spawns its fade (`0x801F72BC`): kind 1,
 /// a `0x100`-vsync ramp from black to `(0xA0, 0xA0, 0xE0)`, held, and parks
 /// it in `ctx[+0x102C]` (`0x801F72D0`). Arm 13's pass kills it through that

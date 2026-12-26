@@ -19,6 +19,14 @@ impl World {
         self.face_field_point(at);
     }
 
+    /// Capture alignment: stand the player on field NPC `npc_slot`'s bearing,
+    /// for a film that opens past the talk whose script turned them.
+    #[doc(hidden)]
+    pub fn seat_player_facing_npc(&mut self, npc_slot: u8) {
+        self.face_field_npc(npc_slot);
+        self.store_arrival_facing_from_player();
+    }
+
     /// Turn the player toward world point `(nx, nz)`: the touch post's turn
     /// onto its `+0x98` partner.
     pub(crate) fn face_field_point(&mut self, (nx, nz): (i16, i16)) {

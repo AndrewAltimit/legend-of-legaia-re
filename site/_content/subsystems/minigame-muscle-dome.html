@@ -343,6 +343,7 @@
   </table>
   </div>
   <p>The total is then paid by the shared minigame-exit routine into the casino <strong>coin bank</strong>, saturating at 9,999,999. The same routine restores the field, however the contest ended. The total outlives the arena: the field load copies it into script counter 3, which is the number the lobby announces (&ldquo;Contestant Vahn is awarded 818 tokens!&rdquo;). The victory caption&rsquo;s &ldquo;acquired the power of&hellip;&rdquo; line has no effect: the arena awards only coins and the War God Icon.</p>
+  <p>The casino floor comes back black, under the fade every map load makes, and stays black until the return scene takes it: the ring for a cleared or lost contest, then the sign-up counter again.</p>
   <p class="provenance">Settlement <code>FUN_801D0F60</code> (PROT 0977 file <code>+0x2748</code>), tail-calling <code>FUN_80026018</code>: <code>coins += tally</code> on the bank at <code>0x800845A4</code>; running total <code>_DAT_80084440</code>; War God Icon through <code>FUN_800421D4(0xCD, 1)</code>.</p>
 </section>
 

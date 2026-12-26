@@ -14,35 +14,17 @@
     <dt>Held, scored, filmed</dt><dd>An item is <em>held</em> when some state shows it, <em>scored</em> when that state also has an image score in the corpus baseline, and <em>filmed</em> when a film set plays it from start to end.</dd>
   </dl>
   <figure class="diagram">
-    <svg viewBox="0 0 880 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The disc defines every item: scenes, monsters, enemy attacks, player casts, cast modules and screens. The census reads every retail corpus state's RAM without running the engine and marks each item held when some state shows it. The baseline marks an item scored when that state already carries an image score. What is neither becomes a ranked worklist, which the capture probes fill with new retail states.">
-      <defs><marker id="cc-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect class="dg-node" x="10" y="20" width="200" height="70" rx="4"/>
-      <text class="dg-label" x="110" y="44">The disc</text>
-      <text class="dg-sub" x="110" y="62">scenes, monsters, attacks,</text>
-      <text class="dg-sub" x="110" y="78">casts, modules, screens</text>
-      <rect class="dg-node" x="10" y="120" width="200" height="70" rx="4"/>
-      <text class="dg-label" x="110" y="144">The retail corpus</text>
-      <text class="dg-sub" x="110" y="162">every state's RAM,</text>
-      <text class="dg-sub" x="110" y="178">no engine run</text>
-      <path class="dg-edge" d="M210 55 L268 95" marker-end="url(#cc-ah)"/>
-      <path class="dg-edge" d="M210 155 L268 115" marker-end="url(#cc-ah)"/>
-      <rect class="dg-node-accent" x="262" y="70" width="210" height="70" rx="4"/>
-      <text class="dg-label" x="367" y="94">Census</text>
-      <text class="dg-sub" x="367" y="112">held: a state shows it</text>
-      <text class="dg-sub" x="367" y="128">scored: the corpus scores it</text>
-      <path class="dg-edge" d="M472 105 L520 105" marker-end="url(#cc-ah)"/>
-      <rect class="dg-node-warn" x="524" y="70" width="170" height="70" rx="4"/>
-      <text class="dg-label" x="609" y="94">Ranked worklist</text>
-      <text class="dg-sub" x="609" y="112">uncovered items,</text>
-      <text class="dg-sub" x="609" y="128">most valuable first</text>
-      <path class="dg-edge" d="M694 105 L740 105" marker-end="url(#cc-ah)"/>
-      <rect class="dg-node-ok" x="744" y="70" width="126" height="70" rx="4"/>
-      <text class="dg-label" x="807" y="94">Capture</text>
-      <text class="dg-sub" x="807" y="112">probes walk,</text>
-      <text class="dg-sub" x="807" y="128">fight, save</text>
-      <path class="dg-edge-dim" d="M807 140 L807 200 L110 200 L110 192"/>
-    </svg>
-    <figcaption>A new state joins the corpus, and the next census counts it. The census and the report carry monster and spell names read off the disc, so both stay under the gitignored <code>captures/</code>.</figcaption>
+    <ol class="fig-flow" style="--cols: 1.5fr 1.2fr 1fr 1fr">
+      <li class="fig-split"><ul class="fig-sides">
+        <li><b>The disc</b><span>scenes, monsters, attacks, casts, modules, screens</span></li>
+        <li><b>The retail corpus</b><span>every state's RAM; the engine does not run</span></li>
+      </ul></li>
+      <li class="is-accent"><b>Census</b><span><em>held</em>: a state shows it. <em>scored</em>: the corpus scores it</span></li>
+      <li><b>Worklist</b><span>what is not covered, most valuable first</span></li>
+      <li><b>Capture</b><span>the probes walk, fight and save</span></li>
+    </ol>
+    <p class="fig-back">A new state joins the corpus, and the next census counts it.</p>
+    <figcaption>The census and the report carry monster and spell names read off the disc, so both stay under the gitignored <code>captures/</code>.</figcaption>
   </figure>
   <h3 id="running">Running it</h3>
 <pre><code>scripts/ci/capture-coverage.py                # build, census, report under captures/capture-coverage/
@@ -75,7 +57,7 @@ scripts/ci/capture-coverage.py --summary      # the headline table only</code></
   </div>
   <ul class="bullets">
     <li><strong>An action counts only while it is on screen</strong>: the action state sits in the attack chain, the magic or item flow, the summon flow or the module sequence. A prompt or the clean-up after the hit covers the monsters but no attack.</li>
-    <li><strong>A boss's scripted cast</strong> names an id its record does not carry, so the census is its only witness: a seen scripted cast joins the denominator as its own item. The record-carried items are fixed by the disc.</li>
+    <li><strong>A monster's scripted cast</strong> names an id its record does not carry. The report takes the AI switch's casts from the engine's table of them and marks them <code>(scripted)</code>; a duel's own script joins the denominator when a capture shows one of its casts.</li>
     <li><strong>Which module a cast pages</strong> follows the two loader paths of the <a href="../subsystems/cast-module.html">cast module</a> page: the summon band by id, a capture-class record by its own index.</li>
   </ul>
   <aside class="callout callout-limit">

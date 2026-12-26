@@ -71,7 +71,7 @@ fn a_seek_ahead_park_is_released_by_its_clip_and_the_clip_runs_out() {
     // One pass a frame, as the op polls it; the seek settles under the
     // world's ticks.
     let mut passes = 0;
-    while w.field_xa_seek_ahead() {
+    while w.field_xa_seek_ahead(7) {
         let _ = w.tick();
         passes += 1;
         assert!(passes < 60, "the seek never settles");

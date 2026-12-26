@@ -114,7 +114,16 @@ fn set_window_icon() {
 /// The program: reads the process's command line and runs it.
 pub fn main() -> Result<()> {
     reset_sigpipe();
-    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+    let mut logger =
+        env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"));
+    #[cfg(not(feature = "test-control"))]
+    logger.init();
+    #[cfg(feature = "test-control")]
+    {
+        let logger = logger.build();
+        log::set_max_level(logger.filter());
+        let _ = log::set_boxed_logger(Box::new(crate::control::Tee(logger)));
+    }
     set_window_icon();
     #[cfg(not(feature = "oracles"))]
     if let Some(name) = std::env::args()
@@ -530,6 +539,7 @@ fn run_command(cmd: Cmd) -> Result<()> {
             screenshot_dir,
             screenshot_last_tick,
             screenshot_aspects,
+            screenshot_looks,
             pad_script,
             key_script,
             seed_party,
@@ -674,6 +684,7 @@ fn run_command(cmd: Cmd) -> Result<()> {
             .map(|s| {
                 s.with_chrome(screenshot_chrome)
                     .with_sweep_aspects(screenshot_aspects)
+                    .with_sweep_looks(screenshot_looks)
             }),
             seed_party,
             battle.as_deref(),
@@ -861,11 +872,7 @@ fn run_command(cmd: Cmd) -> Result<()> {
             let scenes: Vec<String> = scenes.split(',').map(str::to_string).collect();
             crate::window::cmd_entry_bench(&extracted_root, &scenes, repeat)
         }
-        Cmd::Title {
-            script,
-            no_save,
-            fade_frames,
-        } => cmd_title(&script, no_save, fade_frames),
+        Cmd::Title { script, no_save } => cmd_title(&script, no_save),
         Cmd::SaveSelect {
             mode,
             slots,

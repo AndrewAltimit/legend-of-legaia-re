@@ -13,6 +13,7 @@ name = "legaia_engine_scene"
 path = "src/lib.rs"
 
 [dependencies]
+glam.workspace = true
 anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true

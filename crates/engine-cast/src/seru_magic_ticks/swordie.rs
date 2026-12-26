@@ -195,6 +195,11 @@ pub struct SwordieClock {
     /// `0x1F80037D` - the game-speed scalar (`lbu 0x69(0x1F800314)`); every
     /// threshold scales by it, so the dwell in ticks depends on `rate` only.
     pub speed: u8,
+    /// Which one-vsync tick of its battle pass this is, `(ticks already run,
+    /// ticks still to run)`, for a host that runs a pass's ticks together;
+    /// `None` from one that spreads them over the frame. Retail tests both
+    /// timers once a pass, on the whole pass's product.
+    pub pass: Option<(u8, u8)>,
 }
 
 impl SwordieClock {
@@ -427,14 +432,19 @@ pub fn swordie_tick(
             // pass is a whole one: every slash takes all of its step, and the
             // landings after the exit stay on their passes.
             let timer = i32::from(slashes.timer);
-            let pass = i32::from(clock.speed) * SWORDIE_PASS_STEP;
-            if timer <= 96 * i32::from(clock.speed) || timer % pass != 0 {
+            let pass_over = match clock.pass {
+                Some((_, left)) => left == 0,
+                None => timer % (i32::from(clock.speed) * SWORDIE_PASS_STEP) == 0,
+            };
+            if timer <= 96 * i32::from(clock.speed) || !pass_over {
                 return CastArmStep::Hold;
             }
             slashes.countdown = i32::from(clock.speed) << 7;
             CastArmStep::Advance
         }
         SWORDIE_SETTLE_PHASE => {
+            let limit = u32::from(clock.speed) << 6;
+            let was_landed = slashes.progress[SWORDIE_SLASHES as usize - 1] >= limit;
             for slash in 0..SWORDIE_SLASHES {
                 if let Some(v) = seats.get_mut(victim_seat as usize)
                     && let Some(applied) =
@@ -446,10 +456,15 @@ pub fn swordie_tick(
                     });
                 }
             }
-            let last = slashes.progress[SWORDIE_SLASHES as usize - 1];
-            let landed = last >= u32::from(clock.speed) << 6;
+            let landed = slashes.progress[SWORDIE_SLASHES as usize - 1] >= limit;
             if landed && slashes.countdown > 0 {
                 slashes.countdown -= clock.step() as i32;
+                // The pass the last slash lands on drains by its whole
+                // `rate * speed` (`0x801F7B60..0x801F7B78`), the ticks ahead
+                // of the landing included.
+                if let (false, Some((run, _))) = (was_landed, clock.pass) {
+                    slashes.countdown -= clock.step() as i32 * i32::from(run);
+                }
             }
             if slashes.countdown > 0 {
                 return CastArmStep::Hold;

@@ -90,49 +90,14 @@
   <h2>Segments, tiers and seeding (part B)</h2>
   <p>One pad run cannot cross the game, so the ladder is <strong>segmented</strong>: segment <code>i</code> seeds the engine at milestone <code>i</code> and asks how far it gets toward milestone <code>i + 1</code>. Segment 0 is seeded by <code>BootSession::start_new_game</code> - the cold opening, not a save. The tiers are cumulative:</p>
   <figure class="diagram">
-    <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The tier ladder for one segment. Seed segment i from milestone i's retail save. If it does not land in the milestone scene, tier 0, none. If the entry script never settles, tier 1, loads. If milestone i plus 1 is not reached with the player seated on each door, tier 2, enters. If it is reached seated but not with pad input alone, tier 3, progresses. If pad input alone reaches it, tier 4, pad.">
-      <defs><marker id="fgl-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect class="dg-node-accent" x="10" y="20" width="150" height="56" rx="4"/>
-      <text class="dg-label" x="85" y="44">Seed segment i</text><text class="dg-sub" x="85" y="62">save at milestone i</text>
-      <rect class="dg-node" x="190" y="20" width="150" height="56" rx="4"/>
-      <text class="dg-label" x="265" y="44">Lands in scene?</text><text class="dg-sub" x="265" y="62">Field or WorldMap</text>
-      <rect class="dg-node" x="370" y="20" width="150" height="56" rx="4"/>
-      <text class="dg-label" x="445" y="44">Entry settles?</text><text class="dg-sub" x="445" y="62">pad back or script left</text>
-      <rect class="dg-node" x="550" y="20" width="150" height="56" rx="4"/>
-      <text class="dg-label" x="625" y="44">Reached seated?</text><text class="dg-sub" x="625" y="62">doors + beats pass</text>
-      <rect class="dg-node" x="730" y="20" width="140" height="56" rx="4"/>
-      <text class="dg-label" x="800" y="44">Reached by pad?</text><text class="dg-sub" x="800" y="62">fresh seed, input only</text>
-      <path class="dg-edge" d="M160 48 L188 48" marker-end="url(#fgl-arrow)"/>
-      <path class="dg-edge" d="M340 48 L368 48" marker-end="url(#fgl-arrow)"/>
-      <path class="dg-edge" d="M520 48 L548 48" marker-end="url(#fgl-arrow)"/>
-      <path class="dg-edge" d="M700 48 L728 48" marker-end="url(#fgl-arrow)"/>
-      <text class="dg-edge-label" x="168" y="40">yes</text>
-      <text class="dg-edge-label" x="348" y="40">yes</text>
-      <text class="dg-edge-label" x="528" y="40">yes</text>
-      <text class="dg-edge-label" x="708" y="40">yes</text>
-      <path class="dg-edge-dim" d="M265 76 L265 190" marker-end="url(#fgl-arrow)"/>
-      <path class="dg-edge-dim" d="M445 76 L445 190" marker-end="url(#fgl-arrow)"/>
-      <path class="dg-edge-dim" d="M625 76 L625 190" marker-end="url(#fgl-arrow)"/>
-      <path class="dg-edge-dim" d="M770 76 L770 190" marker-end="url(#fgl-arrow)"/>
-      <path class="dg-edge" d="M830 76 L830 190" marker-end="url(#fgl-arrow)"/>
-      <text class="dg-edge-label" x="272" y="140">no</text>
-      <text class="dg-edge-label" x="452" y="140">no</text>
-      <text class="dg-edge-label" x="632" y="140">no</text>
-      <text class="dg-edge-label" x="742" y="140">no</text>
-      <text class="dg-edge-label" x="836" y="140">yes</text>
-      <rect class="dg-node-warn" x="200" y="192" width="130" height="50" rx="4"/>
-      <text class="dg-label" x="265" y="214">0 &middot; none</text><text class="dg-sub" x="265" y="231">seed failed</text>
-      <rect class="dg-node" x="380" y="192" width="130" height="50" rx="4"/>
-      <text class="dg-label" x="445" y="214">1 &middot; loads</text><text class="dg-sub" x="445" y="231">save lands</text>
-      <rect class="dg-node" x="560" y="192" width="130" height="50" rx="4"/>
-      <text class="dg-label" x="625" y="214">2 &middot; enters</text><text class="dg-sub" x="625" y="231">script settles</text>
-      <rect class="dg-node" x="706" y="192" width="88" height="50" rx="4"/>
-      <text class="dg-label" x="750" y="214">3</text><text class="dg-sub" x="750" y="231">progresses</text>
-      <rect class="dg-node-ok" x="800" y="192" width="74" height="50" rx="4"/>
-      <text class="dg-label" x="837" y="214">4</text><text class="dg-sub" x="837" y="231">pad</text>
-      <text class="dg-sub" x="440" y="282">The headline: how many leading segments, in spine order, each clear tier 3 and tier 4.</text>
-    </svg>
-    <figcaption>Tiers 3 and 4 are two separate passes over the same route. The seated pass tests doors, scripts, gates and the scene graph. The pad pass repeats the route from a fresh seed as a player would, so it also tests movement.</figcaption>
+    <ol class="fig-levels">
+      <li><div><b>0. None</b><span>the seed failed</span></div><div class="fig-bar" style="--to: 14%">nothing</div></li>
+      <li><div><b>1. Loads</b><span>not under control yet</span></div><div class="fig-bar" style="--to: 36%">the save lands in its scene</div></li>
+      <li><div><b>2. Enters</b><span>the next milestone is out of reach</span></div><div class="fig-bar" style="--to: 56%">the entry script settles</div></li>
+      <li><div><b>3. Progresses</b><span>doors, scripts and gates work</span></div><div class="fig-bar" style="--to: 100%">the next milestone is reached, seated on each door</div></li>
+      <li class="is-accent"><div><b>4. Pad</b><span>movement works too</span></div><div class="fig-bar" style="--to: 100%">the next milestone is reached on pad input alone</div></li>
+    </ol>
+    <figcaption>How far a segment gets on each tier, from its own milestone on the left to the next on the right (schematic). Tiers 3 and 4 are two separate passes over the same route. The seated pass tests doors, scripts, gates and the scene graph. The pad pass repeats the route from a fresh seed as a player would, so it also tests movement.</figcaption>
   </figure>
   <div class="table-wrap">
   <table>
@@ -157,33 +122,21 @@
   <h2>The continuous run (part C)</h2>
   <p>Every segment above starts from the retail save at its milestone, so it plays with the party, bag and gold a retail player had there. That scores each stretch's doors and scripts; it does not show whether the engine's own run reaches a stretch able to clear it. <strong>Part C</strong> tests that. It starts one session with <code>start_new_game</code> and plays the pad pass toward each milestone in turn, and never loads an anchor.</p>
   <figure class="diagram">
-    <svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Seeded segments versus the continuous run. Top row: each segment between milestones starts from its own retail save, so every stretch begins with a retail player's party and bag. Bottom row: one New Game plays every stretch in order, carrying its own party, bag and gold; at each milestone it keeps its own save, and after a party wipe it reloads that save, as a player would. Only the next anchor's flags steer it, as route knowledge.">
-      <defs><marker id="fgl-arrow2" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <text class="dg-label dg-start" x="10" y="22">Part B - segmented</text>
-      <rect class="dg-node-accent" x="10" y="36" width="90" height="34" rx="4"/><text class="dg-sub" x="55" y="57">New Game</text>
-      <rect class="dg-node-accent" x="230" y="36" width="90" height="34" rx="4"/><text class="dg-sub" x="275" y="57">retail save</text>
-      <rect class="dg-node-accent" x="450" y="36" width="90" height="34" rx="4"/><text class="dg-sub" x="495" y="57">retail save</text>
-      <rect class="dg-node-accent" x="670" y="36" width="90" height="34" rx="4"/><text class="dg-sub" x="715" y="57">retail save</text>
-      <path class="dg-edge" d="M100 53 L220 53" marker-end="url(#fgl-arrow2)"/>
-      <path class="dg-edge" d="M320 53 L440 53" marker-end="url(#fgl-arrow2)"/>
-      <path class="dg-edge" d="M540 53 L660 53" marker-end="url(#fgl-arrow2)"/>
-      <path class="dg-edge" d="M760 53 L860 53" marker-end="url(#fgl-arrow2)"/>
-      <text class="dg-edge-label" x="120" y="90">each stretch starts fresh from what retail held there</text>
-      <rect class="dg-group" x="4" y="110" width="872" height="128" rx="6"/>
-      <text class="dg-label dg-start" x="14" y="132">Part C - continuous</text>
-      <rect class="dg-node-accent" x="10" y="146" width="90" height="34" rx="4"/><text class="dg-sub" x="55" y="167">New Game</text>
-      <rect class="dg-node-ok" x="230" y="146" width="90" height="34" rx="4"/><text class="dg-sub" x="275" y="167">own save</text>
-      <rect class="dg-node-ok" x="450" y="146" width="90" height="34" rx="4"/><text class="dg-sub" x="495" y="167">own save</text>
-      <rect class="dg-node-ok" x="670" y="146" width="90" height="34" rx="4"/><text class="dg-sub" x="715" y="167">own save</text>
-      <path class="dg-edge" d="M100 163 L220 163" marker-end="url(#fgl-arrow2)"/>
-      <path class="dg-edge" d="M320 163 L440 163" marker-end="url(#fgl-arrow2)"/>
-      <path class="dg-edge" d="M540 163 L660 163" marker-end="url(#fgl-arrow2)"/>
-      <path class="dg-edge" d="M760 163 L860 163" marker-end="url(#fgl-arrow2)"/>
-      <path class="dg-edge-dim" d="M600 180 C600 220 495 220 495 184" marker-end="url(#fgl-arrow2)"/>
-      <text class="dg-edge-label" x="610" y="215">wipe: reload own save</text>
-      <text class="dg-edge-label" x="120" y="205">party, bag, gold and levels are whatever the run earned</text>
-    </svg>
-    <figcaption>The continuous score, <code>[continuous] reached</code>, is the count of milestones reached in order. The difference from the segmented headline shows how much each stretch depends on arriving with a retail player's party.</figcaption>
+    <ul class="fig-rows">
+      <li><span class="fig-name">Segmented<small>every stretch starts fresh</small></span><ol class="fig-flow fig-apart">
+        <li><b>Stretch 1</b><span>from New Game</span></li>
+        <li><b>Stretch 2</b><span>from a retail save</span></li>
+        <li><b>Stretch 3</b><span>from a retail save</span></li>
+        <li><b>Stretch 4</b><span>from a retail save</span></li>
+      </ol></li>
+      <li><span class="fig-name">Continuous<small>one run</small></span><ol class="fig-flow">
+        <li><b>Stretch 1</b><span>from New Game</span></li>
+        <li class="is-accent"><b>Stretch 2</b><span>with what stretch 1 earned</span></li>
+        <li class="is-accent"><b>Stretch 3</b><span>with what stretch 2 earned</span></li>
+        <li class="is-accent"><b>Stretch 4</b><span>with what stretch 3 earned</span></li>
+      </ol></li>
+    </ul>
+    <figcaption>The continuous run carries its own party, bag, gold and levels. After a party wipe it reloads the save it made at the last milestone. Its score, <code>[continuous] reached</code>, is the count of milestones reached in order. The difference from the segmented headline shows how much each stretch depends on arriving with a retail player's party.</figcaption>
   </figure>
   <ul class="bullets">
     <li>The story state is the engine's from the first frame. The next anchor's flags still steer the beats pass, as knowledge of the route, but nothing of an anchor's party or bag reaches the session.</li>

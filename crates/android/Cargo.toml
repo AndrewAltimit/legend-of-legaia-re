@@ -28,5 +28,10 @@ log.workspace = true
 # The same winit, with the glue for a `NativeActivity`.
 winit = { workspace = true, features = ["android-native-activity"] }
 
+[features]
+# The test control server (`legaia_engine_shell::control`): only
+# `scripts/android/build-apk.sh --test` turns it on.
+test-control = ["legaia-engine-shell/test-control"]
+
 [lints]
 workspace = true

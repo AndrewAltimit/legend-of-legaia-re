@@ -204,11 +204,11 @@ expiry: `lw` the countdown `0x801F86B0`, subtract the step product, `bgtz`
 back to the return, and on fall-through reseed it (`stepA << 5`) and bump
 `ctx[+0x279]` through the shared tail at `0x801F7928`. The capture's last tick
 leaves the countdown at `48` against a step of `32`, two ticks from advancing;
-the run ends on an emulator-reported unmapped 8-bit read. The matching shape
-is arm **10**, which materialises the actor pointer table
-(`addiu s2, v0, -0x6c90`) and walks it with `lw ($s2)` / `addiu s2, s2, 4`: a
-sweep whose bound is the seat count, over a table a forced cast on a
-one-monster fight does not fill (`inference`). Each arm's fall-through reseeds
+the run ends on an emulator-reported unmapped 8-bit read whose site the log does
+not name. Arm **10**'s sweep over the actor pointer table (`0x801F76CC`) is not
+the cause: it walks the party seats alone, up to the party count `ctx[+0]`
+(`0x801F76B0..0x801F76C0`), and skips a fallen or petrified one, so a forced cast
+on a one-monster fight leaves it nothing unmapped to read. Each arm's fall-through reseeds
 a per-arm multiple of the step byte (`<< 8` at arm 0, `<< 6` at arms 1, 5 and
 8..12, `<< 5` at arms 3 and 6, `* 24` at arm 7, `* 160` at arm 4), and
 several arms subtract a multiple of the product, so one law predicts arm 6's

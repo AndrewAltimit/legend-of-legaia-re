@@ -158,3 +158,45 @@ fn ropeway_guards_answer_from_inside_the_box_alone() {
     assert_eq!(south, (Some(24), None), "the box test skips the hand-off");
     assert_eq!(away, (None, None), "the proxy is parked off the map");
 }
+
+/// `jiji`'s inn `P1[3]` calls its keeper to the mat and turns her
+/// (`A3 0D 3F 51`, `B8 0D 84 00`) before it hands her the talk, so the player
+/// speaks to someone and not to an empty mat.
+#[test]
+fn jiji_inn_seats_its_keeper_before_she_talks() {
+    let Some(extracted) = extracted_dir() else {
+        return;
+    };
+    let mut host = SceneHost::open_extracted(&extracted).expect("open SceneHost");
+    // The story arm that stands the keeper away from the mat.
+    host.world.system_flag_set(0x584);
+    host.enter_field_scene("jiji", 0).expect("enter jiji");
+    for _ in 0..120 {
+        let _ = host.tick();
+    }
+    let ops = host.world.npcs.talk_proxy_ops.get(&3).cloned();
+    assert_eq!(ops.map(|o| o.len()), Some(2), "a seat and a turn");
+    let mat = (0x3F * 0x80 + 0x40, 0x51 * 0x80 + 0x40);
+    // Put the proxy where the talk films find it, on the mat.
+    host.world.npcs.positions.insert(3, mat);
+    assert_ne!(host.world.npcs.positions.get(&2), Some(&mat));
+    if host.world.player_actor_slot.is_none() {
+        host.world.install_field_player(0);
+    }
+    let s = host.world.player_actor_slot.expect("player slot") as usize;
+    let ms = &mut host.world.actors[s].move_state;
+    (ms.world_x, ms.world_z) = (mat.0 - 104, mat.1);
+    ms.render_26 = 1024;
+    host.world.set_pad(0);
+    let _ = host.tick();
+    host.world
+        .set_pad(legaia_engine_system::input::PadButton::Cross.mask());
+    for _ in 0..4 {
+        let _ = host.tick();
+    }
+    eprintln!(
+        "[ran] jiji's keeper stands at {:?}",
+        host.world.npcs.positions.get(&2)
+    );
+    assert_eq!(host.world.npcs.positions.get(&2), Some(&mat));
+}

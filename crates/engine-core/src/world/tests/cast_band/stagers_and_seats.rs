@@ -37,6 +37,20 @@ fn the_viguro_stager_runs_from_the_cast_band_seam() {
     assert_eq!(world.casting.module_phase, 1, "arm 0 advances ctx+0x279");
 }
 
+/// A creature seated on a slot a field handler actor still holds draws: the
+/// seat is a new node, with no handler and no model of the scene's.
+#[test]
+fn a_creature_seated_over_a_field_actor_draws() {
+    let mut world = module_code_world();
+    let a = &mut world.actors[7];
+    a.active = true;
+    a.tmd_binding = Some(7);
+    a.handler = legaia_engine_field::actor_handler::ActorHandler::MorphWeights;
+    assert!(!world.actor_slot_drawn(7));
+    world.seat_summon_actor(7);
+    assert!(world.actor_slot_drawn(7));
+}
+
 /// A stager call reads the creature's body point as the pass before drew
 /// it: the snapshot taken at the head of the pass, not the pose the pass's
 /// anim tick has since advanced to. Retail's draw is what stores

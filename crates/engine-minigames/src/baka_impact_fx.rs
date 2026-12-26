@@ -14,7 +14,8 @@
 //!   transform node. Op `0x0C` builds the colour word `+0x74` (mode byte
 //!   `0xC9`: ABE on, ABR 1 - additive), op `0x23` makes it a draw-kind-4 node
 //!   on the `0x4000` **sprite arm** (`FUN_8002A5A4`) - one textured quad
-//!   `0xA0` units square in the XY plane - and two `0x18`/`0x19` loops step
+//!   `0xA0` units square in the XY plane, op `0x15` turns it to the camera
+//!   (`+0x52 = 0x0380`), and two `0x18`/`0x19` loops step
 //!   its UV rect `0x20` texels per cell with op `0x24`, eight cells along one
 //!   row and seven along the next, before op `0x08` halts it. A flip-book
 //!   impact flash.
@@ -285,6 +286,7 @@ impl ImpactPart {
         let quad = sprite_arm_quad(st.field_9e, st)?;
         Some(ImpactDraw::Sprite {
             quad,
+            flags_52: st.field_52,
             pos: [st.world_x, st.world_y, st.world_z],
             rot: [st.render_24, st.render_26, st.render_28],
             scale: st.field_72,
@@ -332,6 +334,9 @@ pub enum ImpactDraw {
     /// A sprite-arm quad (template A).
     Sprite {
         quad: SpriteArmQuad,
+        /// The node's `+0x52` word: `0x0380` (op `0x15`), which leaves every
+        /// view axis out of the quad's matrix.
+        flags_52: u16,
         pos: [i16; 3],
         rot: [i16; 3],
         scale: u16,
@@ -436,8 +441,9 @@ mod tests {
         let mut w: Vec<u16> = vec![
             0xFFFF, 0, // model_sel -1, reserved
             0x0C, 0xFF89, 0, 0, 0, 0, // colour word, mode 0xC9
-            0x23, 0, 0x80, 0x80, 0x80, 0xA0, 0xA0, 0x15, 0x7DC0, 0, 0, 0x1F, 0x1F, 0x18,
-            1, // loop twice
+            0x23, 0, 0x80, 0x80, 0x80, 0xA0, 0xA0, 0x15, 0x7DC0, 0, 0, 0x1F, 0x1F, 0x15,
+            0x0380, // face the camera
+            0x18, 1, // loop twice
             0x09, 1, // wait
             0x24, 0x20, 0,    // step the cell
             0x19, // loop back
@@ -456,12 +462,17 @@ mod tests {
         let t = sprite_template();
         let mut p = ImpactPart::spawn(&t, [10, -20, 30], [0; 3], 0x1000, 8);
         let Some(ImpactDraw::Sprite {
-            quad, pos, colour, ..
+            quad,
+            flags_52,
+            pos,
+            colour,
+            ..
         }) = p.draw()
         else {
             panic!("sprite draw");
         };
         assert_eq!(pos, [10, -20, 30]);
+        assert_eq!(flags_52, 0x0380);
         assert_eq!(quad.verts[0], [-0x50, -0x50, 0]);
         assert_eq!(quad.verts[3], [0x50, 0x50, 0]);
         assert_eq!(quad.uvs, [[0, 0], [0x1F, 0], [0, 0x1F], [0x1F, 0x1F]]);

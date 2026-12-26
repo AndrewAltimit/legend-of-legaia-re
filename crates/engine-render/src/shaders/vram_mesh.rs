@@ -241,7 +241,10 @@ fn eye_of_matrix(m: mat4x4<f32>) -> vec3<f32> {
 // `(h + drop) / d` times as deep, `h` the eye's distance from the reference
 // corner and `d` the vertex's from the eye's height (`d = h` on a flat cell);
 // a plane is affine in `1 / w` on screen, so the corners' depths
-// interpolate it exactly.
+// interpolate it exactly. A share of the inverse depth stays the vertex's own
+// (`FREE_VANTAGE_FLOOR_OWN`): the two sides of a rise have one plane between
+// them, and the nearer one stands in front.
+const FIELD_DROPPED_FLOOR_OWN: f32 = 0.001953125;
 fn field_dropped_floor_depth(clip: vec4<f32>, fb: vec4<f32>, py: f32) -> vec4<f32> {
     let drop = ground_drop_param();
     if (drop <= 0.0 || clip.w <= 0.0) {
@@ -255,9 +258,10 @@ fn field_dropped_floor_depth(clip: vec4<f32>, fb: vec4<f32>, py: f32) -> vec4<f3
         floor_y = hi;
     }
     let toward = sign(floor_y - e);
-    let w = clip.w * (abs(floor_y - e) + drop) / max(toward * (py - e), 1.0);
+    let near = max(toward * (py - e), 1.0) / (abs(floor_y - e) + drop);
     let ab = depth_affine(u.mvp);
-    return vec4<f32>(clip.x, clip.y, (ab.x + ab.y / w) * clip.w, clip.w);
+    let inv = mix(near, 1.0, FIELD_DROPPED_FLOOR_OWN);
+    return vec4<f32>(clip.x, clip.y, ab.x * clip.w + ab.y * inv, clip.w);
 }
 
 // The field ground pass's sorted cells (`legaia_engine_scene::field_ground::
@@ -350,6 +354,7 @@ fn vs_main(
     @location(10) prim_c3: vec3<f32>,
 ) -> VsOut {
     var out: VsOut;
+    prim_links_at_mean = (cba_tsb_in.y & 0x4200u) == 0x4200u;
     var clip = mesh_vertex_clip(position, flat_a, flat_b, prim_c0, prim_c1, prim_c2, prim_c3);
     // PCSX-Redux's quad walk covers its chains' outline, which a folded quad's
     // console triangles do not (`quad_walk_outline_corner`): the vertex stands
@@ -391,11 +396,19 @@ fn vs_main(
         let d = quad_corner_stage(v[3] - vec3<f32>(0.0, GROUND_SINK, 0.0), true);
         let k = select(0, 1, position.x == v[1].x) + select(0, 2, position.z == v[2].z);
         if min(min(a.z, b.z), min(c.z, d.z)) >= 0.0 {
-            let j = ground_cell_walk_corners(
-                vec4<f32>(a.x, b.x, c.x, d.x), vec4<f32>(a.y, b.y, c.y, d.y),
-            )[k];
-            if j != k {
-                clip = mesh_vertex_clip(v[j], flat_a, flat_b, prim_c0, prim_c1, prim_c2, prim_c3);
+            let qx = vec4<f32>(a.x, b.x, c.x, d.x);
+            let qy = vec4<f32>(a.y, b.y, c.y, d.y);
+            let slots = ground_cell_walk_corners(qx, qy);
+            if slots[k] != k {
+                clip = mesh_vertex_clip(v[slots[k]], flat_a, flat_b, prim_c0, prim_c1, prim_c2, prim_c3);
+            }
+            if clip.w > 0.0 {
+                let m = ground_cell_margin(slots, qx, qy, k);
+                clip = vec4<f32>(
+                    clip.x + m.x / psx_stage_w() * 2.0 * clip.w,
+                    clip.y - m.y / PSX_STAGE_H * 2.0 * clip.w,
+                    clip.zw,
+                );
             }
         }
     }
@@ -479,9 +492,16 @@ fn vs_main(
             );
         }
     }
-    if prim_near_rejected(u.mvp, prim_c0, prim_c1, prim_c2, prim_c3)
-        || masked_flat_quad_dropped(u.mvp, prim_c0, prim_c1, prim_c2, cba_tsb_in.y) {
-        clip = PRIM_REJECTED_CLIP;
+    // Each verdict sets a value and the position takes it once, below. With
+    // the verdicts joined by `||` over a branch that moved the vertex, the
+    // Adreno 830's compiler moved primitives no test rejects (a summon's light
+    // beam). Docs: knobs-faithful.md.
+    var gone = 0.0;
+    if prim_near_rejected(u.mvp, prim_c0, prim_c1, prim_c2, prim_c3) {
+        gone = 1.0;
+    }
+    if masked_flat_quad_dropped(u.mvp, prim_c0, prim_c1, prim_c2, cba_tsb_in.y) {
+        gone = 1.0;
     }
     out.wound = vec4<u32>(overworld_unbent_winding(prim_c0, prim_c1, prim_c2, prim_c3, ground), 0u, 0u, 0u);
     let dropped = out.wound.x == WOUND_DROPPED;
@@ -489,9 +509,9 @@ fn vs_main(
         out.wound.x = out.wound.x | QUAD_HALVES_APART;
     }
     if dropped || (ground && overworld_ground_dropped(flat_a, flat_b)) {
-        clip = PRIM_REJECTED_CLIP;
+        gone = 1.0;
     }
-    out.clip_pos = clip;
+    out.clip_pos = select(clip, PRIM_REJECTED_CLIP, gone > 0.5);
     out.world_pos = position;
     out.uv_affine = vec2<f32>(f32(uv_in.x), f32(uv_in.y));
     // A corner that leaves the draw's cue out (`VERTEX_CUE_SKIP` in the third
@@ -506,14 +526,15 @@ fn vs_main(
         flat_b,
         u.flags.w,
     );
-    // The Adreno 830 workaround: the colour is read back into a local after
-    // each stage and the flat channel is written from uniform-gated branches,
-    // here and after the affine scaling. Without this structure that GPU's
-    // compiler handed the battle ground a per-vertex colour unrelated to the
-    // attribute (a black and white checkerboard through the flat channel,
-    // dark wedges interpolated) though the attribute arrived intact; with it,
-    // every stage reads back as the attribute. The desktop compiles the same
-    // value either way. Docs: renderer.md, the Adreno vertex-stage miscompile.
+    // The colour is read back into a local after each stage and the flat
+    // channel is written from uniform-gated branches, here and after the
+    // affine scaling. That GPU's compiler, given this stage whole, hands
+    // corners a colour unrelated to the attribute (a fight's shadows as black
+    // wedges), and which ones moves with every edit; this structure kept the
+    // battle ground right and nothing else. The cure is the stage's size: every
+    // platform builds one picture mode at a time (`renderer::look`). The desktop
+    // compiles the same value either way. Docs: knobs-faithful.md, the Adreno
+    // vertex-stage miscompile.
     let diag_after_overworld = out.prim_color;
     // Palette mode: retail rewrote the resident colour words, so the gold law
     // runs on each corner's word and the GPU interpolates the results. A
@@ -523,7 +544,7 @@ fn vs_main(
     }
     if cue_at_vertex() && !raised_cue_skipped(cba_tsb_in.y) && !cue_skip {
         out.prim_color = psx_cue_colour_gte(
-            apply_grade(out.prim_color, u.grade), u.depth_cue.rgb * 255.0, vertex_ir0(position),
+            vertex_cue_near(out.prim_color), u.depth_cue.rgb * 255.0, vertex_ir0(position),
         );
     }
     out.prim_color_flat = out.prim_color;
@@ -602,10 +623,10 @@ fn vs_main(
 }
 
 // Whether a quad's vertices cover its packet's box under the PCSX-Redux walk
-// (`vs_main`): a `POLY_FT4` (`TSB_FLAT_QUAD_BIT`) of a battle frame. A field
-// frame's culled passes keep the triangles.
+// (`vs_main`): a `POLY_FT4` (`TSB_FLAT_QUAD_BIT`) of a frame that links its
+// primitives.
 fn pcsx_quad_boxed(tsb: u32) -> bool {
-    return pcsx_exact_spans() && gte_sat_params().x < 1.5 && (tsb & 0x0400u) != 0u;
+    return pcsx_one_depth() && (tsb & 0x0400u) != 0u;
 }
 
 // Whether a textured primitive is drawn with each half's host triangle over the
@@ -714,7 +735,7 @@ const CUE_SKIP_TSB_BIT: u32 = 0x10000u;
 // alone (`IR0 = 1`, `DRAW_ORDER_CUE_RAISED`): its leaf writes the lit colour as
 // it is.
 fn raised_cue_skipped(tsb: u32) -> bool {
-    return (tsb & 0x0200u) != 0u && u.cue_ramp.w <= 0.0 && u.depth_cue.a * 4096.0 < 1.5;
+    return (tsb & 0x0200u) != 0u && cue_weight_raised();
 }
 
 // A mesh vertex's clip position ahead of the near reject.
@@ -754,8 +775,12 @@ fn mesh_vertex_clip(
         // draws last. Tiles overlap where a corner behind the eye is seated
         // on screen, and one shared depth ties by the divide's rounding.
         if draw_far_pinned(u.mvp) {
-            let ordinal = fract(prim_c0.w) * 2097152.0;
-            clip.z = clip.w * 1.0e-6 * (1.0 - ordinal * 4.0e-6);
+            if gte_sat_params().z > 0.0 {
+                clip.z = clip.w * far_pinned_entry_depth(prim_c0.w);
+            } else {
+                let ordinal = fract(prim_c0.w) * 2097152.0;
+                clip.z = clip.w * 1.0e-6 * (1.0 - ordinal * 4.0e-6);
+            }
         }
         clip = psx_snap_stage(clip);
     }
@@ -800,11 +825,28 @@ fn ground_cell_host_at(second: bool, qx: vec4<f32>, qy: vec4<f32>) -> PrimAt {
     var at = PrimAt(vec3<f32>(0.0), vec3<f32>(0.0));
     let slots = ground_cell_walk_corners(qx, qy);
     for (var i = 0; i < 3; i = i + 1) {
-        let j = slots[i + select(0, 1, second)];
-        at.x[i] = qx[j];
-        at.y[i] = qy[j];
+        let k = i + select(0, 1, second);
+        let m = ground_cell_margin(slots, qx, qy, k);
+        at.x[i] = qx[slots[k]] + m.x;
+        at.y[i] = qy[slots[k]] + m.y;
     }
     return at;
+}
+
+// How far slot `k` of a cell's stand-in corners is drawn past them, so the
+// host offers every pixel the walk fills (`folded_cell_covered` keeps those):
+// a chain's truncated 16.16 slope can stand a hair left of a whole pixel the
+// exact edge passes through, and the span opens there. Frames held to the
+// walk's own spans only.
+fn ground_cell_margin(slots: vec4<i32>, qx: vec4<f32>, qy: vec4<f32>, k: i32) -> vec2<f32> {
+    if !pcsx_exact_spans() {
+        return vec2<f32>(0.0);
+    }
+    return pcsx_edge_margin(
+        vec4<f32>(qx[slots.x], qx[slots.y], qx[slots.z], qx[slots.w]),
+        vec4<f32>(qy[slots.x], qy[slots.y], qy[slots.z], qy[slots.w]),
+        4u, k,
+    );
 }
 
 // Hands the fragment stage its primitive's corners in whole stage pixels
@@ -1380,7 +1422,7 @@ fn split_quad_corner_colours(fb: vec4<f32>, at: array<vec3<f32>, 4>, tsb: u32) -
             c = palette_collapse_prim(c, tsb);
         }
         if cue_at_vertex() && !raised_cue_skipped(tsb) {
-            c = psx_cue_colour_gte(apply_grade(c, u.grade), u.depth_cue.rgb * 255.0, vertex_ir0(corners[k]));
+            c = psx_cue_colour_gte(vertex_cue_near(c), u.depth_cue.rgb * 255.0, vertex_ir0(corners[k]));
         }
         let b = vec3<u32>(clamp(round(c), vec3<f32>(0.0), vec3<f32>(255.0)));
         out[k] = ((b.x << 16u) | (b.y << 8u) | b.z) + 1u;
@@ -1430,10 +1472,11 @@ fn fragment_tri(in: VsOut, host: vec2<f32>, own: bool) -> PrimTri {
 // second half's own edges, which the host's fill rule decides. A cell's texels
 // are opaque, so nothing of the first shows through; another mesh's folded quad
 // can hold clear ones and keeps the depth test's order. PCSX-Redux walks the
-// cell whole, and its walk leaves pixels of a folded one the halves cover.
+// cell whole, and its walk leaves pixels of a folded one the halves cover. A
+// frame held to that walk's spans holds every cell to them.
 fn folded_cell_covered(in: VsOut) -> bool {
     if u.psx_params.z < 1.5 || in.prim_n != PRIM_GROUND_CELL
-        || !quad_folded(in.quad_x, in.quad_y, in.prim_n) {
+        || !(quad_folded(in.quad_x, in.quad_y, in.prim_n) || pcsx_exact_spans()) {
         return false;
     }
     if u.psx_params.z > 2.5 {
@@ -1482,7 +1525,7 @@ fn split_quad_colour(
     let at = prim_drawn_at(t, in.quad_x, in.quad_y, in.prim_n, drawn);
     let words = select(quad_c.xyz, quad_c.yzw, second);
     let both = select(vec2<i32>(1, 2), vec2<i32>(0, 1), second);
-    var out = prim;
+    var raw = vec3<i32>(0);
     for (var i = 0; i < 3; i = i + 1) {
         let shift = u32(16 - 8 * i);
         let pc = vec3<i32>((words >> vec3<u32>(shift)) & vec3<u32>(0xFFu));
@@ -1496,9 +1539,10 @@ fn split_quad_colour(
             || (own_half && abs(a[lone] - pc[lone]) > slack) {
             return prim;
         }
-        out[i] = f32(clamp(prim_interp(t, pc, frag, z), 0, 255));
+        raw[i] = prim_interp(t, pc, frag, z);
     }
-    return out;
+    prim_raw = raw;
+    return vec3<f32>(clamp(raw, vec3<i32>(0), vec3<i32>(255)));
 }
 
 // Whether the fragment's packet is a quad the instrument splits into two
@@ -1512,6 +1556,20 @@ fn split_quad_colour(
 fn quad_split_known(in: VsOut) -> bool {
     return u.psx_params.z > 2.5 && in.prim_n == 4u && in.quad_u.x >= 0.0
         && (in.cba_tsb.y & 0x0400u) == 0u;
+}
+
+// Whether a ground cell's fragment is off its second half. On corners drawn
+// past the packet's (`ground_cell_margin`) a pixel of the walk can lie outside
+// both halves, where the side test `t` comes from names either: the corner
+// weights name the host's own triangle, whose UV plane the fragment carries.
+fn ground_cell_second(in: VsOut, t: PrimTri) -> bool {
+    if ground_cell_bent(in.quad_x, in.quad_y) {
+        return false;
+    }
+    if pcsx_exact_spans() {
+        return in.prim_bary.x == 0.0 && in.prim_bary.w != 0.0;
+    }
+    return all(t.x == vec3<i32>(in.quad_x.yzw)) && all(t.y == vec3<i32>(in.quad_y.yzw));
 }
 
 // The fragment's sample UV: the quad walk on such a primitive, else the texel
@@ -1543,8 +1601,7 @@ fn fragment_sample_uv(
         let t = fragment_tri(in, host, own);
         var at = prim_drawn_at(t, in.quad_x, in.quad_y, in.prim_n, prim_drawn(in));
         if z > 2.5 && in.prim_n == PRIM_GROUND_CELL {
-            let second = all(t.x == vec3<i32>(in.quad_x.yzw)) && all(t.y == vec3<i32>(in.quad_y.yzw))
-                && !ground_cell_bent(in.quad_x, in.quad_y);
+            let second = ground_cell_second(in, t);
             at = ground_cell_host_at(second, in.quad_x, in.quad_y);
         }
         var cu = prim_corner_bytes(at, in.uv_affine.x, uv_dx.x, uv_dy.x, host);
@@ -1587,8 +1644,7 @@ fn fragment_sample_uv(
         if z > 2.5 && in.prim_n == PRIM_GROUND_CELL {
             // The emitter's `FT4`, which the walk takes whole. A cell's UVs
             // are a rectangle's corners, so the three here give the fourth.
-            let second = all(t.x == vec3<i32>(in.quad_x.yzw)) && all(t.y == vec3<i32>(in.quad_y.yzw))
-                && !ground_cell_bent(in.quad_x, in.quad_y);
+            let second = ground_cell_second(in, t);
             var qu = vec4<i32>(cu, cu.y + cu.z - cu.x);
             var qv = vec4<i32>(cv, cv.y + cv.z - cv.x);
             if second {
@@ -1781,7 +1837,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) host_facing: bool) -> @location(0) 
     // opening capture shows every render node holds `IR0 = 0` across the
     // prologue, so the far-field crush is entirely the palette law + the
     // amber packet words, not a depth cue.
-    var ir0 = u.depth_cue.a;
+    var ir0 = select(u.depth_cue.a, 0.0, palette_on && cue_at_vertex());
     if !palette_on {
         ir0 = cue_ramp_ir0(u.depth_cue.a, u.cue_ramp, in.clip_pos.w);
         if (tsb & CUE_SKIP_TSB_BIT) != 0u {
@@ -1837,7 +1893,12 @@ fn fs_main(in: VsOut, @builtin(front_facing) host_facing: bool) -> @location(0) 
     if dither >= 1.5 && flat {
         dither = 0.0;
     }
-    let rgb = psx_write5(cued, in.clip_pos.xy, u.psx_params.z, dither);
+    var rgb = psx_write5(cued, in.clip_pos.xy, u.psx_params.z, dither);
+    // A channel stepped below zero is a negative product, which that emulator
+    // takes for an overflow and stores at its full value.
+    if u.psx_params.z > 2.5 {
+        rgb = select(rgb, vec3<f32>(248.0 / 255.0), (prim_raw < vec3<i32>(0)) & (color.rgb > vec3<f32>(0.0)));
+    }
     return vec4<f32>(rgb, color.a);
 }
 
@@ -1858,6 +1919,11 @@ fn draw_dither(frag_z: f32) -> f32 {
     }
     return u.psx_params.w;
 }
+
+// What the last `blend_pass_color` modulated, for `renderer::pcsx_wrap`: the
+// 5-bit texel, and whether the emulator blends in 8 bits ahead of its dither.
+var<private> wrap_texel: vec3<i32> = vec3<i32>(0);
+var<private> wrap_dithered: bool = false;
 
 fn blend_pass_color(in: VsOut, host_facing: bool, mode: u32) -> vec4<f32> {
     // affine entry
@@ -1925,7 +1991,7 @@ fn blend_pass_color(in: VsOut, host_facing: bool, mode: u32) -> vec4<f32> {
         );
     }
     // Same cue-then-modulate order as the opaque pass (see fs_main).
-    var ir0 = u.depth_cue.a;
+    var ir0 = select(u.depth_cue.a, 0.0, palette_on && cue_at_vertex());
     if !palette_on {
         ir0 = cue_ramp_ir0(u.depth_cue.a, u.cue_ramp, in.clip_pos.w);
         if (tsb & CUE_SKIP_TSB_BIT) != 0u {
@@ -1976,6 +2042,8 @@ fn blend_pass_color(in: VsOut, host_facing: bool, mode: u32) -> vec4<f32> {
     // does on the browser play page.
     let flat = pcsx_flat_shaded(fwidth(in.prim_color)) && (tsb & 0x4400u) != 0x4000u;
     let pcsx_dithered = draw_dither(in.clip_pos.z) >= 1.5 && !flat;
+    wrap_texel = vec3<i32>(round(clamp(color.rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * 31.0));
+    wrap_dithered = pcsx_dithered;
     if u.psx_params.z < 0.5 {
         var fg = psx_blend_foreground(cued);
         if pcsx_dithered {

@@ -38,7 +38,7 @@ The edges among the engine's kernel crates are a committed table (`scripts/ci/cr
 | [`crates/seq`](seq/README.md) | `seq` | PsyQ SEQ parser + CLI inspector. |
 | [`crates/mdt`](mdt/README.md) | `mdt` | Reader for retail's "MOVE" buffer (the scene's ANM clip bank) and its offset-table layout classifier. |
 | [`crates/art`](art/README.md) | `art` | Tactical Arts data: ActionConstants, per-character art tables, Miracle / Super Art trigger matchers, the arts name and voice tables, and the byte-exact retail arts tokenizer. |
-| [`crates/mes`](mes/README.md) | `mes` | MES dialog container parser (Compact + Records). |
+| [`crates/mes`](mes/README.md) | `mes` | MES dialog-text encoding: token walker, box grouping, pickers. |
 | [`crates/anm`](anm/README.md) | `anm` | ANM animation container parser. |
 | [`crates/save`](save/README.md) | `save-tool` | Per-character record schema (typed accessors + round-trip parse/write for the 0x414-byte record) plus a PSX memory-card walker. `Party::from_retail_sc_block` lifts a real SC block into a typed `Party`; `SaveExt` / `SaveFile` (LGSF) cover full engine save round-trips. |
 | [`crates/font`](font/README.md) | `font-extract` | Proportional dialog font: extracts width table + 4bpp atlas from `SCUS_942.54` + a mednafen save state, exposes a layout API for engine consumers. |

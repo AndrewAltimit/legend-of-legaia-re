@@ -479,16 +479,14 @@ fn the_done_band_counts_down_and_tears_down_as_retail_does() {
         }
         let learned: Vec<u8> = h.learned.iter().map(|&(_, s)| s).collect();
         assert_eq!(*r.learned.borrow(), learned, "grant, {at}");
-        // The port hands the ramp to the audio director, which steps the
-        // level once a vsync toward the full level the band's entry asked
-        // for (`duck_audio_level(100)` on the `0x50 -> 0x51` edge).
+        // Each pass of the band adds twice the step, up to the configured
+        // level.
         if rose.get() {
-            assert!(h.ducks.is_empty(), "ducks {:?}, {at}", h.ducks);
+            assert_eq!(h.ducks, [100], "ducks, {at}");
             let target = legaia_engine_audio::duck::duck_target_for_pct_of(master, 100);
-            let mut level = live;
-            for _ in 0..dt {
-                legaia_engine_audio::duck::step_duck(&mut level, target);
-            }
+            let by = 2 * dt;
+            let raise = legaia_engine_audio::duck::LevelRamp::Raise { pct: 100, by };
+            let mut level = raise.store(live, master);
             // The exit stores the configured level outright.
             if h.rests != 0 {
                 level = target;

@@ -52,6 +52,9 @@ pub struct OptionsPopupDraw<'a> {
     pub rect: (i32, i32, i32, i32),
     pub choices: &'a [&'a str],
     pub cursor: u8,
+    /// The player has left it and its window has yet to close: the rows
+    /// under it are back at full ink.
+    pub left: bool,
 }
 
 /// Retail menu ink 7 (labels): the one tier-7 ink every menu stages,
@@ -89,6 +92,53 @@ pub fn options_draws_for(
     leaving: bool,
     pen: (i32, i32),
 ) -> Vec<TextDraw> {
+    let edited = popup.is_some_and(|p| !p.left) || leaving;
+    let mut out = options_row_draws_for(font, rows, cursor, edited, pen);
+    if let Some(p) = popup {
+        // The popup (window 47) is a window of its own, drawn over the
+        // settings window, so its opaque body hides the row text under it.
+        // The hosts lay all chrome before all text, so the occlusion is
+        // done here: settings glyphs inside the popup's frame are dropped.
+        let (fx, fy, fw, fh) = options_popup_frame(p.rect);
+        out.retain(|d| {
+            let (x, y, w, h) = d.dst;
+            let (w, h) = (w as i32, h as i32);
+            x + w <= fx || x >= fx + fw || y + h <= fy || y >= fy + fh
+        });
+        out.extend(options_popup_text_draws_for(font, p));
+    }
+    out
+}
+
+/// The value popup's choices.
+pub fn options_popup_text_draws_for(
+    font: &legaia_font::Font,
+    popup: &OptionsPopupDraw<'_>,
+) -> Vec<TextDraw> {
+    let (px, py, _, _) = popup.rect;
+    popup
+        .choices
+        .iter()
+        .enumerate()
+        .flat_map(|(i, choice)| {
+            text_draws_for(
+                &font.layout_ascii(choice),
+                (px + 0x14, py + i as i32 * OPTIONS_POPUP_LINE_H),
+                OPTIONS_INK_WHITE,
+            )
+        })
+        .collect()
+}
+
+/// The settings rows of [`options_draws_for`], the rows off the cursor in
+/// the grey ink while one is `edited`.
+pub fn options_row_draws_for(
+    font: &legaia_font::Font,
+    rows: &[OptionsRowView<'_>],
+    cursor: u8,
+    edited: bool,
+    pen: (i32, i32),
+) -> Vec<TextDraw> {
     let dim = |_: [f32; 4]| crate::menu_ink_color(0);
 
     let mut out = Vec::new();
@@ -97,9 +147,7 @@ pub fn options_draws_for(
         let selected = i as u8 == cursor;
         // Edit mode dims every non-cursor row; the retail exception keeps
         // header rows above the cursor at full ink.
-        let dimmed = (popup.is_some() || leaving)
-            && !selected
-            && !(row.value.is_none() && (i as u8) < cursor);
+        let dimmed = edited && !selected && !(row.value.is_none() && (i as u8) < cursor);
         let label_ink = if row.teal {
             OPTIONS_INK_TEAL
         } else {
@@ -127,27 +175,6 @@ pub fn options_draws_for(
         }
         y += row.advance;
     }
-    if let Some(p) = popup {
-        // The popup (window 47) is a window of its own, drawn over the
-        // settings window, so its opaque body hides the row text under it.
-        // The hosts lay all chrome before all text, so the occlusion is
-        // done here: settings glyphs inside the popup's frame are dropped.
-        let (fx, fy, fw, fh) = options_popup_frame(p.rect);
-        out.retain(|d| {
-            let (x, y, w, h) = d.dst;
-            let (w, h) = (w as i32, h as i32);
-            x + w <= fx || x >= fx + fw || y + h <= fy || y >= fy + fh
-        });
-        let (px, py, _, _) = p.rect;
-        for (i, choice) in p.choices.iter().enumerate() {
-            let cy = py + i as i32 * OPTIONS_POPUP_LINE_H;
-            out.extend(text_draws_for(
-                &font.layout_ascii(choice),
-                (px + 0x14, cy),
-                OPTIONS_INK_WHITE,
-            ));
-        }
-    }
     out
 }
 
@@ -166,10 +193,11 @@ pub fn options_popup_hand_pos(popup: &OptionsPopupDraw<'_>) -> (i32, i32) {
 }
 
 /// The options value popup's window frame around its content rect - the
-/// one rect the chrome pass frames and the text pass occludes with.
+/// one rect the chrome pass frames and the text pass occludes with. It is a
+/// window like any other, its border 8 px past the content on every side.
 pub fn options_popup_frame(content: (i32, i32, i32, i32)) -> (i32, i32, i32, i32) {
     let (x, y, w, h) = content;
-    (x - 6, y - 2, w + 12, h + 12)
+    (x - 8, y - 8, w + 16, h + 16)
 }
 
 /// The options settings window's selected-row marker: the 16x16

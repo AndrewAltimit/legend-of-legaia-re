@@ -67,6 +67,8 @@ const SPAWNED: u32 = 0x8013_0000;
 /// The HUD widget emitter the front end, the FIGHT flash and the choice
 /// sheet draw through.
 const WIDGET: u32 = 0x801D_5ED0;
+/// The emitter's one-shot mirror flag.
+const MIRROR: u32 = 0x801D_BE98;
 const TITLE_CARD: u32 = 0x801D_59D4;
 const ROUND_BANNER: u32 = 0x801D_5C7C;
 const ANNOUNCER: u32 = 0x8003_D53C;
@@ -129,7 +131,7 @@ fn the_cabinet_runs_sessions_as_retail_does() {
     }
     // The widget emitter `FUN_801D5ED0(x, y, widget, level, scale)`, logged:
     // the cells the cabinet's own arms draw this frame.
-    let widgets: std::rc::Rc<std::cell::RefCell<Vec<[i32; 5]>>> = Default::default();
+    let widgets: std::rc::Rc<std::cell::RefCell<Vec<[i32; 6]>>> = Default::default();
     {
         let widgets = widgets.clone();
         cpu.hook(WIDGET, move |r, m| {
@@ -141,7 +143,10 @@ fn the_cabinet_runs_sessions_as_retail_does() {
                 r.r[A2] as i32,
                 r.r[A3] as i32,
                 scale,
+                m.rd32(MIRROR) as i32,
             ]);
+            // The emitter spends the flag (`0x801D62AC`).
+            m.wr32(MIRROR, 0);
         });
     }
     // The gradient wipe `FUN_801D6480(x, y, w, h, bucket)`, logged likewise.
@@ -457,12 +462,15 @@ fn the_cabinet_runs_sessions_as_retail_does() {
             }
             // The cells: the frame's own and the choice sheet, less the
             // all-clear captions (the announcer's, stubbed here).
-            let mut cells: Vec<[i32; 5]> = f
+            let mut cells: Vec<[i32; 6]> = f
                 .widgets
                 .iter()
                 .filter(|_| !(ST_CLEAR_A..=ST_CLEAR_E).contains(&state))
                 .chain(port.choice_sheet().iter().flatten())
-                .map(|c| [c.x, c.y, i32::from(c.widget), c.brightness, 0x1000])
+                .map(|c| {
+                    let mirror = i32::from(c.mirror);
+                    [c.x, c.y, i32::from(c.widget), c.brightness, 0x1000, mirror]
+                })
                 .collect();
             let mut drawn = widgets.borrow().clone();
             cells.sort_unstable();

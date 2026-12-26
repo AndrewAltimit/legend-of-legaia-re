@@ -145,7 +145,13 @@ impl PartCameraPose {
     /// line. An offset along the view axis instead moves a sheet across the
     /// screen as it grows.
     pub fn tessellated_link_nearer(&self, frame_flip: bool) -> [f32; 16] {
-        let k = 1.0 - TESSELLATED_LINK_NEARER_SHARE;
+        self.nearer_by(TESSELLATED_LINK_NEARER_SHARE, frame_flip)
+    }
+
+    /// The draw-frame transform that brings a node `share` of its depth nearer
+    /// the eye without moving it on the screen: a uniform scale about the eye.
+    pub fn nearer_by(&self, share: f32, frame_flip: bool) -> [f32; 16] {
+        let k = 1.0 - share;
         let e = self.eye_position(frame_flip);
         let t = 1.0 - k;
         [

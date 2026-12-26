@@ -230,7 +230,7 @@ legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
     </tbody>
   </table>
   </div>
-  <p>Each entry's format is detected and its first viewable part is shown. Entry names come from the <code>CDNAME.TXT</code> beside <code>PROT.DAT</code>, or from <code>--cdname</code>. <code>tmd</code> and <code>stage</code> use the same keys when you give them a folder, and a typed number is the position shown in the title.</p>
+  <p>Each entry's format is detected and its first viewable part is shown. The step keys pass over the entries with nothing to show, which are about two in three; a typed number opens any of them. Entry names come from the <code>CDNAME.TXT</code> beside <code>PROT.DAT</code>, or from <code>--cdname</code>. <code>tmd</code> and <code>stage</code> use the same keys when you give them a folder, and a typed number is the position shown in the title.</p>
   <p>On a graphics driver that builds its shaders slowly, the first <code>field</code>, <code>world</code> or <code>battle-scene</code> demo shows <em>Preparing graphics</em> and a percentage. The viewer shares the game's shader cache, so a machine that has played the game skips most of the wait.</p>
   <h3 id="asset-viewer-double-click">Starting it with a double-click</h3>
   <p>Without arguments, <code>asset-viewer</code> opens <code>extracted/PROT.DAT</code> in the current folder or beside the program. If there is none, it explains how to make one and suggests <code>legaia-explorer</code>. After a double-click this is a dialog, where <em>Choose folder...</em> selects the extracted folder and <em>Legaia Explorer</em> starts Explorer. The window opens where it last closed, on the entry it showed; <code>--start 0</code> on the <code>prot</code> command begins at the first.</p>

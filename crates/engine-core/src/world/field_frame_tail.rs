@@ -146,9 +146,11 @@ impl World {
         let copied = self.apply_vram_rect_copies(vram, back_buffer);
         // A film's strips stand where its state held them, ahead of the
         // rotates this pass owes.
-        for ((x, y, w, _), texels) in std::mem::take(&mut self.ambient.strip_seed) {
-            crate::world::ambient::write_rect(vram, x, y, w, &texels);
+        let strips = std::mem::take(&mut self.ambient.strip_seed);
+        for ((x, y, w, _), texels) in &strips {
+            crate::world::ambient::write_rect(vram, *x, *y, *w, texels);
         }
+        let landed = !strips.is_empty();
         let ambient = self.step_ambient_fx(vram);
         let clut = self.step_clut_fx(vram);
         let seeded = self.apply_vram_rect_seed(vram);
@@ -156,7 +158,7 @@ impl World {
         let materials = self.step_expansion_materials(vram);
         // A seated Grid Duel's card page (no-op without one).
         let duel = self.step_duel_card_page(vram);
-        reloaded | moved | copied | ambient | clut | seeded | materials | duel
+        reloaded | moved | copied | landed | ambient | clut | seeded | materials | duel
     }
 
     /// Whether the field-NPC clip players advance this tick: only while the
@@ -348,8 +350,13 @@ impl World {
                         match poke_flags.get(&slot) {
                             Some(&(f, r)) => {
                                 // A rate word no op has written is the
-                                // clip's own step.
-                                let own = i16::try_from(r_step).unwrap_or(i16::MAX);
+                                // clip's own step, or the template's rate
+                                // where the clip's divisor is applied live.
+                                let own = if self.npcs.clip_rate_live.contains(&slot) {
+                                    legaia_engine_field::field_anim::CLIP_RATE as i16
+                                } else {
+                                    i16::try_from(r_step).unwrap_or(i16::MAX)
+                                };
                                 let r = if r > 0 { r } else { own };
                                 self.tick_npc_clip_slot_under(slot, grid, f, r)
                             }
@@ -405,17 +412,19 @@ impl World {
         // A party-bank record is not in the scene's clip table, so its gate
         // and divisor come with the player: the advance reads `+0x6A` for
         // either bank (`0x800205C8`, `0x800205EC`). `deroa` `P2[9]` halves
-        // flat `21`'s rate (`CC 15 41 08`) for party clip `18`.
-        let live = self
-            .npc_party_bank(slot)
-            .filter(|&party| party)
-            .and_then(|_| self.npc_channel_clip_rate(slot));
-        if let Some(rate) = live {
+        // flat `21`'s rate (`CC 15 41 08`) for party clip `18`. The gate is
+        // kept at the template rate too, for a record that slows the actor
+        // with the clip already playing: `bubu1` `P2[0]` seats Noa in clip
+        // `10` with `CC 4F 51 .. 0A` and walks her on `CC 4F 41 08`.
+        let live = self.npc_party_bank(slot) == Some(true);
+        if live {
             (cursor.scaled_step, cursor.step_div) = player.step_gate();
-            cursor.rate = rate;
+            cursor.rate = self
+                .npc_channel_clip_rate(slot)
+                .unwrap_or(legaia_engine_field::field_anim::CLIP_RATE as i16);
         }
         self.npcs.clip_cursors.insert(slot, cursor);
-        if live.is_some() {
+        if live {
             self.npcs.clip_rate_live.insert(slot);
         } else {
             self.npcs.clip_rate_live.remove(&slot);
@@ -1371,6 +1380,16 @@ mod tests {
         let at = w.npcs.clip_cursors[&7].cursor;
         w.tick_npc_clips();
         assert_eq!(w.npcs.clip_cursors[&7].cursor - at, 4);
+        // The rate written with the clip already playing (`bubu1` `P2[0]`'s
+        // flat 79) counts from the next tick.
+        w.field_vm.channels.push(party_channel(8, party));
+        w.bind_npc_clip_cursor(8, 1, &player);
+        let at = w.npcs.clip_cursors[&8].cursor;
+        w.tick_npc_clips();
+        assert_eq!(w.npcs.clip_cursors[&8].cursor - at, 8);
+        w.field_vm.channels.last_mut().unwrap().ctx.field_6a = 4;
+        w.tick_npc_clips();
+        assert_eq!(w.npcs.clip_cursors[&8].cursor - at, 12);
     }
 
     fn party_channel(slot: usize, flags: u32) -> legaia_engine_field::field_channels::FieldChannel {
@@ -1464,6 +1483,38 @@ mod tests {
         assert!(stream > 0);
         assert_eq!(poked, 2 * stream, "the poke's two steps");
         assert!(w.npcs.poked_cues.is_empty(), "the drain spends the marks");
+    }
+
+    /// A clip with the sub-frame gate divides the actor's rate by its own
+    /// divisor, once: a poke's first step on an actor whose rate no op has
+    /// written is as long as the tick's. `nilboa` `P2[0]` waits for flat
+    /// `0x31`'s clip `26` to end (`AD 31 08`), and a shorter first step ends
+    /// it a game frame late.
+    #[test]
+    fn a_poked_party_clip_divides_the_template_rate_once() {
+        let mut loco = legaia_engine_field::field_anim::synth_anm_bundle(&[(10, 4); 3]);
+        for r in 0..3 {
+            let at = loco.record_offsets[r] as usize;
+            loco.decoded[at + 1] = 1;
+            loco.decoded[at + 6] = 4;
+        }
+        let mut w = World::new();
+        w.mode = SceneMode::Field;
+        w.clock.game_tick_live = true;
+        w.clock.frame_step = 2;
+        w.clock.game_tick_fired = true;
+        let party = legaia_engine_field::field_player_clip::PARTY_BANK_FLAG;
+        w.field_vm.channels.push(party_channel(3, party));
+        w.field_vm.channels.push(party_channel(4, party));
+        w.carry_npc_run_anim(3, 2);
+        w.seat_npc_run_anim(4, 2);
+        // As a record's `A2` leaves it: the word, and a rate no op wrote.
+        w.npcs.poke_flags.insert(4, (0, 0));
+        let _ = w.drain_field_anim_cues(None, Some(&loco), |_| Some(true));
+        let stream = w.npcs.clip_cursors[&3];
+        assert!(stream.scaled_step && stream.step_div == 4, "a gated clip");
+        assert!(stream.cursor > 0);
+        assert_eq!(w.npcs.clip_cursors[&4].cursor, 2 * stream.cursor);
     }
 
     /// A clip for another skeleton never replaces a bound one: the hosts cut

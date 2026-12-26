@@ -197,7 +197,7 @@ pub fn assemble_field_scene_with(
     // menu-glyph atlas the env meshes sample (town01 slots 21/26/74,
     // rikuroa slots 50/51/63) are resident here too.
     let system_ui = index.system_ui_bundle().ok();
-    let (res, _stats) = SceneResources::build_targeted_with_options(
+    let (mut res, _stats) = SceneResources::build_targeted_with_options(
         &scene,
         &shared_refs,
         BuildOptions {
@@ -210,6 +210,7 @@ pub fn assemble_field_scene_with(
     )
     .map_err(|e| format!("{e:#}"))?;
 
+    field_env::lay_cell_meshes(&scene, index, &mut res);
     let env_tmds = field_env::env_pack_tmd_indices(&scene, &res);
     let floor_lut = scene.field_floor_height_lut(index).ok().flatten();
     // World-map scenes draw two sparse walk-frame layers over the continent
@@ -294,7 +295,10 @@ pub fn assemble_field_scene_with(
         let hidden = hidden_records(&scene, index);
         field_env::retain_visible_placed_draws(&mut placements, binds, &hidden);
     }
-    let (terrain, _) = field_env::resolve_env_draws(&env_tmds, &terrain_records, floor_lut);
+    let (mut terrain, _) = field_env::resolve_env_draws(&env_tmds, &terrain_records, floor_lut);
+    if !is_world_map {
+        field_env::draw_first_objects(&mut terrain, &res);
+    }
     let ground = scene
         .walk_heightfield(index)
         .ok()
@@ -617,12 +621,38 @@ pub fn is_sky_mesh(mesh: &legaia_tmd::mesh::VramMesh) -> bool {
 
 /// The sky shell of a built mesh, for the reflected copy a view wider than
 /// retail's draws past its end (`legaia_render_kernels::sky_fill`); `None`
-/// for a mesh that is no sky ([`is_sky_mesh`]).
+/// for a mesh that is no sky: neither [`is_sky_mesh`] nor a flat upright
+/// panel of 1900 by 1200 units or more. No set piece of that size is flat;
+/// `son`'s sky is a panel 2560 units square.
 pub fn sky_shell(
     mesh: &legaia_tmd::mesh::VramMesh,
 ) -> Option<legaia_render_kernels::sky_fill::SkyShell> {
-    is_sky_mesh(mesh)
-        .then(|| legaia_render_kernels::sky_fill::SkyShell::new(&mesh.positions, &mesh.indices))
+    (is_sky_mesh(mesh) || is_backdrop_panel(mesh)).then(|| {
+        legaia_render_kernels::sky_fill::SkyShell::with_blended(
+            &mesh.positions,
+            &mesh.indices,
+            |v| {
+                mesh.cba_tsb
+                    .get(v)
+                    .is_some_and(|c| c[1] & legaia_tmd::mesh::TSB_SEMI_TRANSPARENT_BIT != 0)
+            },
+        )
+    })
+}
+
+/// Whether a mesh is one flat upright panel large enough to be a backdrop.
+fn is_backdrop_panel(mesh: &legaia_tmd::mesh::VramMesh) -> bool {
+    let span = |axis: usize| {
+        let (min, max) = mesh
+            .positions
+            .iter()
+            .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), p| {
+                (lo.min(p[axis]), hi.max(p[axis]))
+            });
+        max - min
+    };
+    let (sx, sy, sz) = (span(0), span(1), span(2));
+    sx.min(sz) < 8.0 && sx.max(sz) >= 1900.0 && sy >= 1200.0
 }
 
 #[cfg(test)]

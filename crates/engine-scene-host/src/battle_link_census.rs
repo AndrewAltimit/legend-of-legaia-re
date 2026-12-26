@@ -105,6 +105,14 @@ pub struct LinkMesh {
 }
 
 impl LinkMesh {
+    /// Whether any primitive carries no texture.
+    pub(crate) fn has_untextured(&self) -> bool {
+        self.objects
+            .iter()
+            .flat_map(|o| &o.prims)
+            .any(|p| !p.gpu.textured)
+    }
+
     /// Every object of `tmd`, textured and untextured primitives alike (the
     /// dispatcher links both kinds).
     pub fn from_tmd(tmd: &legaia_tmd::Tmd, raw: &[u8]) -> Self {
@@ -708,9 +716,14 @@ pub(crate) fn tally_retail(
                 ..linked_packet(p, &c, bank2, *semi)
             });
         }
-        if let (Fate::Linked, true, Some(w)) = (fate, p.gpu.textured, sinks.pages.as_mut()) {
+        if let Some(w) = sinks.pages.as_mut() {
             let far = c[..k].iter().map(|x| x.2).max().unwrap_or(0);
-            w.link(otz, far, p.gpu.tsb);
+            match (fate, p.gpu.textured) {
+                (Fate::Linked, true) => w.link(otz, far, p.gpu.tsb),
+                (_, true) => {}
+                (Fate::Linked, false) => w.untextured(Some((otz, far))),
+                (_, false) => w.untextured(None),
+            }
         }
         if let Some(row) = legaia_engine_battle_loop::derived_cost::leaf_row(p.kind, bank2) {
             t.leaves[row][match fate {
@@ -1416,6 +1429,10 @@ fn count_effects(
         n += if p.draw.colour.split_quads {
             count_split_mesh(mesh, &m, faces, units, scratch)
         } else {
+            // Counts a part's off-screen quads as linked even under the word's
+            // `0x40` byte (`ColourWord::quads_off_screen`), where retail and
+            // the draw-mode walk drop them. The recorded films' steps read the
+            // same either way, and the count prices every fight's frames.
             count_mesh(mesh, &m, faces, false, units, scratch)
         };
     }
@@ -1717,11 +1734,13 @@ impl crate::scene_host::SceneHost {
         };
         let count = battle_link_count(&self.world, geom, &mut self.battle_link_scratch);
         self.battle_link_last = count;
-        self.world.battle.trail_draw_modes = if self.world.toggles.battle_census_retail_culls {
-            crate::draw_mode_walk::trail_draw_modes(&self.world, geom, &mut self.battle_link_pages)
+        let (trail, bodies) = if self.world.toggles.battle_census_retail_culls {
+            crate::draw_mode_walk::frame_draw_modes(&self.world, geom, &mut self.battle_link_pages)
         } else {
-            Vec::new()
+            Default::default()
         };
+        self.world.battle.trail_draw_modes = trail;
+        self.world.battle.body_draw_modes = bodies;
         self.world.note_linked_polys(count.total());
         self.world
             .note_link_classes(legaia_engine_battle_loop::frame_clock::LinkClasses {

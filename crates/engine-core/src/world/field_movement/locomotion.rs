@@ -3,13 +3,27 @@
 use super::*;
 
 impl World {
-    /// Take one frame's delta off the touch hold
-    /// ([`legaia_engine_field::dialog_state::DialogState::touch_hold`]),
-    /// floored at `0`: `lbu a0,0x7f(s0)` (the frame step) and the
-    /// `sltu` / `subu` / `sb zero` arms at `0x801D1670..0x801D1690`.
+    /// The player tick's two hold drains, ahead of its readout call and every
+    /// gate: the post-warp / post-load pad hold `_DAT_8007B6B4`
+    /// (`0x801D1618..0x801D1630`) and the touch hold a talk's shown text left,
+    /// `*(DAT_801C6EA4) + 0x62` (`0x801D1668..0x801D1690`), each floored at
+    /// `0`, engaged or not.
     ///
-    /// PORT: FUN_801D1344 (`0x801D1668..0x801D1690`)
-    pub(crate) fn drain_touch_hold(&mut self, delta: u8) {
+    /// The tick runs once a game frame and takes the whole frame step
+    /// `DAT_1F800393`, so the vsync that opens the frame pays all of it and the
+    /// ones between pay nothing ([`legaia_engine_vm::frame_clock::FrameClock::script_frame_delta`]).
+    /// Paid a vsync at a time, a hold armed inside a frame lost the rest of
+    /// that frame and ended a frame early, and one armed ahead of a frame
+    /// ended after the readout had looked at it, a frame late.
+    ///
+    /// PORT: FUN_801D1344 (`0x801D1618..0x801D1690`)
+    pub(crate) fn drain_player_holds(&mut self) {
+        let delta = u8::try_from(self.clock.script_frame_delta()).unwrap_or(u8::MAX);
+        let delta = delta.saturating_mul(self.move_vm.ramp_ratio.max(1));
+        legaia_engine_field::field_warp_tile::drain_post_warp_hold(
+            &mut self.locomotion.warp,
+            delta,
+        );
         self.dialog.touch_hold = self.dialog.touch_hold.saturating_sub(delta);
     }
 
@@ -197,17 +211,7 @@ impl World {
         if self.pad_controller_runs() {
             self.locomotion.cost_walk = Default::default();
         }
-        // The player tick drains the post-warp hold before any of its gates
-        // (`FUN_801D1344` at `0x801D1618..0x801D1630`).
-        let ratio = self.move_vm.ramp_ratio.max(1);
-        legaia_engine_field::field_warp_tile::drain_post_warp_hold(
-            &mut self.locomotion.warp,
-            ratio,
-        );
-        // Then the touch hold a talk's shown text left (`*(DAT_801C6EA4) +
-        // 0x62`, `0x801D1668..0x801D1690`), by the same delta and on the
-        // same frames, engaged or not.
-        self.drain_touch_hold(ratio);
+        self.drain_player_holds();
         // BOTH dialogue channels, through the shared predicate. The ordinary
         // NPC talk runs the field-VM inline runner, which holds a box open
         // without a `current_dialog` whenever the record selects its segment
@@ -359,7 +363,7 @@ impl World {
         let ratio = if frame_walk {
             i32::from(self.clock.frame_step.max(1))
         } else {
-            i32::from(ratio)
+            i32::from(self.move_vm.ramp_ratio.max(1))
         };
         let mut speed = ((self.field_base_step() * mult) >> 12) * ratio;
         // Terrain slow (`0x801D05B8..0x801D05E8`): the object-grid word of the
@@ -416,6 +420,7 @@ impl World {
             (ms.world_x, ms.world_z)
         };
         if let Some(((wx, wz), _, _)) = precise {
+            self.locomotion.precise_walk_at = (!frame_walk).then_some(self.clock.display_frames);
             self.advance_with_collision_vector(slot, wx, wz, speed);
         } else {
             // Retail computes the speed per game pass (`base * step`), even
@@ -463,9 +468,6 @@ impl World {
         // `FUN_801d01b0`, posting `FUN_801d5b5c` on a static-entity contact
         // with no button press): post a touched placement's walk-touch event.
         self.check_field_walk_touch();
-        // The sibling post the same probe makes: the motion VM's one-slot
-        // touch mailbox, which wakes a bumped NPC out of its ambient wait.
-        self.post_ambient_motion_touch();
 
         // Terrain follow (gated): after the X/Z step commits, snap the
         // player's Y to the per-scene floor elevation at the new tile. Done
@@ -680,6 +682,9 @@ impl World {
         // `FUN_801cfc40` at `2 * s` (`0x801D1A8C`) then at `3 * s`
         // (`0x801D1AB0`), each a bare non-zero refusing the hop.
         for mul in [2, 3] {
+            // The routine posts a hit placement's touch wherever it is
+            // called from (`0x801CFDFC`).
+            self.post_ambient_motion_touch(x + mul * sx, z + mul * sz);
             if self.field_actor_point_blocked(x + mul * sx, z + mul * sz) {
                 return false;
             }
@@ -1581,6 +1586,12 @@ impl World {
         solid_npcs: bool,
     ) -> bool {
         let prop = self.probe_props_for_step(x, z, dir);
+        for &(dx, dz) in &FIELD_ACTOR_PROBES[dir & 3] {
+            self.post_ambient_motion_touch(
+                i32::from(x.saturating_add(dx)),
+                i32::from(z.saturating_sub(dz)),
+            );
+        }
         prop || (solid_npcs && self.field_actor_dir_blocked(x, z, dir))
     }
 

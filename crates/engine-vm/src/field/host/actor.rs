@@ -320,13 +320,14 @@ pub trait FieldActorHost {
     /// `ctx` is the arced actor's context (already halted), `ext` the
     /// instruction's extended channel byte (`Some(0xF8)` = the player
     /// anchor), `req` the decoded operand. The host resolves the actor,
-    /// samples the floor under a tile target, seeds the arc
+    /// samples the floor under a tile target (which rewrites the context's
+    /// near-bucket bit, `0x801DF4FC`), seeds the arc
     /// (`crate::field_ledge_hop_arc::spawn_arc_with_emitter`) and releases the
     /// halt when the arc lands (`FUN_801D5D60`). Default: no arc channel -
     /// the halt stays raised, which is the pre-arc behaviour.
     fn spawn_arc_jump(
         &mut self,
-        ctx: &FieldCtx,
+        ctx: &mut FieldCtx,
         ext: Option<u8>,
         req: &crate::field_ledge_hop_arc::ScriptArcRequest,
     ) {

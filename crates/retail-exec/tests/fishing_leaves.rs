@@ -219,7 +219,6 @@ fn the_lead_angler_ticks_as_retail_ticks_him() {
         cpu.mem.wr16(ACTOR + 0x16, y as u16);
         cpu.mem.wr16(ACTOR + 0x18, z as u16);
         cpu.mem.wr16(ACTOR + 0x26, port.facing as u16);
-        cpu.mem.wr32(MODE, 0xC);
         cpu.mem.wr32(DWELL, 0);
         let seed = rng.next();
         state.set(seed);
@@ -227,8 +226,13 @@ fn the_lead_angler_ticks_as_retail_ticks_him() {
         for frame in 0..1500 {
             let dt = 1 + rng.below(3) as i32;
             let held: u16 = [0, 0x8000, 0x2000, 0xA000, 0x40][rng.below(5) as usize];
+            // The D-pad turns him on the shore (`0xC`) and nowhere else: not
+            // under the fades, the hub, or the exchange's three screens.
+            let mode = [0xCu32, 0xC, 0xC, 0xB, 0x64, 0x78, 0x79, 0xC8][rng.below(8) as usize];
+            cpu.mem.wr32(MODE, mode);
             cpu.mem.wr8(FRAME_STEP, dt as u8);
             cpu.mem.wr32(HELD, u32::from(held));
+            let held = if mode == 0xC { held } else { 0 };
             ripples.borrow_mut().clear();
             assert_eq!(cpu.call(WANDER, &[ACTOR]), Stop::Returned);
             let rolled = port.tick(held, dt, || {

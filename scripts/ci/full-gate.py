@@ -693,6 +693,30 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
     )
     p.add(
         Gate(
+            "npc-casts",
+            "retail",
+            f"python3 scripts/ci/npc-casts.py --check --jobs {a.jobs} --out \"{drop('npc-casts')}\"",
+            env=engine_env,
+            cpu=a.jobs,
+            scope=True,
+            needs=("engine-bin",),
+            read_log=tail_detail(r"^\[(?:npc-casts|skip)\].*$"),
+        )
+    )
+    p.add(
+        Gate(
+            "npc-blocks",
+            "retail",
+            f"python3 scripts/ci/npc-blocks.py --check --jobs {a.jobs} --out \"{drop('npc-blocks')}\"",
+            env=engine_env,
+            cpu=a.jobs,
+            scope=True,
+            needs=("engine-bin",),
+            read_log=tail_detail(r"^\[(?:npc-blocks|skip)\].*$"),
+        )
+    )
+    p.add(
+        Gate(
             "battle-end-films",
             "retail",
             f"python3 scripts/ci/battle-end-films.py --gate --out \"{drop('battle-end-films')}\"",
@@ -776,6 +800,20 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             "cutscene-films",
             "retail",
             f"python3 scripts/ci/cutscene-films.py --check --no-build --jobs {a.jobs} --out \"{drop('cutscene-films')}\"",
+            env=engine_env,
+            cpu=a.jobs,
+            scope=True,
+            needs=("engine-bin",),
+            read_log=tail_detail(r"^\[(?:cutscene-films|skip)\].*$"),
+        )
+    )
+    p.add(
+        Gate(
+            "cutscene-story-films",
+            "retail",
+            "python3 scripts/ci/cutscene-films.py --set scripts/ci/film-sets/cutscene-story.txt "
+            "--cache captures/film-retail/cutscene-story --baseline scripts/ci/cutscene-story-baseline.json "
+            f"--check --no-build --jobs {a.jobs} --out \"{drop('cutscene-story-films')}\"",
             env=engine_env,
             cpu=a.jobs,
             scope=True,

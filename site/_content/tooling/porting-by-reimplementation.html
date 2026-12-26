@@ -7,107 +7,32 @@
 
 <section class="doc-section" id="at-a-glance" data-doc="contents,overview-of-the-method">
   <h2>Overview of the method</h2>
-  <p>The seven steps are listed in the order in which each first becomes possible. They are not done once each: a subsystem goes through steps 1 to 4 many times, and steps 5 and 6 keep sending work back along the lettered arrows.</p>
-  <div class="pr-flow">
-    <figure class="diagram dg-fit pr-fig">
-      <svg viewBox="0 0 450 690" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Seven steps stacked in order: document the disc, port from disassembly, wire, replace the toolchain, play the whole game, measure against retail, keep iteration quick. Feedback arrows run back up: the corpus returns to porting (A) and to formats (B), the ladder returns to wiring (C), wiring returns to porting (D), the corpus extends itself through capture coverage (E), and quicker iteration speeds every loop (F). Evidence grades and the falsified register sit beneath every step.">
-        <defs>
-          <marker id="pr-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker>
-          <marker id="pr-arrow-dim" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--text-dim)"/></marker>
-        </defs>
-
-        <!-- forward spine -->
-        <path class="dg-edge" d="M172 74 L172 96" marker-end="url(#pr-arrow)"/>
-        <path class="dg-edge" d="M172 162 L172 184" marker-end="url(#pr-arrow)"/>
-        <path class="dg-edge" d="M172 250 L172 272" marker-end="url(#pr-arrow)"/>
-        <path class="dg-edge" d="M172 338 L172 360" marker-end="url(#pr-arrow)"/>
-        <path class="dg-edge" d="M172 426 L172 448" marker-end="url(#pr-arrow)"/>
-        <path class="dg-edge" d="M172 514 L172 536" marker-end="url(#pr-arrow)"/>
-
-        <!-- step boxes -->
-        <rect class="dg-node" x="34" y="10" width="276" height="64" rx="5"/>
-        <text class="dg-label pr-title" x="172" y="36">1 Document the disc</text>
-        <text class="dg-sub pr-sub" x="172" y="58">byte accounting, round trips</text>
-
-        <rect class="dg-node" x="34" y="98" width="276" height="64" rx="5"/>
-        <text class="dg-label pr-title" x="172" y="124">2 Port from disassembly</text>
-        <text class="dg-sub pr-sub" x="172" y="146">port catalog, R3000 differential</text>
-
-        <rect class="dg-node" x="34" y="186" width="276" height="64" rx="5"/>
-        <text class="dg-label pr-title" x="172" y="212">3 Connect ports</text>
-        <text class="dg-sub pr-sub" x="172" y="234">live audit, runtime coverage</text>
-
-        <rect class="dg-node" x="34" y="274" width="276" height="64" rx="5"/>
-        <text class="dg-label pr-title" x="172" y="300">4 Replace the toolchain</text>
-        <text class="dg-sub pr-sub" x="172" y="322">layering gate, host drift</text>
-
-        <rect class="dg-node-accent" x="34" y="362" width="276" height="64" rx="5"/>
-        <text class="dg-label pr-title" x="172" y="388">5 Play the whole game</text>
-        <text class="dg-sub pr-sub" x="172" y="410">ladder ratchet, seed set</text>
-
-        <rect class="dg-node-accent" x="34" y="450" width="276" height="64" rx="5"/>
-        <text class="dg-label pr-title" x="172" y="476">6 Measure against retail</text>
-        <text class="dg-sub pr-sub" x="172" y="498">stills, films, sound, ledger</text>
-
-        <rect class="dg-node" x="34" y="538" width="276" height="64" rx="5"/>
-        <text class="dg-label pr-title" x="172" y="564">7 Keep iteration quick</text>
-        <text class="dg-sub pr-sub" x="172" y="586">same output, counted cost</text>
-
-        <!-- A: corpus to porting -->
-        <path class="dg-edge" d="M310 464 H372 V118 H312" marker-end="url(#pr-arrow)"/>
-        <circle cx="372" cy="290" r="13" fill="var(--bg-raised)"/>
-        <circle class="dg-node-accent" cx="372" cy="290" r="13"/>
-        <text class="dg-label pr-badge" x="372" y="295">A</text>
-
-        <!-- B: corpus to formats -->
-        <path class="dg-edge" d="M310 478 H424 V42 H312" marker-end="url(#pr-arrow)"/>
-        <circle cx="424" cy="240" r="13" fill="var(--bg-raised)"/>
-        <circle class="dg-node-accent" cx="424" cy="240" r="13"/>
-        <text class="dg-label pr-badge" x="424" y="245">B</text>
-
-        <!-- C: ladder to wiring -->
-        <path class="dg-edge" d="M310 394 H338 V230 H312" marker-end="url(#pr-arrow)"/>
-        <circle cx="338" cy="312" r="13" fill="var(--bg-raised)"/>
-        <circle class="dg-node-accent" cx="338" cy="312" r="13"/>
-        <text class="dg-label pr-badge" x="338" y="317">C</text>
-
-        <!-- D: wiring to porting -->
-        <path class="dg-edge" d="M310 206 H338 V146 H312" marker-end="url(#pr-arrow)"/>
-        <circle cx="338" cy="176" r="13" fill="var(--bg-raised)"/>
-        <circle class="dg-node-accent" cx="338" cy="176" r="13"/>
-        <text class="dg-label pr-badge" x="338" y="181">D</text>
-
-        <!-- E: corpus self-loop -->
-        <path class="dg-edge" d="M310 490 H334 V506 H312" marker-end="url(#pr-arrow)"/>
-        <circle cx="348" cy="498" r="13" fill="var(--bg-raised)"/>
-        <circle class="dg-node-accent" cx="348" cy="498" r="13"/>
-        <text class="dg-label pr-badge" x="348" y="503">E</text>
-
-        <!-- F: quicker iteration -->
-        <path class="dg-edge-dim" d="M34 570 H14 V130 H32" marker-end="url(#pr-arrow-dim)"/>
-        <circle cx="14" cy="350" r="13" fill="var(--bg-raised)"/>
-        <circle class="dg-node" cx="14" cy="350" r="13"/>
-        <text class="dg-label pr-badge" x="14" y="355">F</text>
-
-        <!-- beneath every step -->
-        <rect class="dg-group" x="4" y="622" width="440" height="60" rx="5"/>
-        <text class="dg-label pr-title" x="224" y="646">Beneath every step</text>
-        <text class="dg-sub pr-sub" x="224" y="668">evidence grades, falsified register</text>
-      </svg>
-    </figure>
-    <div class="pr-legend">
-      <h3>The backward arrows</h3>
-      <ol class="pr-loops">
-        <li><span class="pr-key">A</span><div><strong>From the corpus back to porting.</strong> When the engine and retail differ on a captured moment, the pattern of the difference shows whether the measuring tool or the engine is wrong. If it is the engine, the mechanism goes back to step 2.</div></li>
-        <li><span class="pr-key">B</span><div><strong>From the corpus back to formats.</strong> If the disc's bytes were misread, the work goes back to step 1.</div></li>
-        <li><span class="pr-key">C</span><div><strong>From the ladder back to wiring.</strong> When the whole-game run stalls, the report names the waiting script instruction and the flag that was never set. The cause is usually a port with no caller, or a routine that was never ported.</div></li>
-        <li><span class="pr-key">D</span><div><strong>From wiring back to porting.</strong> When a port cannot be given a caller, something above it is missing, such as the constructor in <a href="#step-3-example">step 3's example</a>.</div></li>
-        <li><span class="pr-key">E</span><div><strong>The corpus extends itself.</strong> <a href="retail-compare.html#capture-coverage">Capture coverage</a> compares the corpus with the disc's contents and ranks what to capture next.</div></li>
-        <li><span class="pr-key pr-key-dim">F</span><div><strong>Everything gets quicker.</strong> Performance work lets the other loops run more often. It does not change their results.</div></li>
-      </ol>
-      <p><a href="#loops">Feedback between the steps</a> gives more of these returns and an example.</p>
-    </div>
-  </div>
+  <p>The seven steps are listed in the order in which each first becomes possible. They are not done once each: a subsystem goes through steps 1 to 4 many times, and steps 5 and 6 keep sending work back.</p>
+  <figure class="diagram">
+    <table class="fig-table">
+      <thead><tr><th scope="col">Step</th><th scope="col">Its gate</th><th scope="col">What it sends back</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">1. Document the disc</th><td data-label="Its gate">Byte accounting, round trips</td><td data-label="What it sends back">Nothing: it is the first step</td></tr>
+        <tr><th scope="row">2. Port from the disassembly</th><td data-label="Its gate">Port catalog, kernel differential</td><td data-label="What it sends back">Nothing: other steps return to it</td></tr>
+        <tr><th scope="row">3. Connect the ports</th><td data-label="Its gate">Live audit, runtime coverage</td><td class="is-accent" data-label="What it sends back">To step 2, when a mechanism is missing</td></tr>
+        <tr><th scope="row">4. Replace the toolchain</th><td data-label="Its gate">Layering gate, host drift</td><td data-label="What it sends back">Nothing of its own</td></tr>
+        <tr><th scope="row">5. Play the whole game</th><td data-label="Its gate">Full-game ladder, over a seed set</td><td class="is-accent" data-label="What it sends back">To step 3, when the run stalls</td></tr>
+        <tr><th scope="row">6. Measure against retail</th><td data-label="Its gate">Stills, films, sound, the loosening ledger</td><td class="is-accent" data-label="What it sends back">To step 2 for a difference, to step 1 for a misread format</td></tr>
+        <tr><th scope="row">7. Keep iteration quick</th><td data-label="Its gate">The same output, at a counted cost</td><td data-label="What it sends back">Faster rounds of every other step</td></tr>
+      </tbody>
+    </table>
+    <figcaption>The seven steps, the checks that guard each, and where each one returns work. <a href="method-overview.html">The method from end to end</a> follows one round of the loop.</figcaption>
+  </figure>
+  <h3 id="returns">Returns to an earlier step</h3>
+  <ul class="bullets">
+    <li><strong>From the corpus to porting.</strong> When the engine and retail differ on a captured moment, the pattern of the difference shows whether the measuring tool or the engine is wrong. If it is the engine, the mechanism goes back to step 2.</li>
+    <li><strong>From the corpus to formats.</strong> If the disc's bytes were misread, the work goes back to step 1.</li>
+    <li><strong>From the ladder to wiring.</strong> When the whole-game run stalls, the report names the waiting script instruction and the flag that was never set. The cause is usually a port with no caller, or a routine that was never ported.</li>
+    <li><strong>From wiring to porting.</strong> When a port cannot be given a caller, something above it is missing, such as the constructor in <a href="#step-3-example">step 3's example</a>.</li>
+    <li><strong>From the corpus to itself.</strong> <a href="retail-compare.html#capture-coverage">Capture coverage</a> compares the corpus with the disc's contents and ranks what to capture next.</li>
+    <li><strong>From quicker iteration to every step.</strong> Performance work lets the other loops run more often. It does not change their results.</li>
+  </ul>
+  <p><a href="#loops">Feedback between the steps</a> gives more of these returns and an example.</p>
   <p>Every step has a gate. A <em>gate</em> is a check that fails on its own, usually against a ratchet (<a href="ratchet-integrity.html">ratchet integrity</a>). A passing gate shows only what that gate measures.</p>
   <p><span id="layout"></span>Each step below says what is done, what comes out of it, which gate keeps it from regressing, and gives an example from this repository.</p>
 
@@ -133,66 +58,7 @@
 <section class="doc-section" id="three-ways" data-doc="three-ways-to-port-a-game">
   <h2>Three ways to port a game</h2>
   <p>The methods differ in what they start from and in what still has to be done.</p>
-  <figure class="diagram dg-has-alt">
-      <svg viewBox="0 0 1000 466" xmlns="http://www.w3.org/2000/svg" style="font-family:var(--font-body)" role="img" aria-label="Decompilation starts from the executable rewritten as source and produces source that rebuilds the game, with fidelity proved by the byte match. Static recompilation translates the machine code and produces the original game running over a hardware model, with fidelity inherited. Reimplementation, this repository&#x27;s route, starts from format docs and traced behaviour and produces a new engine that loads the game data, with fidelity measured against retail states. A recompilation runs the original game. A reimplementation is a new engine for it, measured against the original.">
-        <defs><marker id="pr-routes-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-        <rect class="dg-group" x="20" y="20" width="300" height="390" rx="10"/>
-        <text class="dg-label" x="170.0" y="52" style="font-size:19px;font-weight:700">Decompilation</text>
-        <text class="dg-sub dg-start" x="36" y="104" style="font-size:13px;font-weight:700;letter-spacing:.06em">STARTS FROM</text>
-        <rect class="dg-node" x="34" y="112" width="272" height="60" rx="7"/>
-        <text class="dg-label" x="170.0" y="137" style="font-size:14.5px;font-weight:600">The executable</text>
-        <text class="dg-sub" x="170.0" y="157" style="font-size:13px">rewritten as source, function by function</text>
-        <text class="dg-sub dg-start" x="36" y="206" style="font-size:13px;font-weight:700;letter-spacing:.06em">PRODUCES</text>
-        <rect class="dg-node" x="34" y="214" width="272" height="60" rx="7"/>
-        <text class="dg-label" x="170.0" y="239" style="font-size:14.5px;font-weight:600">Source that rebuilds the game</text>
-        <text class="dg-sub" x="170.0" y="259" style="font-size:13px">matching: compiles to the retail bytes</text>
-        <path class="dg-edge" d="M170.0 172 L170.0 194" marker-end="url(#pr-routes-arrow)"/>
-        <text class="dg-sub dg-start" x="36" y="296" style="font-size:13px;font-weight:700;letter-spacing:.06em">FIDELITY</text>
-        <text class="dg-label dg-start" x="36" y="316" style="font-size:14.5px;font-weight:600">Fidelity is proved</text>
-        <text class="dg-sub dg-start" x="36" y="333" style="font-size:13px">by the byte match, per function</text>
-        <text class="dg-sub dg-start" x="36" y="358" style="font-size:13px;font-weight:700;letter-spacing:.06em">GOOD AT</text>
-        <text class="dg-label dg-start" x="36" y="377" style="font-size:13px">Exact source-level truth;</text>
-        <text class="dg-label dg-start" x="36" y="394" style="font-size:13px">source mods; retarget it later</text>
-        <rect class="dg-group" x="350" y="20" width="300" height="390" rx="10"/>
-        <text class="dg-label" x="500.0" y="52" style="font-size:19px;font-weight:700">Static recompilation</text>
-        <text class="dg-sub dg-start" x="366" y="104" style="font-size:13px;font-weight:700;letter-spacing:.06em">STARTS FROM</text>
-        <rect class="dg-node" x="364" y="112" width="272" height="60" rx="7"/>
-        <text class="dg-label" x="500.0" y="137" style="font-size:14.5px;font-weight:600">The executable&#x27;s machine code</text>
-        <text class="dg-sub" x="500.0" y="157" style="font-size:13px">translated whole into host code</text>
-        <text class="dg-sub dg-start" x="366" y="206" style="font-size:13px;font-weight:700;letter-spacing:.06em">PRODUCES</text>
-        <rect class="dg-node" x="364" y="214" width="272" height="60" rx="7"/>
-        <text class="dg-label" x="500.0" y="239" style="font-size:14.5px;font-weight:600">The original game, running</text>
-        <text class="dg-sub" x="500.0" y="259" style="font-size:13px">over a model of the PS1 hardware</text>
-        <path class="dg-edge" d="M500.0 172 L500.0 194" marker-end="url(#pr-routes-arrow)"/>
-        <text class="dg-sub dg-start" x="366" y="296" style="font-size:13px;font-weight:700;letter-spacing:.06em">FIDELITY</text>
-        <text class="dg-label dg-start" x="366" y="316" style="font-size:14.5px;font-weight:600">Fidelity is inherited</text>
-        <text class="dg-sub dg-start" x="366" y="333" style="font-size:13px">as far as its hardware model holds</text>
-        <text class="dg-sub dg-start" x="366" y="358" style="font-size:13px;font-weight:700;letter-spacing:.06em">GOOD AT</text>
-        <text class="dg-label dg-start" x="366" y="377" style="font-size:13px">Retail behaviour early, with</text>
-        <text class="dg-label dg-start" x="366" y="394" style="font-size:13px">its quirks and timing included</text>
-        <rect class="dg-node-accent" x="680" y="20" width="300" height="390" rx="10" style="stroke-width:2"/>
-        <text class="dg-label" x="830.0" y="52" style="font-size:19px;font-weight:700">Reimplementation</text>
-        <rect x="768.0" y="62" width="124" height="22" rx="11" style="fill:var(--dg-accent)"/>
-        <text class="dg-label" x="830.0" y="78" style="font-size:13px;font-weight:700;fill:var(--bg)">this project</text>
-        <text class="dg-sub dg-start" x="696" y="104" style="font-size:13px;font-weight:700;letter-spacing:.06em">STARTS FROM</text>
-        <rect class="dg-node-accent" x="694" y="112" width="272" height="60" rx="7"/>
-        <text class="dg-label" x="830.0" y="137" style="font-size:14.5px;font-weight:600">Format docs + traced behaviour</text>
-        <text class="dg-sub" x="830.0" y="157" style="font-size:13px">the disassembly read, never translated</text>
-        <text class="dg-sub dg-start" x="696" y="206" style="font-size:13px;font-weight:700;letter-spacing:.06em">PRODUCES</text>
-        <rect class="dg-node-accent" x="694" y="214" width="272" height="60" rx="7"/>
-        <text class="dg-label" x="830.0" y="239" style="font-size:14.5px;font-weight:600">A new engine for the game</text>
-        <text class="dg-sub" x="830.0" y="259" style="font-size:13px">loads the game data off your disc</text>
-        <path class="dg-edge" d="M830.0 172 L830.0 194" marker-end="url(#pr-routes-arrow)"/>
-        <text class="dg-sub dg-start" x="696" y="296" style="font-size:13px;font-weight:700;letter-spacing:.06em">FIDELITY</text>
-        <text class="dg-label dg-start" x="696" y="316" style="font-size:14.5px;font-weight:600">Fidelity is measured</text>
-        <text class="dg-sub dg-start" x="696" y="333" style="font-size:13px">against retail states, ratcheted</text>
-        <text class="dg-sub dg-start" x="696" y="358" style="font-size:13px;font-weight:700;letter-spacing:.06em">GOOD AT</text>
-        <text class="dg-label dg-start" x="696" y="377" style="font-size:13px">New renderers, hosts, mechanics;</text>
-        <text class="dg-label dg-start" x="696" y="394" style="font-size:13px">modding by game concept</text>
-        <text class="dg-label" x="500.0" y="442" style="font-size:15px;font-style:italic">A recompilation runs the original game. A reimplementation is a new engine for it, measured against the original.</text>
-      </svg>
-    <figcaption>Three routes to a port.</figcaption>
-  </figure>
+<!--SHARED:three-routes:porting-->
   <div class="pr-compare">
     <article class="pr-col">
       <h3>Decompilation</h3>
@@ -327,13 +193,15 @@
 <section class="doc-section" id="step-3" data-doc="step-3-connect-ports-to-the-engine">
   <h2>Step 3: connect ports to the engine</h2>
   <p>Each port needs a caller that a host can reach. A <em>host</em> is a program the engine runs inside: the native window, the browser play page or the minigames page. A port without such a caller compiles and passes its own unit tests, but does nothing for a player. A port that has one is called <em>wired</em>.</p>
-  <figure class="pr-chain" aria-label="A routine moves through five states, each with its own check: dumped, documented, ported, wired, entered. A ported function does nothing for a player until it is wired and entered.">
-    <div><span class="pr-chain-state">Dumped</span><span class="pr-chain-check">its instructions are on file</span></div>
-    <div><span class="pr-chain-state">Documented</span><span class="pr-chain-check">a page cites it</span></div>
-    <div class="pr-chain-trap"><span class="pr-chain-state">Ported</span><span class="pr-chain-check">Rust exists and its tests pass</span><span class="pr-chain-note">no effect yet</span></div>
-    <div><span class="pr-chain-state">Wired</span><span class="pr-chain-check">a host can reach it</span></div>
-    <div class="pr-chain-done"><span class="pr-chain-state">Entered</span><span class="pr-chain-check">a replay actually ran it</span></div>
-    <figcaption>The catalog tracks each stage separately, so a ported routine with no caller does not count as done.</figcaption>
+  <figure class="diagram">
+    <ol class="fig-flow">
+      <li><b>Dumped</b><span>its instructions are on file</span></li>
+      <li><b>Documented</b><span>a page cites it</span></li>
+      <li class="is-warn"><b>Ported</b><span>Rust exists and its tests pass; no effect in the game yet</span></li>
+      <li><b>Wired</b><span>a host can reach it</span></li>
+      <li class="is-ok"><b>Entered</b><span>a replay ran it</span></li>
+    </ol>
+    <figcaption>The five states of a routine. The catalog tracks each one separately, so a ported routine with no caller does not count as done.</figcaption>
   </figure>
   <h3>Output</h3>
   <p>Ports that a host reaches. For the others, the source says why not: <code>// NOT WIRED:</code> names what has to exist first, and <code>// REPLACED-BY:</code> names the different mechanism that does the routine's job.</p>
@@ -353,46 +221,24 @@
 <section class="doc-section" id="step-4" data-doc="step-4-replace-the-toolchain-under-the-game">
   <h2>Step 4: replace the toolchain under the game</h2>
   <p>The game's own logic is kept and ported. The PlayStation toolchain it was built on is replaced with new libraries. Sony's PsyQ libraries are statically linked into <code>SCUS_942.54</code>, where they form recognisable address clusters. The game's own logic lies above them, and most of it is in <em>overlays</em>, code that the game loads from the disc while it runs.</p>
-  <figure class="diagram dg-has-alt">
-    <svg viewBox="0 0 880 286" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three layers of the retail program and what the port does with each. Game logic such as damage rules, script opcodes and culling choices is ported routine by routine. Observable hardware behaviour such as SPU voices, GTE register limits and dither is modelled. The toolchain and devices, meaning libsnd, libcd, the memory card and the GPU interface, are replaced with new foundations.">
-      <text class="dg-sub dg-start" x="24" y="24" style="font-size:12px;font-weight:700;letter-spacing:.06em">RETAIL</text>
-      <text class="dg-sub dg-start" x="472" y="24" style="font-size:12px;font-weight:700;letter-spacing:.06em">THE PORT</text>
-      <defs><marker id="pr-keep-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect class="dg-node" x="20" y="36" width="370" height="72" rx="5"/>
-      <text class="dg-label" x="205" y="66">Game logic</text>
-      <text class="dg-sub" x="205" y="88">damage rules, script opcodes, culling choices</text>
-      <rect class="dg-node" x="20" y="120" width="370" height="72" rx="5"/>
-      <text class="dg-label" x="205" y="150">Observable hardware behaviour</text>
-      <text class="dg-sub" x="205" y="172">SPU voices and reverb, GTE limits, dither</text>
-      <rect class="dg-node" x="20" y="204" width="370" height="72" rx="5"/>
-      <text class="dg-label" x="205" y="234">Toolchain and devices</text>
-      <text class="dg-sub" x="205" y="256">libsnd, libspu, libcd, memory card, GPU interface</text>
-      <path class="dg-edge" d="M392 72 H466" marker-end="url(#pr-keep-arrow)"/>
-      <path class="dg-edge" d="M392 156 H466" marker-end="url(#pr-keep-arrow)"/>
-      <path class="dg-edge" d="M392 240 H466" marker-end="url(#pr-keep-arrow)"/>
-      <text class="dg-edge-label" x="429" y="64" text-anchor="middle">port</text>
-      <text class="dg-edge-label" x="429" y="148" text-anchor="middle">model</text>
-      <text class="dg-edge-label" x="429" y="232" text-anchor="middle">replace</text>
-      <rect class="dg-node-ok" x="468" y="36" width="392" height="72" rx="5"/>
-      <text class="dg-label" x="664" y="66">Same decisions, new Rust</text>
-      <text class="dg-sub" x="664" y="88">named kernels tagged with the retail address</text>
-      <rect class="dg-node-accent" x="468" y="120" width="392" height="72" rx="5"/>
-      <text class="dg-label" x="664" y="150">Reproduced where a player can tell</text>
-      <text class="dg-sub" x="664" y="172">SPU model, GTE model, PSX mode behind a toggle</text>
-      <rect class="dg-node-warn" x="468" y="204" width="392" height="72" rx="5"/>
-      <text class="dg-label" x="664" y="234">New foundations</text>
-      <text class="dg-sub" x="664" y="256">sequencer, Vfs, save writer, wgpu and WebGL2</text>
-    </svg>
+  <figure class="diagram">
+    <ul class="fig-rows" style="--name-col: 6rem">
+      <li class="fig-head" aria-hidden="true"><span></span><div><span>Retail</span><span>The port</span></div></li>
+      <li><span class="fig-name">Ported</span><ol class="fig-flow">
+        <li><span class="fig-tag">Retail</span><b>Game logic</b><span>damage rules, script opcodes, culling choices</span></li>
+        <li class="is-accent"><span class="fig-tag">The port</span><b>The same decisions in new Rust</b><span>functions tagged with the retail address</span></li>
+      </ol></li>
+      <li><span class="fig-name">Modelled</span><ol class="fig-flow">
+        <li><span class="fig-tag">Retail</span><b>Hardware behaviour a player can notice</b><span>sound voices and reverb, GTE limits, dither</span></li>
+        <li class="is-accent"><span class="fig-tag">The port</span><b>A model of it</b><span>an SPU model, a GTE model, and PSX mode behind a toggle</span></li>
+      </ol></li>
+      <li><span class="fig-name">Replaced</span><ol class="fig-flow">
+        <li><span class="fig-tag">Retail</span><b>Toolchain and devices</b><span>libsnd, libspu, libcd, memory card, GPU interface</span></li>
+        <li class="is-accent"><span class="fig-tag">The port</span><b>New foundations</b><span>sequencer, <code>Vfs</code>, save writer, wgpu and WebGL2</span></li>
+      </ol></li>
+    </ul>
     <figcaption>Each layer is ported, modelled or replaced, depending on whether a player could notice a difference. The table below names the replacements.</figcaption>
   </figure>
-  <div class="dg-alt-narrow">
-    <dl class="kv">
-      <dt>Game logic: ported</dt><dd>Damage rules, script opcodes, culling choices. Same decisions, new Rust: named kernels tagged with the retail address.</dd>
-      <dt>Observable hardware behaviour: modelled</dt><dd>SPU voices and reverb, GTE limits, dither. Reproduced where a player can tell: the SPU model, the GTE model, PSX mode behind a toggle.</dd>
-      <dt>Toolchain and devices: replaced</dt><dd>libsnd, libspu, libcd, the memory card, the GPU interface. New foundations: sequencer, <code>Vfs</code>, save writer, wgpu and WebGL2.</dd>
-    </dl>
-    <p class="caption">Each layer is ported, modelled or replaced, depending on whether a player could notice a difference. The table below names the replacements.</p>
-  </div>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Retail</th><th>The port</th></tr></thead>
@@ -489,43 +335,7 @@
   <p>To separate this from a wrong routine, the film logs retail's seed word on every vsync and can set the engine's stream to it at a named phase (<a href="cast-sequence-oracle-alignment.html#rand">the rand stream</a>). A forced run sets it at the start of every pass. It is read together with the free run, because forcing hides a wrong number of draws (<a href="cast-sequence-oracle-scores.html#strict-rand">the rand ledger</a>). Frames are paired on the game's own clock and never on wall time (<a href="cast-sequence-oracle.html#pairing">the pairing rule</a>).</p>
   <h3 id="shadows">Shadow walks</h3>
   <p>A differential for one routine chooses its inputs, and sees nothing of the engine around the function. A save state covers the whole engine, but only at one instant. The shadow walks cover the range between them.</p>
-  <figure class="diagram dg-has-alt">
-    <svg viewBox="0 0 900 196" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three grains of comparison with retail's own code or state. One routine on generated inputs: the retail routine in the interpreter beside its kernel, reaching inputs no capture holds, blind to how the engine calls it. A module across a walk, the shadow: a whole retail module beside the engine's World, compared after every pass, seeing call order and state carried between passes, blind to what the walk stubs. One state at one instant: a save state's RAM and frame against the seeded engine, seeing the whole engine, blind to time and to inputs no capture holds.">
-      <defs><marker id="pr-grain-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <text class="dg-sub dg-start" x="20" y="18" style="font-size:13px">narrower: chooses its inputs</text>
-      <text class="dg-sub" x="880" y="18" style="font-size:13px;text-anchor:end">wider: the whole engine, one instant</text>
-      <rect class="dg-node" x="20" y="30" width="260" height="80" rx="5"/>
-      <text class="dg-label" x="150" y="58" style="font-size:16px;font-weight:600">One routine</text>
-      <text class="dg-sub" x="150" y="80" style="font-size:13px">generated inputs, one call</text>
-      <text class="dg-sub" x="150" y="98" style="font-size:13px">reaches inputs no capture holds</text>
-      <rect class="dg-node-accent" x="320" y="30" width="260" height="80" rx="5" style="stroke-width:2"/>
-      <text class="dg-label" x="450" y="58" style="font-size:16px;font-weight:600">A module across a walk</text>
-      <text class="dg-sub" x="450" y="80" style="font-size:13px">the shadow: compared every pass</text>
-      <text class="dg-sub" x="450" y="98" style="font-size:13px">sees call order, carried state</text>
-      <rect class="dg-node" x="620" y="30" width="260" height="80" rx="5"/>
-      <text class="dg-label" x="750" y="58" style="font-size:16px;font-weight:600">One state</text>
-      <text class="dg-sub" x="750" y="80" style="font-size:13px">a save state's RAM and frame</text>
-      <text class="dg-sub" x="750" y="98" style="font-size:13px">sees what a player sees</text>
-      <path class="dg-edge" d="M280 70 L318 70" marker-end="url(#pr-grain-arrow)"/>
-      <path class="dg-edge" d="M580 70 L618 70" marker-end="url(#pr-grain-arrow)"/>
-      <text class="dg-sub dg-start" x="20" y="132" style="font-size:12px;font-weight:700;letter-spacing:.06em">NOT COVERED</text>
-      <rect class="dg-node-warn" x="20" y="140" width="260" height="46" rx="5"/>
-      <text class="dg-label" x="150" y="168" style="font-size:13px">How the engine calls it</text>
-      <rect class="dg-node-warn" x="320" y="140" width="260" height="46" rx="5"/>
-      <text class="dg-label" x="450" y="168" style="font-size:13px">What the walk stubs</text>
-      <rect class="dg-node-warn" x="620" y="140" width="260" height="46" rx="5"/>
-      <text class="dg-label" x="750" y="168" style="font-size:13px">Time; inputs no capture holds</text>
-    </svg>
-    <figcaption>A shadow walk runs retail's own code, like a differential for one routine, for long enough to show how the engine combines its routines.</figcaption>
-  </figure>
-  <div class="dg-alt-narrow">
-    <dl class="kv">
-      <dt>One routine</dt><dd>Generated inputs, one call. The narrowest check. It chooses its inputs, so it reaches inputs no capture holds. Does not cover how the engine calls it.</dd>
-      <dt>A module across a walk</dt><dd>The shadow: compared every pass. It sees call order and carried state. Does not cover what the walk stubs.</dd>
-      <dt>One state</dt><dd>A save state's RAM and frame. The widest check: the whole engine at one instant, which sees what a player sees. Does not cover time, and to inputs no capture holds.</dd>
-    </dl>
-    <p class="caption">A shadow walk runs retail's own code, like a differential for one routine, for long enough to show how the engine combines its routines.</p>
-  </div>
+<!--SHARED:comparison-grains:porting-->
   <p>A whole retail module runs in the interpreter for the length of a walk, for example a <a href="../reference/glossary.html#t-cast-module">cast module</a> from its first <a href="../reference/glossary.html#t-pass">pass</a> to its last. (A <em>pass</em> is one run of the game's per-frame logic.) Beside it, an engine <code>World</code> set up from the same records runs the engine's own code in the same phase. After every pass, the test compares what each side wrote: the battle actors' slots (<a href="../reference/glossary.html#t-seat">seats</a>), the rates, the rows and the polls (<a href="retail-kernel-differential-cast-walks.html#the-summon-band-shadow">the summon band shadow</a>, <a href="retail-kernel-differential-frame-steps.html#the-tick-body-walk">the tick-body walk</a>).</p>
   <p>This finds defects in the order in which the engine calls its routines, and in what it carries from one pass to the next. Tests of single routines do not show these. In the examples below, a <a href="../subsystems/cast-module-rules.html#the-side-band-poll-arm"><em>poll</em></a> is a check that an arm repeats once per pass until something has finished:</p>
   <ul class="bullets">
@@ -570,62 +380,19 @@
 <section class="doc-section" id="coverage" data-doc="checks-and-what-each-one-covers">
   <h2>Checks and what each one covers</h2>
   <p>Each check answers one of five questions, and each has a blind spot that another check covers.</p>
-  <figure class="diagram dg-has-alt">
-    <svg viewBox="0 0 900 372" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Five questions, each with what its instruments are held against and what they stay blind to. Is everything read, ported and wired: held against the disc's bytes and the hosts' call graph, blind to what the code computes. Is each routine right: held against retail's own routine run in an R3000 interpreter, blind to when the engine calls it. Does it look, move and sound like retail: held against save states, emulator recordings and recorded audio, blind to what no capture shows. Does it hold together as a program: held against the port itself, on another host, another seed or the same input twice, blind to retail. Are the measurements honest: held against every baseline at the base revision and a count of skips, blind to a value that was wrong when it was blessed.">
-      <text class="dg-sub dg-start" x="20" y="18">the question</text>
-      <text class="dg-sub dg-start" x="330" y="18">compared with</text>
-      <text class="dg-sub dg-start" x="650" y="18">does not cover</text>
-
-      <rect class="dg-node" x="20" y="28" width="280" height="58" rx="4"/>
-      <text class="dg-label" x="160" y="52">Read, ported and wired?</text><text class="dg-sub" x="160" y="70">steps 1 to 3</text>
-      <rect class="dg-node" x="330" y="28" width="290" height="58" rx="4"/>
-      <text class="dg-label" x="475" y="52">The disc's bytes</text><text class="dg-sub" x="475" y="70">and the hosts' call graph</text>
-      <rect class="dg-node-warn" x="650" y="28" width="230" height="58" rx="4"/>
-      <text class="dg-label" x="765" y="62">What the code computes</text>
-
-      <rect class="dg-node-accent" x="20" y="96" width="280" height="58" rx="4"/>
-      <text class="dg-label" x="160" y="120">The right routine, computing right?</text><text class="dg-sub" x="160" y="138">step 2</text>
-      <rect class="dg-node-accent" x="330" y="96" width="290" height="58" rx="4"/>
-      <text class="dg-label" x="475" y="120">Retail's own routine</text><text class="dg-sub" x="475" y="138">run in an R3000 interpreter</text>
-      <rect class="dg-node-warn" x="650" y="96" width="230" height="58" rx="4"/>
-      <text class="dg-label" x="765" y="130">When the engine calls it</text>
-
-      <rect class="dg-node" x="20" y="164" width="280" height="58" rx="4"/>
-      <text class="dg-label" x="160" y="188">Looks, moves, sounds like retail?</text><text class="dg-sub" x="160" y="206">step 6</text>
-      <rect class="dg-node" x="330" y="164" width="290" height="58" rx="4"/>
-      <text class="dg-label" x="475" y="188">Save states, recordings</text><text class="dg-sub" x="475" y="206">and the emulator's audio output</text>
-      <rect class="dg-node-warn" x="650" y="164" width="230" height="58" rx="4"/>
-      <text class="dg-label" x="765" y="198">What no capture shows</text>
-
-      <rect class="dg-node" x="20" y="232" width="280" height="58" rx="4"/>
-      <text class="dg-label" x="160" y="256">Works as a program?</text><text class="dg-sub" x="160" y="274">steps 3, 5 and 7</text>
-      <rect class="dg-node" x="330" y="232" width="290" height="58" rx="4"/>
-      <text class="dg-label" x="475" y="256">The port itself</text><text class="dg-sub" x="475" y="274">other host, other seed, same input twice</text>
-      <rect class="dg-node-warn" x="650" y="232" width="230" height="58" rx="4"/>
-      <text class="dg-label" x="765" y="266">Retail</text>
-
-      <rect class="dg-node" x="20" y="300" width="280" height="58" rx="4"/>
-      <text class="dg-label" x="160" y="324">Are the measurements sound?</text><text class="dg-sub" x="160" y="342">every step</text>
-      <rect class="dg-node" x="330" y="300" width="290" height="58" rx="4"/>
-      <text class="dg-label" x="475" y="324">Baselines at the base revision</text><text class="dg-sub" x="475" y="342">and a count of what skipped</text>
-      <rect class="dg-node-warn" x="650" y="300" width="230" height="58" rx="4"/>
-      <text class="dg-label" x="765" y="334">A value wrong when accepted</text>
-
-      <path class="dg-edge" d="M300 57 L328 57"/><path class="dg-edge" d="M300 125 L328 125"/><path class="dg-edge" d="M300 193 L328 193"/><path class="dg-edge" d="M300 261 L328 261"/><path class="dg-edge" d="M300 329 L328 329"/>
-      <path class="dg-edge-dim" d="M620 57 L648 57"/><path class="dg-edge-dim" d="M620 125 L648 125"/><path class="dg-edge-dim" d="M620 193 L648 193"/><path class="dg-edge-dim" d="M620 261 L648 261"/><path class="dg-edge-dim" d="M620 329 L648 329"/>
-    </svg>
+  <figure class="diagram">
+    <table class="fig-table">
+      <thead><tr><th scope="col">Question</th><th scope="col">Compared with</th><th scope="col">Does not cover</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Is it read, ported and wired?<small>steps 1 to 3</small></th><td data-label="Compared with">The disc's bytes and the hosts' call graph</td><td class="is-warn" data-label="Does not cover">What the code computes</td></tr>
+        <tr><th scope="row">Is it the right routine, computing the right result?<small>step 2</small></th><td class="is-accent" data-label="Compared with">Retail's own routine, run in an R3000 interpreter</td><td class="is-warn" data-label="Does not cover">When the engine calls it</td></tr>
+        <tr><th scope="row">Does it look, move and sound like retail?<small>step 6</small></th><td data-label="Compared with">Save states, recordings and the emulator's audio output</td><td class="is-warn" data-label="Does not cover">What no capture shows</td></tr>
+        <tr><th scope="row">Does it work as a program?<small>steps 3, 5 and 7</small></th><td data-label="Compared with">The port itself: another host, another seed, the same input twice, a phone beside the desktop</td><td class="is-warn" data-label="Does not cover">Retail</td></tr>
+        <tr><th scope="row">Are the measurements sound?<small>every step</small></th><td data-label="Compared with">Baselines at the base revision, and a count of what was skipped</td><td class="is-warn" data-label="Does not cover">A value that was wrong when it was accepted</td></tr>
+      </tbody>
+    </table>
     <figcaption>What each row leaves out is covered by the next row. The exception is the fourth, which compares the port with itself. Only the second row runs retail's code.</figcaption>
   </figure>
-  <div class="dg-alt-narrow">
-    <dl class="kv">
-      <dt>Read, ported and wired? (steps 1 to 3)</dt><dd>Compared with the disc's bytes and the hosts' call graph. Does not cover what the code computes.</dd>
-      <dt>The right routine, computing right? (step 2)</dt><dd>Compared with retail's own routine, run in an R3000 interpreter. Does not cover when the engine calls it.</dd>
-      <dt>Looks, moves, sounds like retail? (step 6)</dt><dd>Compared with save states, recordings and the emulator's audio output. Does not cover what no capture shows.</dd>
-      <dt>Works as a program? (steps 3, 5 and 7)</dt><dd>Compared with the port itself: other host, other seed, same input twice. Does not cover retail.</dd>
-      <dt>Are the measurements sound? (every step)</dt><dd>Compared with baselines at the base revision and a count of what skipped. Does not cover a value wrong when accepted.</dd>
-    </dl>
-    <p class="caption">What each row leaves out is covered by the next row. The exception is the fourth, which compares the port with itself. Only the second row runs retail's code.</p>
-  </div>
   <p>Checks that run retail's own code can disagree with the port in ways their author did not expect. Checks that compare the port with itself say nothing about retail, however often they pass. <a href="porting-by-reimplementation-checks.html">The table of checks</a> lists each one with the problem it finds, what it compares with, what it does not cover, and how it fails.</p>
 </section>
 
@@ -693,6 +460,7 @@
 <section class="doc-section" id="see-also" data-doc="see-also">
   <h2>See also</h2>
   <ul class="bullets">
+    <li><a href="method-overview.html">The method from end to end</a>: a short introduction that follows one round of the loop, up to a test on a real phone.</li>
     <li><a href="../subsystems/engine.html">Engine reimplementation</a>: the port itself, with crate layering, hosts, fidelity, legal posture and how it is verified.</li>
     <li><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/overview.md" target="_blank" rel="noopener">Overview</a>: the project in four parts, and the layers from the disc to its sub-assets.</li>
     <li><a href="retail-oracle-method.html">The retail-oracle method</a>: the measuring part, written for any game.</li>
@@ -710,19 +478,6 @@
 </section>
 
 <style>
-  #three-ways figure.diagram svg .dg-sub { font-size: 13px; }
-  .pr-flow { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; margin: 1.25rem 0; }
-  .pr-flow .pr-fig { margin: 0; }
-  figure.diagram.pr-fig svg text.pr-title { font-size: 16px; font-weight: 600; }
-  figure.diagram.pr-fig svg text.pr-sub { font-size: 13px; }
-  figure.diagram.pr-fig svg text.pr-badge { font-size: 14px; font-weight: 600; }
-  .pr-legend h3 { margin-top: 0; }
-  .pr-legend > p { margin: 0.9rem 0 0; color: var(--text-muted); font-size: 0.92rem; }
-  .pr-loops { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.8rem; }
-  .pr-loops li { display: grid; grid-template-columns: 1.7rem minmax(0, 1fr); gap: 0.6rem; align-items: start; margin: 0; padding: 0; line-height: 1.5; }
-  .pr-loops li::before { content: none; }
-  .pr-key { display: inline-flex; align-items: center; justify-content: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; border: 1px solid var(--accent-line); background: var(--accent-soft); color: var(--text-bright); font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600; }
-  .pr-key-dim { border-color: var(--border-hi); background: var(--bg-card); }
 
   .pr-compare { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto auto auto auto auto; gap: 0 0.85rem; margin: 1rem 0 1.25rem; }
   .pr-col { display: grid; grid-row: span 6; grid-template-rows: subgrid; gap: 0.6rem; border: 1px solid var(--border); background: var(--bg-card); border-radius: 8px; padding: 0.95rem 1rem; min-width: 0; }
@@ -737,15 +492,6 @@
   .pr-tag { display: block; margin-bottom: 0.15rem; color: var(--text-bright); font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.04em; text-transform: uppercase; }
 
 
-  .pr-chain { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.4rem 1rem; margin: 1.1rem 0 1.4rem; }
-  .pr-chain > div { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.65rem 0.75rem; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-card); min-width: 0; position: relative; }
-  .pr-chain > div + div::before { content: "\2192"; position: absolute; left: -0.92rem; top: 0.6rem; color: var(--text-muted); font-size: 0.85rem; }
-  .pr-chain-state { color: var(--text-bright); font-weight: 600; font-size: 0.95rem; }
-  .pr-chain-check { color: var(--text-muted); font-size: 0.84rem; line-height: 1.4; }
-  .pr-chain-note { color: var(--warn); font-family: var(--font-mono); font-size: 0.72rem; }
-  .pr-chain-trap { background: var(--warn-soft) !important; border-color: var(--warn) !important; }
-  .pr-chain-done { background: var(--ok-soft) !important; border-color: var(--ok) !important; }
-  .pr-chain figcaption { grid-column: 1 / -1; color: var(--text-dim); font-size: 0.82rem; margin-top: 0.2rem; }
 
 
 
@@ -764,17 +510,12 @@
   .pr-yield figcaption { color: var(--text-dim); font-size: 0.82rem; }
 
   @media (max-width: 1000px) {
-    .pr-flow { grid-template-columns: minmax(0, 1fr); }
-    .pr-flow .pr-fig { max-width: 520px; width: 100%; justify-self: center; }
     .pr-compare { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 0.85rem; }
     .pr-col { grid-row: auto; grid-template-rows: none; }
   }
   @media (max-width: 720px) {
-    .pr-chain > div + div::before { content: none; }
-    figure.diagram.pr-fig svg text.pr-sub, figure.diagram.pr-fig svg text.pr-badge { font-size: 15px; }
     .pr-grades li { grid-template-columns: minmax(0, 1fr); }
     .pr-yield-row { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
-    .pr-flow .pr-fig { padding: 0.6rem 0.5rem 0.4rem; }
   }
 </style>
 <span class="moved-ids" data-moved="porting-by-reimplementation-mistakes.html"><span id="a-test-player-can-do-what-a-person-cannot"></span><span id="could-have-failed"></span><span id="green-tests"></span><span id="no-static-caller"></span><span id="old-ram"></span><span id="score-fall"></span><span id="speedup"></span><span id="still-cast"></span><span id="tolerance"></span></span>

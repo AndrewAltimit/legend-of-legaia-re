@@ -51,6 +51,30 @@ impl Camera {
         self.zone.arm_scene_arrival();
     }
 
+    /// Capture harness (`LEGAIA_SEAT_VIEW_WINDOW`): the visible-tile window a
+    /// retail state stands on, where no op `0x46` has run since the entry
+    /// stamped the field default. A scene's region arms set the window as the
+    /// player walks in, and a tile in no region keeps the last one's; a seed
+    /// enters by the scene's own door and has none to keep. A window differing
+    /// from the default in its Z pair alone is left out: the decoration pass
+    /// steps those two bytes while it draws. `published` is the cull view this
+    /// frame already handed the world, which its crop reads.
+    pub fn seat_unset_view_window(
+        &mut self,
+        published: Option<&mut FieldCullView>,
+        window: [i8; 4],
+    ) {
+        let (x0, z0, x1, z1) =
+            legaia_engine_system::mode_entry_init::field_draw_context().view_window;
+        let unset = self.zone.view_window == [x0, z0, x1, z1];
+        if unset && (window[0], window[2]) != (x0, x1) {
+            self.zone.view_window = window;
+            if let Some(v) = published {
+                v.window = window;
+            }
+        }
+    }
+
     /// The reset a battle's return to the field owes: the scene-entry reset
     /// ([`Self::reset_globals_for_scene_entry`]), keeping the visible-tile
     /// window. The reset re-stamps the field draw context's window ahead of

@@ -552,6 +552,16 @@ fn remix_walk(mono: bool) {
         let (program, vol, pan) = chans[usize::from(ch)];
         zero += u32::from(vol == 0 || pan == 0);
         cpu.mem.wr8(SEQ_RECORD + 0x17, ch);
+        // A CC7 hands the walk its new level while the channel still holds the
+        // old one (`FUN_80060EBC` stores it after the call): the level passed
+        // is the one mixed, and only a zero level is written back, as one.
+        let old = if rng.below(2) == 0 {
+            1 + rng.below(0x7F) as u16
+        } else {
+            u16::from(vol)
+        };
+        let level = SEQ_RECORD + 0x60 + 2 * u32::from(ch);
+        cpu.mem.wr16(level, old);
         cpu.mem.wr32(STACK_TOP + 0x10, u32::from(pan));
         let args = [
             u32::from(SLOT),
@@ -560,6 +570,11 @@ fn remix_walk(mono: bool) {
             u32::from(vol),
         ];
         assert_eq!(cpu.call(REMIX, &args), Stop::Returned);
+        let kept = cpu.mem.rd16(level);
+        assert!(
+            kept == old || (old, kept) == (0, 1),
+            "run {run}: {old} {kept}"
+        );
         seq.apply_remix(&mut spu, ch);
         let retail_mask = dirty(&mut cpu, 3);
         let port_mask = seq.staged_voice_mask();
@@ -674,7 +689,7 @@ fn the_flush_envelope_read_matches_retail() {
         let mut seq = sequencer(&mut cpu, &bank, 0x7F);
         let spu = Spu::new();
         let mut file = gen_file(&mut rng);
-        // Marker `1` only: a `2` calls the reverb release `FUN_8006A7A4`,
+        // Marker `1` only: a `2` calls the noise-voice clear `FUN_8006A7A4`,
         // which the port does not carry (see `voice_choose`).
         for s in &mut file {
             s.rec.held = rng.below(2) == 0;
@@ -750,7 +765,18 @@ fn the_explicit_cue_key_on_matches_retail() {
     let mut rng = Rng(0x4355_454B);
     let (mut fails, mut keyed, mut rejected, mut paired) = (Vec::new(), 0u32, 0u32, 0u32);
     for run in 0..40_000 {
-        let bank = seat_bank(&mut cpu, &mut rng);
+        let mut bank = seat_bank(&mut cpu, &mut rng);
+        // A tone with no sample (`vag = 0`): the call is refused, and the
+        // voice's record keeps what it held.
+        for p in 0..PROGRAMS {
+            for t in 0..TONES {
+                if rng.below(8) == 0 {
+                    let row = TONE_TABLE + (u32::from(p) * 16 + u32::from(t)) * 0x20;
+                    cpu.mem.wr16(row + 0x16, 0);
+                    bank.programs[usize::from(p)].tones[usize::from(t)].vag = 0;
+                }
+            }
+        }
         let mut seq = sequencer(&mut cpu, &bank, 0x7F);
         let mut spu = Spu::new();
         let file = gen_file(&mut rng);

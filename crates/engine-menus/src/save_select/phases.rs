@@ -279,6 +279,11 @@ pub fn commit_progress_t(elapsed: u16) -> u16 {
     elapsed.saturating_mul(COMMIT_PROGRESS_STEP).min(0x1000)
 }
 
+/// Frames between a pill's confirm and the card check's first pass: the pill
+/// row (sub-mode `0x14`) hands to the card-op staging (`0x07`), which hands to
+/// the check (`0x15`).
+pub const CARD_CHECK_LEAD: u8 = 2;
+
 /// The write / read panel's per-frame slide step (`sll v1,v1,0x8` on the
 /// frame scalar at `0x801E2D34`).
 pub const COMMIT_SLIDE_STEP: u16 = 0x100;

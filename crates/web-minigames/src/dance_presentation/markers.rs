@@ -212,6 +212,7 @@ fn bake_dance_props(venue: &DanceVenue, origin: (f32, f32, f32), out: &mut Dance
             first_vertex: start as u32,
             vertex_count: rest.positions.len() as u32,
             place: vd.placement(),
+            turns: None,
             cue_raised: dance_venue::venue_draw_cue_raised(&vd.draw),
         });
         super::push_normals(&mut out.normals, &rest);
@@ -331,6 +332,7 @@ fn bake_dance_marker_tiles(
                     clean: psx,
                     far_corner: false,
                     cell: false,
+                    near_depth: None,
                 }
             });
         // Every distinct mesh the tile's class row can stage, in row order.
@@ -399,6 +401,7 @@ fn bake_dance_marker_tiles(
                 first_vertex: start as u32,
                 vertex_count: vm.positions.len() as u32,
                 place,
+                turns: None,
                 cue_raised,
             });
             super::push_normals(&mut out.normals, vm);
@@ -483,7 +486,9 @@ impl LegaiaMinigames {
         }
         let positions = flat.as_chunks::<3>().0;
         let (ox, oy, oz) = b.origin;
-        let out = dance_venue::psx_gpu_visible_indices(camera, positions, [ox, oy, oz], &m.indices);
+        let mut out =
+            dance_venue::psx_gpu_visible_indices(camera, positions, [ox, oy, oz], &m.indices);
+        super::drop_near_records(&mut out, &m.records, camera);
         memo.marker = Some((*camera, flat.clone(), out.clone()));
         out
     }

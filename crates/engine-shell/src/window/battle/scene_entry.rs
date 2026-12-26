@@ -302,6 +302,7 @@ impl PlayWindowApp {
         // Work on a throwaway copy so the field VRAM stays clean for the
         // restore on battle exit.
         let mut vram = base;
+        stand_intro_capture_residue(&mut vram);
         // Blit the battle effect-texture atlas (PROT 870) into the battle VRAM
         // copy. Its pages land at fb_y=0 in the same columns the field stage
         // textures occupy, so this is a battle-only upload that battle exit
@@ -734,6 +735,25 @@ pub(in crate::window) fn unregister_non_battle_meshes(
         }
     }
     dropped
+}
+
+/// `LEGAIA_SEAT_VRAM_RESIDUE=<file>` (the cast-sequence child): the strips of
+/// the battle intro's field capture that a recording's state still holds in its
+/// party texture pages, in `LEGAIA_SEAT_VRAM_RECTS`'s layout. Retail's intro
+/// lands the captured field on `(320, 256)` (`FUN_801CE8CC`, `0x801CEC4C`) and
+/// a character's atlas covers only the left half of its page, so a corner texel
+/// past the atlas reads the field that battle began on. Stood ahead of every
+/// battle upload, which land over it.
+fn stand_intro_capture_residue(vram: &mut psx_tim::Vram) {
+    let Some(bytes) =
+        std::env::var_os("LEGAIA_SEAT_VRAM_RESIDUE").and_then(|p| std::fs::read(p).ok())
+    else {
+        return;
+    };
+    for ((x, y, w, h), texels) in legaia_engine_capture::field_seeds::vram_rects_from_file(&bytes) {
+        let row: Vec<u8> = texels.iter().flat_map(|t| t.to_le_bytes()).collect();
+        vram.write_block(x, y, w, h, &row);
+    }
 }
 
 #[cfg(test)]

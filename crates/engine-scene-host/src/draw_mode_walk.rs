@@ -9,21 +9,25 @@
 //! such packets: a band behind its owner's body averages (`B/2 + F/2`, the
 //! rule a body's pages name), one behind a body's ground shadow subtracts
 //! (`B - F`, the shadow's word `0x8A000000`), one behind an after-image adds.
+//! So are the untextured primitives of a battle body whose colour word blends
+//! (the near-camera pass, the capture fade): most follow a packet of their own
+//! body, and one behind a subtracting ray subtracts.
 //!
 //! The walk order is the table's: the farthest entry first, and inside one
 //! entry the last link first (`AddPrim` prepends). So the packet drawn
 //! just before a link at entry `e` is the oldest link made after it on `e`
 //! itself, or failing that the oldest link of the nearest entry behind.
 //!
-//! [`trail_draw_modes`] walks every textured packet the frame links, each at
+//! [`frame_draw_modes`] walks every textured packet the frame links, each at
 //! the entry its leaf computes from the GTE's integer corners, and runs only
-//! while a trail draws. Not walked: the screen-space packets (the streak
+//! while a trail or such a body draws. Not walked: the screen-space packets (the streak
 //! ribbons, the fades' draw modes, the HUD, which links nearer than any
 //! band).
 //!
 //! REF: FUN_800485BC, FUN_80043390, FUN_800480D8
 
 use glam::Mat4;
+use legaia_engine_battle_loop::battle_state::BodyDrawModes;
 use legaia_engine_core::world::World;
 use legaia_engine_field::camera_frame::{BattleLinkClass, BodyLink, battle_body_link_rank};
 use legaia_engine_system::gpu_draw_cost::Faces;
@@ -64,6 +68,18 @@ pub struct PageDraw {
     /// The draw goes through the table renderer, which puts [`Self::abr`] in
     /// the page's place (`battle_body_blend::table_page_word`).
     pub replaces: bool,
+    /// The body slot whose untextured primitives want their modes.
+    pub wants: Option<u8>,
+}
+
+/// An untextured primitive of a wanted body and where it stands in the draw
+/// order.
+#[derive(Debug, Clone, Copy)]
+struct OpenLink {
+    slot: u8,
+    object: u8,
+    /// Its place in the walk, `None` for one its leaf drops.
+    at: Option<(i32, u32, u32)>,
 }
 
 impl PageDraw {
@@ -75,6 +91,7 @@ impl PageDraw {
             far_corner: word & 0x1000_0000 != 0,
             abr: ((word >> 24) & 3) as u8,
             replaces: false,
+            wants: None,
         }
     }
 }
@@ -83,13 +100,16 @@ impl PageDraw {
 #[derive(Debug, Default)]
 pub struct DrawModeWalk {
     links: Vec<PageLink>,
+    open: Vec<OpenLink>,
     draw: PageDraw,
+    object: u8,
     sorted: bool,
 }
 
 impl DrawModeWalk {
     pub fn clear(&mut self) {
         self.links.clear();
+        self.open.clear();
         self.sorted = true;
     }
 
@@ -102,13 +122,8 @@ impl DrawModeWalk {
     /// its page word. `otz` is the leaf's `AVSZ` mean, in the byte offsets
     /// the table is indexed by.
     pub fn link(&mut self, otz: i64, farthest_sz: i32, tsb: u16) {
-        let at = if self.draw.far_corner {
-            i64::from(farthest_sz >> 2)
-        } else {
-            otz
-        };
         self.links.push(PageLink {
-            entry: (at >> 2) as i32 + self.draw.deeper,
+            entry: self.entry(otz, farthest_sz),
             rank: self.draw.rank,
             seq: self.links.len() as u32,
             abr: self.draw.abr
@@ -121,14 +136,72 @@ impl DrawModeWalk {
         self.sorted = false;
     }
 
-    /// The rule in the register when a packet linked at `entry` draws, its
-    /// own draw standing just ahead of `rank` in the link order. `None` when
-    /// no textured packet draws before it.
-    pub fn mode_before(&mut self, entry: i32, rank: u32) -> Option<u8> {
+    fn entry(&self, otz: i64, farthest_sz: i32) -> i32 {
+        let at = if self.draw.far_corner {
+            i64::from(farthest_sz >> 2)
+        } else {
+            otz
+        };
+        (at >> 2) as i32 + self.draw.deeper
+    }
+
+    /// One untextured primitive of the current draw, in the object's own
+    /// order: linked at `(otz, farthest SZ)`, or dropped by its leaf.
+    pub fn untextured(&mut self, linked: Option<(i64, i32)>) {
+        let Some(slot) = self.draw.wants else {
+            return;
+        };
+        let at = linked.map(|(otz, far)| {
+            (
+                self.entry(otz, far),
+                self.draw.rank,
+                self.links.len() as u32,
+            )
+        });
+        self.open.push(OpenLink {
+            slot,
+            object: self.object,
+            at,
+        });
+    }
+
+    /// The wanted bodies' untextured primitives with the rule each draws
+    /// under, in link order a body at a time.
+    fn body_modes(&mut self) -> Vec<BodyDrawModes> {
+        self.sort();
+        let mut out: Vec<BodyDrawModes> = Vec::new();
+        for o in &self.open {
+            let mode = o.at.and_then(|at| {
+                let i = self
+                    .links
+                    .partition_point(|l| (l.entry, l.rank, l.seq) < at);
+                self.links.get(i).map(|l| l.abr)
+            });
+            if out.last().is_none_or(|b| b.slot != o.slot) {
+                out.push(BodyDrawModes {
+                    slot: o.slot,
+                    prims: Vec::new(),
+                });
+            }
+            if let Some(b) = out.last_mut() {
+                b.prims.push((o.object, mode));
+            }
+        }
+        out
+    }
+
+    fn sort(&mut self) {
         if !self.sorted {
             self.links.sort_unstable();
             self.sorted = true;
         }
+    }
+
+    /// The rule in the register when a packet linked at `entry` draws, its
+    /// own draw standing just ahead of `rank` in the link order. `None` when
+    /// no textured packet draws before it.
+    pub fn mode_before(&mut self, entry: i32, rank: u32) -> Option<u8> {
+        self.sort();
         let at = self
             .links
             .partition_point(|l| (l.entry, l.rank) < (entry, rank));
@@ -139,6 +212,13 @@ impl DrawModeWalk {
 /// The entries an after-image's table base stands behind its body's (`0x50`
 /// bytes, `0x80048E60..0x80048E80`).
 const GHOST_ENTRIES_DEEPER: i32 = 20;
+
+/// The entries a node's or part's table base stands past the frame's: ten
+/// nearer under `+0x10 & 0x80800000` (`0x28` bytes, `FUN_8001ADA4` at
+/// `0x8001B204..0x8001B21C`).
+const fn near_entries(near_buckets: bool) -> i32 {
+    if near_buckets { -10 } else { 0 }
+}
 
 /// An eye-space point as `RTPS` leaves it: the screen pair and `SZ`.
 fn eye_corner(h: u16, e: [i32; 3]) -> (i32, i32, i32) {
@@ -193,6 +273,7 @@ fn link_body(
             .iter()
             .map(|v| eye_corner(place.gte_h(), bone.eye_point(v.map(|c| c as i16))))
             .collect();
+        walk.object = oi as u8;
         link_object(o, &corners, faces, false, walk);
     }
 }
@@ -230,22 +311,44 @@ fn link_built_mesh(
     }
 }
 
-/// The draw mode each quad of this frame's weapon-trail bands blends under,
-/// in emission order (`BattleState::trail_draw_modes`): the frame's textured
-/// links walked as the GPU reads them. Empty when no trail draws.
-pub fn trail_draw_modes(
+/// The draw modes this frame's packets without one blend under: each quad of
+/// the weapon-trail bands in emission order (`BattleState::trail_draw_modes`),
+/// and each untextured primitive of the bodies whose colour word blends
+/// (`BattleState::body_draw_modes`). The frame's textured links are walked as
+/// the GPU reads them, and not at all when neither draws.
+pub fn frame_draw_modes(
     world: &World,
     geom: &BattleLinkGeometry,
     walk: &mut DrawModeWalk,
-) -> Vec<u8> {
+) -> (Vec<u8>, Vec<BodyDrawModes>) {
     use legaia_engine_camera::projection::{BATTLE_WORLD_SCALE, battle_vp};
     use legaia_engine_world_views::battle_draws as bd;
     let bands = legaia_engine_world_views::screen_passes::weapon_trail_links(world);
-    if bands.is_empty() {
-        return Vec::new();
+    let pose = world.battle_cam_pose();
+    let plan_of = |i: usize| {
+        world.battle_actor_draw_plan(
+            i,
+            Some(&pose),
+            BATTLE_WORLD_SCALE,
+            world.battle.stage_outdoor,
+        )
+    };
+    let untextured: Vec<usize> = (0..world.actors.len())
+        .filter(|&i| {
+            body_key(world, i)
+                .and_then(|k| geom.body(i, k))
+                .is_some_and(LinkMesh::has_untextured)
+        })
+        .collect();
+    let wants = |i: usize| {
+        untextured.contains(&i)
+            && !bd::battle_actor_table_rendered(world, i)
+            && plan_of(i).is_some_and(|p| p.drawn && p.semi_mode().is_some())
+    };
+    if bands.is_empty() && !untextured.iter().any(|&i| wants(i)) {
+        return Default::default();
     }
     walk.clear();
-    let pose = world.battle_cam_pose();
     let place = ActorGtePlace::battle(&pose);
     let cam = Mat4::from_cols_array(&battle_vp(&pose, BATTLE_WORLD_SCALE, 320.0 / 240.0));
 
@@ -258,14 +361,6 @@ pub fn trail_draw_modes(
 
     // The bodies. Every body's word reaches the page: its ABR is ORed in
     // whether or not the word blends.
-    let plan_of = |i: usize| {
-        world.battle_actor_draw_plan(
-            i,
-            Some(&pose),
-            BATTLE_WORLD_SCALE,
-            world.battle.stage_outdoor,
-        )
-    };
     for (i, a) in world.actors.iter().enumerate() {
         if a.tmd_binding.is_none() || !world.actor_slot_drawn(i) || world.battle_body_hidden(i) {
             continue;
@@ -280,6 +375,7 @@ pub fn trail_draw_modes(
         };
         walk.begin(PageDraw {
             replaces: a.battle.floor_clip,
+            wants: wants(i).then_some(i as u8),
             ..PageDraw::of_word(battle_body_link_rank(i, BodyLink::Body), plan.draw_colour)
         });
         let drawn = bd::battle_drawn_objects(world, i, mesh.object_count());
@@ -348,10 +444,11 @@ pub fn trail_draw_modes(
         };
         walk.begin(PageDraw {
             rank,
-            deeper: 0,
+            deeper: near_entries(p.draw.near_buckets),
             far_corner: p.far_corner,
             abr: p.draw.colour.abr,
             replaces: p.draw.object_effect_kind != 0,
+            wants: None,
         });
         let faces = if p.single_sided {
             Faces::of_word(legaia_engine_core::world::BATTLE_BODY_NCLIP)
@@ -366,7 +463,7 @@ pub fn trail_draw_modes(
                 .into_iter()
                 .map(|e| eye_corner(place.gte_h(), e.map(|c| c as i32)))
                 .collect();
-            link_object(o, &corners, faces, false, walk);
+            link_object(o, &corners, faces, p.draw.colour.quads_off_screen, walk);
         }
     }
     for n in fx.kind4.into_iter().chain(fx.shadows) {
@@ -377,6 +474,7 @@ pub fn trail_draw_modes(
             rank: n
                 .seat
                 .map_or(rank, |i| battle_body_link_rank(i, BodyLink::Shadow)),
+            deeper: near_entries(n.near_buckets),
             far_corner: n.far_corner,
             ..Default::default()
         });
@@ -388,13 +486,14 @@ pub fn trail_draw_modes(
     // A band's own link stands ahead of its owner's after-images: the draw
     // tick sweeps the trail first (`jal 0x8005112C` at `0x80048244`,
     // `jal 0x80049348` at `0x80048254`).
-    bands
+    let trail = bands
         .into_iter()
         .map(|(slot, entry)| {
             let rank = battle_body_link_rank(usize::from(slot), BodyLink::Ghosts);
             walk.mode_before(entry, rank).unwrap_or(0)
         })
-        .collect()
+        .collect();
+    (trail, walk.body_modes())
 }
 
 #[cfg(test)]
@@ -445,5 +544,47 @@ mod tests {
         w.link(0, 70 * 16, 0);
         assert_eq!(w.mode_before(51, 0), Some(2));
         assert_eq!(w.mode_before(71, 0), None);
+    }
+
+    /// A near-linked part (`+0x10 & 0x80800000`) stands ten entries nearer,
+    /// so its page is not in the register for a primitive on its mean's entry.
+    #[test]
+    fn a_near_linked_part_stands_ten_entries_nearer() {
+        let mut w = DrawModeWalk::default();
+        w.clear();
+        w.begin(PageDraw {
+            deeper: near_entries(true),
+            ..PageDraw::of_word(9, 0x8100_0000)
+        });
+        w.link(30 * 4, 0, 0);
+        assert_eq!(w.mode_before(20, 0), Some(1));
+        assert_eq!(w.mode_before(21, 0), None);
+        assert_eq!(near_entries(false), 0);
+    }
+
+    /// An untextured primitive takes the packet its own draw links next on
+    /// its entry, another draw's when that one stands between, and none when
+    /// its leaf drops it.
+    #[test]
+    fn an_untextured_primitive_takes_the_packet_drawn_before_it() {
+        let mut w = DrawModeWalk::default();
+        w.clear();
+        w.begin(PageDraw {
+            wants: Some(1),
+            ..PageDraw::of_word(5, 0x8000_0000)
+        });
+        w.link(10 * 4, 0, 1 << 5);
+        w.untextured(Some((10 * 4, 0)));
+        w.untextured(None);
+        w.link(10 * 4, 0, 1 << 5);
+        w.untextured(Some((10 * 4, 0)));
+        // A ray linked after the body, on the same entry.
+        w.begin(PageDraw::of_word(9, 0));
+        w.link(10 * 4, 0, 2 << 5);
+        w.untextured(Some((0, 0)));
+        let got = w.body_modes();
+        assert_eq!(got.len(), 1);
+        assert_eq!(got[0].slot, 1);
+        assert_eq!(got[0].prims, [(0, Some(1)), (0, None), (0, Some(2))]);
     }
 }

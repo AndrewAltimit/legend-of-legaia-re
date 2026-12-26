@@ -5,6 +5,7 @@
 //! exchange sub-screen and wallet.
 
 use legaia_engine_fishing::fishing_hub::*;
+use legaia_engine_minigame_scenes::minigame_state::FishingScreens;
 
 impl crate::world::World {
     /// The fishing hub's frame on the world: the step every world host (the
@@ -17,10 +18,68 @@ impl crate::world::World {
     /// the venue's exit fade, after which the venue leaves as each host's own
     /// quit key does ([`crate::world::World::exit_fishing`] then the minigame
     /// round-trip close).
+    ///
+    /// The screens' cursors read the edge word with the pad pump's repeat
+    /// pulse (32 vsyncs, then every 8). By default a press is answered on its
+    /// own vsync; in the retail-faithful pad mode the screens run on the
+    /// pond's game frames and show as retail's draw
+    /// ([`legaia_engine_minigame_scenes::minigame_state::FishingScreens`]).
     pub fn tick_fishing_hub(&mut self) -> bool {
+        use legaia_engine_system::pad::retail_packed;
+        let edge = u32::from(retail_packed(self.input.pad() & !self.input.pad_prev()));
+        let pulse = u32::from(retail_packed(self.input.retail_pad().repeat_pulse as u16));
+        if self.toggles.immediate_pad || self.input.screen_immediate() {
+            self.minigames.fishing_screens_drawn = None;
+            return self.step_fishing_screens(edge, edge | pulse);
+        }
+        let Some(session) = self.minigames.fishing.as_ref() else {
+            return false;
+        };
+        let pad = &mut self.minigames.fishing_screen_pad;
+        pad.0 |= edge;
+        pad.1 |= pulse;
+        if !session.frame_due() {
+            return session.hub().is_some();
+        }
+        let (edge, pulse) = std::mem::take(pad);
+        let opened = self.live_fishing_screens();
+        let owned = self.step_fishing_screens(edge, edge | pulse);
+        let live = self.live_fishing_screens();
+        self.minigames.fishing_screens_drawn = Some(opened.drawn(&live));
+        owned
+    }
+
+    /// The venue's screens as they stand.
+    fn live_fishing_screens(&self) -> FishingScreens {
+        FishingScreens {
+            hub: self
+                .minigames
+                .fishing
+                .as_ref()
+                .and_then(|s| s.hub())
+                .copied(),
+            exchange: self
+                .minigames
+                .fishing_exchange
+                .clone()
+                .map(|ex| (ex, self.minigames.fishing_exchange_dialog)),
+        }
+    }
+
+    /// The venue's screens to draw: the ones the last game frame drew in the
+    /// retail-faithful pad mode, else the live ones.
+    pub fn fishing_screens(&self) -> FishingScreens {
+        self.minigames
+            .fishing_screens_drawn
+            .clone()
+            .unwrap_or_else(|| self.live_fishing_screens())
+    }
+
+    /// One frame of the hub or the exchange over it, on the packed edge word
+    /// and the cursor word `keys`.
+    fn step_fishing_screens(&mut self, edge: u32, keys: u32) -> bool {
         use crate::fishing_exchange_input::ExchangeInput;
         let exchange_open = self.minigames.fishing_exchange.is_some();
-        let edge = (self.input.pad() & !self.input.pad_prev()).rotate_right(8) as u32;
         let bag = &self.party.inventory;
         let Some(session) = self.minigames.fishing.as_mut() else {
             return false;
@@ -30,10 +89,10 @@ impl crate::world::World {
         }
         if exchange_open {
             let hub_up = session.hub().is_some();
-            self.fishing_exchange_pad(edge);
+            self.fishing_exchange_keys(edge, keys);
             return hub_up;
         }
-        let step = session.hub_step(edge, |id| {
+        let step = session.hub_step(edge, keys, |id| {
             i32::from(bag.get(&(id as u8)).copied().unwrap_or(0))
         });
         let open = session.hub().is_some();
@@ -69,16 +128,16 @@ impl crate::world::World {
     /// [`legaia_engine_fishing::fishing::PrizeExchange::pad_step`] runs them.
     /// The list's cancel closes it back to the hub menu; the confirm's Yes
     /// grants through [`crate::world::World::fishing_exchange_buy`] and
-    /// stores runtime cue `0x206` into ring slot 0 (`0x801D089C`). Retail
-    /// reads the cursor keys off the screen's auto-repeat word; this reads
-    /// the edge. On the list, Left / Right switch the venue page - a port
+    /// stores runtime cue `0x206` into ring slot 0 (`0x801D089C`). `keys` is
+    /// the screen's cursor word, the edge with the repeat pulse. On the list, Left / Right switch the venue page - a port
     /// affordance retail has no key for (each pond shows its own page).
     ///
     /// The hosts' own exchange keys ([`crate::fishing_exchange_input`]) land
     /// here too, so a key buys only through the picker and the confirm.
-    pub fn fishing_exchange_pad(
+    pub fn fishing_exchange_keys(
         &mut self,
         edge: u32,
+        keys: u32,
     ) -> crate::fishing_exchange_input::ExchangeOutcome {
         use crate::fishing_exchange_input::{ExchangeInput, ExchangeOutcome};
         use legaia_engine_fishing::fishing::{
@@ -108,7 +167,7 @@ impl crate::world::World {
         };
         let step = ex.pad_step(
             &mut dlg,
-            edge,
+            keys,
             edge,
             points,
             |id| u32::from(bag.get(&id).copied().unwrap_or(0)),
@@ -143,6 +202,14 @@ impl crate::world::World {
         outcome
     }
 
+    /// [`Self::fishing_exchange_keys`] on an edge word alone, for a host key.
+    pub fn fishing_exchange_pad(
+        &mut self,
+        edge: u32,
+    ) -> crate::fishing_exchange_input::ExchangeOutcome {
+        self.fishing_exchange_keys(edge, edge)
+    }
+
     /// The hub's draw lines on the world: the session's layout with the
     /// tackle rows named off the SCUS item table and counted off the bag.
     /// Empty while no hub is up (or no hub text decoded). The one layout
@@ -165,7 +232,8 @@ impl crate::world::World {
         };
         let names = self.menu.text.as_ref();
         let bag = &self.party.inventory;
-        s.hub_layers(text, |id| {
+        let hub = self.fishing_screens().hub;
+        s.hub_layers_of(hub.as_ref(), text, |id| {
             let name = names
                 .and_then(|t| t.item_name(id as u8))
                 .map(|n| n.as_bytes().to_vec())

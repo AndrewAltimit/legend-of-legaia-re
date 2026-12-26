@@ -66,6 +66,9 @@ A confirm debits the caster and applies the spell on the call after it (step `2`
 moves. When the spell can no longer be cast the group flow leaves one hand, on the first row, on the
 panel that slides out (`0x801D9568`) *(disassembly + capture)*.
 
+The spell list runs the list kernel `FUN_80032A44`: Up and Down wrap inside the
+twelve-row page, and Left and Right turn it while there is a page to turn to.
+
 The caster picker and the target picker both run the list kernel
 `FUN_801D688C` with wrap: confirm and cancel are read before any move, and only
 Up / Down move the hand. Confirm and cancel are the edge word against the two

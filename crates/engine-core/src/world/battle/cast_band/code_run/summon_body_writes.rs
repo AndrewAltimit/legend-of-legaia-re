@@ -1341,6 +1341,17 @@ impl World {
             self.tip_summon_creature(d);
             self.casting.module_tick_creature_pitch = d;
         }
+        // The score falls silent under the starfield. Arm `0xC` takes the
+        // step off the live audio level `_DAT_8007B910` every pass, from the
+        // summon band's half down to nothing, and stores zero as it leaves
+        // (`0x801F7D28..0x801F7D48`, `0x801F7D68`); arm `0xE` puts the step
+        // back up to half the configured level (`0x801F7EA4..0x801F7EC8`).
+        // No other cast module writes the level.
+        match phase_in {
+            0xC => self.ramp_audio_level(0, if passed { u8::MAX } else { 1 }, false),
+            0xE => self.ramp_audio_level(50, 1, true),
+            _ => {}
+        }
         // Arm 0 writes row 1 of the deformation table `0x8007BE60`: offset
         // `(0, 0, -0x200)`, front `h3 = -0x600`, flags `0xC` (sweep along view
         // Y, shrink) (`0x801F6BBC..0x801F6BE0`). Arm 4 points the crystal at it

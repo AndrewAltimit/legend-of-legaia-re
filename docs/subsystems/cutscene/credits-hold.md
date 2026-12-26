@@ -75,7 +75,7 @@ order:
   descriptor (`FUN_8002541C`, `0x801D6C18`);
 - loader B's field-menu overlay, through `FUN_80025BA0` at `0x801D70D8`: `6` where the scene's
   world-map byte `_DAT_8007B6A8` is set, `5` where it is clear, read (PROT 0900 / 0901, five
-  sectors, `14` vsyncs of first-sector latency) only when the resident one is the other. Only a
+  sectors, `14` vsyncs) only when the resident one is the other. Only a
   door across a kingdom map's edge pays for it.
 
 The flag descriptors decode nothing (the dispatcher's arms at `0x8001F60C` / `0x8001F658` only
@@ -109,12 +109,17 @@ countdown holds the departure to the frame after the first poll past the read's 
 The read takes the drive's time. The chunk stream (`FUN_8001EEF0` -> `FUN_8003EB98` ->
 `FUN_8003E800`) queues the sector count and the driver `FUN_8003DAA8` issues `CdlSetloc`,
 `CdlSetmode` (`0xA0`, double speed) and `CdlReadN` from its callbacks within a fiftieth of a
-vsync. The first sector arrives `7_229_850` cycles (`12.8` vsyncs) after `CdlReadN` on every read,
-whatever its distance from the head, then one every `0.4` vsyncs; the last sector's interrupt
+vsync. The first sector arrives two sector times (`0.8` vsyncs) after `CdlReadN` and the second
+`7_229_850` cycles (`12.8` vsyncs) after it on every read, whatever its distance from the head:
+PCSX-Redux serves one sector, then waits thirty sector times for the changed location. The rest
+arrive one every `0.4` vsyncs, so `n` sectors are in `12.8 + 0.4 * (n - 2)` vsyncs after the
+command; the last sector's interrupt
 issues the `CdlPause`, whose completion sets the driver state `6` the poll reads as idle
 (`chunk_stream_vsyncs`). These figures come from PCSX-Redux
 ([`autorun_field_cd_trace.lua`](../../../scripts/pcsx-redux/autorun_field_cd_trace.lua) over the
-`map03` -> `son`, `map03` -> `doman` and `map01` -> `town01` departures). A chunk of `82..106`
+`map03` -> `son`, `map03` -> `doman` and `map01` -> `town01` departures, and
+[`autorun_departure_read_phase.lua`](../../../scripts/pcsx-redux/autorun_departure_read_phase.lua),
+which logs the driver's count at every sector, over `opurud` -> `map01`). A chunk of `82..106`
 sectors ends inside the countdown (`72` vsyncs), and longer ones are in the [case
 notes](case-notes.md#departure-chunk-reads).
 
@@ -239,13 +244,15 @@ After the press the record dims the scene and issues `49 0C`, whose handler slot
 `FUN_801EDF00`, the return-to-title soft reset:
 
 1. the play records (`FUN_801ED710` at `(0x20, y)`) slide up from `y = 0xE6` to `0xE`, one step
-   per game tick;
+   per game tick, and every records draw is preceded by `_DAT_8007B792 += 1`, so the camera turns
+   one yaw unit a pass and the sky drifts behind the page;
 2. a face button (`_DAT_8007B850 & 0x9F0`) starts a `0x78`-frame white fade
    (`FUN_801D58F0(2, 0, 0xFFFFFF, 0, 0x78, -1)`);
 3. when its counter reaches `0x78` the executable is reloaded (`FUN_80017714`).
 
 The op stays parked until the reboot, because the screen never hands the frame back. Port: slot
 `0x33` in `World::tick_submode_screen` (`SoftResetScreen`); both hosts draw the records at
-`World::soft_reset_records_pen`, and the reload raises the same title hand-off field-VM op `4C EA`
+`World::soft_reset_records_pen` with its icons (the `TIME` tag and the framed portraits,
+`FUN_8002C488` ids `0x63`, `0x86..0x88` and `0x8A`) out of the menu atlas, and the reload raises the same title hand-off field-VM op `4C EA`
 does (`World::game_over`). Retail's reboot also replays the boot logos on the way; the port goes
 straight to the title.

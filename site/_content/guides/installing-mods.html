@@ -10,12 +10,13 @@
     <thead><tr><th>Kind</th><th>File</th><th>What it changes</th><th>Where it plays</th></tr></thead>
     <tbody>
       <tr><td>Expansion pack</td><td><code>.lxpack</code> (or a pack folder)</td><td>Adds maps, quests, fights, trading cards and game modes; can change who the party is</td><td>The port, desktop and browser</td></tr>
-      <tr><td>Disc patch</td><td><code>.ppf</code></td><td>The disc's own data: a randomizer seed, a translation, textures</td><td>The port, emulators and consoles</td></tr>
-      <tr><td>Translation pack</td><td><code>.yaml</code></td><td>The game's text in another language</td><td>Make a disc patch from it first</td></tr>
+      <tr><td>Disc patch</td><td><code>.ppf</code>, <code>.xdelta</code></td><td>The disc's own data: a randomizer seed, a translation, textures</td><td>The port, emulators and consoles</td></tr>
+      <tr><td>Language pack</td><td><code>.yaml</code></td><td>The game's text in another language</td><td>The port, desktop and browser</td></tr>
       <tr><td>Texture pack</td><td><code>.pack.json</code></td><td>Replacement images</td><td>Make a disc patch from it first</td></tr>
     </tbody>
   </table>
-  <p>Mods contain no game data, so you also need your own disc image. They are made for the USA disc (<code>SCUS-94254</code>). The launcher does not apply a disc patch to the French, German, Italian or Spanish disc, and expansion packs are untested on those (<a href="../reference/pal-builds.html#what-works">PAL builds</a>).</p>
+  <p>Mods contain no game data, so you also need your own disc image. They are made for the USA disc (<code>SCUS-94254</code>), except that a disc patch goes onto whichever release its author used. Expansion packs are untested on the French, German, Italian and Spanish discs (<a href="../reference/pal-builds.html#what-works">PAL builds</a>).</p>
+  <p>To play in Portuguese, French or another language, see <a href="#translations">Playing in another language</a>.</p>
   <p>You can make expansion packs with the <a href="../tooling/expansion-workbench.html">expansion workbench</a>, and disc patches with the <a href="../tooling/rom-patcher.html">ROM patcher</a> or <code>legaia-patcher</code>.</p>
 </section>
 
@@ -59,14 +60,15 @@
     <li><em>Expansion packs on</em> lists the active packs in load order (<em>On 1</em>, <em>On 2</em>). <code>Enter</code> turns a pack off. <code>Shift+Up</code> and <code>Shift+Down</code> (L2 and R2 on a controller) change the order.</li>
     <li><em>Installed, off</em> lists the other packs. <code>Enter</code> turns one on, after the packs that are already on.</li>
     <li><em>Add a pack...</em> opens a file dialog, and <em>Open packs folder</em> opens the folder, creating it if needed.</li>
+    <li><em>Language</em> lists the translations that came with the game (<a href="#translations">Playing in another language</a>).</li>
     <li><em>Disc patches</em> lists your own disc, each patched copy with its size, and <em>Remove N unused copies</em>.</li>
   </ul>
   <p><code>Delete</code> removes the selected pack or patched copy. The first press says what will be removed and how much space it frees, and the second press removes it. You cannot remove the disc in use, the packs that came with the game, or a pack outside the packs folder.</p>
 
-  <h3 id="disc-patches">Disc patches</h3>
+  <h3 id="disc-patches" data-search="ppf, xdelta, ips, bps">Disc patches</h3>
   <ol>
-    <li>Drop the <code>.ppf</code> on the launcher, or pick it with <em>Choose disc...</em> (<em>Change disc...</em>).</li>
-    <li>The launcher makes a patched copy of your disc in the <code>patched/</code> folder beside <code>packs/</code>, checks it, and uses it as the disc to play. It does not change your own disc image.</li>
+    <li>Drop the patch on the launcher, or pick it with <em>Choose disc...</em> (<em>Change disc...</em>). With a controller, pick it in the launcher's file finder.</li>
+    <li>The launcher finds which of your discs the patch was made for: the chosen one, those you used before, or another in the same folder. It makes a patched copy in the <code>patched/</code> folder beside <code>packs/</code>, checks it, and uses it as the disc to play. It does not change your own disc image.</li>
     <li>To return to your own disc, right-click <em>Change disc...</em>.</li>
   </ol>
   <p>A new patch is always applied to your original disc, not to an earlier patched copy. Each copy takes about 470&nbsp;MB, so after a new patch the launcher says how many older copies there are. Remove them on the Mods page by pressing <code>Delete</code> twice on a copy, or <code>Enter</code> twice on <em>Remove N unused copies</em>.</p>
@@ -74,8 +76,8 @@
     <img src="../img/guides/launcher-mods-patched.png" width="960" height="720" alt="The launcher's Mods page with two patched copies: under Disc patches, a Your own disc row marked Unpatched, the copy in use marked In use, another copy marked 445 MB, and a Remove 1 unused copy row marked 445 MB in orange." loading="lazy">
     <figcaption>Two patched copies: the one in use, and an older one that can be removed.</figcaption>
   </figure>
-  <p>The launcher refuses a patch made for another disc before it writes anything. It checks that the patch does not write past the end of your image, that its validation block matches, and that the result is a Legend of Legaia (USA) disc.</p>
-  <p>From a terminal, <code>legaia-patcher verify --input &lt;your disc&gt; --patch &lt;file.ppf&gt; --output &lt;copy.bin&gt;</code> makes the same copy, and <code>legaia-engine play-window --disc &lt;copy.bin&gt;</code> plays it.</p>
+  <p>The launcher takes PPF 1.0, 2.0 and 3.0, and the <code>.xdelta</code> files that xdelta3 and Delta Patcher write. If a patch fits none of your discs, the launcher says so, and names the disc image the patch was made from when the patch records it. It also refuses a patch if the result is not a Legend of Legaia disc that plays. For an <code>.ips</code> or <code>.bps</code> patch, use the program its author names, then choose the patched <code>.bin</code> as your disc.</p>
+  <p>From a terminal, <code>legaia-patcher verify --input &lt;your disc&gt; --patch &lt;file&gt; --output &lt;copy.bin&gt;</code> makes the same copy, and <code>legaia-engine play-window --disc &lt;copy.bin&gt;</code> plays it.</p>
 </section>
 
 <section class="doc-section" id="browser" data-doc="in-the-browser">
@@ -95,29 +97,55 @@
     <li><em>Remove</em> deletes a pack from the browser.</li>
   </ul>
   <figure class="screenshot">
-    <img src="../img/guides/play-mods-panel.png" width="898" height="601" alt="The play page's Mods panel: the line Active: expansion pack Sample Expansion Pack + Harder Climb + disc patch seed-12345.ppf; a load-order line naming sample then harder and what harder overrides; the pack library with the sample pack and Harder Climb on, each with Up, Down and Disable, and Clashing Lines off with Enable; and the Disc patch section saying the randomizer seed is laid over the disc." loading="lazy">
+    <img src="../img/guides/play-mods-panel.png" width="898" height="630" alt="The play page's Mods panel: the line Active: expansion pack Sample Expansion Pack + Harder Climb + disc patch seed-12345.ppf; a load-order line naming sample then harder and what harder overrides; the pack library with the sample pack and Harder Climb on, each with Up, Down and Disable, and Clashing Lines off with Enable; and the Language or disc patch section saying the randomizer seed is laid over the disc." loading="lazy">
     <figcaption>The Mods panel with two packs on and a randomizer seed applied to the disc.</figcaption>
   </figure>
 
   <h3 id="browser-patches">Disc patches</h3>
-  <p>Drop the <code>.ppf</code> on the page, or choose it with <em>Play a disc patch</em>, before or after you load the disc. The page applies the patch as it reads your disc, so it changes no file and makes no copy.</p>
+  <p>Drop the patch on the page, or choose it with <em>Play a patch file</em>, before or after you load the disc. Load the disc the patch was made for. The page applies the patch as it reads your disc, so it changes no file and makes no copy.</p>
   <p>If a game is running, choosing or removing a patch restarts it. The page asks first, so that you can export a save. Expansion packs stay on. The patch lasts for this visit only, and you choose it again the next time.</p>
 
   <h3 id="pack-links">Opening a pack from a link</h3>
   <p>A link of the form <code>play.html?pack=&lt;address of an .lxpack&gt;</code> offers that pack when the page opens. The page names the site the pack comes from and installs it only if you agree. Some sites do not let other pages read their files. In that case the page says so, and you can download the file and drop it on the page instead.</p>
 </section>
 
-<section class="doc-section" id="translations" data-doc="translations-and-texture-packs">
-  <h2>Translations and texture packs</h2>
-  <p>To play a translation pack or a texture pack, make a disc patch from it:</p>
+<section class="doc-section" id="translations" data-doc="playing-in-another-language">
+  <h2 data-search="remove a translation, undo, back to English, change language">Playing in another language</h2>
+  <p>The game comes with community translations for the USA disc: Brazilian Portuguese, French, German, Italian, Polish and Spanish. Fan translations made for other programs work too. What to do depends on what you have:</p>
+  <table>
+    <thead><tr><th>You have</th><th>On the desktop</th><th>In the browser</th></tr></thead>
+    <tbody>
+      <tr><td>A USA disc and no translation</td><td><em>Mods</em>, then your language under <em>Language</em></td><td><em>Mods</em>, then <em>Language</em></td></tr>
+      <tr><td>A disc image that is already translated (<code>.bin</code>, <code>.cue</code>)</td><td><em>Choose disc...</em>, as with any disc</td><td>Load it as your disc</td></tr>
+      <tr><td>A patch from a translation's site (<code>.ppf</code>, <code>.xdelta</code>)</td><td>Choose the disc it was made for, then drop the patch</td><td>The same</td></tr>
+      <tr><td>A language pack (<code>.yaml</code>)</td><td>Drop it on the launcher</td><td>Drop it on the page</td></tr>
+      <tr><td>An archive (<code>.zip</code>, <code>.7z</code>, <code>.rar</code>)</td><td>Extract it first, then use the file inside</td><td>The same</td></tr>
+    </tbody>
+  </table>
+  <p>The launcher makes a translated copy of your disc in a few seconds and uses it from then on. The disc box then names the language, for example <em>Legend of Legaia (USA, Brazilian Portuguese) - ready</em>. To go back, choose the first row under <em>Language</em>. In the browser nothing is written, and you choose the language again on your next visit.</p>
+  <figure class="screenshot">
+    <img src="../img/guides/launcher-language.png" width="960" height="720" alt="The launcher's Mods page after Brazilian Portuguese was chosen: the disc box reads Legend of Legaia (USA, Brazilian Portuguese) - ready, the Language section lists English, Portugu&ecirc;s do Brasil marked In use, French, German, Italian, Polish and Spanish, and the help box says the disc is ready." loading="lazy">
+    <figcaption>The Mods page with a translation in use.</figcaption>
+  </figure>
+  <ul class="bullets">
+    <li><strong>Which disc a patch needs.</strong> Its author names the release. The Brazilian Portuguese translation by somentedan, for example, is an <code>.xdelta</code> for the Spanish disc, so it needs that disc. The game's own <em>Portugu&ecirc;s do Brasil</em> has the same translation for the USA disc.</li>
+    <li><strong>On Android</strong> the app has no <em>Language</em> list. Download the pack (<a href="../lang/pt-BR.yaml" download>Brazilian Portuguese</a>, <a href="../lang/fr.yaml" download>French</a>, <a href="../lang/de.yaml" download>German</a>, <a href="../lang/it.yaml" download>Italian</a>, <a href="../lang/pl.yaml" download>Polish</a>, <a href="../lang/es.yaml" download>Spanish</a>) and open it through <em>Change disc</em>.</li>
+    <li><strong>Saves</strong> work in every language, and you can change language between sessions.</li>
+    <li><strong>The port's own screens</strong>, such as the launcher and the <code>F12</code> settings, are in English. Pictures with text, such as the title screen, stay as they are on the disc.</li>
+    <li><strong>Accents.</strong> The included translations are written without accents, because the USA disc's font has none. A pack can bring its own (<a href="translating.html#accents">accents</a>).</li>
+  </ul>
+  <p>To combine a translation with a randomizer seed or textures, choose all of them in one <a href="../tooling/rom-patcher.html">ROM patcher</a> run and play the <code>.ppf</code> it gives you. A translation imported there with <em>Give translated dialog more room</em> makes the disc larger, which a <code>.ppf</code> cannot describe; choose the patched <code>.bin</code> as your disc instead. <a href="translating.html">Translating the game</a> explains how to write or improve a translation.</p>
+</section>
+
+<section class="doc-section" id="textures" data-doc="texture-packs">
+  <h2 data-search="HD textures, retexture">Texture packs</h2>
+  <p>To play a texture pack (<code>.pack.json</code>), make a disc patch from it:</p>
   <ol>
     <li>Open the <a href="../tooling/rom-patcher.html">ROM patcher</a> and choose your disc.</li>
-    <li>For a translation, use <em>Language translation patch</em> and choose one of the included languages, or <em>Import my own pack</em> for a <code>.yaml</code>. For textures, import the <code>.pack.json</code> under <em>Texture replacement</em>. You can add randomizer options to the same patch.</li>
-    <li>Press <em>Patch &amp; download</em>. This downloads the patched <code>.bin</code> and <code>.cue</code> for an emulator. <em>Download the patch (.ppf) to share</em> then gives you the patch.</li>
+    <li>Import the pack under <em>Texture replacement</em>. You can add randomizer options and a language to the same patch.</li>
+    <li>Press <em>Patch &amp; download</em>, then <em>Download the patch (.ppf) to share</em>.</li>
     <li>Drop the <code>.ppf</code> on the launcher or the play page.</li>
   </ol>
-  <p>A translation imported with the relayout option makes the disc larger, which a <code>.ppf</code> cannot describe. To play one, choose the patched <code>.bin</code> as the disc.</p>
-  <p>From a terminal, <code>legaia-patcher translate import --pack &lt;file.yaml&gt; --input &lt;disc&gt; --patch &lt;file.ppf&gt;</code> makes the translation patch. <a href="translating.html">Translating the game</a> covers translations in full.</p>
 </section>
 
 <section class="doc-section" id="several" data-doc="using-several-mods-at-once">
@@ -156,7 +184,7 @@
 <section class="doc-section" id="saves" data-doc="saves-made-with-mods">
   <h2>Saves made with mods</h2>
   <ul class="bullets">
-    <li>Load a save with the same packs on as when you made it. The packs' progress is stored in the save under the first pack's id.</li>
+    <li>Load a save with the same packs on as when you made it. The packs' progress is stored in the save under the first pack's id. Their order does not matter.</li>
     <li>If you load a save without its pack, the game tells you, and it keeps the pack's progress for the next save (<a href="playing-expansion-packs.html#saves">saves and packs</a>).</li>
     <li>A save made on a patched disc is an ordinary save and does not record the patch. Use the same patch when you continue.</li>
     <li>Mods do not change where saves are kept: the saves folder on the desktop, and the browser's storage on the play page.</li>
@@ -196,7 +224,8 @@
       <tr><td>Turn a pack off</td><td><code>Enter</code> on its Mods row</td><td><em>Disable</em> on its row</td></tr>
       <tr><td>Reorder packs</td><td><code>Shift+Up</code> / <code>Shift+Down</code>, or L2 / R2</td><td><em>Up</em> / <em>Down</em></td></tr>
       <tr><td>Remove a patched copy</td><td><code>Delete</code> twice on its Mods row</td><td>No copy is made</td></tr>
-      <tr><td>Add a disc patch</td><td>Drop it, or <em>Change disc...</em></td><td>Drop it anywhere, or <em>Play a disc patch</em></td></tr>
+      <tr><td>Add a disc patch</td><td>Drop it, or <em>Change disc...</em></td><td>Drop it anywhere, or <em>Play a patch file</em></td></tr>
+      <tr><td>Choose a language</td><td><em>Language</em> on the Mods page</td><td><em>Language</em> in the Mods panel</td></tr>
       <tr><td>How a patch is applied</td><td>A patched copy in <code>patched/</code></td><td>Applied as the disc is read</td></tr>
       <tr><td>How long a patch stays</td><td>Until you change disc</td><td>This visit</td></tr>
       <tr><td>Packs at once</td><td>Several; the last party change applies</td><td>Several; the last party change applies</td></tr>
@@ -216,8 +245,9 @@
       <tr><td><em>only one party applies: b's party.toml replaces a's</em></td><td>Two packs change the party</td><td>Reorder them, or keep one on</td></tr>
       <tr><td><em>a (...) and b (...) both change the encounters of scene ...</em></td><td>Two packs change the same game data under different names</td><td>Turn one off, or ask an author to add the other to <code>requires</code></td></tr>
       <tr><td><em>the party changes (...); quit and start again</em></td><td>A pack loaded into a running desktop game has another party</td><td>Quit to the launcher and start the game with that pack on</td></tr>
-      <tr><td><em>was made for a different disc</em></td><td>The patch targets another disc or build</td><td>Use a patch made for the USA disc (<code>SCUS-94254</code>)</td></tr>
-      <tr><td><em>Choose your own Legend of Legaia (USA) disc first</em></td><td>No unpatched disc is known yet</td><td>Choose your disc, then drop the patch again</td></tr>
+      <tr><td><em>It was made for a different disc</em> or <em>It was made for "..."</em></td><td>None of your discs is the one the patch was made from</td><td>Choose that disc first, unpatched, then the patch again</td></tr>
+      <tr><td><em>Choose your own disc first</em></td><td>No unpatched disc is known yet</td><td>Choose your disc, then the patch again</td></tr>
+      <tr><td><em>Language packs are for the USA disc</em></td><td>The launcher knows only a European disc of yours</td><td>Choose a USA disc first</td></tr>
       <tr><td><em>The pack could not be fetched</em></td><td>The hosting site does not let other pages read it</td><td>Download the <code>.lxpack</code> and drop it on the page</td></tr>
       <tr><td>The game looks unpatched in an emulator</td><td>Started from a save state made on the original disc</td><td>Start from the title screen or a memory-card save</td></tr>
     </tbody>

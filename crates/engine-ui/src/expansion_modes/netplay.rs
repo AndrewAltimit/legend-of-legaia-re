@@ -146,7 +146,7 @@ pub fn net_reaction_strings(reactions: &[(String, u32)]) -> Vec<String> {
 pub const REACTION_FRAMES: u32 = 150;
 
 fn compose_reactions(reactions: &[(String, u32)]) -> Canvas {
-    let mut c = Canvas::default();
+    let mut c = Canvas::over();
     let shown = &reactions[reactions.len().saturating_sub(4)..];
     let base = STAGE_H - 40 - shown.len() as i32 * 16;
     for (i, (text, age)) in shown.iter().enumerate() {
@@ -292,7 +292,9 @@ fn compose_screen(s: &NetScreen<'_>) -> Canvas {
     // (the seven rows before a room) takes a line from the chat rather than
     // losing its last row under the chat's panel.
     let columns_end = y + 2 + ph.max(mh);
-    let rows = screen_chat_rows(columns_end);
+    // A notice has a line of its own between the columns and the chat.
+    let notice_h = if s.notice.is_some() { LINE + 2 } else { 0 };
+    let rows = screen_chat_rows(columns_end + notice_h);
     let cy = STAGE_H - 17 - (rows as i32 + 1) * LINE - 6;
     c.panel(
         6,
@@ -314,7 +316,7 @@ fn compose_screen(s: &NetScreen<'_>) -> Canvas {
     };
     c.text(draft, 10, cy + 1 + rows as i32 * LINE, pen::GOLD);
     if let Some(n) = s.notice {
-        c.text_centre(n, STAGE_W / 2, cy - LINE - 2, pen::RED);
+        c.text_centre(n, STAGE_W / 2, cy - LINE - 1, pen::RED);
     }
     footer(
         &mut c,
@@ -517,6 +519,44 @@ mod tests {
         assert_eq!(screen_chat_rows(20 + 2 + 3 * 16 + 6), SCREEN_CHAT_LINES);
         // However long the menu, one chat line and the draft line stay.
         assert_eq!(screen_chat_rows(STAGE_H), 1);
+    }
+
+    #[test]
+    fn a_notice_stands_between_the_menu_and_the_chat() {
+        let menu: Vec<NetMenuRow> = ["Game", "Start", "Emote", "Say", "Leave room", "Close"]
+            .iter()
+            .map(|l| NetMenuRow {
+                label: (*l).into(),
+                value: None,
+                enabled: true,
+            })
+            .collect();
+        let c = compose_screen(&NetScreen {
+            title: "Room K7QX2M",
+            address: Some("192.168.1.4:7462"),
+            players: &[],
+            rows: &menu,
+            cursor: 1,
+            chat: &[],
+            draft: None,
+            notice: Some("Everyone seated must be ready first"),
+        });
+        let y = c
+            .labels
+            .iter()
+            .find(|l| l.text.starts_with("Everyone"))
+            .expect("the notice is drawn")
+            .y;
+        // No panel's frame runs through the notice's line.
+        for p in &c.prims {
+            let ScreenPrim::Flat(q) = p else { continue };
+            let ys = q.xy.map(|(_, y)| i32::from(y));
+            let (top, bottom) = (*ys.iter().min().unwrap(), *ys.iter().max().unwrap());
+            assert!(
+                bottom - top >= STAGE_H - 1 || bottom <= y || top >= y + LINE,
+                "{top}..{bottom} crosses the notice at {y}"
+            );
+        }
     }
 
     #[test]

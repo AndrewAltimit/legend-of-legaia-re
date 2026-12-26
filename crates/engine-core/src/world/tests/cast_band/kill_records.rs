@@ -304,3 +304,40 @@ fn nighto_raises_its_outcome_line_on_arm_13() {
     }
     assert!(seen.len() >= 2, "more than one outcome reached: {seen:x?}");
 }
+
+/// The reaction tags a surviving monster with no get-up entry plays while
+/// `spell` runs, each change once.
+fn survivor_reactions(spell: u8) -> Vec<u8> {
+    let mut w = kill_world(spell, 60000);
+    confirm_cast(&mut w);
+    let mut seen = Vec::new();
+    let mut last = None;
+    for _ in 0..0x1800 {
+        w.set_pad(0);
+        let _ = w.tick();
+        if w.take_pending_summon_spawn().is_some() {
+            w.seat_summon_actor(9);
+        }
+        let now = w.actors[1].battle_reaction;
+        if now != last {
+            seen.extend(now);
+        }
+        last = now;
+    }
+    assert!(w.actors[1].battle.hp > 0, "the monster stands");
+    seen
+}
+
+/// Ozma's closing hit stages the knockdown `+0x1F1` with no test of the
+/// monster's get-up entry (`0x801F9024..0x801F9044`), where his ladder hits
+/// and another Seru's hit flinch it (`0x801F8FAC..0x801F8FC4`).
+#[test]
+fn ozmas_closing_hit_knocks_down_a_monster_with_no_get_up() {
+    const GIMARD: u8 = 0x81;
+    const OZMA: u8 = 0xA0;
+    let ozma = survivor_reactions(OZMA);
+    assert_eq!(ozma.last(), Some(&4), "{ozma:?}");
+    assert_eq!(ozma.iter().filter(|&&t| t == 4).count(), 1, "{ozma:?}");
+    let gimard = survivor_reactions(GIMARD);
+    assert!(gimard.contains(&2) && !gimard.contains(&4), "{gimard:?}");
+}

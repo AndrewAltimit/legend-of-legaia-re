@@ -142,3 +142,41 @@ fn an_npc_with_no_default_move_record_is_not_woken_by_a_bump() {
     );
     assert_eq!(npc_heading(&world), 0x000);
 }
+
+/// The hop classifier's far point (`FUN_801D1878`, `0x801D1AB0`) runs through
+/// the same box test as the walk's own probes and stands `96` units ahead, so
+/// an NPC wakes before the player's step meets its body.
+#[test]
+fn an_npc_ahead_wakes_before_the_step_reaches_it() {
+    let mut world = world_with_npc_at((320, 320 + 120));
+    run(&mut world, 40);
+    assert_ne!(
+        npc_pc(&world),
+        0,
+        "the far hop probe must post the touch while the body is still clear"
+    );
+}
+
+/// The mailbox is one word: with two NPCs under the probes the last one the
+/// candidate walk reaches is the one that wakes.
+#[test]
+fn the_last_of_two_touched_npcs_takes_the_mailbox() {
+    let mut world = world_with_npc_at((320, 350));
+    let twin = FieldNpcAmbient {
+        defers: false,
+        variants: vec![(0xFFFF, PROGRAM.to_vec())],
+        live: Some(0),
+        vm: {
+            let mut vm = AmbientMotion::new(2, 0x000).with_position(320, 350);
+            vm.default_move = DEFAULT_MOVE;
+            vm
+        },
+        walks: false,
+    };
+    world.npcs.positions.insert(2, (320, 350));
+    world.npcs.headings.insert(2, 0);
+    world.npcs.ambient.insert(2, twin);
+    run(&mut world, 40);
+    assert_eq!(npc_pc(&world), 0, "the first post was overwritten");
+    assert_ne!(world.npcs.ambient[&2].vm.pc, 0, "the last post stands");
+}

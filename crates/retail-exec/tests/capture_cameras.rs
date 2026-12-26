@@ -262,6 +262,32 @@ fn shadow_world(
     Some(w)
 }
 
+/// A one-part clip longer than any mark a module waits for.
+pub(crate) fn clip_past_every_mark() -> legaia_engine_battle::battle_anim::MonsterAnimPlayer {
+    use legaia_actor_formats::monster_archive::{MonsterAnimation, PartPose};
+    let rest = PartPose {
+        tx: 0,
+        ty: 0,
+        tz: 0,
+        rx: 0,
+        ry: 0,
+        rz: 0,
+    };
+    legaia_engine_battle::battle_anim::MonsterAnimPlayer::new(&MonsterAnimation {
+        variant_track: Default::default(),
+        action_id: 0,
+        rate: 2,
+        attach_key: 0,
+        solo_flag: 0,
+        impact_class: 0,
+        effect_script: Vec::new(),
+        part_count: 1,
+        frame_count: 0x40,
+        frames: vec![vec![rest]; 0x40],
+    })
+    .expect("a clip")
+}
+
 /// The bodies whose seat hides and shows are compared: Terror Scream and Death
 /// Game, whose hides and shows are all the director's. The other bodies split
 /// theirs between the director, their tick kernel and the host's band paths,
@@ -370,6 +396,7 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
         prot(942, POWER_UP),
         prot(942, DARK_TYPHOON),
         prot(943, LAPIS_WAVE),
+        prot(943, CURSE),
         prot(944, GUILTY_CROSS),
         prot(944, CURSE_ALL),
         prot(945, WATER_COLUMN),
@@ -473,6 +500,7 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
     let mut steal_voices = 0usize;
     let mut cursor_floors = 0usize;
     let mut plasma_gates = 0usize;
+    let mut breath_gates = 0usize;
     let mut plasma_closes = [0usize; 2];
     let mut combo_lands = 0usize;
     let (mut shadow_passes, mut shadow_diverged) = (0usize, 0usize);
@@ -1060,6 +1088,7 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
             let mut settle_passes = 0usize;
             let mut doom_settle = 0usize;
             let (mut plasma_phase, mut plasma_passes) = (0xFEu8, 0usize);
+            let (mut breath_phase, mut breath_passes) = (0xFEu8, 0usize);
             let settle_arm = party_settle_arm(body);
             let pass_step: u8 = if round % 2 == 1 {
                 [2u8, 3, 4][(round / 2) % 3]
@@ -1201,6 +1230,23 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
                         _ => {}
                     }
                     plasma_gates += usize::from(early && matches!(phase, 5 | 6 | 0x0D));
+                }
+                // PROT 0962's cursor waits (Blade Breath's `0x300`, Thunder
+                // Needle's `0xF0` and `0x1C0`, Gigaton Press's `0x100`): on
+                // odd rounds the clip is short of every mark for an arm's
+                // first few passes, then past it.
+                let mut breath_early = false;
+                if body.entry == 962 {
+                    breath_passes = if phase == breath_phase {
+                        breath_passes + 1
+                    } else {
+                        0
+                    };
+                    breath_phase = phase;
+                    breath_early = round % 2 == 1 && breath_passes < 4;
+                    let cursor = NODES + caster * 0x100 + 0x68;
+                    cpu.mem
+                        .wr16(cursor, if breath_early { 0x80 } else { 0x7FFF });
                 }
                 st.caster_clip = Some(cpu.mem.rd8(ca + 0x1D9));
                 st.caster_frame = Some(cpu.mem.rd16(NODES + caster * 0x100 + 0x68));
@@ -1658,6 +1704,15 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
                                 doomsday_roll(round, u32::from(seat), hp[usize::from(seat)])
                             },
                         )));
+                    }
+                    // The caster's clip stands on the cursor the harness gave
+                    // retail's node, for the body's own gates.
+                    if body.entry == 962 {
+                        let act = &mut w.actors[caster as usize];
+                        act.battle_action_clips = Some(std::sync::Arc::new(Vec::new()));
+                        let mut clip = clip_past_every_mark();
+                        clip.seek_sixteenths(st.caster_frame.unwrap_or(0));
+                        act.battle_animation = Some(clip);
                     }
                     w.drive_capture_module_pass(body.action, step);
                     legaia_engine_core::world::summon_roll_override::set(None);
@@ -2458,6 +2513,12 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
                 {
                     failures.push(format!("{c}: port passes the victim settle, retail holds"));
                 }
+                if breath_early && arm.hold {
+                    breath_gates += 1;
+                    if after != phase {
+                        failures.push(format!("{c}: port holds the cursor gate, retail passes"));
+                    }
+                }
                 if body.action == 0x7B
                     && round % 2 == 1
                     && plasma_passes < 4
@@ -2564,6 +2625,7 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
         plasma_gates >= 12,
         "Plasma Strike clip gates held {plasma_gates}"
     );
+    assert!(breath_gates >= 12, "PROT 0962 cursor gates {breath_gates}");
     assert!(
         plasma_closes[1] > 0,
         "Plasma Strike's closing arm over a downed / standing victim: {plasma_closes:?}"
@@ -2677,6 +2739,7 @@ const POWER_UP: u32 = 0x801F_7D34;
 const DARK_TYPHOON: u32 = 0x801F_69F4;
 const LAPIS_WAVE: u32 = 0x801F_6A04;
 const GUILTY_CROSS: u32 = 0x801F_6A04;
+const CURSE: u32 = 0x801F_6EF4;
 const CURSE_ALL: u32 = 0x801F_7470;
 const WATER_COLUMN: u32 = 0x801F_6EDC;
 const JUGGER_POWER: u32 = 0x801F_69F8;

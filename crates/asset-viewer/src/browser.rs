@@ -80,6 +80,22 @@ pub(crate) fn find_font(candidates: &[PathBuf]) -> Option<Font> {
         .and_then(|dir| Font::load_from_extracted(dir).ok())
 }
 
+/// Whether `code` moves through the entries or types an entry's number.
+fn browses(code: KeyCode) -> bool {
+    matches!(
+        code,
+        KeyCode::ArrowRight
+            | KeyCode::ArrowLeft
+            | KeyCode::KeyN
+            | KeyCode::KeyP
+            | KeyCode::Space
+            | KeyCode::PageDown
+            | KeyCode::PageUp
+            | KeyCode::Home
+            | KeyCode::End
+    ) || digit_of(code).is_some()
+}
+
 /// The help's lines: the entry's full name and the keys that work now.
 fn help_lines(title: &str, detail: Option<&str>, browsing: bool) -> Vec<(String, bool)> {
     let mut out = vec![(title.to_string(), true)];
@@ -89,9 +105,9 @@ fn help_lines(title: &str, detail: Option<&str>, browsing: bool) -> Vec<(String,
     out.push((String::new(), false));
     if browsing {
         for l in [
-            "N, P, Left / Right arrow, Space: next and previous",
+            "N, P, Left / Right arrow, Space: next and previous with something to show",
             "PgDn / PgUp: ten at a time    Home / End: first and last",
-            "Type a number and Enter: jump there (Backspace, Esc cancel)",
+            "Type a number and Enter: jump to any entry (Backspace, Esc cancel)",
         ] {
             out.push((l.to_string(), false));
         }
@@ -401,9 +417,14 @@ impl App {
     }
 
     fn show_browser_current(&mut self) {
-        let Some(b) = self.browser.as_mut() else {
-            return;
-        };
+        if let Some(display) = self.read_browser_current() {
+            self.show_entry(display);
+        }
+    }
+
+    /// Read the archive's current entry; `None` outside the archive browser.
+    fn read_browser_current(&mut self) -> Option<Display> {
+        let b = self.browser.as_mut()?;
         let count = b.entry_count();
         let cursor = b.current.min(count.saturating_sub(1));
         let entry = b.archive.entries[cursor as usize].clone();
@@ -420,7 +441,14 @@ impl App {
         };
         b.current = cursor;
         b.last_count = count;
-        let mut display = display;
+        Some(display)
+    }
+
+    fn show_entry(&mut self, mut display: Display) {
+        let Some(b) = self.browser.as_ref() else {
+            return;
+        };
+        let (name, count) = (b.name_for(b.current), b.last_count);
         let detail = std::mem::take(&mut display.title);
         display.title = format!(
             "{name} - {}  (the last entry is {})  -  {}",
@@ -433,6 +461,7 @@ impl App {
     }
 
     fn step(&mut self, delta: i32) {
+        self.help = false;
         if self.browser.is_some() {
             self.step_prot(delta);
         } else if self.mesh_browser.is_some() {
@@ -456,6 +485,7 @@ impl App {
 
     /// Show item `pos` (a position in the active browse mode's list).
     fn show_at(&mut self, pos: usize) {
+        self.help = false;
         if let Some(b) = self.browser.as_mut() {
             b.current = pos as u32;
             self.show_browser_current();
@@ -557,8 +587,24 @@ impl App {
         if count == 0 {
             return;
         }
-        let next = (b.current as i32 + delta).rem_euclid(count);
-        b.current = next as u32;
+        let mut next = (b.current as i32 + delta).rem_euclid(count);
+        // Two entries in three hold data this viewer has no picture or sound
+        // for: stepping goes on to the next that has one. A typed number
+        // still opens any entry.
+        for _ in 0..count {
+            let Some(b) = self.browser.as_mut() else {
+                return;
+            };
+            b.current = next as u32;
+            let Some(display) = self.read_browser_current() else {
+                return;
+            };
+            if !display.is_blank() {
+                self.show_entry(display);
+                return;
+            }
+            next = (next + delta.signum()).rem_euclid(count);
+        }
         self.show_browser_current();
     }
 
@@ -661,7 +707,9 @@ impl ApplicationHandler for App {
             .with_window_icon(icon)
             .with_inner_size(winit::dpi::LogicalSize::new(w, h))
             .with_min_inner_size(winit::dpi::LogicalSize::new(MIN_SIZE[0], MIN_SIZE[1]))
-            .with_maximized(self.remembered.maximized);
+            .with_maximized(self.remembered.maximized)
+            // Shown below, with its first picture ready to draw.
+            .with_visible(self.remembered.maximized);
         if let Some([x, y]) = at {
             attrs = attrs.with_position(winit::dpi::PhysicalPosition::new(x, y));
         }
@@ -717,6 +765,10 @@ impl ApplicationHandler for App {
         if self.stage_browser.is_some() {
             self.show_stage_current();
         }
+        if let Some(w) = &self.window {
+            w.set_visible(true);
+            w.request_redraw();
+        }
     }
 
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
@@ -756,8 +808,14 @@ impl ApplicationHandler for App {
                 ..
             } => match code {
                 KeyCode::KeyH | KeyCode::F1 if self.font.is_some() => self.help = !self.help,
-                // While the help is up, any key closes it and does nothing else.
-                _ if self.help && self.font_atlas.is_some() => self.help = false,
+                // Any key closes the help; one that browses also does its
+                // work, so the first N or number is not lost.
+                code if self.help
+                    && self.font_atlas.is_some()
+                    && !(browses(code) && self.browse_len().is_some()) =>
+                {
+                    self.help = false;
+                }
                 // Esc first cancels a number being typed, then quits.
                 KeyCode::Escape => {
                     if self.goto.cancel() {
@@ -785,6 +843,7 @@ impl ApplicationHandler for App {
                     if let Some(d) = digit_of(code)
                         && self.browse_len().is_some()
                     {
+                        self.help = false;
                         self.goto.push(d);
                         self.refresh_title();
                     }
@@ -908,5 +967,27 @@ mod tests {
         assert_eq!(sound.last(), Some(&("Go to 7_".to_string(), true)));
         let single = blank_note_lines("x.tim", false, false, None);
         assert!(single.iter().any(|(l, _)| l.contains("Esc: quit")));
+    }
+}
+
+#[cfg(test)]
+mod key_tests {
+    use super::*;
+
+    /// Every key the help names for browsing works while the help is up;
+    /// Esc and Enter only close it.
+    #[test]
+    fn the_browsing_keys_work_over_the_help() {
+        for k in [
+            KeyCode::KeyN,
+            KeyCode::PageUp,
+            KeyCode::End,
+            KeyCode::Digit7,
+        ] {
+            assert!(browses(k), "{k:?}");
+        }
+        for k in [KeyCode::Escape, KeyCode::Enter, KeyCode::KeyQ] {
+            assert!(!browses(k), "{k:?}");
+        }
     }
 }

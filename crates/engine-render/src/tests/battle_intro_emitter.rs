@@ -1486,6 +1486,44 @@ mod curtain_accumulation {
         assert_ne!(px & 0x7FFF, 0, "the gap must not be black this early");
         assert_eq!(px & 0x8000, 0x8000, "the model must stay opaque");
     }
+
+    /// Two display buffers, each losing one level per unit of step on the
+    /// frames that draw into it. A PCSX-Redux run with the style selector set
+    /// to the curtain reads wash packets of `0x181818` on step-3 frames and
+    /// `0x080808` on step-1 ones, and an undrawn pixel three levels (one
+    /// level) under the picture two frames back.
+    #[test]
+    fn an_undrawn_curtain_pixel_fades_by_the_step_on_every_other_frame() {
+        for step in [1u8, 3] {
+            let mut it = intro(IntroStyle::Curtain, 400);
+            it.seed_capture_for_test(vram_with_capture());
+            let r = CURTAIN_TRAIL_RECT;
+            let (x, y) = (106usize, 236usize);
+            let mut shown = Vec::new();
+            for frame in 0..6i16 {
+                // A clock far enough in that no strip lands on the probed row.
+                it.tick(400 + frame * i16::from(step), step);
+                assert!(
+                    it.pending_row_quads_for_test()
+                        .iter()
+                        .all(|q| q.verts[0].y != y as i16),
+                    "the probed row must be a gap"
+                );
+                it.refresh_captured_page().expect("a drawn frame uploads");
+                assert!(
+                    it.refresh_captured_page().is_none(),
+                    "a redraw with no frame drawn changes nothing"
+                );
+                let page = it.captured_vram().expect("the page");
+                shown.push(page.pixel(r.x as usize + x, r.y as usize + y) & 0x1F);
+            }
+            let first = source_c5(x, y)[0] as u16;
+            let want: Vec<u16> = (0..6u16)
+                .map(|k| first.saturating_sub(u16::from(step) * (k / 2 + 1)))
+                .collect();
+            assert_eq!(shown, want, "step {step}");
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------

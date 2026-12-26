@@ -29,6 +29,8 @@ use legaia_engine_battle::battle_stage_module::{self as stage, StageCamera, Stag
 
 /// PROT 0968, the evolved Cort's arrival module (loader-B id `0x49`).
 pub const ARRIVAL_MODULE_PROT: u32 = 968;
+/// PROT entry of the form-transition module.
+pub const TRANSITION_MODULE_PROT: u32 = 969;
 /// Every record the arrival hands `FUN_80050ED4`, in address order: each
 /// record's program is bounded by the next one's start.
 const ARRIVAL_SPAWN_RECORDS: [u32; 7] = [
@@ -39,6 +41,13 @@ const ARRIVAL_SPAWN_RECORDS: [u32; 7] = [
     stage::records::ARRIVAL_DROP[1],
     stage::records::ARRIVAL_DROP[2],
     stage::records::ARRIVAL_TRAIL,
+];
+
+/// The form transition's records, in address order.
+const TRANSITION_SPAWN_RECORDS: [u32; 3] = [
+    stage::records::TRANSITION_BURST,
+    stage::records::TRANSITION_ENTRY[0],
+    stage::records::TRANSITION_ENTRY[1],
 ];
 
 fn is_arrival_spawn(record: u32) -> bool {
@@ -105,10 +114,25 @@ impl World {
             return true;
         }
         let inputs = self.battle_sideband_inputs(None);
+        // The outro wait is the action SM's own countdown (`ctx[+0x6D8]`):
+        // the cleanup that parked the SM at `0xFD` seeded it with `0x96`, and
+        // the side-band alone counts it down from there.
+        self.battle.sideband.outro_timer = self.battle_ctx.frame_timer;
         let fx = sb::battle_sideband_tick(&mut self.battle.sideband, &inputs);
+        if self.battle.stage_id == sb::STAGE_FORM_TRANSITION {
+            self.battle_ctx.frame_timer = self.battle.sideband.outro_timer;
+        }
         self.apply_battle_sideband(&fx.effects);
         if self.mode == SceneMode::Battle && self.battle.stage_id == sb::STAGE_SPARRING {
             self.sparring_exit_gate();
+        }
+        // The wait ahead of the form transition runs the battle's passes on
+        // under the parked action SM: the caption lands, the numeral goes.
+        if self.battle.stage_id == sb::STAGE_FORM_TRANSITION
+            && self.battle.sideband.phase == 0
+            && self.mode == SceneMode::Battle
+        {
+            return false;
         }
         // The form transition's exit leaves the battle on this frame.
         self.mode != SceneMode::Battle
@@ -534,26 +558,56 @@ impl World {
                     },
                 );
             }
-            // Not staged (every record is a meshless `model_sel = -1` part)
-            // and the HUD handle list is derived per frame, so its hard reset
-            // has nothing to clear - see `legaia_engine_battle::battle_stage_module`.
             StageEffect::Spawn { record } => self.seat_stage_module_spawn(record, seat_idx),
-            StageEffect::KillSpawns => self.retire_arrival_spawns(),
-            StageEffect::HudReset => {}
+            StageEffect::SpawnAt {
+                record,
+                at,
+                roll,
+                spin,
+            } => {
+                let pos = match at {
+                    stage::SpawnPoint::Arena(p) => p,
+                    stage::SpawnPoint::BossBody => {
+                        let Some(trio) = self.battle_display_trio(seat_idx) else {
+                            return;
+                        };
+                        trio.map(|v| v as i16)
+                    }
+                };
+                let parts = self.push_stage_records(
+                    TRANSITION_MODULE_PROT,
+                    &TRANSITION_SPAWN_RECORDS,
+                    record,
+                    pos,
+                    [0, 0, roll],
+                );
+                if let Some(spin) = spin {
+                    for p in parts {
+                        p.state.anim_84 = spin;
+                    }
+                }
+            }
+            StageEffect::KillSpawns => self.retire_stage_spawns(),
+            // The element list goes, the magic-level caption with it; the
+            // rest of the HUD is derived per frame.
+            StageEffect::HudReset => {
+                self.battle.message_banner = None;
+                self.battle.landed_banner = None;
+                self.battle.drop_closed_action_hud();
+            }
             // Consumed by the arrival's own loop above.
             StageEffect::HandBack => {}
         }
     }
 
-    /// Retire the PROT 0968 arrival's in-image spawns: the arrival's own kill
-    /// arm, and the capture seed of a frame whose RAM holds none of them.
-    pub fn retire_arrival_spawns(&mut self) {
+    /// Retire the boss-stage modules' in-image spawns: the arrival's kill
+    /// arm, the form transition's blanking arm, and the capture seed of a frame whose RAM holds none of them.
+    pub fn retire_stage_spawns(&mut self) {
         if let Some(scene) = self.casting.stage_fx.as_mut() {
-            for p in scene
-                .parts
-                .iter_mut()
-                .filter(|p| p.tag.is_some_and(is_arrival_spawn))
-            {
+            for p in scene.parts.iter_mut().filter(|p| {
+                p.tag
+                    .is_some_and(|t| is_arrival_spawn(t) || TRANSITION_SPAWN_RECORDS.contains(&t))
+            }) {
                 p.finished = true;
             }
         }
@@ -607,35 +661,23 @@ impl World {
 
     /// Install a boss-stage module image (PROT `entry`), whose in-image
     /// spawn records [`StageEffect::Spawn`] names. The scene host installs
-    /// PROT 0968 with the cast-effect pool.
+    /// PROT 0968 and 0969 with the cast-effect pool.
     pub fn install_stage_module_image(&mut self, entry: u32, bytes: std::sync::Arc<[u8]>) {
         self.tables.stage_module_images.insert(entry, bytes);
     }
 
     /// `FUN_80050ED4(seat + 0x34, seat + 0x44, record, 0x1000)` under the
-    /// arrival: seat one PROT 0968 record on the boss seat, into the stage
-    /// scene the hand-back's trees join. The records open `model_sel = -1`
-    /// and their programs make them draw-kind-4 parts, each retiring itself:
-    /// the drop's columns (`0x801F72D0` / `0x801F7320`) wait `0x593` frames,
-    /// ramp their depth cue toward black (op `0x0D`) and halt `0x6B` frames
-    /// later, a trail part (`0x801F73A4`) waits `0xFF`. Only the arrival's
-    /// records are seated; the form transition's spawns offset by
-    /// battle-RNG draws the engine does not carry into the record.
+    /// arrival: seat one PROT 0968 record on the boss seat. The records open
+    /// `model_sel = -1` and their programs make them draw-kind-4 parts, each
+    /// retiring itself: the drop's columns (`0x801F72D0` / `0x801F7320`) wait
+    /// `0x593` frames, ramp their depth cue toward black (op `0x0D`) and halt
+    /// `0x6B` frames later, a trail part (`0x801F73A4`) waits `0xFF`.
     ///
     /// REF: FUN_80050ED4, FUN_80021B04
     fn seat_stage_module_spawn(&mut self, record: u32, seat_idx: usize) {
-        use legaia_overlay_images::summon_overlay::{SUMMON_OVERLAY_LINK_BASE, parse_records_at};
         if self.battle.stage_id != sb::STAGE_ARRIVAL || !is_arrival_spawn(record) {
             return;
         }
-        let Some(bytes) = self
-            .tables
-            .stage_module_images
-            .get(&ARRIVAL_MODULE_PROT)
-            .cloned()
-        else {
-            return;
-        };
         // `a0 = seat + 0x34` (the live pair and height), `a1 = seat + 0x44`
         // (the rotation trio, its Y the heading `+0x46`), as the pass read
         // them before the module's own seat stores.
@@ -652,7 +694,32 @@ impl World {
         }) else {
             return;
         };
-        let offs: Vec<usize> = ARRIVAL_SPAWN_RECORDS
+        self.push_stage_records(
+            ARRIVAL_MODULE_PROT,
+            &ARRIVAL_SPAWN_RECORDS,
+            record,
+            pos,
+            rot,
+        );
+    }
+
+    /// Seat `record` of a boss-stage module's image into the stage scene the
+    /// hand-back's trees join, and return the fresh parts. `all` names the
+    /// module's records in address order: one's program ends where the next
+    /// starts. Nothing without the image.
+    fn push_stage_records(
+        &mut self,
+        entry: u32,
+        all: &[u32],
+        record: u32,
+        pos: [i16; 3],
+        rot: [i16; 3],
+    ) -> &mut [legaia_engine_effects::summon::SummonPartRuntime] {
+        use legaia_overlay_images::summon_overlay::{SUMMON_OVERLAY_LINK_BASE, parse_records_at};
+        let Some(bytes) = self.tables.stage_module_images.get(&entry).cloned() else {
+            return &mut [];
+        };
+        let offs: Vec<usize> = all
             .iter()
             .map(|va| (va - SUMMON_OVERLAY_LINK_BASE) as usize)
             .collect();
@@ -662,7 +729,7 @@ impl World {
             .filter(|p| p.record_off == off)
             .collect();
         if parts.is_empty() {
-            return;
+            return &mut [];
         }
         let scene = self.casting.stage_fx.get_or_insert_with(|| {
             let mut s = legaia_engine_effects::summon::SummonScene::spawn_parts(
@@ -679,6 +746,7 @@ impl World {
         for p in &mut scene.parts[first..] {
             p.tag.get_or_insert(record);
         }
+        &mut scene.parts[first..]
     }
 
     /// `DrainFloatingElements` (`FUN_800355F0`) at the caption's expiry:

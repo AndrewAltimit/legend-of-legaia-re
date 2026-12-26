@@ -123,6 +123,67 @@ fn the_venue_hub_reads_the_disc_and_walks_both_help_pages() {
     assert_eq!(world.mode, SceneMode::Field, "row 4 leaves the venue");
 }
 
+/// A direction held in the hub menu or the point exchange moves that screen's
+/// cursor and leaves the lead angler, and the camera behind him, where they
+/// stand (`FUN_801D2278` turns him in state `0x0C` alone). The frame is the
+/// play hosts': the world tick, then the venue tick on the same pad.
+#[test]
+fn the_menus_do_not_turn_the_lead() {
+    let Some(mut host) = host() else {
+        return;
+    };
+    let rec = static_overlay::overlay_map()
+        .by_prot_index(legaia_minigame_formats::fishing_species::FISHING_OVERLAY_PROT_INDEX as u32)
+        .expect("fishing overlay in static map");
+    let raw = host
+        .index
+        .entry_bytes_extended(rec.prot_index)
+        .expect("read PROT 0972");
+    let loaded = static_overlay::as_loaded(&raw, rec).expect("as-loaded form");
+    host.world.mode = SceneMode::Field;
+    assert!(host.enter_fishing_from_overlay(&loaded));
+
+    let hold = |host: &mut SceneHost, pad: u16, frames: usize| {
+        for _ in 0..frames {
+            host.world.set_pad(pad);
+            let _ = host.world.tick();
+            legaia_engine_scene_host::fishing_venue::tick_fishing_venue_on_host(host);
+        }
+    };
+    let tap = |host: &mut SceneHost, b: PadButton| {
+        hold(host, b.mask(), 1);
+        hold(host, 0, 1);
+    };
+    let facing = |host: &SceneHost| {
+        let venue = &host.world.minigames.fishing_venue;
+        venue.wander.as_ref().expect("the lead stands").facing
+    };
+    let right = PadButton::Right.mask();
+    hold(&mut host, 0, 4);
+    let start = facing(&host);
+
+    tap(&mut host, PadButton::Triangle);
+    assert_eq!(screen(&host.world), Some(HubScreen::Menu));
+    hold(&mut host, right, 30);
+    assert_eq!(facing(&host), start, "turned under the hub menu");
+
+    // Rows step up from the top and wrap: 4, then 3, the point exchange.
+    tap(&mut host, PadButton::Up);
+    tap(&mut host, PadButton::Up);
+    tap(&mut host, PadButton::Cross);
+    assert!(host.world.minigames.fishing_exchange.is_some());
+    hold(&mut host, right, 30);
+    assert_eq!(facing(&host), start, "turned under the exchange");
+
+    // Back out of both: the shore has the D-pad again.
+    tap(&mut host, PadButton::Circle);
+    tap(&mut host, PadButton::Circle);
+    assert!(host.world.minigames.fishing_exchange.is_none());
+    assert_eq!(screen(&host.world), None);
+    hold(&mut host, right, 30);
+    assert_ne!(facing(&host), start, "the shore does not turn him");
+}
+
 #[test]
 fn the_floor_window_legend_comes_off_the_field_overlay() {
     let Some(mut host) = host() else {

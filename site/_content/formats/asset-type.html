@@ -102,7 +102,7 @@
       <tr><td><code>0x01</code></td><td><code>TIM_LIST</code> (<code>Tim_Malloc_Err</code>)</td><td>a pack of textures</td><td>0x70800-byte buffer. <a href="pack.html">pack</a></td><td><code>0x01</code></td></tr>
       <tr><td><code>0x02</code></td><td><code>TMD</code></td><td>a pack of meshes</td><td>Mesh installer <code>FUN_80026B4C</code> called per submesh. <a href="tmd.html">TMD</a></td><td><code>0x02</code></td></tr>
       <tr><td><code>0x03</code></td><td><code>MAN</code></td><td>scene script + tables</td><td>Raw load</td><td><code>0x04</code></td></tr>
-      <tr><td><code>0x04</code></td><td><code>MES</code></td><td>dialog text</td><td><a href="mes.html">MES</a></td><td><code>0x08</code></td></tr>
+      <tr><td><code>0x04</code></td><td><code>MES</code></td><td>an empty 40-byte section on every scene bundle; dialog lives in the MAN</td><td><a href="mes.html">MES</a></td><td><code>0x08</code></td></tr>
       <tr><td><code>0x05</code></td><td><code>MOVE</code></td><td>animation bundle</td><td>Raw load. Carries the per-scene NPC / prop <a href="anm.html">ANM</a> bundle despite the label</td><td><code>0x10</code></td></tr>
       <tr><td><code>0x06</code></td><td><code>ANM</code></td><td>CLUT-walk table</td><td>Not an ANM clip source - the palette-cycling table for water and kingdom scenes</td><td><code>0x20</code></td></tr>
       <tr><td><code>0x07</code></td><td><code>VDF</code></td><td>vertex-deformation pack</td><td>Morph-delta pack, post-processed per sub-entry</td><td><code>0x40</code></td></tr>

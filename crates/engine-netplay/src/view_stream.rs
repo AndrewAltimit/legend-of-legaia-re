@@ -175,7 +175,7 @@ impl ViewHost {
         let mut own = logs.next().unwrap_or_default();
         let mut logs: Vec<Vec<String>> = logs.collect();
         if let Some((seat, line)) = timer {
-            let names = mode.seat_names.clone();
+            let names = mode.log_names();
             let word = |me: usize| {
                 let n = legaia_engine_modes::active::Namer { me, names: &names };
                 line(&n.name(seat), seat == me)

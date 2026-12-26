@@ -1,0 +1,21 @@
+# The story's ending as picture films (scripts/ci/motion-films.py --set): Rim Elm's epilogue, the walk away,
+# and the credits' vignettes, scored pixel for pixel. The line format is motion.txt's.
+# Retail states only. See docs/tooling/walk-film.md, "Picture films".
+#
+# The epilogue at Rim Elm.
+end_narration town0e_epilogue_narration walk 1500 - page=60
+end_tree town0e_epilogue_tree walk 900 - page=60
+end_mei town0e_epilogue_mei_closeup walk 900 - page=60
+end_usha town0e_epilogue_usha_box walk 1200 - page=60
+end_alone town0e_epilogue_vahn_alone walk 600 -
+# The credits' vignettes, each from its first full-screen shot into the next one's load.
+end_walkaway credits_rimelm_walkaway_pcsx walk 1500 -
+end_teien credits_edteien_panel_pcsx walk 1200 -
+end_bylon credits_edbylon_fullscreen_pcsx walk 1500 -
+end_bubu credits_edbubu_fullscreen_pcsx walk 1200 -
+end_retoin credits_edretoin_fullscreen_pcsx walk 1200 -
+end_korout credits_edkorout_window_pcsx walk 1200 -
+end_doman credits_eddoman_fullscreen_pcsx_displayed walk 1200 -
+end_stati credits_edstati3_fullscreen_pcsx walk 1200 -
+end_son credits_edson_fullscreen_pcsx walk 1500 -
+end_last credits_edlast_casting_pcsx walk 3000 2400-2460:CROSS

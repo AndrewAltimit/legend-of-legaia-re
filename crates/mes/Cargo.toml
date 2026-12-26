@@ -26,7 +26,6 @@ anyhow.workspace = true
 clap = { workspace = true, optional = true }
 legaia-release-version = { workspace = true, optional = true }
 serde.workspace = true
-serde_json.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 libc = { workspace = true, optional = true }

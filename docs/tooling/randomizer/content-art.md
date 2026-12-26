@@ -16,7 +16,7 @@ both.
 | Enemy | Ids | Record |
 |---|---|---|
 | "Comm" | 78 | a complete record of its own: HP 2520, casts magic, exp 945 |
-| Evil Bat | 176/177/178 | byte-identical copies of each other and of the Evil Bat in use at id 140 |
+| Evil Bat | 176/177/178 | byte-identical copies of each other and of the Evil Bat at id 140 |
 
 The battle loader streams a monster's `0x14000` archive slot on demand by id, with no preload list
 per scene, so writing one of these ids into a formation is enough to make it appear. The toggle

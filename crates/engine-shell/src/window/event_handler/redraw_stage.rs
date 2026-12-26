@@ -347,7 +347,7 @@ impl PlayWindowApp {
     /// (memoised in `npc_pose_cache`).
     pub(super) fn pose_frame_meshes(
         &mut self,
-        field_morph_rebuilds: Vec<(usize, legaia_tmd::mesh::VramMesh)>,
+        field_morph_rebuilds: Vec<field_render::prop_animation::MorphedSlotMesh>,
         npc_morph_rebuilds: Vec<(
             u8,
             Option<(legaia_tmd::mesh::VramMesh, legaia_tmd::mesh::ColorMesh)>,
@@ -417,7 +417,16 @@ impl PlayWindowApp {
         // VDF vertex morphs: upload this frame's rebuilt morph meshes;
         // the draw loops below substitute them for the static uploads
         // (`field_morph_live` - the `FUN_8001C604` render substitution).
-        for (mesh_idx, vmesh) in &field_morph_rebuilds {
+        let color_halves = field_morph_rebuilds.iter().filter_map(|m| m.color.as_ref());
+        for (at, cmesh) in color_halves {
+            if let Some(m) = upload_color_half(r, cmesh) {
+                self.field_morph_color_live.insert(*at, m);
+            }
+        }
+        let textured_halves = field_morph_rebuilds
+            .iter()
+            .filter_map(|m| m.textured.as_ref());
+        for (mesh_idx, vmesh) in textured_halves {
             if let Ok(m) = r.upload_vram_mesh(
                 &vmesh.positions,
                 &vmesh.uvs,
@@ -442,7 +451,15 @@ impl PlayWindowApp {
         }
         // The per-object meshes of shared morph slots (`field_morph_sig`):
         // this frame's new lane sets, then drop the ones no object draws.
-        for (key, vmesh) in self.pending_object_morphs.drain(..) {
+        for (sig, halves) in self.pending_object_morphs.drain(..) {
+            if let Some((at, cmesh)) = &halves.color
+                && let Some(m) = upload_color_half(r, cmesh)
+            {
+                self.field_morph_color_sig.insert((*at, sig), m);
+            }
+            let Some((at, vmesh)) = halves.textured else {
+                continue;
+            };
             if let Ok(m) = r.upload_vram_mesh(
                 &vmesh.positions,
                 &vmesh.uvs,
@@ -451,12 +468,18 @@ impl PlayWindowApp {
                 &vmesh.colors,
                 &vmesh.indices,
             ) {
-                self.field_morph_sig.insert(key, m);
+                self.field_morph_sig.insert((at, sig), m);
             }
         }
         if !self.field_morph_sig.is_empty() {
             let used = &self.field_morph_obj;
             self.field_morph_sig.retain(|&(mesh_idx, sig), _| {
+                used.iter().any(|(&(_, m), &s)| m == mesh_idx && s == sig)
+            });
+        }
+        if !self.field_morph_color_sig.is_empty() {
+            let used = &self.field_morph_color_obj;
+            self.field_morph_color_sig.retain(|&(mesh_idx, sig), _| {
                 used.iter().any(|(&(_, m), &s)| m == mesh_idx && s == sig)
             });
         }
@@ -479,15 +502,7 @@ impl PlayWindowApp {
                 })
                 .flatten();
             let cm = (!cmesh.is_empty())
-                .then(|| {
-                    r.upload_color_mesh_blended(
-                        &cmesh.positions,
-                        &cmesh.colors,
-                        &cmesh.indices,
-                        &cmesh.blend,
-                    )
-                    .ok()
-                })
+                .then(|| upload_color_half(r, &cmesh))
                 .flatten();
             self.npc_morph_static.insert(slot, (vm, cm));
         }
@@ -1791,4 +1806,13 @@ fn place_npc_exact(
     if !rewrote {
         *cm = upload_color(c);
     }
+}
+
+/// Upload an untextured mesh half; `None` when the renderer refuses it.
+fn upload_color_half(
+    r: &legaia_engine_render::Renderer,
+    m: &legaia_tmd::mesh::ColorMesh,
+) -> Option<UploadedColorMesh> {
+    r.upload_color_mesh_blended(&m.positions, &m.colors, &m.indices, &m.blend)
+        .ok()
 }

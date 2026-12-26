@@ -649,6 +649,39 @@ pub fn sky_band_prims(sprites: &[crate::world_map_sky::SkySprite]) -> Vec<Screen
     out
 }
 
+/// The sky band's last texel row carried down to stage row `bottom`, under
+/// every sprite that ends above it. For a camera pulled back past retail's,
+/// from which the terrain's far edge can stand below the band's foot. Depth
+/// tested as the band is, so it shows only where nothing else drew.
+pub fn sky_band_foot_prims(
+    sprites: &[crate::world_map_sky::SkySprite],
+    bottom: i16,
+) -> Vec<ScreenPrim> {
+    let mut out = Vec::new();
+    for s in sprites {
+        let foot = s.y.saturating_add(s.h);
+        if foot >= bottom || s.h <= 0 {
+            continue;
+        }
+        let row = crate::world_map_sky::SkySprite {
+            y: foot,
+            v: s.v.wrapping_add((s.h - 1) as u8),
+            h: 1,
+            ..*s
+        };
+        for mut prim in sky_band_prims(&[row]) {
+            if let ScreenPrim::Textured(q) = &mut prim {
+                q.xy[2].1 = bottom;
+                q.xy[3].1 = bottom;
+                q.uv[2].1 = row.v;
+                q.uv[3].1 = row.v;
+            }
+            out.push(prim);
+        }
+    }
+    out
+}
+
 /// The **screen-effect push** the field overlay's colour-tween actor emits
 /// once per frame - retail's `FUN_80024EE4(layer, blend, packed)` call, in
 /// retail's own argument order.
@@ -978,7 +1011,43 @@ pub struct QuadPacket {
     pub b: [u8; 4],
     /// `4` for a whole packet, `0` for a quad with none (a corner the
     /// widened view put between pixels): the host's interpolation stands.
+    /// [`PACKET_TEXEL_BOX`] and [`PACKET_TEXEL_CLAMP`] carry only the texels a
+    /// clean frame's quad may read ([`texel_bounds`]).
     pub n: u32,
+}
+
+/// A [`QuadPacket::n`] of texel bounds alone, on a stage magnified by an odd
+/// fraction: the fragment stays inside them and box-filters between them.
+pub const PACKET_TEXEL_BOX: u32 = 5;
+/// A [`QuadPacket::n`] of texel bounds alone: the fragment stays inside them.
+pub const PACKET_TEXEL_CLAMP: u32 = 6;
+
+/// The first and last texels a textured quad draws, as a packet of kind `n`
+/// whose `u` and `v` open with them; an empty packet for an untextured one.
+///
+/// A corner is a whole stage pixel, so at a stage scale such as 4.5 (a window
+/// 1080 lines high) every other one stands on a pixel centre. The fill rule
+/// gives that pixel to the quad and its texel coordinate is the corner's own,
+/// which the interpolation rounds to either side: the texel before the first
+/// is the sprite packed beside this one. A fog sheet read the row above its
+/// wisp cell there, a bright line along the sheet's edge. Whole scales have no
+/// centre on a corner.
+pub fn texel_bounds(quad: &[ScreenVertex], n: u32) -> QuadPacket {
+    let mut p = QuadPacket::default();
+    if quad.first().is_none_or(|v| v.flags & FLAG_TEXTURED == 0) {
+        return p;
+    }
+    let span = |axis: usize| {
+        let (lo, hi) = quad.iter().fold((f32::MAX, f32::MIN), |(lo, hi), v| {
+            (lo.min(v.uv[axis]), hi.max(v.uv[axis]))
+        });
+        let byte = |v: f32| v.clamp(0.0, 255.0) as u8;
+        [byte(lo.floor()), byte((hi.ceil() - 1.0).max(lo.floor()))]
+    };
+    p.u[..2].copy_from_slice(&span(0));
+    p.v[..2].copy_from_slice(&span(1));
+    p.n = n;
+    p
 }
 
 /// Byte stride of a [`QuadPacket`].
@@ -3158,6 +3227,17 @@ mod tests {
         // A sprite whose edge fits a `u8` stays one quad.
         let first = SkySprite { v: 60, ..s };
         assert_eq!(sky_band_prims(&[first]).len(), 1);
+        // The foot carries the last row on, and nothing where the band
+        // already reaches.
+        let end = s.y + s.h;
+        assert!(sky_band_foot_prims(&[s], end).is_empty());
+        for p in sky_band_foot_prims(&[s], end + 40) {
+            let ScreenPrim::Textured(q) = p else {
+                panic!("a textured quad")
+            };
+            assert_eq!((q.xy[0].1, q.xy[2].1), (end, end + 40));
+            assert!(q.uv.iter().all(|c| c.1 == 255));
+        }
     }
     /// A fill run out to one display edge (the darkness mask's side fill)
     /// reaches the widened frame's edge on that side; its inner edge, and a

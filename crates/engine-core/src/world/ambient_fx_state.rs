@@ -137,7 +137,7 @@ pub struct AmbientFxState {
     /// `FieldScreenHost::queue_vram_rect_copies` host hook), drained against the
     /// host's software VRAM by
     /// [`crate::world::World::apply_vram_rect_copies`].
-    pub(crate) vram_rect_copies: Vec<legaia_engine_vm::vram_rect_copy::RectCopyCall>,
+    pub vram_rect_copies: Vec<legaia_engine_vm::vram_rect_copy::RectCopyCall>,
     /// The latest ambient tick's move-VM framebuffer grabs (render mode 7,
     /// `legaia_engine_vm::vram_grab`), waiting for a host to project them
     /// through its frame's camera ([`crate::world::World::queue_vram_grabs`]).

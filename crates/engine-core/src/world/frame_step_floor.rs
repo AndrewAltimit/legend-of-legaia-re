@@ -89,6 +89,31 @@ impl World {
         }
     }
 
+    /// Open the first field frame after a battle on the step the battle left
+    /// ([`FrameClock::carried_frame_step`](legaia_engine_vm::frame_clock::FrameClock::carried_frame_step)).
+    ///
+    /// The same rule as [`Self::open_on_title_step`]: the pacer is the step
+    /// byte's one writer (`sb v0,0x393` at `0x80017068` / `0x80017164`, the
+    /// floor's raise at `0x80017198`), and the field init stores the floor
+    /// alone. So the frame's tick credits the battle's last step and its
+    /// `VSync` waits on it (`0x392` at `0x800171B0`), while its own cost opens
+    /// the cleared ring the second frame runs on. PCSX-Redux films read `2`,
+    /// then `3` on `jou`'s return, and `3`, then `2` on `rugi`'s after a fled
+    /// fight. Opened on the field's own step, the entry fade and every clip
+    /// stood a vsync off retail's until the scene was left. A frame the model
+    /// does not price keeps the field's step, since nothing would resolve it
+    /// again.
+    ///
+    /// REF: FUN_80016B6C, FUN_801D6704 (`0x801D6990`)
+    pub(in crate::world) fn open_on_battle_step(&mut self) {
+        if let Some(step) = self.clock.carried_frame_step.take()
+            && self.clock.frame_cost.is_some()
+        {
+            self.clock.frame_step = step.max(1);
+            self.clock.next_frame_step = None;
+        }
+    }
+
     /// Stand the frame pacer where a console's is when a New Game leaves the
     /// title: no frame in flight, an empty frame-time ring and nothing
     /// priced. A host may tick a scene behind its title, and that scene's
@@ -113,7 +138,8 @@ impl World {
         self.field_cost_open_cyclers = (0, 0, 0, 0, 0);
         self.field_cost_open_xa_left = 0;
         self.field_cost_xa_left_open = None;
-        self.field_cost_open_delay = 0;
+        self.field_cost_open_delay_x100 = 0;
+        self.field_cost_exact_x100 = 0;
         self.field_cost_vblanks = 0;
         self.install_field_cost_table(None);
         self.default_arm_scratch = Default::default();
@@ -217,6 +243,28 @@ mod tests {
         }
         assert_eq!(&steps[..12], &[3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2]);
         assert_eq!(&gaps[..12], &[3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2]);
+    }
+
+    /// The first field frame behind a battle runs on the battle's step and
+    /// spends it: an unpriced frame keeps the field's own, and the step is
+    /// gone either way.
+    #[test]
+    fn the_first_field_frame_runs_on_the_battles_step() {
+        let mut w = World::new();
+        w.set_frame_step_floor(2);
+        w.clock.frame_cost = Some(300);
+        w.clock.next_frame_step = Some(2);
+        w.clock.carried_frame_step = Some(3);
+        w.open_on_battle_step();
+        assert_eq!((w.clock.frame_step, w.clock.next_frame_step), (3, None));
+        assert_eq!(w.clock.carried_frame_step, None);
+
+        w.clock.frame_step = 2;
+        w.clock.frame_cost = None;
+        w.clock.carried_frame_step = Some(3);
+        w.open_on_battle_step();
+        assert_eq!(w.clock.frame_step, 2);
+        assert_eq!(w.clock.carried_frame_step, None);
     }
 
     #[test]

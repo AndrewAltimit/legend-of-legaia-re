@@ -4,6 +4,19 @@ This page describes how a field step or a script op starts a battle, how turns a
 
 Recordings and measurements behind the rules are in the [case notes](battle-round-loop/case-notes.md). The per-state detail of the action state machine (the "action SM" below) is on [`battle-action.md`](battle-action.md), the command menu on [`battle-command-flow.md`](battle-command-flow.md), and the damage formulas on [`battle-formulas.md`](battle-formulas.md).
 
+Sections of this page:
+[At a glance](#at-a-glance),
+[Overview](#overview),
+[Encounters](#encounters),
+[Live gameplay loop - Field ↔ Battle in `tick`](#live-gameplay-loop---field--battle-in-tick),
+[Battle end](#battle-end),
+[Party wipe + the game-over overlay](#party-wipe--the-game-over-overlay),
+[Status effects](#status-effects),
+[AP / Spirit gauge](#ap--spirit-gauge),
+[Monster AI (`FUN_801E9FD4` action picker + `FUN_801E7320` target resolver)](#monster-ai-fun_801e9fd4-action-picker--fun_801e7320-target-resolver),
+[Seru capture + spell learning](#seru-capture--spell-learning),
+[Port modules](#port-modules).
+
 ## At a glance
 
 | Retail routine | Where | Role |
@@ -132,12 +145,14 @@ Oracles: [`organic_zeto_encounter_disc.rs`](../../crates/engine-scene-host/tests
 
 <a id="dat_8007b7fc-is-a-writer-less-debug-forced-battle-id"></a>
 
-`DAT_8007b7fc` (`0x8007B7FC`) is a developer setting that forces a battle id. No retail code writes it, so the code that reads it never has an effect on the shipped game:
+`DAT_8007b7fc` (`0x8007B7FC`) is a developer setting that forces a battle id. Only the debug menu (PROT 0971) writes it, so the code that reads it has no effect in normal play:
 
 - Battle init `FUN_80055b6c` reads it after clearing the per-battle state block. A non-zero value routes through `FUN_80055b20` + `FUN_8005567c`, which fill the formation cells `DAT_8007BD0C..0F` (and the sibling `DAT_8007BD10` array) from the id itself, bypassing the encounter record, with special-case formations for ids `0xA2..0xA4` and a canned default when the id reads zero at the final check.
 - The battle-exit mode selector `FUN_80046A20` reads it at `0x80046ddc` before its mode store. A non-zero value routes to `game_mode = 0`, the debug menu.
 
-The absence of a writer comes from a capstone sweep of `SCUS_942.54` plus every extracted static overlay (the `crates/asset/data/static-overlays.toml` set), covering absolute lui/addiu/ori-tracked stores, gp-relative stores against the SCUS `gp = 0x8007B318` (`0x4e4($gp)`), and constant address materialisation into any register. The same sweep pointed at the game-mode word reproduces its known stores. Captures agree: the word is never observed non-zero across whole-chapter sessions spanning a dozen scripted boss entries. The [mode-18/19 game-over rows](#the-mode-1819-overlay-is-a-dev-harness) are similar leftover developer code.
+- The last frame of PROT 0969 reads it at `0x801F6FC8` and leaves for the same mode.
+
+The menu stores through a pointer, which a sweep for the address in store instructions cannot see. The `BATTLE` row of its table at `0x801CF9D8` holds `0x8007B7FC`, and left and right add or subtract the row's step (`0x801CEDC8`, `0x801CEE20`). No other image stores to it. The word is never non-zero in captures of whole chapters with a dozen scripted boss entries. The [mode-18/19 game-over rows](#the-mode-1819-overlay-is-a-dev-harness) are similar leftover developer code.
 
 ### Encounter trigger - runtime memory layout
 
@@ -616,7 +631,7 @@ Every frame up to `442` is black. `mode_entry_init::party_wipe_hold_vsyncs` buil
 
 The title screen fades in with its menu open. The stager seeds the wash level `_DAT_8007BAB4` with `0x100` (`0x8002579C`). The title tick's head draws it each frame, clamped to `0xFF`, as one additive white quad over the whole card (`FUN_80024EE4(0, 1, level * 0x10101)`, `0x801DD38C..0x801DD3E8`), and sub-mode `0x11` `AttractDelay` takes `8 * frame_scalar` off it (`0x801DDAD8..0x801DDAEC`) and reads no button; the frame that finds it spent stores `0x10` `AttractIdle` and re-arms the attract countdown.
 
-The NEW GAME / CONTINUE rows therefore appear out of white over `32` frames, on the row the last title left. Port: `TitleSession::for_front_end_after_wipe` (the menu phase with the wash, no Press Start prompt in front of it), drawn by `title_screens::title_entry_wash_prim` on the native window and by the `wash` level of the page's title draws. The battle-end film `map01_gobu_wipe` reads `442` vsyncs of black and the title at `1.000` on both sides.
+The NEW GAME / CONTINUE rows therefore appear out of white over `32` frames, on the row the last title left. Port: `TitleSession::for_front_end_at` (the menu under the wash, the entry every title but a returned one takes), drawn by `title_screens::title_entry_wash_prim` on the native window and by the `wash` level of the page's title draws. The battle-end film `map01_gobu_wipe` reads `442` vsyncs of black and the title at `1.000` on both sides.
 
 The MAIN INIT gate folds into `World::finish_battle`. Its party-wipe arm mirrors the `FUN_8003AEB0` block:
 

@@ -360,13 +360,7 @@ pub(super) fn build(
         compare: wgpu::CompareFunction::Greater,
     };
     // PSX mode encodes none of these passes ([`StageGate`]).
-    let clean = |src| {
-        if cfg!(target_os = "android") {
-            src
-        } else {
-            look_source(src, Look::Clean)
-        }
-    };
+    let clean = |src| look_source(src, Look::Clean);
     let key_vram_module = pipes.module("stage key shader (vram mesh)", clean(key_vram_source()));
     let key_color_module =
         pipes.module("stage key shader (colour mesh)", clean(key_color_source()));

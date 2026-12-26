@@ -437,7 +437,7 @@ pub const fn ground_page_rect() -> (u16, u16, u16, u16) {
 ///
 /// A backdrop entry that does not carry the tile must draw **no** floor at
 /// all: an untextured grid is a flat slab across the whole stage, which is
-/// far more wrong than an absent one. Of the retail backdrops, 141 carry the
+/// far more wrong than an absent one. Nearly every retail backdrop carries the
 /// page and its CLUT together and none carries the page under a different
 /// CLUT, so the predicate is a clean split rather than a guess.
 pub const GROUND_UV_PROBE: [(u8, u8); 4] = [
@@ -459,8 +459,13 @@ pub const GROUND_UV_PROBE: [(u8, u8); 4] = [
 /// resident. Note the window: the tile occupies only the last quarter of
 /// its page in each axis, and asking about the whole page instead answers
 /// yes for entries whose page holds something else entirely.
+///
+/// A tile that is resident but see-through throughout is no floor either: the
+/// Cort arena's hand-back copies zeros over it, and its CLUT entry 0 is the
+/// transparent word.
 pub fn ground_grid_drawable(vram: &psx_tim::Vram) -> bool {
     vram.prim_has_texture_data(GROUND_CBA, GROUND_TSB, &GROUND_UV_PROBE)
+        && vram.prim_opaque_fraction(GROUND_CBA, GROUND_TSB, &GROUND_UV_PROBE) > 0.0
 }
 
 /// One sub-tile's UV window as `(u_lo, v_lo, u_hi, v_hi)`, inclusive.

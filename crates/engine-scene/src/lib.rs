@@ -19,6 +19,8 @@ pub mod field_ground;
 pub mod field_occlusion;
 pub mod field_view_window;
 pub mod fog_ground;
+pub mod ground_apron;
+pub mod ground_sheet;
 pub mod man_census;
 pub mod mesh_memo;
 pub mod model_bank;

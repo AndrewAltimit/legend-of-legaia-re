@@ -73,10 +73,11 @@ columns of its own: `keyed`, the cue ids that started a voice, and `silent`, how
 due and started none. The pairing is written to `film-clips.tsv`, and the counts of every channel to
 `film-sound.json`.
 
-Both sides end on the music: `word` (the track word), `play` and `vol` (whether its sequence plays,
-and at what volume) and `mv` (the score's sounding voices), paired as edges in `film-music.tsv`. It
-is a report only, because retail's `play` is the field source's while a minigame's own track sits on
-another. It shows how a minigame is left ([music after a
+Both sides end on the music: `word` (the track word), `play` (whether the field source's sequence
+plays), `vol` (the volume) and `mv` (the score's voices with a note keyed, at any volume), paired as
+edges in `film-music.tsv`. A minigame's own track sits on another source, so neither side counts it as
+`play`. The pairing is a report only: retail's `vol` is the field source's, the engine's the sounding
+sequence's. It shows how a minigame is left ([music after a
 minigame](../subsystems/audio/bgm-scene-entry.md#music-after-a-minigame)).
 
 The `track` channel is the part of it the sound set holds: the vsyncs on which a track starts
@@ -164,6 +165,12 @@ Fishing pairs on the frame counter instead. The port's pond runs on retail's own
 `rand()` word and pad-repeat count (`LEGAIA_SEAT_POND_FRAMES`), so its game frames open where the
 recording's do. A retail pass drawn while `gframe` reads `n` shows the pond as frame `n - 1` left it.
 Baka Fighter's films do the same with the pad's held and edge words (`LEGAIA_SEAT_BAKA_FRAMES`).
+The pacer still prices each of those frames, and the engine film's `dt` and `cost` columns hold the step and the cost its law gives, to set beside retail's `dt` and ring.
+
+When a contest hands back to its field scene, the film gives the field the recorder's own pad
+schedule (`LEGAIA_SEAT_MINIGAME_FIELD_PAD`), on the tick itself, as a walk film does. The field
+models retail's pad build, so on the minigame's row (the next tick's) a press that falls on a game
+frame's first vsync would be read a frame early.
 
 <a id="what-the-hub-film-pins"></a>
 
@@ -257,6 +264,21 @@ Cross of the train (`20` vsyncs) at an exchange whose press lands in a frame
 paced at step `3`: the press-to-commit edge there is marginal on retail's side,
 so a residual of one press cycle at such an exchange is not by itself a port
 defect.
+
+A film that names `koin1` runs past the cabinet into the casino. It enters the
+minigame by the warp and not from the stool, so two seats stand the casino where
+the stool's own script leaves it (`minigame_run::park_casino_seats`): the
+cabinet's record waits behind its door warp, and the player faces the cabinet.
+Both are read from the disc's script. Without them the record is still at its
+head, and the player sits down and enters the cabinet again. The route a player
+takes, from the stool and back, is `casino_seat_round_trip.rs`.
+
+A Muscle Dome state saved as the contest settles (hub arm `0x32`) is seated from
+the contest's own words: the ladder cursor, the tally and the party-standing bit.
+The sign-up is seated as its record leaves it, the player facing the clerk under
+the record's wash, and the latch `0x509` goes up once the floor is gone. The hub
+draws nothing on that arm, so such a state is filmed and never scored as a still.
+The route a player takes is `dome_return_scene.rs`.
 
 <a id="the-sound-set"></a>
 

@@ -29,7 +29,8 @@ crate depends on that one and never the reverse.
   table, [`field-menu.md`](../../docs/subsystems/field-menu.md)),
   `widget_script` (the window-script programs,
   [`window-script.md`](../../docs/formats/window-script.md)), `menu_pool`
-  (the string pool's named labels) and `menu_string_refs` (the code site
+  (the string pool's named labels), `save_text` (the save and load screens'
+  lines) and `menu_string_refs` (the code site
   that forms each port-read string's address, so a reader follows a string
   a language pack moved; [`ui-strings.md`](../../docs/tooling/translation/ui-strings.md#what-the-port-reads)).
 - **Modes, movies, sound** - `mode_table`, `sfx_table`, `xa_cue_table`

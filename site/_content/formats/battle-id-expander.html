@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; battle-id expander</div>
-  <h1>Battle-id expander <span class="tag tag-partial">Partial</span></h1>
-  <p class="lede">The game's executable contains a second way to choose the enemies of a fight: one number that is expanded into a list of monsters. No retail fight is known to use it, and nothing on the disc has been found that writes the number. This page records what the code does and how that was checked. The list of enemies in real fights comes from the <a href="encounter.html">encounter record</a>.</p>
+  <h1>Battle-id expander <span class="tag tag-done">Confirmed</span></h1>
+  <p class="lede">The game's executable contains a second way to choose the enemies of a fight: one number that is expanded into a list of monsters. Only the debug menu sets the number, so no retail fight uses it. This page records what the code does and how that was checked. The list of enemies in real fights comes from the <a href="encounter.html">encounter record</a>.</p>
 </header>
 
 <section class="doc-section" id="battle-id-path" data-doc-sub="scripted-battle-id-path-fun_8005567c">
@@ -18,12 +18,13 @@
   <p>The cell <em>shape</em> tells the two paths apart: the id path writes <code>[id, id, id, 0]</code> for a plain id, while a count-1 record leaves <code>[id, 0, 0, 0]</code>.</p>
 
   <h3 id="battle-id-detail">Use in retail</h3>
-  <p>Every traced retail fight (Tetsu, Zeto, Caruban) uses the record path, and the battle-id global has readers but no writer:</p>
+  <p>Every traced retail fight (Tetsu, Zeto, Caruban) uses the record path, and only the debug menu writes the battle-id global:</p>
   <ul class="bullets">
-    <li>Sweeps of all 47 loaded programs (SCUS + 46 overlays) in four forms - <code>lui</code>+<code>addiu</code> stores, <code>lui</code>+<code>ori</code>, gp-relative (<code>gp = 0x8007B318</code>), pointer tables - find only readers of <code>DAT_8007b7fc</code>: <code>FUN_8005567c</code> &times;4, <code>FUN_80055b6c</code>, and the post-battle mode gate <code>FUN_80046a20</code>.</li>
+    <li>Sweeps of all 47 loaded programs (SCUS + 46 overlays) in four forms - <code>lui</code>+<code>addiu</code> stores, <code>lui</code>+<code>ori</code>, gp-relative (<code>gp = 0x8007B318</code>), pointer tables - find only readers of <code>DAT_8007b7fc</code>: <code>FUN_8005567c</code> &times;4, <code>FUN_80055b6c</code>, the post-battle mode gate <code>FUN_80046a20</code>, and PROT 0969 at <code>0x801F6FC8</code>.</li>
+    <li>The writer is the debug menu (PROT 0971), which stores through a pointer. The <code>BATTLE</code> row of its table at <code>0x801CF9D8</code> holds the address of <code>DAT_8007B7FC</code>, and left and right change the value (<code>0x801CEDC8</code>, <code>0x801CEE20</code>).</li>
     <li>Every capture reads the global as <code>0</code>, and battle init takes its "<code>== 0</code> &rArr; preserve the record formation" branch.</li>
   </ul>
-  <p>So retail battles all resolve through the record path and the expander is dev-harness residue (<a href="../subsystems/battle.html">battle scene</a>). Whether any retail encounter writes the global stays open.</p>
+  <p>So retail battles all resolve through the record path and the expander is dev-harness residue (<a href="../subsystems/battle.html">battle scene</a>).</p>
   <p>Bosses whose ids sit in a bespoke band still use the record path, so a boss id in the bespoke band does not imply the battle-id path:</p>
   <ul class="bullets">
     <li>Tetsu (<code>0x4F</code>, town01) - cell <code>[0x4F,0,0,0]</code>, MAN formation row 4 (see the <a href="encounter.html#worked-example">worked example</a>).</li>

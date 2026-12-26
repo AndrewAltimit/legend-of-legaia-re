@@ -42,6 +42,13 @@ device takes it unchanged. The windowed sinc is flat within `0.1` dB to 15 kHz w
 below `-60` dB at 48 kHz (its own tests). A linear interpolator loses `1.5` dB at 10 kHz and `3.5`
 dB at 15 kHz and folds the images of a 5 to 10 kHz tone back at `-36` to `-23` dB.
 
+### No output device
+
+A desktop session started with no output device plays silently and keeps asking for one
+(`AudioOut::new_or_wait`), as it does after a device is unplugged. The mix runs on unheard at the
+wall clock's pace meanwhile, so whatever waits for a clip to end still sees it end, and the sound
+comes in where the score stands when a device appears.
+
 <a id="the-browsers-output-path"></a>
 
 ## Browser output
@@ -87,8 +94,10 @@ Either path plays the native mix. In Chromium at 48 kHz the blocks the output po
 BGM (over `7` s) and for the cues `0x20` and `0x21` (`2` s each) match a `TestAudioSink` render of
 the same session at the same rate, with no differing sample once aligned on the first non-zero
 frame, the leading silence included. This holds on the worklet, on the forced fallback and on a
-page with `AudioWorkletNode` removed. Dry frames and queue depth change when a block arrives and
-never its samples. The browser's only other stage is the output gain, `WEB_MASTER_TRIM` times the
+page with `AudioWorkletNode` removed. Queue depth changes when a block arrives and never its
+samples. Where a long frame lets the queue run dry, the worklet lets the last frame die away over a
+few milliseconds and brings the next block in over `128` frames, so a stall is a gap and not two
+clicks. The browser's only other stage is the output gain, `WEB_MASTER_TRIM` times the
 page's slider, against the desktop's [master
 volume](port-sequencer.md#master-volume-engine-only-desktop-hosts).
 

@@ -166,15 +166,13 @@ pub enum TransitionEffect {
     /// list preserves both writes in order rather than collapsing them; a
     /// consumer honouring the slot-0 overwrite plays only the **last** one.
     SetAudioCue { cue: u16 },
-    /// Phase 0: `FUN_80062004(DAT_80070536, level, 100)` -
-    /// `SsSeqSetVol(voice, channel 0, vol, ramp)` via `FUN_80061EDC`
-    /// (`docs/reference/re-settled-threads.md` § "`_DAT_8007B910` is the live
-    /// audio level"). Not a cue play: it re-applies the live audio level
-    /// (halved into libsnd's `0..0x7F`, retail's `<< 15` then arithmetic
-    /// `>> 16`) to the field-BGM voice over a [`BGM_LEVEL_RAMP_TICKS`]-tick
-    /// ramp, undoing any active duck as the spin starts. A negative battle id
-    /// never reaches this call.
-    ReapplyBgmLevel { voice_id: i16, level: i16 },
+    /// Phase 0: `FUN_80062004(DAT_80070536, level, 100)`, the field score's
+    /// decrescendo: `FUN_80061EDC` installs a slide that takes `level` (the
+    /// live audio level halved, `<< 15` then arithmetic `>> 16`) off the
+    /// sequence's volume over [`BGM_LEVEL_RAMP_TICKS`] vsyncs. Under sound set
+    /// `0` the init has already keyed the score off, so a set above `0` hears
+    /// it. A negative battle id never reaches this call.
+    FadeFieldBgm { voice_id: i16, level: i16 },
     /// Phase 1: `FUN_80052770()` - the battle-mesh assembly step.
     AssembleBattleMeshes,
     /// Phase 2: `FUN_800567A8("battle_bgm_%d", battle_id)`, a debug print. No
@@ -351,7 +349,7 @@ pub fn tick_transition(
                         AUDIO_CUE_FLAGGED
                     };
                     out.effects.push(TransitionEffect::SetAudioCue { cue });
-                    out.effects.push(TransitionEffect::ReapplyBgmLevel {
+                    out.effects.push(TransitionEffect::FadeFieldBgm {
                         voice_id: g.bgm_voice_id,
                         level: (g.audio_level.wrapping_shl(15) >> 16) as i16,
                     });

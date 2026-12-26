@@ -101,10 +101,15 @@ instruction compares the record's `+3` **passive index** against the `>= 0x40`
 no-passive sentinel ([accessory-passive-table.md](accessory-passive-table.md)), a
 different field and a magnitude compare rather than a mask.
 
-Bit `0x08` is a sixth populated bit this table does not name. It is read at
-`0x800308D8` / `0x80030BB4` (the bag-list builder, gating a consumable into the
-third menu list at `0x801C6420`) and at `0x801D1164` (the sell/info panel,
-selecting between two glyph ids); what it selects is not pinned here.
+Bit `0x08` marks the quest, key and fishing items: the 22 rows of subtypes
+`0x2A..=0x3F`, all of them flag `0x89`, and no other row. Bit `0x01` beside it
+is the no-discard bit. Two routines read `0x08`. The bag-list builder
+`FUN_80030628` (`0x800308D8` / `0x80030BB4`) puts such an item in the third
+menu list at `0x801C6420`, which it appends last. The item-info panel
+`FUN_801D0F1C` (`0x801D1164..0x801D11B8`) uses it to pick where the scope icon
+comes from: with the bit set, from the class byte (`0` = glyph `0x84`, the
+wearer; non-zero = glyph `0x85`, the whole party, which only the Nemesis Gem
+carries), and with it clear from the `0x20` all-targets bit.
 
 Healers carry `0x04 | 0x02` (field + battle); permanent stat-ups and the
 field-utility items carry `0x02` only; status-cures and revive carry `0x04`

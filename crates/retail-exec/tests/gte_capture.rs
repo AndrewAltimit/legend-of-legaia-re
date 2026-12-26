@@ -86,18 +86,15 @@ const NCLIP: u32 = 0x0140_0006;
 const AVSZ3: u32 = 0x0158_002D;
 const AVSZ4: u32 = 0x0168_002E;
 
-/// Register files whose screen word the registers alone cannot explain, each
-/// with its reading. A new state can add one; its entry needs the same kind
-/// of reading, never just the name.
-const UNEXPLAINED_SCREEN_WORD: &[(&str, &str)] = &[(
-    // vell_fog_field. The fog-sheet emitter FUN_8003F86C RTPTs a sheet's
-    // two corners and then writes SXY2 = (x1, y0) back for its NCLIP
-    // (docs/subsystems/field-ambient-fx.md). The file holds exactly that:
-    // SXY0 (-120, 95), SXY1 (41, 135), SXY2 (41, 95), all SZ 0x3978,
-    // while the transform left in MAC / IR projects to (180, -686).
-    "bd407707f5aa6f437bc3c9a075416da1ac26fad3d7ea6a54cf1fd6450965775e.sstate",
-    "SXY2 = (SX1, SY0) written back after the RTPT by the fog-sheet emitter",
-)];
+/// Whether the file's `SXY2` is the corner the fog-sheet emitter
+/// `FUN_8003F86C` writes back: it RTPTs a sheet's two corners and stores
+/// `(x1, y0)` over the third for its `NCLIP`
+/// (docs/subsystems/field-ambient-fx.md), so the word is `SXY1`'s column on
+/// `SXY0`'s row while the transform left in `MAC` / `IR` projects elsewhere.
+fn squared_by_the_fog_sheet(cap: &Gte) -> bool {
+    let (first, second, third) = (cap.read_data(12), cap.read_data(13), cap.read_data(14));
+    first != second && third == (first & 0xFFFF_0000 | second & 0xFFFF)
+}
 
 /// Whether the file's `SXY2` is the projected corner with the overworld
 /// curvature added to its `SY`: the world-map leaves write each corner back
@@ -127,7 +124,8 @@ fn gte_reproduces_the_captured_register_files() {
         .filter(|p| p.extension().is_some_and(|x| x == "sstate"))
         .collect();
     paths.sort();
-    let (mut seen, mut rtp, mut rtpt, mut bent, mut nclip, mut avsz) = (0, 0, 0, 0, 0, 0);
+    let (mut seen, mut rtp, mut rtpt, mut bent) = (0, 0, 0, 0);
+    let (mut sheets, mut nclip, mut avsz) = (0, 0, 0);
     let mut bad = Vec::new();
     for path in &paths {
         let Some(cap) = gte_of(path) else { continue };
@@ -164,7 +162,9 @@ fn gte_reproduces_the_captured_register_files() {
                 }
             } else if bent_by_the_overworld_table(g.read_data(14), &cap) {
                 bent += 1;
-            } else if !UNEXPLAINED_SCREEN_WORD.iter().any(|(n, _)| *n == name) {
+            } else if squared_by_the_fog_sheet(&cap) {
+                sheets += 1;
+            } else {
                 bad.push(format!(
                     "{name} v{n}: sxy2 {:08x} vs {:08x}, sz3 {:x}, h {:x}, ir {:x?}",
                     g.data[14],
@@ -190,7 +190,7 @@ fn gte_reproduces_the_captured_register_files() {
         }
     }
     eprintln!(
-        "{seen} states: {rtp} RTPS ({rtpt} as RTPT), {bent} bent, {nclip} NCLIP, {avsz} AVSZ register files reproduced"
+        "{seen} states: {rtp} RTPS ({rtpt} as RTPT), {bent} bent, {sheets} fog sheets, {nclip} NCLIP, {avsz} AVSZ register files reproduced"
     );
     assert!(bad.is_empty(), "projection differs:\n{}", bad.join("\n"));
     if seen > 20 {

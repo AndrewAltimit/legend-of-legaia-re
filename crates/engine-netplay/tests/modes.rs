@@ -357,3 +357,35 @@ fn seats_read_as_the_players_in_them() {
     assert_eq!(guest.seat_name(1), "You");
     assert!(!guest.watching);
 }
+
+#[test]
+fn a_game_held_up_by_a_silent_player_says_who_it_waits_for() {
+    use legaia_engine_netplay::screens::net_overlay_strings;
+    let mut room = Room::open(2, lan(), 7);
+    room.start("builtin-race");
+    let shown = |room: &Room| {
+        let p = &room.peers[0];
+        net_overlay_strings(&p.net, &p.world)
+    };
+    for _ in 0..120 {
+        room.step();
+        assert!(shown(&room).is_empty(), "{:?}", shown(&room));
+    }
+    // The guest's machine stops: its connection stays, no pad arrives.
+    let guest = room.peers.pop().unwrap();
+    let name = room.peers[0].net.name_of(guest.net.me.unwrap());
+    for _ in 0..20 {
+        room.step();
+    }
+    assert!(shown(&room).is_empty(), "a hiccup shows nothing");
+    for _ in 0..60 {
+        room.step();
+    }
+    assert_eq!(shown(&room), [format!("Waiting for {name}")]);
+    // It comes back: the race runs on and the line goes.
+    room.peers.push(guest);
+    for _ in 0..60 {
+        room.step();
+    }
+    assert!(shown(&room).is_empty(), "{:?}", shown(&room));
+}

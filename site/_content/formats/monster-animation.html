@@ -46,7 +46,7 @@ rotation  (47, 4087, 12)     4096 is a full turn: +4.1, -0.8 and +1.1 degrees</c
     <dt>Reached by</dt><dd>The slot loader reads a monster's fixed <code>0x14000</code>-byte archive slot whole and <a href="lzs.html">LZS</a>-decodes it from <code>slot + 4</code> (<a href="#slot-transfer">below</a>)</dd>
     <dt>Size / stride</dt><dd>Entry head <code>0x8C</code> bytes, then <code>[parts][frames]</code> + <code>frames &times; parts</code> 9-byte keyframe records</dd>
     <dt>Parser</dt><dd><code>legaia_actor_formats::monster_archive</code> in <code>crates/actor-formats</code> (<code>MonsterAnimation</code>, <code>PartPose</code>, <code>animations</code>, <code>animations_by_entry</code>, <code>idle_animation</code>, <code>action_tags</code>, <code>juggle_windows</code>, <code>animation_cue_tracks</code>); playback <code>engine-battle::battle_anim</code>; export <code>monster_gltf</code></dd>
-    <dt>Confidence</dt><dd>Confirmed - decoder, draw, installer and commit routines all traced; the "contact" reading of the event-frame list is Inferred</dd>
+    <dt>Confidence</dt><dd>Confirmed - decoder, draw, installer and commit routines all traced</dd>
     <dt>Used by</dt><dd><a href="../monsters.html">Enemy table</a> (idle loops + glb export), <a href="../subsystems/battle.html">battle scene</a>, <a href="../subsystems/battle-action.html">battle action SM</a>, <a href="../subsystems/battle-formulas.html">battle formulas</a> (juggle window)</dd>
   </dl>
 </section>
@@ -265,7 +265,7 @@ ry = b6 | (b8 &amp; 0x0f) &lt;&lt; 8      rz = b7 | (b8 &amp; 0xf0) &lt;&lt; 4</
     <li>every light-flinch (tags <code>2</code>/<code>3</code>) and every block (<code>0x0B</code>) entry carries exactly one early frame;</li>
     <li>the castable / attack band (<code>0x0C..0x15</code>) carries one to four ascending ones.</li>
   </ul>
-  <p>The field therefore marks the main moment of a clip. For an attack that is the contact; for a reaction it is the turning point of its own motion. The layout, the ordering invariant and the two consumers are <strong>Confirmed</strong>; "contact" for the offensive band is <strong>Inferred</strong>.</p>
+  <p>The field therefore marks the main moment of a clip. For an attack that is the contact; for a reaction it is the turning point of its own motion. The damage kernel <code>FUN_801EC3E4</code> fires one hit per beat (<code>0x801EC45C..0x801EC484</code>).</p>
   <p>The same field sits at the same offset on the player battle files' record[0] entries, their equipment swing records and the art-bank records' embedded entries (<a href="battle-data-pack-animations.html#battle-animations">battle data pack</a>), with the same shape: Vahn's flinch and block entries each carry a single frame <code>3</code>, his idle / walk / knockdown / get-up entries none.</p>
   <p>Reader: <code>legaia_actor_formats::monster_archive::juggle_windows</code> (<code>gate_frame()</code> is the plain beat, <code>None</code> for the four-slot case below).</p>
   <p>When all four slots are used, the helper returns an address instead of a frame; see <a href="monster-animation-playback.html#four-slot-beats">lists with four beats</a>.</p>

@@ -33,36 +33,18 @@
     <p>Each captured moment is a save state, and the result for it is a set of scores between 0 and 1, one per channel. Other checks test one mechanism exactly (<code>field_camera_zone_oracle</code>, <code>retail_frame_oracles</code>, <code>vram-oracle</code>, <code>audio-trace</code>). This one covers the whole port at every captured moment.</p>
   <p>No emulator runs during the comparison. A save state's RAM holds every value that is compared, and its VRAM holds the frame that was on the TV, so retail's side is read offline, the way <code>mednafen-state vram-dump --display-crop</code> reads it. The engine's side is a real session, loaded through the port's own memory-card path and run forward.</p>
   <figure class="diagram">
-    <svg viewBox="0 0 880 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The retail comparison pipeline. A library save state is read two ways: its RAM gives retail's observables (scene, mode, player, camera, party, flags, bag, track word) and its VRAM plus display registers give the displayed frame. The RAM observables seed the engine through its card-load path; the engine settles for a fixed window or runs to the captured script or battle phase. Each channel is scored between 0 and 1 against retail. The scores produce a report ranked worst state first and are checked against a ratcheted baseline that fails on any drop and accepts a rise only through a reviewed bless.">
-      <defs><marker id="rc-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect class="dg-node-accent" x="20" y="130" width="150" height="56" rx="4"/>
-      <text class="dg-label" x="95" y="153">Library save state</text><text class="dg-sub" x="95" y="171">mednafen / PCSX-Redux</text>
-      <rect class="dg-node" x="220" y="50" width="190" height="56" rx="4"/>
-      <text class="dg-label" x="315" y="73">Retail RAM</text><text class="dg-sub" x="315" y="91">scene, camera, party, flags</text>
-      <rect class="dg-node" x="220" y="220" width="190" height="56" rx="4"/>
-      <text class="dg-label" x="315" y="243">Retail VRAM</text><text class="dg-sub" x="315" y="261">cropped displayed frame</text>
-      <path class="dg-edge" d="M170 148 L218 86" marker-end="url(#rc-arrow)"/>
-      <path class="dg-edge" d="M170 168 L218 240" marker-end="url(#rc-arrow)"/>
-      <rect class="dg-node" x="450" y="50" width="190" height="56" rx="4"/>
-      <text class="dg-label" x="545" y="73">Seed the engine</text><text class="dg-sub" x="545" y="91">card-load resume + seat</text>
-      <path class="dg-edge" d="M410 78 L448 78" marker-end="url(#rc-arrow)"/>
-      <rect class="dg-node" x="450" y="135" width="190" height="56" rx="4"/>
-      <text class="dg-label" x="545" y="158">Settle or run to phase</text><text class="dg-sub" x="545" y="176">script / battle / menu gate</text>
-      <path class="dg-edge" d="M545 106 L545 133" marker-end="url(#rc-arrow)"/>
-      <rect class="dg-node-accent" x="450" y="220" width="190" height="56" rx="4"/>
-      <text class="dg-label" x="545" y="243">Score each channel</text><text class="dg-sub" x="545" y="261">0..1 per channel</text>
-      <path class="dg-edge" d="M545 191 L545 218" marker-end="url(#rc-arrow)"/>
-      <path class="dg-edge" d="M410 248 L448 248" marker-end="url(#rc-arrow)"/>
-      <path class="dg-edge-dim" d="M410 92 L430 92 L430 232 L448 232" marker-end="url(#rc-arrow)"/>
-      <rect class="dg-node" x="690" y="160" width="170" height="56" rx="4"/>
-      <text class="dg-label" x="775" y="183">Report</text><text class="dg-sub" x="775" y="201">worst state first</text>
-      <rect class="dg-node-ok" x="690" y="250" width="170" height="56" rx="4"/>
-      <text class="dg-label" x="775" y="273">Ratchet</text><text class="dg-sub" x="775" y="291">no channel may drop</text>
-      <path class="dg-edge" d="M640 240 L688 196" marker-end="url(#rc-arrow)"/>
-      <path class="dg-edge" d="M640 260 L688 274" marker-end="url(#rc-arrow)"/>
-      <text class="dg-edge-label" x="422" y="166" text-anchor="end">observables</text>
-    </svg>
-    <figcaption>Retail is read offline from the state; the engine is a real session. A state the engine cannot be seeded into stays in the report with its reason, so the summary also shows what the check does not reach.</figcaption>
+    <ol class="fig-flow" style="--cols: 1fr 2.2fr 1fr">
+      <li><b>Library save state</b><span>from mednafen or PCSX-Redux</span></li>
+      <li class="fig-split"><ul class="fig-sides">
+        <li class="fig-lane"><ol class="fig-flow">
+          <li><b>Retail RAM</b><span>scene, camera, party, flags</span></li>
+          <li class="is-accent"><b>The engine</b><span>resumed through the card-load path, then settled or run to the phase</span></li>
+        </ol></li>
+        <li><b>Retail VRAM</b><span>the displayed frame, cropped</span></li>
+      </ul></li>
+      <li class="is-ok"><b>Score</b><span>from 0 to 1 for each channel</span></li>
+    </ol>
+    <figcaption>Retail is read offline from the state, and the engine is a real session. The scores go into a report, worst state first, and a ratchet in which no channel may drop. A state the engine cannot be seeded into stays in the report with its reason, so the summary also shows what the check does not reach.</figcaption>
   </figure>
   <div class="callout callout-limit" id="cast-sequence"><p class="callout-title">Limits</p><p>A save state is one frame. A cast (a spell, a summon or a monster&rsquo;s special) runs for hundreds of vsyncs, so a high image score on a <code>*_mid_cast</code> state says nothing about the order, timing or length of the rest of the cast. On most summons the captured frame is the white flash, which hides everything under it.</p><p>Before treating a cast as matched, record it with the <a href="cast-sequence-oracle.html">cast-sequence oracle</a> (<a href="#cast-sequence-oracle">summary below</a>).</p></div>
 
@@ -199,47 +181,20 @@
     <li><strong>Frame step.</strong> The step retail was running at is rebuilt from the state and handed over.</li>
     <li><strong>Settle.</strong> The session ticks a fixed window with no input - or, for a mid-script, battle or menu state, runs to that state&rsquo;s phase.</li>
   </ol>
-  <figure class="diagram dg-has-alt">
-    <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="rcs-title">
-      <title id="rcs-title">How a retail save state becomes an engine session. The state's save is put through five stages in order: resume through the card-load path, seat the player on retail's position, re-arm the camera from the state's camera block, hand over the frame step, then settle or run to the state's phase. Histories the seed cannot carry, such as the rand seed, script counters, palette cyclers and clip cursors, are copied in from the capture. Both halves run the same seed: the headless session scores the state channels, and the play-window image child renders the frame for the image channel.</title>
-      <defs><marker id="rcs-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect class="dg-node-accent" x="10" y="54" width="100" height="56" rx="5"/>
-      <text class="dg-label" x="60" y="78">retail</text><text class="dg-sub" x="60" y="96">save state</text>
-      <path class="dg-edge" d="M110 82 H128" marker-end="url(#rcs-arrow)"/>
-      <rect class="dg-group" x="130" y="36" width="580" height="92" rx="6"/>
-      <text class="dg-edge-label" x="140" y="30">the seed, in order</text>
-      <rect class="dg-node" x="142" y="54" width="100" height="56" rx="5"/>
-      <text class="dg-label" x="192" y="78">1 resume</text><text class="dg-sub" x="192" y="96">card-load path</text>
-      <path class="dg-edge" d="M242 82 H253" marker-end="url(#rcs-arrow)"/>
-      <rect class="dg-node" x="255" y="54" width="100" height="56" rx="5"/>
-      <text class="dg-label" x="305" y="78">2 seat</text><text class="dg-sub" x="305" y="96">retail (X, Z)</text>
-      <path class="dg-edge" d="M355 82 H366" marker-end="url(#rcs-arrow)"/>
-      <rect class="dg-node" x="368" y="54" width="100" height="56" rx="5"/>
-      <text class="dg-label" x="418" y="78">3 camera</text><text class="dg-sub" x="418" y="96">arrival snap</text>
-      <path class="dg-edge" d="M468 82 H479" marker-end="url(#rcs-arrow)"/>
-      <rect class="dg-node" x="481" y="54" width="100" height="56" rx="5"/>
-      <text class="dg-label" x="531" y="78">4 frame step</text><text class="dg-sub" x="531" y="96">handed over</text>
-      <path class="dg-edge" d="M581 82 H592" marker-end="url(#rcs-arrow)"/>
-      <rect class="dg-node" x="594" y="54" width="100" height="56" rx="5"/>
-      <text class="dg-label" x="644" y="78">5 settle</text><text class="dg-sub" x="644" y="96">or to its phase</text>
-      <rect class="dg-node-warn" x="10" y="160" width="200" height="56" rx="5"/>
-      <text class="dg-label" x="110" y="184">histories copied</text><text class="dg-sub" x="110" y="202">rand seed, counters, cyclers</text>
-      <path class="dg-edge-dim" d="M210 188 H240 V130" marker-end="url(#rcs-arrow)"/>
-      <path class="dg-edge" d="M420 128 V150 H330 V158" marker-end="url(#rcs-arrow)"/>
-      <path class="dg-edge" d="M420 150 H590 V158" marker-end="url(#rcs-arrow)"/>
-      <rect class="dg-node-ok" x="250" y="160" width="160" height="56" rx="5"/>
-      <text class="dg-label" x="330" y="184">headless session</text><text class="dg-sub" x="330" y="202">the state channels</text>
-      <rect class="dg-node-ok" x="510" y="160" width="160" height="56" rx="5"/>
-      <text class="dg-label" x="590" y="184">image child</text><text class="dg-sub" x="590" y="202">the frame</text>
-      <text class="dg-edge-label" x="250" y="238">both halves run one retail-faithful seed</text>
-    </svg>
-    <figcaption>What the five stages cannot rebuild from the save is copied from the capture, and each copied value is listed with its reason. The headless session and the <code>play-window</code> image child take the same seed, so the frame and the other channels describe the same run.</figcaption>
+  <figure class="diagram">
+    <ol class="fig-flow" style="--cols: 1.5fr 0.9fr 1.3fr">
+      <li class="fig-split"><ul class="fig-sides">
+        <li class="is-accent"><b>The save</b><span>through the five stages above</span></li>
+        <li class="is-warn"><b>Histories</b><span>the <code>rand()</code> seed, script counters, palette cyclers, clip cursors: copied from the capture</span></li>
+      </ul></li>
+      <li><b>One seed</b><span>retail-faithful settings</span></li>
+      <li class="fig-split"><ul class="fig-sides">
+        <li><b>Headless session</b><span>scores the state channels</span></li>
+        <li><b><code>play-window</code> image child</b><span>draws the frame</span></li>
+      </ul></li>
+    </ol>
+    <figcaption>What the five stages cannot rebuild from the save is copied from the capture, and each copied value is listed with its reason. Both halves take the same seed, so the frame and the other channels describe the same run.</figcaption>
   </figure>
-  <ol class="dg-alt-narrow">
-    <li>A retail save state goes through five stages: resume through the card-load path, seat the player on retail's <code>(X, Z)</code>, re-arm the camera's arrival snap, hand over the frame step, then settle or run to the state's phase.</li>
-    <li>Histories the seed cannot carry (the <code>rand()</code> seed, script counters, palette cyclers, clip cursors) are copied from the capture.</li>
-    <li>The headless session scores the state channels and the <code>play-window</code> image child renders the frame, both from the same seed.</li>
-  </ol>
 
   <p>That page&rsquo;s seeding section has five parts:</p>
   <ul class="bullets">

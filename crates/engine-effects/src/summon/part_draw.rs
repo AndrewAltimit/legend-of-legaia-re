@@ -268,6 +268,9 @@ pub struct SummonPartDraw {
     /// `+0x42 - 1` of the object-effect table clips the mesh, and every face
     /// takes the winding test whatever the colour word says.
     pub object_effect_kind: u16,
+    /// The part's primitives link ten ordering-table buckets nearer
+    /// ([`crate::effect_ribbon::links_near_buckets`]).
+    pub near_buckets: bool,
 }
 
 impl SummonPartDraw {

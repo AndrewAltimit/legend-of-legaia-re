@@ -146,9 +146,12 @@ impl PlayWindowApp {
             })
             .unwrap_or_default();
         self.field_morph_live.clear();
+        self.field_morph_color_live.clear();
         self.field_morph_restage = true;
         self.field_morph_obj.clear();
+        self.field_morph_color_obj.clear();
         self.field_morph_sig.clear();
+        self.field_morph_color_sig.clear();
         self.pending_object_morphs.clear();
     }
 
@@ -245,6 +248,19 @@ impl PlayWindowApp {
         self.scene_tmd_data = tmd_data;
         self.masked_tmds.borrow_mut().clear();
         self.morph_tmd_scratch.borrow_mut().clear();
+        self.field_ground_sheets = ground_src
+            .as_ref()
+            .map(|g| {
+                let draws = field_terrain_draws
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(di, (m, model))| Some((di, *tmd_src_index.get(*m)?, *model)));
+                let placed = field_placement_draws
+                    .iter()
+                    .filter_map(|(m, model)| Some((*tmd_src_index.get(*m)?, *model)));
+                legaia_engine_scene::ground_sheet::GroundSheets::build(draws, placed, res, &g.hf)
+            })
+            .unwrap_or_default();
         self.field_terrain_draws = field_terrain_draws;
         self.field_lit.sources = lit_sources;
         self.field_sky_shells = sky_shells;

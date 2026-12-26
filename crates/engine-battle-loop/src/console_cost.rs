@@ -144,7 +144,7 @@ pub fn with_read_sectors(price: u16, first: i64) -> u16 {
     loop {
         let longer = with_added_work(price, hblanks(sectors * READ_SECTOR_CYCLES));
         let span = u64::from(longer) * CYCLES_PER_HBLANK_X10 / 10;
-        let landed = gc::side_band_sectors_in(first, span);
+        let landed = gc::side_band_sectors_in(first, span, gc::SIDE_BAND_SLOT_SECTORS);
         if landed <= sectors {
             return longer;
         }

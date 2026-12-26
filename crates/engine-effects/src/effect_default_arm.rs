@@ -1536,7 +1536,7 @@ pub fn default_arm_draw_row_in(
         tessellated: ColourWord::of(s).split_quads
             && crate::part_shatter::part_shatter_word(s) == 0
             && s.field_42 == 0,
-        near_buckets: false,
+        near_buckets: crate::effect_ribbon::links_near_buckets(s.flags),
         far_corner: ColourWord::of(s).links_at_far_corner()
             && crate::effect_ribbon::node_reaches_dispatcher(s),
         object_effect_kind: s.field_42,
@@ -1669,6 +1669,7 @@ fn build_disc_mesh(
         split_quads: false,
         double_sided: flag_word & 0x0800_0000 != 0,
         far_corner: flag_word & 0x1000_0000 != 0,
+        quads_off_screen: flag_word & 0x4000_0000 != 0,
     };
     vram_mesh(&decode(&b), 0x1000, &colour)
 }

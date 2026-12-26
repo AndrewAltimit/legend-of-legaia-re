@@ -103,17 +103,34 @@ impl Layout {
             PadButton::R1,
             rect(right - m * 1.6 - 2.0 * sw, y, sw, sh),
         ));
-        let cx = (left + right) / 2.0;
-        let y = bottom - m * 0.5 - bh;
-        controls.push(button(
-            PadButton::Select,
-            rect(cx - m * 0.4 - bw, y, bw, bh),
-        ));
-        controls.push(button(PadButton::Start, rect(cx + m * 0.4, y, bw, bh)));
-        controls.push((
-            Control::Menu,
-            rect(cx - bh * 0.7, top + m * 0.6, bh * 1.4, bh * 1.1),
-        ));
+        let (mw, mh) = (bh * 1.4, bh * 1.1);
+        // The small ones stand in the columns beside the 4:3 stage, under the
+        // shoulders: the game's menus, its texts and the window's hint lines
+        // all reach the stage's top and bottom edges. A window with no room
+        // there has them at its top and bottom middle.
+        let row = top + m * 1.2 + sh;
+        let menu_row = row + bh + m * 0.6;
+        let column = (width - height * 4.0 / 3.0) / 2.0;
+        let beside = (left + m + bw).max(insets.right + m + bw) <= column
+            && menu_row + mh + m * 0.6 <= bottom - m - cluster;
+        let (select, start, menu) = if beside {
+            (
+                rect(left + m, row, bw, bh),
+                rect(right - m - bw, row, bw, bh),
+                rect(left + m + (bw - mw) / 2.0, menu_row, mw, mh),
+            )
+        } else {
+            let cx = (left + right) / 2.0;
+            let y = bottom - m * 0.5 - bh;
+            (
+                rect(cx - m * 0.4 - bw, y, bw, bh),
+                rect(cx + m * 0.4, y, bw, bh),
+                rect(cx - mw / 2.0, top + m * 0.6, mw, mh),
+            )
+        };
+        controls.push(button(PadButton::Select, select));
+        controls.push(button(PadButton::Start, start));
+        controls.push((Control::Menu, menu));
         Self {
             controls,
             slack: 8.0 * k,
@@ -132,6 +149,13 @@ impl Layout {
             .filter(|(_, r)| r.near(x, y, self.slack))
             .min_by(|(_, a), (_, b)| dist2(a, x, y).total_cmp(&dist2(b, x, y)))
             .map(|(c, _)| *c)
+    }
+
+    /// The top of Select and Start where they stand under the stage's middle,
+    /// over the rows a hint line takes; `None` where they stand beside it.
+    pub fn foot(&self, height: f32) -> Option<f32> {
+        let r = self.rect(Control::Button(PadButton::Select))?;
+        (r.y > height / 2.0).then_some(r.y)
     }
 
     /// The window columns the side clusters cover, `(left, right)`: what a
@@ -204,6 +228,32 @@ mod tests {
         let l = Layout::new(2400.0, 1080.0, Insets::default(), 2.625, 100);
         let r = l.rect(Control::Button(PadButton::Cross)).unwrap();
         assert!(r.w / 2.625 >= 48.0, "{}", r.w / 2.625);
+    }
+
+    /// A menu's tabs and foot line, the title's and the opening's hint lines
+    /// and a fight's own rows run across the whole 4:3 stage.
+    #[test]
+    fn a_window_wider_than_the_stage_has_nothing_small_over_it() {
+        for (name, w, h, density, insets) in windows() {
+            let l = Layout::new(w, h, insets, density, 100);
+            let x = (w - h * 4.0 / 3.0) / 2.0;
+            let stage = Rect {
+                x,
+                y: 0.0,
+                w: w - 2.0 * x,
+                h,
+            };
+            let over = [
+                Control::Button(PadButton::Select),
+                Control::Button(PadButton::Start),
+                Control::Menu,
+            ]
+            .iter()
+            .any(|c| l.rect(*c).unwrap().overlaps(&stage));
+            // Only a 4:3 window has no column beside the stage.
+            assert_eq!(over, name.contains("4:3"), "{name}");
+            assert_eq!(l.foot(h).is_some(), over, "{name}");
+        }
     }
 
     #[test]

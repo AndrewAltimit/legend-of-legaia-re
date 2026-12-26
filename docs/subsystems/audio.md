@@ -133,7 +133,7 @@ Voice clips are CD-XA one-shots through `FUN_8003D53C`, mixed beside the SPU out
 
 <a id="audio-trace-parity-oracle"></a><a id="the-audio-state-sweep"></a><a id="the-keying-differential"></a><a id="the-cue-differential"></a><a id="real-retail-pcm"></a>
 
-Four instruments, coarsest to finest: per-vsync SPU traces, what libsnd holds in every retail library state, the key-on and cue differentials, and mednafen's own PCM output scored channel by channel against the engine's render (`legaia-engine pcm-retail`, `scripts/audio-pcm.py`).
+Four instruments, coarsest to finest: per-vsync SPU traces, what libsnd holds in every retail library state, the key-on and cue differentials, and mednafen's own PCM output scored channel by channel against the engine's render (`legaia-engine pcm-retail`, `scripts/ci/audio-pcm.py`).
 
 - [Audio trace oracle](audio/trace-oracle.md) - capture shapes, which captured values can be compared, and the key-on census.
 - [Audio state sweep](audio/state-sweep.md) - whether the engine plays the same track, volume and cues as every retail library state.
@@ -157,17 +157,20 @@ when they get worse. "Report" sets are scored on demand.
 | Item and Spirit lines, Seru calls | `item-voice.txt`, `seru-voice.txt` | report |
 | Killing shout, wipe line | `battle-end-voice.txt` | report |
 | Enemy spell voices | `voice.txt`, where the enemy's film has one | held |
+| Lines called by enemy attacks and strikes | [`enemy-voice.txt`](../tooling/cast-sequence-oracle/sound.md#voices-of-enemy-attacks) | report |
+| Blocks, flinches and knockdowns under a party string | `reaction.txt`, by ring cue | report |
 | Victory theme, results, level-up | [battle-end films](../tooling/cast-sequence-oracle/other-films.md) and the PCM `mix` channel | held |
 | Walking, chests, inn, shops' doors, emitters | [field sound films](../tooling/walk-film.md#the-field-sound-ratchet) | held |
 | Shop, item use, menus, prize counter | `menu-sound.txt` | report |
 | Music across doors and kingdom maps | [`door-sound.txt`](../tooling/walk-film.md#the-field-sound-ratchet) | gated once its baseline is committed |
 | A fight entered from the overworld and left | [`map03_flee`](../tooling/walk-film.md#a-fight-in-a-film) | with `door-sound.txt` |
+| A random fight fought and won | [`walk-film.py --fight`](../tooling/walk-film.md#a-fight-in-a-film) on any overworld state | report |
 | Baka Fighter, slots, dance, fishing, dome lobby | [minigame sound set](../tooling/minigame-film.md#the-sound-set) | gated once its baseline is committed |
 | Leaving a minigame | the same set's `track` channel | gated once its baseline is committed |
 | The browser page | `host-pair.mjs --audio`, the page's mix against the desktop's | report |
 
-Three sounds have no recording to compare with: the save point's menu, the casino's coin counter and
-a purchase from the pond's prize list. Their cues are ported from the disassembly and checked by unit tests.
+Two sounds have no recording to compare with: the save point's menu and a purchase from the pond's
+prize list. Their cues are ported from the disassembly and checked by unit tests.
 
 ## Open items
 
@@ -178,8 +181,6 @@ a purchase from the pond's prize list. Their cues are ported from the disassembl
   per-constant staging inside a replacement queue is not captured.
 - **Field-VM XA seek** (`FUN_80019794`, the zero-duration operand shape) has no
   engine counterpart: the port has no drive to seek.
-- **SPU transfer timing** is not modelled, which is the one-key-on residual on
-  `dolk2_market_noa`.
 - **The direct-key blind spot is empty for battle.** `FUN_80065034`, the one cue
   key-on, has 14 `jal` sites disc-wide: the ring drainer (twice), the emitter arm, and
   the fishing, slot, dance and arena overlays, each documented on its page and ported.

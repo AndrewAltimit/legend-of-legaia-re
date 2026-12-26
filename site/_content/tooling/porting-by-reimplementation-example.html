@@ -7,55 +7,19 @@
 <section class="doc-section" id="the-routine">
   <h2>The routine</h2>
   <p><code>FUN_80019B28</code> in <code>SCUS_942.54</code> computes a 12-bit bearing: given two points on the ground plane it returns a heading, <code>0x000</code> towards <code>+Z</code> and <code>0x400</code> towards <code>+X</code>. Battle code calls it whenever an actor turns to face another (a strike's approach, a cast's caster turn), and so do the move VM and the field facings. It is a leaf of 138 instructions with no stack frame (<a href="../subsystems/battle-action-helpers.html">battle action helpers</a>).</p>
-  <figure class="diagram dg-has-alt">
-    <svg viewBox="0 0 900 470" xmlns="http://www.w3.org/2000/svg" style="font-family:var(--font-body)" role="img" aria-label="The bearing routine stage by stage, retail instructions on the left and the Rust on the right. The displacement is taken in 32 bits by two subu instructions; the Rust takes i32 deltas. Two bgez tests build a quadrant code; the Rust ors 2 and 1 into quad. The shorter leg shifted left 11 is divided by the longer, behind a zero guard; the Rust computes the same index. A signed halfword is read from the table at 0x8006F4C8; the Rust computes that table by formula, truncating. The quadrant constant is added or subtracted and the result masked with 0xFFF; the Rust masks the same way. Beneath, the differential calls the retail routine on twenty thousand point pairs and compares every result, and compares all 0x801 table entries.">
-      <defs><marker id="pr-one-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <text class="dg-sub dg-start" x="20" y="22" style="font-size:12.5px;font-weight:700;letter-spacing:.08em">RETAIL, FROM THE DISASSEMBLY</text>
-      <text class="dg-sub dg-start" x="510" y="22" style="font-size:12.5px;font-weight:700;letter-spacing:.08em">RUST, engine-system::trig::bearing12</text>
-      <rect class="dg-node-accent" x="20" y="32" width="390" height="56" rx="6"/>
-      <text class="dg-label dg-start" x="34" y="55" style="font-size:13.5px;font-weight:600">Displacement in 32 bits</text>
-      <text class="dg-sub dg-start" x="34" y="75" style="font-size:12px;font-family:var(--font-mono)">subu a2,a2,a0 · subu a3,a3,a1   0x80019B2C</text>
-      <rect class="dg-node" x="510" y="32" width="370" height="56" rx="6"/>
-      <text class="dg-label dg-start" x="524" y="55" style="font-size:13.5px;font-weight:600">Deltas taken as i32</text>
-      <text class="dg-sub dg-start" x="524" y="75" style="font-size:12px;font-family:var(--font-mono)">bearing12(dz: i32, dx: i32)</text>
-      <rect class="dg-node-accent" x="20" y="104" width="390" height="56" rx="6"/>
-      <text class="dg-label dg-start" x="34" y="127" style="font-size:13.5px;font-weight:600">Quadrant code from the signs</text>
-      <text class="dg-sub dg-start" x="34" y="147" style="font-size:12px;font-family:var(--font-mono)">bgez ×2 · li v1,0x2 · addiu v1,v1,0x1</text>
-      <rect class="dg-node" x="510" y="104" width="370" height="56" rx="6"/>
-      <text class="dg-label dg-start" x="524" y="127" style="font-size:13.5px;font-weight:600">Negate each leg, set a bit</text>
-      <text class="dg-sub dg-start" x="524" y="147" style="font-size:12px;font-family:var(--font-mono)">quad |= 2 · quad |= 1</text>
-      <rect class="dg-node-accent" x="20" y="176" width="390" height="56" rx="6"/>
-      <text class="dg-label dg-start" x="34" y="199" style="font-size:13.5px;font-weight:600">Ratio index, zero divisor branched round</text>
-      <text class="dg-sub dg-start" x="34" y="219" style="font-size:12px;font-family:var(--font-mono)">slt · beq a3,zero · sll v0,a3,0xb · div v0,a2</text>
-      <rect class="dg-node" x="510" y="176" width="370" height="56" rx="6"/>
-      <text class="dg-label dg-start" x="524" y="199" style="font-size:13.5px;font-weight:600">The same index, 0..=0x800</text>
-      <text class="dg-sub dg-start" x="524" y="219" style="font-size:12px;font-family:var(--font-mono)">(numer &lt;&lt; 11) / denom</text>
-      <rect class="dg-node-accent" x="20" y="248" width="390" height="56" rx="6"/>
-      <text class="dg-label dg-start" x="34" y="271" style="font-size:13.5px;font-weight:600">Signed halfword from the table</text>
-      <text class="dg-sub dg-start" x="34" y="291" style="font-size:12px;font-family:var(--font-mono)">lui v1,0x8007 · addiu -0xb38 · lh   0x8006F4C8</text>
-      <rect class="dg-node" x="510" y="248" width="370" height="56" rx="6"/>
-      <text class="dg-label dg-start" x="524" y="271" style="font-size:13.5px;font-weight:600">The table by formula, not copied</text>
-      <text class="dg-sub dg-start" x="524" y="291" style="font-size:12px;font-family:var(--font-mono)">trunc(atan(i / 2048) · 4096 / 2π)</text>
-      <rect class="dg-node-accent" x="20" y="320" width="390" height="56" rx="6"/>
-      <text class="dg-label dg-start" x="34" y="343" style="font-size:13.5px;font-weight:600">Quadrant constant, one mask</text>
-      <text class="dg-sub dg-start" x="34" y="363" style="font-size:12px;font-family:var(--font-mono)">± 0x400 / 0x800 / 0xC00 / 0x1000 · andi 0xfff</text>
-      <rect class="dg-node" x="510" y="320" width="370" height="56" rx="6"/>
-      <text class="dg-label dg-start" x="524" y="343" style="font-size:13.5px;font-weight:600">The same constants, the same mask</text>
-      <text class="dg-sub dg-start" x="524" y="363" style="font-size:12px;font-family:var(--font-mono)">(raw &amp; 0xFFF) as u16</text>
-      <path class="dg-edge-dim" d="M410 60 L508 60"/>
-      <path class="dg-edge-dim" d="M410 132 L508 132"/>
-      <path class="dg-edge-dim" d="M410 204 L508 204"/>
-      <path class="dg-edge-dim" d="M410 276 L508 276"/>
-      <path class="dg-edge-dim" d="M410 348 L508 348"/>
-      <path class="dg-edge" d="M215 376 L300 402" marker-end="url(#pr-one-arrow)"/>
-      <path class="dg-edge" d="M695 376 L600 402" marker-end="url(#pr-one-arrow)"/>
-      <rect class="dg-node-ok" x="160" y="404" width="580" height="54" rx="6"/>
-      <text class="dg-label" x="450" y="426" style="font-size:13.5px;font-weight:600">retail-exec tests/bearing.rs, off the user's disc</text>
-      <text class="dg-sub" x="450" y="446" style="font-size:12px">20,000 point pairs: v0 &amp; 0xFFF against bearing12 · all 0x801 table entries</text>
-    </svg>
-    <figcaption>Each row pairs what the instructions do with the Rust that does it. The test at the bottom runs the retail routine itself, so it does not depend on anyone's reading of the instructions.</figcaption>
+  <figure class="diagram">
+    <table class="fig-table">
+      <thead><tr><th scope="col">Stage</th><th scope="col">Retail, from the disassembly</th><th scope="col">Rust, <code>bearing12</code></th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Displacement</th><td data-label="Retail, from the disassembly"><code>subu a2,a2,a0</code> and <code>subu a3,a3,a1</code>, in 32 bits</td><td data-label="Rust, bearing12">The two distances as <code>i32</code></td></tr>
+        <tr><th scope="row">Quadrant</th><td data-label="Retail, from the disassembly">Two <code>bgez</code> tests set <code>v1</code> to 0, 1, 2 or 3</td><td data-label="Rust, bearing12">Negate each negative leg; <code>quad |= 2</code>, <code>quad |= 1</code></td></tr>
+        <tr><th scope="row">Ratio</th><td data-label="Retail, from the disassembly"><code>sll v0,a3,0xb</code>, then <code>div v0,a2</code>, with a zero divisor branched round</td><td data-label="Rust, bearing12"><code>(numer &lt;&lt; 11) / denom</code>, from 0 to <code>0x800</code></td></tr>
+        <tr><th scope="row">Table</th><td data-label="Retail, from the disassembly"><code>lh</code> from the table at <code>0x8006F4C8</code></td><td data-label="Rust, bearing12"><code>trunc(atan(i / 2048) * 4096 / 2pi)</code>, computed and not copied</td></tr>
+        <tr><th scope="row">Result</th><td data-label="Retail, from the disassembly">The quadrant's constant added or subtracted, then <code>andi 0xfff</code></td><td data-label="Rust, bearing12">The same constants, then <code>(raw &amp; 0xFFF) as u16</code></td></tr>
+      </tbody>
+    </table>
+    <figcaption>What the instructions do, and the Rust that does it. The test runs the retail routine itself on 20,000 pairs of points and compares all <code>0x801</code> table entries, so it does not depend on anyone's reading of the instructions.</figcaption>
   </figure>
-  <p class="caption dg-alt-narrow">The sections below pair what the instructions do with the Rust that does it. The test runs the retail routine itself, so it does not depend on anyone's reading of the instructions.</p>
 </section>
 
 <section class="doc-section" id="one-routine-instructions">

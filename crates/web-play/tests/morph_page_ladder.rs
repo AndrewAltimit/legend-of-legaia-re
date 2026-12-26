@@ -68,6 +68,15 @@ fn the_entry_script_seats_a_morph_actor_and_the_page_stages_its_blend() {
             rt.play_dynamic_actor_mesh(slot),
             "{scene}: still drawable after the ramp moves"
         );
+        // The blend stands in for the environment's own mesh, so its glowing
+        // surfaces keep the mark enhanced lighting reads: untagged,
+        // `jagaroom`'s curtains drew half as bright as on the native window.
+        if scene == "jagaroom" {
+            let glow = legaia_render_kernels::scene_lighting::EMISSIVE_BIT;
+            let tagged = |ct: &[u16]| ct.chunks(2).filter(|c| c[1] & glow != 0).count();
+            let blended = tagged(&rt.play_dynamic_mesh_cba_tsb());
+            assert!(blended > 0, "{scene}: the curtains glow");
+        }
         eprintln!("[w6c] {scene}: morph actor in slot {slot} staged");
         staged.push(scene);
     }

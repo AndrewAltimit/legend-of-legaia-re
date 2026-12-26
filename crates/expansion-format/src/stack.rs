@@ -25,7 +25,9 @@
 //! sits in one namespace once merged. The merged manifest is the first
 //! pack's (in load order) with the set's names and authors, and no
 //! `requires` / `conflicts` (checked here), so a save made with the set keeps
-//! its progress under the first pack's id.
+//! its progress under the first pack's id. [`SET_FILE`] lists the members, so
+//! a save under any member's id is the set's ([`crate::ExpansionPack::member_version`])
+//! whatever order the packs are in.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -36,6 +38,24 @@ use crate::{PackFiles, SECTION_FILES};
 
 /// The section a pack's party override lives in: whole-file, one per set.
 const PARTY_FILE: &str = "party.toml";
+
+/// The file [`compose`] writes the set's members into. Only a merged tree has
+/// one: `compose` drops a pack's own.
+pub const SET_FILE: &str = "stack.toml";
+
+/// [`SET_FILE`]'s contents.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct SetFile {
+    #[serde(default)]
+    pub(crate) members: Vec<SetMember>,
+}
+
+/// One pack of a set.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct SetMember {
+    pub id: String,
+    pub version: String,
+}
 
 /// What [`compose`] found: the load order, and why the set cannot play (or
 /// what one pack overrides of another).
@@ -139,7 +159,8 @@ pub fn compose(packs: Vec<PackFiles>) -> Result<(PackFiles, StackReport), StackR
         return Err(report);
     }
     if members.len() == 1 {
-        let m = members.pop().expect("one member");
+        let mut m = members.pop().expect("one member");
+        m.files.remove(SET_FILE);
         report.order.push(m.manifest.id.clone());
         return Ok((m.files, report));
     }
@@ -349,6 +370,13 @@ fn merge(members: &[Member], ids: &BTreeSet<String>, report: &mut StackReport) -
                     out.insert(path.clone(), bytes);
                 }
                 Some(_) if out.get(path) == Some(&bytes) => {}
+                // The set shows the first pack's cover, so another pack's is
+                // no content, and nearly every pack names its own the same.
+                Some(_) if m.manifest.cover.as_ref() == Some(path) => {}
+                Some(&j) if j > 0 && members[j].manifest.cover.as_ref() == Some(path) => {
+                    file_owner.insert(path.clone(), k);
+                    out.insert(path.clone(), bytes);
+                }
                 Some(&j) => {
                     let (earlier, later) = (&members[j].manifest, &m.manifest);
                     if requires(later, &earlier.id) {
@@ -409,6 +437,19 @@ fn merge(members: &[Member], ids: &BTreeSet<String>, report: &mut StackReport) -
     out.insert(
         "pack.toml".into(),
         toml::to_string(&manifest).unwrap_or_default().into_bytes(),
+    );
+    let set = SetFile {
+        members: members
+            .iter()
+            .map(|m| SetMember {
+                id: m.manifest.id.clone(),
+                version: m.manifest.version.clone(),
+            })
+            .collect(),
+    };
+    out.insert(
+        SET_FILE.into(),
+        toml::to_string(&set).unwrap_or_default().into_bytes(),
     );
     for doc in crate::DOC_FILES {
         if let Some(b) = members[0].files.get(*doc) {
@@ -812,6 +853,19 @@ mod tests {
         assert_eq!(r.order, ["a"]);
     }
 
+    #[test]
+    fn a_merged_pack_names_its_members_and_a_pack_cannot() {
+        let forged = "[[members]]\nid = \"z\"\nversion = \"9.0.0\"\n";
+        let a = pack("a", "", &[(SET_FILE, forged)]);
+        let (one, _) = compose(vec![a.clone()]).unwrap();
+        assert!(!one.contains_key(SET_FILE));
+        let (out, _) = compose(vec![a, pack("b", "", &[])]).unwrap();
+        let set = crate::ExpansionPack::from_files(&out).unwrap();
+        assert_eq!(set.member_version("a"), Some("1.0.0"));
+        assert_eq!(set.member_version("b"), Some("1.0.0"));
+        assert_eq!(set.member_version("z"), None);
+    }
+
     /// `requires` decides the order whatever the listed order; content sits
     /// side by side and qualified references lose their prefix.
     #[test]
@@ -849,6 +903,21 @@ mod tests {
         assert_eq!(m.id, "base");
         assert_eq!(m.name, "base pack + addon pack");
         assert!(m.requires.is_empty());
+    }
+
+    /// Two packs with a cover each play together, under the first's.
+    #[test]
+    fn covers_do_not_clash() {
+        let with_cover = |id: &str, art: &str| {
+            pack(
+                id,
+                "cover = \"assets/cover.png\"\n",
+                &[("assets/cover.png", art)],
+            )
+        };
+        let (out, r) = compose(vec![with_cover("a", "one"), with_cover("b", "two")]).unwrap();
+        assert!(r.errors.is_empty() && r.warnings.is_empty(), "{r:?}");
+        assert_eq!(text(&out, "assets/cover.png"), "one");
     }
 
     /// The same content id from two unrelated packs refuses the set and

@@ -335,6 +335,15 @@ impl World {
         }
     }
 
+    /// Whether a battle's return owes score commands
+    /// ([`Self::take_battle_return_bgm`]): the fight had a score of its own.
+    pub fn owes_battle_return_bgm(&self) -> bool {
+        self.pending_field_events.iter().any(|e| {
+            matches!(e, FieldEvent::Bgm { sub_op, .. }
+                if *sub_op == crate::world::BGM_SUB_OP_ENGINE_FIELD_CLOSE)
+        })
+    }
+
     /// Take the score commands [`Self::restore_field_bgm`] queued this tick
     /// (the battle source's close and the field track's start), for a host
     /// whose return holds the load: retail runs them inside the field init,
@@ -440,6 +449,12 @@ impl World {
             text_id: bgm_id,
             sub_op: 1,
         });
+    }
+
+    /// Whether a minigame's own track stands on the director: retail's second
+    /// sound source (`0x8007056C`), beside the field's.
+    pub fn minigame_owns_bgm(&self) -> bool {
+        self.audio.minigame_bgm_active
     }
 
     /// Resume the field track a minigame's own music displaced, on the
@@ -1327,9 +1342,6 @@ impl World {
                 self.field_pc = *pc;
             }
         }
-        // The field-VM borrow has ended; install any scripted encounter the
-        // op 0x34 sub-2 forwarded-PC capture queued this step.
-        self.drain_pending_scripted_encounter();
         Some(res)
     }
 
@@ -1743,6 +1755,15 @@ impl World {
         if self.field_bytecode.is_empty() {
             return None;
         }
+        // A minigame's way back latches MAIN INIT (`sh v0,-0x47C4(at)` at
+        // `0x80026038`), so the script the floor was left on takes no further
+        // slice: the entry re-run installs it afresh. A slice here spent the
+        // arena's return latch (`koin1`, `0x509`) on the old copy, and the
+        // loser's record never spawned.
+        // REF: FUN_80026018
+        if self.minigames.entry_rerun_pending {
+            return None;
+        }
         // Retail's pre-loop guard: a context whose PC sits on a text /
         // terminator byte executes nothing at all this frame.
         if self.field_bytecode.get(self.field_pc)? & 0x7F < 0x20 {
@@ -1885,8 +1906,16 @@ impl World {
     /// pass is the second. Run as the tick's only pass, the engine stood one
     /// pass behind retail for the whole visit.
     ///
+    /// The same routine tops the encounter step counter up ahead of its tests
+    /// on the script (`0x8003AC78..0x8003ACAC`). A battle's or a minigame's
+    /// return leaves that to this call, so its two `rand()` draws fall inside
+    /// the load, as in retail, and not on the fight's last frame.
+    ///
     /// PORT: FUN_8003AB2C (the install slice, `0x8003AD0C..0x8003AD88`)
     pub fn run_entry_script_install_slice(&mut self) -> bool {
+        if std::mem::take(&mut self.encounters.return_top_up_owed) {
+            self.top_up_encounter_step_counter();
+        }
         if !self.field_vm.system_install_pass
             || !matches!(self.field_bytecode.get(self.field_pc), Some(&(0x24 | 0x25)))
         {
@@ -2093,16 +2122,6 @@ impl World {
         self.field_vm.system_install_pass = false;
         self.audio.bgm_entry_latch = false;
         self.audio.bgm_field_init_open = false;
-    }
-
-    /// Drain a queued scripted-encounter install (set by the `+0x94`
-    /// forwarded-PC capture host hook) into the active encounter session.
-    /// No-op when nothing is queued. Called by [`Self::step_field`] once the
-    /// field-VM borrow has ended.
-    pub fn drain_pending_scripted_encounter(&mut self) {
-        if let Some(record) = self.encounters.pending_scripted.take() {
-            self.install_scripted_encounter(&record);
-        }
     }
 }
 

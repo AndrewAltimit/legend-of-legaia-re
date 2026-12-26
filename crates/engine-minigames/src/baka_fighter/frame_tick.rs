@@ -69,6 +69,9 @@ impl BakaFight {
         let chosen = [self.f[0].chosen, self.f[1].chosen];
         let mut out = Vec::new();
         self.afterimages.retain_mut(|a| {
+            if std::mem::take(&mut a.waits) {
+                return true;
+            }
             let clip = strike
                 .and_then(|st| st[a.owner].clips[ACTION_SPECIAL])
                 .map(|c| (c.n, c.frames));
@@ -116,8 +119,19 @@ impl BakaFight {
                 self.chrome_frame.xa = None;
                 return BakaFrameOutcome::default();
             };
+            // The pacer prices the frame all the same, so the film can set
+            // the law's step against retail's.
+            let ran = self.cabinet.state();
+            let out = self.frame_tick(f.edge, f.held, pot, f.step.max(1));
             self.frame_span = f.span;
-            return self.frame_tick(f.edge, f.held, pot, f.step.max(1));
+            let cost = self.price_frame(ran);
+            self.pacer.end_seated_frame(
+                cost,
+                self.step_floor,
+                f.step.clamp(1, 255) as u8,
+                f.span.max(1) as u32,
+            );
+            return out;
         }
         // The opponent install loads its fighter synchronously: under
         // retail's load holds the state word stands at `0x1E` for the read
@@ -206,17 +220,33 @@ impl BakaFight {
     /// cabinet state the frame opened in: the arm that did the frame's work,
     /// whatever state it stored on its way out.
     fn end_frame(&mut self, ran: u32) {
-        if let Some(xa) = self.chrome_frame.xa {
-            self.pacer.cue_xa(xa.dur);
-        }
-        let passes: usize = self.afterimage_frames.iter().map(|(_, f)| f.drawn()).sum();
-        let work = super::pacing::frame_work(ran, passes as u32);
-        let cost = self.pacer.frame_cost(work);
+        let cost = self.price_frame(ran);
         let span = self.pacer.end_frame(cost, self.step_floor);
         if let Some(p) = self.retail_pad.as_mut() {
             p.close(cost, span);
         }
         self.frame_span = span as i32;
+    }
+
+    /// What the frame just run costs, the polls of a line it cued included.
+    fn price_frame(&mut self, ran: u32) -> u32 {
+        if let Some(xa) = self.chrome_frame.xa {
+            self.pacer.cue_xa(xa.dur);
+        }
+        let mut ghosts = [0; 2];
+        for (seat, f) in &self.afterimage_frames {
+            ghosts[*seat & 1] += f.drawn() as u32;
+        }
+        let parts = self.impact.parts().iter();
+        let work = super::pacing::frame_work(
+            ran,
+            super::pacing::FrameExtras {
+                ghosts,
+                walls: self.camera.walls_drawn(),
+                impact_parts: parts.filter(|p| p.draw().is_some()).count() as u32,
+            },
+        );
+        self.pacer.frame_cost(work)
     }
 
     /// The game tick of [`Self::frame`] on the frame's step and its edge
@@ -308,8 +338,12 @@ impl BakaFight {
         if crate::baka_cabinet::front_end(st) {
             if crate::baka_cabinet::lineup_live(self.cabinet.ran()) {
                 self.select_clock += frame_step;
+                let mut lineup = self.select_motion;
+                self.step_lineup(&mut lineup, frame_step);
+                self.select_motion = lineup;
             } else {
                 self.select_clock = 0;
+                self.select_motion = Default::default();
             }
             return;
         }
@@ -367,7 +401,8 @@ impl BakaFight {
     /// REF: FUN_801CF388 (`0x801D1F78..0x801D2074`)
     fn cabinet_epilogue(&mut self, frame_step: i32) {
         use crate::baka_cabinet::{
-            ST_CHOICE, ST_CHOICE_SECRET, ST_ROUND_SETUP, ST_SELECT_SETUP, ST_TALLY_OUT,
+            ST_CHOICE, ST_CHOICE_SECRET, ST_DEV_MENU, ST_DUEL, ST_PAUSE_3, ST_ROUND_BANNER_D,
+            ST_ROUND_SETUP, ST_SELECT_SETUP, ST_TALLY_OUT,
         };
         use crate::baka_duel::MOTION_WIN;
         let (ran, st) = (self.cabinet.ran(), self.cabinet.state());
@@ -375,6 +410,19 @@ impl BakaFight {
             // State `0x0A` writes the select camera (`0x801CF8F4..0x801CF924`)
             // as it spawns the lineup; the attract arms draw no 3D at all.
             self.camera.select_screen();
+        }
+        if ran == ST_DUEL && !matches!(st, ST_DUEL | ST_PAUSE_3 | ST_DEV_MENU) {
+            self.pay_round();
+        }
+        if ran == ST_ROUND_BANNER_D {
+            // `0x801D05C0`: the round's best streak starts over ahead of the
+            // epilogue's HUD, so a round's combo bonus is its own.
+            self.max_combo = 0;
+        }
+        if ran == ST_CHOICE || ran == ST_CHOICE_SECRET {
+            // Both sheets put the rate a special lowered back
+            // (`0x801D0B94`, `0x801D0FB8`): NEXT STAGE runs at full speed.
+            self.rate_divisor = STRIKE_RATE_DIVISOR;
         }
         if ran == ST_ROUND_SETUP {
             self.round_setup();

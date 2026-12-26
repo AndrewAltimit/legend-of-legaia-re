@@ -37,7 +37,7 @@ Three tiers, per item:
 - **scored** - that state is in
   [`retail-compare-baseline.json`](../../scripts/ci/retail-compare-baseline.json)
   with an `image` channel, so the corpus median already measures it.
-- **filmed** - a film of the action sets (`seru`, `enemy`, `strike`, `arts`, `item`, `reaction` under
+- **filmed** - a film of the action sets (`ACTION_FILM_SETS` in the script, under
   [`scripts/ci/film-sets/`](../../scripts/ci/film-sets/)) plays the item, so its motion,
   pacing and sound are measured and not one instant of it. It applies to the attack, cast,
   art, item and module rows, and the report lists what has no film beside what has no
@@ -63,6 +63,9 @@ or its frame is a fade.
 | enemy clips | the same for the walk, cast, taunt, flinch, knockdown, get-up and block entries | as above |
 | party swings | every distinct direction swing of the three player battle files, by the item in its equipment section | a party seat wearing the item plays the direction |
 | battle items | every item the battle item window can use | a party seat acts with category `1` and that item id |
+| side effects | the nineteen Seru casts of `0x81..=0x95` less `0x85` and `0x8E`, each at the magic levels `3`, `5`, `7` and `9` its side effect steps at | films only: the film's `--learned` level reaches the step |
+| monster deaths | every monster a formation of the disc seats | films only: the monster's HP reaches `0` in the recording's `meta.csv` |
+| status effects | the ailment bits a retail writer sets in a battle actor's `+0x16E` | films only: a living seat holds the bit in the recording's state or cast-begin RAM |
 | cast modules | the slot-B images PROT `0903..=0966` | an acting cast pages the module ([below](#which-module-a-cast-pages)) |
 | mode classes | the corpus classes | a state of the class |
 | cutscenes | every partition-2 record that stages the camera (op `0x45`) over a text or two or more other actors, less those system flag `7` blocks, which every played state holds raised | a field state has the record's context running (`+0x10 & 0x100`) with that flat index at `+0x50` |
@@ -81,12 +84,15 @@ An action counts only while it is on screen: the action-state cursor
 A prompt, a commit screen or the clean-up band after the hit covers the
 monsters on the field but no attack.
 
-A boss's scripted cast - one of the picker's per-monster arms in
+A monster's scripted cast - one of the picker's per-monster arms in
 `FUN_801E9FD4`, or a duel's fixed script - names an id the monster's record
-does not carry. The census is the only witness to it, so a seen scripted cast
-joins the denominator as its own item (`(scripted)` in the report). The
-denominator therefore grows as such casts are captured; the record-carried
-items are fixed by the disc.
+does not carry. The report takes the switch's casts from the table the monster
+animation sweep holds (`SCRIPTED_AI_CASTS` in
+`crates/engine-core/tests/monster_special_anim_sweep_disc.rs`) and marks them
+`(scripted)`. A duel's own script is in no table, so its casts join the
+denominator when a capture shows one. Two pairs of the table are left out: Iota's
+Paralyzing Wave, whose arm asks for 200 MP where his record holds 160, and Zora's
+Clone, which only Jette's id passes the test for in the arm the two share.
 
 ### Cutscenes and scene parts
 
@@ -173,6 +179,16 @@ Spirit rounds. The action in each state is the AI's own, and `LEGAIA_SAVE_PRE=1`
 keeps the whole emulator state from that action's `0x0A`, ahead of the pick, which
 replays the same cast for the [cast-sequence oracle](cast-sequence-oracle.md). A
 cast the AI will not pick in the rounds given still needs `--monster-pick`.
+
+A run can be told what to wait for. `LEGAIA_WANT_CASTS=133:70` names monster ids with a
+hexadecimal spell id, `LEGAIA_WANT_SWINGS=149:6` monster ids with a swing entry, and either
+passes over every other action. Four more knobs open a pick's gate, and each belongs in the
+state's `ram_poked`:
+
+- `LEGAIA_WOUND_DIV` sets the share the wound cut leaves.
+- `LEGAIA_MONSTER_MP=1` refills monster MP at each round prompt, up to the maximum.
+- `LEGAIA_PARTY_SPD` slows the party, so a monster acts while its target still holds a turn.
+- `LEGAIA_ROUND_COUNTER` writes `ctx[+0x28A]` for a pick that a round gates.
 
 A held still shows a frame a pass or two older than its RAM, and a word the RAM no
 longer holds can leave that frame's camera open. A harvested state with no pre-cast
@@ -276,6 +292,30 @@ A screen behind a conversation or a menu path takes
 `LEGAIA_STEPS` list of waits, presses, door or NPC pokes and saves, each stop
 gated on the game mode or the sub-screen word, so a shop's lists come from a town
 state and one run. A step that stays unmet ends the run with what it saved.
+
+### Rooms of a scene
+
+A scene with one still has one room compared, and a map holds up to a few dozen
+behind its own doors.
+[`autorun_room_sweep.lua`](../../scripts/pcsx-redux/autorun_room_sweep.lua) goes
+through a list of them from one field state (`LEGAIA_DOORS`,
+`name:src_x:src_z:land_x:land_z` per door) and saves a state with its
+displayed-frame sidecar where each lands. The state is reloaded before every
+door.
+
+- The player is stood a tile beside the door first, for the region's arm of the
+  scene's system record to run. Poked straight onto it from a far region he
+  lands with that region's floor ladder, which no walk brings there: `retona`'s
+  room at `(16, 48)` stood on rungs of `64` units where its own are `32`.
+- A door that does not carry a player standing on it is walked into from each
+  side, with a press. What still refuses him tests a story flag or needs a real
+  approach, and `rooms.log` names it `REFUSED`.
+- For a scene no save stands in, `LEGAIA_FOLLOW=1` follows a door out of another
+  scene and saves where it lands. That state then starts the sweep of the new
+  scene. It keeps the first save's story flags, so the arrival may be earlier or
+  later in the story than any real visit.
+- A capture whose screen is still black scores no picture. It covers nothing.
+- Runs may take `--turbo`. A still needs no frame timing.
 
 A harvested state is a candidate, not a corpus state, until:
 

@@ -11,7 +11,7 @@ round. Hosts and tests name its modules directly
 
 | Module | Covers |
 |---|---|
-| `dialog` | The pager panel `OwnedDialogPanel` over a scene MES message or an inline segment, and `SceneMes`, the scene's resolved MES container. See [`mes.md`](../../docs/formats/mes.md). |
+| `dialog` | The pager panel `OwnedDialogPanel` over an inline dialog segment. See [`mes.md`](../../docs/formats/mes.md). |
 | `dialog_window` | The pager's row window and its scroll. |
 | `dialog_pacing` | The typewriter reveal clock. |
 | `dialog_picker_slide` | How a picker box enters. |

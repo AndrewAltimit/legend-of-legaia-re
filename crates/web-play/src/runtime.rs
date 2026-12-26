@@ -132,6 +132,8 @@ pub struct LegaiaRuntime {
     pub(crate) table_clip: crate::play_battle_table_clip::ClipStreams,
     /// The overlay answer `play_overlay_draws_stamp` built this frame.
     pub(crate) overlay_draws_kept: String,
+    /// The battle HUD's last two passes (`legaia_engine_ui::hud_present`).
+    pub(crate) hud_present: legaia_engine_ui::hud_present::HudPresent,
     /// [`Self::field_morph_positions`]'s answers, per morph state.
     pub(crate) field_morph_memo: legaia_engine_scene::scene_assembly::HybridPositionsMemo,
     /// Each env-pack slot's last morph deltas (`field_morph_reach`), `(group,
@@ -340,6 +342,9 @@ pub struct LegaiaRuntime {
     /// ([`Self::card_take_written`]). Distinct from the card's own `dirty`
     /// bit, which means "not exported to the emulator yet".
     pub(crate) cards_written: [bool; crate::cards::CARD_SLOTS],
+    /// The ironman run whose party fell last (`0` for none): the page erases
+    /// the copies it kept of it ([`Self::play_fallen_run`]).
+    pub(crate) fallen_run: u64,
     /// The page stores each written card and answers with
     /// [`Self::card_store_result`] before the save screen reports the Save
     /// ([`Self::card_store_handshake`]). Off for a host that never answers -
@@ -438,11 +443,6 @@ pub struct LegaiaRuntime {
     /// same single destination (the title screen). Not a panel - retail draws
     /// nothing here and offers no choice.
     pub(crate) game_over: Option<legaia_engine_menus::game_over::GameOverSession>,
-    /// A party wipe's hand-off resolved and the title it lands on is owed:
-    /// the next title this page opens is retail's own entry, the menu
-    /// washing in from white (`FrontEnd::title_after_wipe`), as the native
-    /// window's `reopen_title_after_wipe` opens it.
-    pub(crate) title_after_wipe: bool,
     /// Live WebAudio output + its from-scratch SPU. Crate-visible so the SFX
     /// channel ([`crate::play_sfx`]) can key one-shot cues into the same SPU the
     /// BGM sequencer feeds - one mixer, as on hardware.
@@ -509,6 +509,9 @@ pub struct LegaiaRuntime {
     /// The native launch switches the page throws at runtime
     /// ([`crate::play_toggles`]), re-asserted on every scene entry.
     pub(crate) page_toggles: crate::play_toggles::PageToggles,
+    /// Keeps presses made before a front-end screen could be seen out of it
+    /// (`crate::play_screen_gate`).
+    pub(crate) screen_gate: legaia_engine_session::screen_gate::ScreenGate,
     /// The touch pad's state as the current screen took it, with that
     /// screen's key (`PageToggles::touch_shown`, the window's
     /// `touch_layout` latch): the UI layout's *Auto* reads the pad once per
@@ -577,6 +580,7 @@ impl LegaiaRuntime {
             exact_stamps: Default::default(),
             table_clip: Default::default(),
             overlay_draws_kept: String::new(),
+            hud_present: Default::default(),
             field_morph_memo: Default::default(),
             field_morph_last: Default::default(),
             field_object_morph: Default::default(),
@@ -630,6 +634,7 @@ impl LegaiaRuntime {
             menu_glyph_atlas: None,
             cards: [const { None }; crate::cards::CARD_SLOTS],
             cards_written: [false; crate::cards::CARD_SLOTS],
+            fallen_run: 0,
             card_store_handshake: false,
             fishing_banners: Default::default(),
             fishing_banner_draws: Vec::new(),
@@ -661,7 +666,6 @@ impl LegaiaRuntime {
             shop_opened_this_tick: false,
             sfx: Default::default(),
             game_over: None,
-            title_after_wipe: false,
             #[cfg(target_arch = "wasm32")]
             audio_out: None,
             #[cfg(target_arch = "wasm32")]
@@ -670,6 +674,7 @@ impl LegaiaRuntime {
             load_window: Default::default(),
             load_split_entry: false,
             page_toggles: Default::default(),
+            screen_gate: Default::default(),
             touch_layout: Default::default(),
             page_debug_camera: std::cell::Cell::new(false),
             link_lead_place: std::cell::Cell::new(0.0),

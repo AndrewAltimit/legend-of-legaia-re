@@ -443,11 +443,12 @@ overlay map bases at `0x801F69D8`, three hold a call there:
 | PROT 0933 `summon_terra` | `jal 0x80050E74` |
 | PROT 0901 `world_map_render` | `lwc2 zero,0x0(t6)` - not a call |
 
-The two summon modules page in only for their own cast, so the candidate
-consistent with a world-map warp is PROT 0900, whose target is the same
-draw wrapper `FUN_80043390`. The RA names a draw wrapper, not a terrain
-pass, and PROT 0901 cannot produce it. Which slot-B image was resident at
-that instant is a capture question (Inferred).
+The two summon modules page in only for their own cast, and PROT 0901 cannot
+produce the RA. PROT 0900 holds the field's decoration pass `FUN_801F7088`
+and is resident in field scenes, where the same return address is captured
+([world-map threads](../reference/re-settled-threads/world-map.md#field-decorations-and-the-ncc-light-handlers)).
+The hits are therefore frames the field drew on its side of the warp, and the
+RA names a call of the draw wrapper, not a terrain pass.
 
 <a id="where-fun_80043390-fits"></a>
 <a id="cluster-a-internals"></a>
@@ -544,23 +545,26 @@ that is a statement about the capture, not about reachability.
 ### Per-kind primitive types
 
 Every handler reads N command words, transforms 3 or 4 vertices through
-the GTE and writes an M-byte GP0 packet. The strides identify the
-primitive (Inferred from stride):
+the GTE and writes an M-byte GP0 packet. The primitive follows from the
+packet: each handler stores its length in the packet's tag word (`lui` of
+`0x0400` for `POLY_F3` through `0x0C00` for `POLY_GT4`), and the length with
+the vertex count (`AVSZ3` or `AVSZ4`) belongs to one GP0 polygon. The GP0
+stride is that length plus the tag word.
 
-| Kind | Bank 0 entry | Banks 1, 2, 3 entry | cmd stride | GP0 stride | Likely primitive |
+| Kind | Bank 0 entry | Banks 1, 2, 3 entry | cmd stride | GP0 stride | Primitive |
 |---:|---|---|---:|---:|---|
-| 8 | `0x8004409c` (shared) | (shared) | 0x14 | 0x20 | `POLY_G4` |
-| 9 | `0x8004423c` (shared) | (shared) | 0x18 | 0x28 | `POLY_GT4` |
-| 10 | `0x80044434` (shared) | (shared) | 0x18 | 0x28 | `POLY_GT4` variant |
-| 11 | `0x800445b0` (shared) | (shared) | 0x1c | 0x34 | Extended quad (extra per-vertex data) |
+| 8 | `0x8004409c` (shared) | (shared) | 0x14 | 0x20 | `POLY_FT3` |
+| 9 | `0x8004423c` (shared) | (shared) | 0x18 | 0x28 | `POLY_FT4` |
+| 10 | `0x80044434` (shared) | (shared) | 0x18 | 0x28 | `POLY_GT3` |
+| 11 | `0x800445b0` (shared) | (shared) | 0x1c | 0x34 | `POLY_GT4` |
 | 12 | `0x80043658` | `0x800448b0` | 0x0c | 0x14 | `POLY_F3` |
-| 13 | `0x80043768` | `0x80044a3c` | 0x0c | 0x18 | `POLY_G3` / `POLY_FT3` |
-| 14 | `0x80043b58` | `0x80044fdc` | 0x14 | 0x1c | `POLY_FT3` |
-| 15 | `0x80043c6c` | `0x80045194` | 0x18 | 0x24 | `POLY_GT3` |
-| 16 | `0x800438b8` | `0x80044c14` | 0x14 | 0x20 | `POLY_G4` |
-| 17 | `0x800439e4` | `0x80044dc8` | 0x18 | 0x28 | `POLY_GT4` |
-| 18 | `0x80043dd4` | `0x800453bc` (b1, b3) / `0x800457c4` (b2) | 0x1c | 0x28 (b1) / 0x20 (b2) | `POLY_GT4` extended (per-vertex tag word) |
-| 19 | `0x80043f10` | `0x80045584` (b1) / `0x80045988` (b2) / `0x80045bb4` (b3) | 0x24 | 0x34 (b1) / 0x28 (b2) | `POLY_GT4` extended-plus (sub-poly) |
+| 13 | `0x80043768` | `0x80044a3c` | 0x0c | 0x18 | `POLY_F4` |
+| 14 | `0x80043b58` | `0x80044fdc` | 0x14 | 0x1c | `POLY_G3` |
+| 15 | `0x80043c6c` | `0x80045194` | 0x18 | 0x24 | `POLY_G4` |
+| 16 | `0x800438b8` | `0x80044c14` | 0x14 | 0x20 | `POLY_FT3` |
+| 17 | `0x800439e4` | `0x80044dc8` | 0x18 | 0x28 | `POLY_FT4` |
+| 18 | `0x80043dd4` | `0x800453bc` (b1, b3) / `0x800457c4` (b2) | 0x1c | 0x28 (b1) / 0x20 (b2) | `POLY_GT3` (b2: `POLY_FT3`) |
+| 19 | `0x80043f10` | `0x80045584` (b1) / `0x80045988` (b2) / `0x80045bb4` (b3) | 0x24 | 0x34 (b1) / 0x28 (b2) | `POLY_GT4` (b2: `POLY_FT4`; b3: sixteen `POLY_GT3`) |
 
 Handler dumps live at `ghidra/scripts/funcs/slot4_<kind>_<bank>_<addr>.txt`
 and the SCUS table at

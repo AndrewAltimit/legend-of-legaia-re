@@ -1,0 +1,197 @@
+# A first look at a build: the title, the New Game rules, a town, the world
+# map, three fights and a summon. `phone.py run`, or `phone.py compare` for
+# the same pictures on the phone and on the desktop.
+#
+# Every case freezes the clock and seeds the random stream before it moves,
+# so a picture is the same moment of the game on every machine.
+
+[options]
+"Automatic quality" = "Off"
+"Aspect" = "4:3 (original)"
+"UI layout" = "Original"
+"Resolution" = "2x"
+
+# A phone's defaults are not a desktop's.
+[toggles]
+enhanced_lighting = true
+ambient_occlusion = true
+occlusion_fade = true
+ground_fog = false
+bloom = false
+
+[[case]]
+name = "refusals"
+steps = [
+  { cmd = "freeze" },
+  { cmd = "nonsense", fails = "unknown command" },
+  { cmd = "step", ticks = -1, fails = "outside" },
+  { cmd = "step", tick = 1, fails = "unknown argument" },
+  { cmd = "scene", label = "nowhere", fails = "no scene" },
+  { cmd = "option", name = "Aspect", value = "round", fails = "takes" },
+  { cmd = "load", name = "../../x", fails = "no kept game" },
+  { cmd = "save", name = "a/b", fails = "a name is" },
+  { cmd = "press", buttons = "Turbo", fails = "no button" },
+]
+
+[[case]]
+name = "title"
+steps = [
+  { cmd = "freeze" },
+  { cmd = "rng", seed = 1 },
+  { cmd = "title" },
+  { cmd = "step", ticks = 240, per_frame = 10, expect = { ran = 240 } },
+  { cmd = "state", expect = { screen = "title" } },
+  { shot = "title", source = "offscreen" },
+  { shot = "title-again", source = "offscreen", same_as = "title" },
+]
+
+# The title left alone plays its movie; a script must always get out of it.
+[[case]]
+name = "movie"
+steps = [
+  { cmd = "freeze" },
+  { cmd = "title" },
+  { cmd = "step", ticks = 6000, per_frame = 10, fails = "a movie is playing" },
+  { cmd = "state", expect = { movie = true } },
+  { cmd = "skip_movie", expect = { skipped = true, screen = "title" } },
+  { cmd = "step", ticks = 30, expect = { ran = 30 } },
+  { cmd = "step", ticks = 6000, per_frame = 10, fails = "a movie is playing" },
+  { cmd = "scene", label = "town01" },
+  { cmd = "step", ticks = 30, expect = { ran = 30 } },
+  { cmd = "state", expect = { screen = "game", scene = "town01", movie = false } },
+]
+
+[[case]]
+name = "rules"
+steps = [
+  { cmd = "freeze" },
+  { cmd = "rng", seed = 1 },
+  { cmd = "title" },
+  { cmd = "step", ticks = 240, per_frame = 10 },
+  { cmd = "press", buttons = "Cross", ticks = 2, gap = 30 },
+  { cmd = "wait", screen = "rules", ticks = 300 },
+  { cmd = "step", ticks = 30, per_frame = 10 },
+  { shot = "rules", source = "offscreen" },
+]
+
+[[case]]
+name = "town"
+steps = [
+  { cmd = "freeze" },
+  { cmd = "rng", seed = 7 },
+  { cmd = "scene", label = "town01" },
+  { cmd = "step", ticks = 60, per_frame = 10, expect = { ran = 60 } },
+  { cmd = "state", expect = { screen = "game", scene = "town01", mode = "Field" } },
+  { shot = "town", source = "offscreen" },
+  { shot = "town-presented", source = "presented" },
+  { shot = "town-still", source = "offscreen", same_as = "town" },
+  { cmd = "press", buttons = "Right", ticks = 30, gap = 10 },
+  { shot = "town-walked", source = "offscreen", differs_from = "town" },
+]
+
+[[case]]
+name = "kept-game"
+steps = [
+  { cmd = "freeze" },
+  { cmd = "scene", label = "town01" },
+  { cmd = "step", ticks = 10 },
+  { cmd = "cheat", key = "gold", n = 777 },
+  { cmd = "flag", flag = 700, set = true, expect = { set = true } },
+  { cmd = "save", name = "starter" },
+  { cmd = "flag", flag = 700, set = false, expect = { set = false } },
+  { cmd = "cheat", key = "gold", n = 1 },
+  { cmd = "scene", label = "map01" },
+  { cmd = "step", ticks = 10, expect = { ran = 10 } },
+  { cmd = "load", name = "starter" },
+  { cmd = "wait", scene = "town01", ticks = 300, expect = { gold = 777 } },
+  { cmd = "flag", flag = 700, expect = { set = true } },
+]
+
+[[case]]
+name = "world-map"
+steps = [
+  { cmd = "freeze" },
+  { cmd = "rng", seed = 7 },
+  { cmd = "scene", label = "map01" },
+  { cmd = "step", ticks = 60, per_frame = 10 },
+  { cmd = "state", expect = { scene = "map01", mode = "WorldMap" } },
+  { shot = "world-map", source = "offscreen" },
+]
+
+[[case]]
+name = "battle-town"
+steps = [
+  { cmd = "freeze" },
+  { cmd = "rng", seed = 11 },
+  { cmd = "scene", label = "town01" },
+  { cmd = "step", ticks = 30 },
+  { cmd = "party", members = "vahn" },
+  { cmd = "battle", formation = "first", seed = 11 },
+  { cmd = "wait", prompt = true, ticks = 1500, per_frame = 10, expect = { mode = "Battle", "battle.party_hp.0" = ">0" } },
+  { cmd = "step", ticks = 20, per_frame = 10, expect = { ran = 20 } },
+  { shot = "battle-town", source = "offscreen" },
+  # Each thing that darkens the ground under a fighter, taken away alone.
+  { cmd = "toggle", name = "battle_blobs", on = false },
+  { shot = "no-blobs", source = "offscreen", differs_from = "battle-town" },
+  { cmd = "toggle", name = "battle_blobs", on = true },
+  { shot = "blobs-back", source = "offscreen", same_as = "battle-town" },
+  { cmd = "toggle", name = "contact_shadows", on = false },
+  { shot = "no-contact", source = "offscreen" },
+  { cmd = "toggle", name = "contact_shadows", on = true },
+  { cmd = "toggle", name = "ambient_occlusion", on = false },
+  { shot = "no-ssao", source = "offscreen", differs_from = "battle-town" },
+  { cmd = "toggle", name = "ambient_occlusion", on = true },
+  { cmd = "toggle", name = "enhanced_lighting", on = false },
+  { shot = "no-lighting", source = "offscreen", differs_from = "battle-town" },
+  { cmd = "toggle", name = "enhanced_lighting", on = true },
+  { cmd = "perf", frames = 20, expect = { frames = 20 } },
+]
+
+[[case]]
+name = "battle-map"
+steps = [
+  { cmd = "freeze" },
+  { cmd = "rng", seed = 12 },
+  { cmd = "scene", label = "map01" },
+  { cmd = "step", ticks = 30 },
+  { cmd = "party", members = "vahn,noa" },
+  { cmd = "battle", formation = "first", seed = 12 },
+  { cmd = "wait", prompt = true, ticks = 1500, per_frame = 10, expect = { mode = "Battle", "battle.party_hp.0" = ">0" } },
+  { cmd = "step", ticks = 20, per_frame = 10, expect = { ran = 20 } },
+  { shot = "battle-map", source = "offscreen" },
+]
+
+[[case]]
+name = "battle-forest"
+steps = [
+  { cmd = "freeze" },
+  { cmd = "rng", seed = 13 },
+  { cmd = "scene", label = "rikuroa" },
+  { cmd = "step", ticks = 30 },
+  { cmd = "party", members = "vahn,noa,gala" },
+  { cmd = "battle", formation = "first", seed = 13 },
+  { cmd = "wait", prompt = true, ticks = 1500, per_frame = 10, expect = { mode = "Battle", "battle.party_hp.0" = ">0" } },
+  { cmd = "step", ticks = 20, per_frame = 10, expect = { ran = 20 } },
+  { shot = "battle-forest", source = "offscreen" },
+]
+
+[[case]]
+name = "summon"
+steps = [
+  { cmd = "freeze" },
+  { cmd = "rng", seed = 14 },
+  { cmd = "scene", label = "rikuroa" },
+  { cmd = "step", ticks = 30 },
+  { cmd = "party", members = "vahn,noa,gala" },
+  { cmd = "cheat", key = "level", n = 30 },
+  { cmd = "member", slot = 0, mp_max = 200, mp = 200, spell = 129 },
+  { cmd = "battle", formation = "first", seed = 14 },
+  { cmd = "wait", prompt = true, ticks = 1500, per_frame = 10 },
+  { cmd = "cast", spell = 129, expect = { queued = true } },
+  { cmd = "step", ticks = 120 },
+  { shot = "summon-call", source = "offscreen" },
+  { cmd = "step", ticks = 180 },
+  { shot = "summon-body", source = "offscreen", differs_from = "summon-call", at_least = 0.05 },
+  # The two enemies fall to it: the fight ends and the forest is back.
+  { cmd = "wait", mode = "Field", ticks = 3000, per_frame = 20 },
+]

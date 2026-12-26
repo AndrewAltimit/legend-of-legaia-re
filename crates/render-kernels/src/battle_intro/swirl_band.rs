@@ -56,9 +56,9 @@ pub const SWIRL_WALL_RGB: u32 = 0x0040_4040;
 /// is drawn as its two triangles `(v0, v1, v2)` / `(v1, v2, v3)`
 /// (`FUN_80029DD8`), each spun about its own centroid by `RotMatrix(v << 4,
 /// 0, v << 4)` and pushed out from the band's origin by `c * v >> 7`
-/// ([`crate::shatter::ShatterObject::triangle`], the default arm: the call
-/// stages no deformation row, so no burst offset and no flags - inference
-/// from the call's arguments), and drawn with no `NCLIP`. The retail kernel
+/// ([`crate::shatter::ShatterObject::triangle`], the default arm: `a3`
+/// never reaches the flag half, and the caller zeroes the burst centre and
+/// offsets, `0x801D1C94..0x801D1CB8`), and drawn with no `NCLIP`. The retail kernel
 /// differential (`crates/retail-exec/tests/intro_swirl.rs`) compares the
 /// early phase only.
 ///

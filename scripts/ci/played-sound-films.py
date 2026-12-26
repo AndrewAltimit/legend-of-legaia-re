@@ -19,6 +19,13 @@ band envelopes (four bands and both sides, twenty rows a second) at the lag that
   clipped  samples at the 16-bit limit, retail's and the engine's: the SPU's own clamp on a loud
            fight, shown and not held (it follows the blows a fight rolls)
 
+A film whose line ends in `follow` plays through scene loads: retail reads the disc for seconds there
+and the engine does not, so each second is searched about the lag of the last one that fitted. Its
+`within` says what plays after each load, and the lag column (`--verbose`) how long the load was.
+
+The recordings are Mednafen's, so the engine's field reads and voice lines run on its drive's timing
+(`LEGAIA_FIELD_CD_TIMING`, default `mednafen` here).
+
 Retail runs at 59.826 vsyncs a second and the engine's film at 60, so both are put on vsyncs first.
 A fight whose rolls or prompts part from retail's plays its cues at other times and lowers `within`
 without a fault in the sound: read `level`, `missing` and `extra` there.
@@ -62,8 +69,8 @@ def films(path):
     out = []
     for line in Path(path).read_text().splitlines():
         if f := shlex.split(line.split("#")[0]):
-            name, state, seconds, kind, pad = f
-            out.append((name, state, int(seconds), kind, pad))
+            name, state, seconds, kind, pad, *follow = f
+            out.append((name, state, int(seconds), kind, pad, bool(follow)))
     return out
 
 
@@ -101,20 +108,26 @@ def envelopes(pcm, vsync_rate, bands, floor):
     return np.maximum(10 * np.log10(np.array(rows) * 8 / 3 / (n * n) + 1e-3), floor)
 
 
-def score(r, e):
-    """`(row, seconds)` of two envelope arrays (bands, then left and right)."""
+def score(r, e, follow=False):
+    """`(row, seconds)` of two envelope arrays (bands, then left and right). With `follow` the lags searched
+    lie about the last second that fitted, not about zero."""
     import numpy as np
 
     n, reach = min(len(r), len(e)), REACH_SECONDS * ROWS
-    seconds, inside, missing, extra, level = [], 0, 0, 0, []
+    seconds, inside, missing, extra, level, about = [], 0, 0, 0, [], 0
     for s in range(0, n - SPAN + 1, ROWS):
-        lags = [d for d in range(-min(reach, s), reach + 1) if s + d + SPAN <= len(e)]
+        lags = [d for d in range(max(about - reach, -s), about + reach + 1) if s + d + SPAN <= len(e)]
+        if not lags:
+            break
         mine, theirs = r[s : s + SPAN], {d: e[s + d : s + d + SPAN] for d in lags}
-        mad, _, lag = min((np.abs(mine - t).mean(), abs(d), d) for d, t in theirs.items())
+        mad, _, lag = min((np.abs(mine - t).mean(), abs(d), d) for d, t in theirs.items()) if not follow else \
+            min((np.abs(mine - t).mean(), abs(d - about), d) for d, t in theirs.items())
         rl, el = mine[:, -2:].mean(), theirs[lag][:, -2:].mean()
         loudest = max(t[:, -2:].mean() for t in theirs.values())
         quietest = min(t[:, -2:].mean() for t in theirs.values())
         inside += mad <= WITHIN_DB
+        if follow and mad <= WITHIN_DB and rl > SOUNDS_DB:
+            about = lag
         missing += bool(rl > SOUNDS_DB and loudest < rl - GONE_DB)
         extra += bool(quietest > SOUNDS_DB and quietest > rl + GONE_DB)
         level.append(el - rl)
@@ -126,7 +139,7 @@ def score(r, e):
 
 
 def run_film(pcm, a, exe, film):
-    name, state, seconds, kind, pad = film
+    name, state, seconds, kind, pad, follow = film
     retail = Path(a.cache) / name / "retail.wav"
     if not retail.is_file():
         return None, "no recording"
@@ -147,7 +160,7 @@ def run_film(pcm, a, exe, film):
     if len(ours) < 0.95 * seconds * RATE:
         return None, f"the engine recording stops at {len(ours) / RATE:.0f} of {seconds} s"
     row, table = score(envelopes(theirs, RETAIL_VSYNC, pcm.MIX_BANDS, pcm.MIX_FLOOR_DB),
-                       envelopes(ours, ENGINE_VSYNC, pcm.MIX_BANDS, pcm.MIX_FLOOR_DB))
+                       envelopes(ours, ENGINE_VSYNC, pcm.MIX_BANDS, pcm.MIX_FLOOR_DB), follow)
     row["clipped"] = [int((abs(x) >= CLIPS_AT).sum()) for x in (theirs, ours)]
     row["recording"] = hashlib.sha1(retail.read_bytes()).hexdigest()[:12]
     if a.verbose:
@@ -188,6 +201,10 @@ def self_test():
     loud, _ = score(np.full_like(r, 5.0), r)
     ok = same["within"] == 1.0 and not same["missing"] and not same["extra"]
     ok &= quiet["missing"] == 19 and quiet["within"] == 0 and loud["extra"] == 19
+    # Two loads of two seconds each: the second is out of reach without following.
+    tune = 50 + 10 * rng.random((1200, 6))
+    late = np.vstack([tune[:400], np.full((40, 6), 5.0), tune[400:800], np.full((40, 6), 5.0), tune[800:]])
+    ok &= score(late, tune, True)[0]["within"] > 0.85 > score(late, tune)[0]["within"]
     row = lambda **k: {"recording": "r", "within": 0.9, "level": 0.0, "missing": 0, "extra": 0, **k}
     base = {n: row() for n in "abcde"}
     got = {"a": row(within=0.88), "b": row(within=0.8), "c": row(missing=1), "d": row(level=-0.5), "e": row(within=1.0)}
@@ -230,6 +247,8 @@ def main():
         sys.exit(f"no engine binary at {exe}: build legaia-engine with --features oracles")
     # Both engine sides stand the sounding score on the state's own bar.
     os.environ.setdefault("LEGAIA_SEAT_SCORE_FILM", "1")
+    # The recordings are Mednafen's, so the field's reads and voice lines run on its drive.
+    os.environ.setdefault("LEGAIA_FIELD_CD_TIMING", "mednafen")
     pcm, rows, errors = audio_pcm(), {}, {}
     print(f"{'film':16} within  level  missing  extra  clipped")
     for film in todo:

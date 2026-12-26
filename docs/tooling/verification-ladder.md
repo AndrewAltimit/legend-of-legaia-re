@@ -20,6 +20,9 @@ covers. *Retail* on this page means the original game as it was sold.
 A *ratchet* is a check that compares a measurement with a baseline committed in
 the repository and fails when the measurement gets worse.
 
+[The method from end to end](method-overview.md) shows where these checks sit in
+the work as a whole.
+
 ## Contents
 
 - [What the headline numbers show](#what-the-headline-numbers-show)
@@ -219,7 +222,9 @@ These values are exact, so each has a baseline:
 | Pictures in motion | `motion-films.py --check` ([picture films](walk-film.md#picture-films)) | Every displayed frame of a walk, a menu or a minigame against the port's frame of the same pass, with `scripts/ci/motion-films-baseline.json` |
 | Minigame sound | `minigame-sound-films.py --check` ([the sound set](minigame-film.md#the-sound-set)) | Paired cue stores, direct voices and announcer clips of each minigame, their spread, and calls only the engine makes, with `scripts/ci/minigame-sound-baseline.json` |
 | NPC talks | `npc-talks.py --check` ([NPC talks](walk-film.md#npc-talks)) | The turns, animations and final pose of the talker, the player and the bystanders, and the vsyncs a talk opens and closes on. The baseline is `scripts/ci/npc-talks-baseline.json`; until one is accepted, `--check` skips |
-| Cutscenes | `cutscene-films.py --check` ([cutscene films](walk-film.md#cutscene-films)) | The stops of the record's program counter, its lag on the last and the widest op, and the vsyncs the camera is off, with `scripts/ci/cutscene-baseline.json` |
+| NPC casts | `npc-casts.py --check` ([NPC casts](npc-casts.md)) | Where every placement of a scene stands, its heading, animation, tint and flags, over the library's field states and over scenes entered on another state's story. The baseline is `scripts/ci/npc-casts-baseline.json` |
+| NPC blocks | `npc-blocks.py --check` ([walkers](walk-film.md#walkers-with-the-player-in-their-way)) | The path of every walking placement, and of the player, when he stands in a walker's way and pushes into it. The baseline is `scripts/ci/npc-blocks-baseline.json` |
+| Cutscenes | `cutscene-films.py --check` ([cutscene films](walk-film.md#cutscene-films)) | The stops of the record's program counter, its lag on the last and the widest op, and the vsyncs the camera is off, with `scripts/ci/cutscene-baseline.json`; the long story scenes (`--set film-sets/cutscene-story.txt`) with `scripts/ci/cutscene-story-baseline.json` |
 
 In the sound, picture, talk and cutscene sets, every film has to run. A film that does not record, or
 that never reaches the scene or state in its baseline, fails.
@@ -286,6 +291,7 @@ These checks answer separate questions and do not depend on the six levels.
 | Does a run stay with retail between two states? | [Gate replay](gate-replay.md), [recomp differential](recomp-differential.md) | The engine's button presses played on retail; a recompilation's trace | Reports only |
 | How long does a run stay with retail with nothing realigned? | [Free-running comparison](free-run.md) | The engine's button presses played on a cold-booted retail from New Game or a card load | Pictures; anything after the first long drift |
 | Does the browser page draw what the window draws? | [Host drift](host-drift.md) checks, the [host pair run](host-drift.md#the-host-pair-run) | The other host, on the same pad script | Retail |
+| Does a phone draw what the desktop draws? | [`phone.py compare`](android.md#driving-a-phone-from-the-development-machine) | The desktop game after the same commands, in the same scene with the same random numbers | Retail; audio delay, vibration, touch feel |
 | Does the page draw a filmed cast as the window does? | [`film-strict.py --page`](cast-sequence-oracle/page-film.md) | The window's frame of the same game | The page's own tick |
 | Does anything from the last scene, fight or minigame stay behind? | `scene_state_leaks_disc` in `engine-session` (disc-gated, about ten seconds) | A second copy of the game on the same clock and random values that did not have the leftover state | Drawing; state held outside `World`; scenes it does not visit |
 | Does the same input give the same run? | [Determinism replay](determinism-replay.md#determinism-gate), [frame hash](frame-hash.md) | The same run, twice | Whether the run is right |

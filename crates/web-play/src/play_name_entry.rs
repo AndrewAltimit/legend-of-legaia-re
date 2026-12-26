@@ -100,7 +100,14 @@ impl LegaiaRuntime {
         if !h.world.name_entry_active() {
             return false;
         }
-        h.world.step_name_entry_pad(edge)
+        // The window's slide takes no pad: a caller that steps the prompt by
+        // its presses alone waits it out here, and the close behind a commit.
+        h.world.settle_name_entry_slide();
+        let committed = h.world.step_name_entry_pad(edge);
+        if committed {
+            h.world.settle_name_entry_slide();
+        }
+        committed
     }
 
     /// Live overlay state for the page's status line (and headless checks):

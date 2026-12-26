@@ -31,7 +31,7 @@ pub const RECORDS_LABELS: RecordsLabels<'static> = RecordsLabels {
     max_hits: "Maximum Hits",
     max_damage: "Maximum Damage",
     knockouts: "Knockouts",
-    monsters_defeated: "Monsters",
+    monsters_defeated: "Monsters Defeated",
     hyper_arts: "Hyper Arts",
     magic: "Magic",
     treasure: "Treasure",
@@ -138,6 +138,28 @@ pub fn records_draws_for_world(
     font: &legaia_font::Font,
     pen: (i32, i32),
 ) -> Vec<TextDraw> {
+    ui::records_screen_draws_for(font, &records_view(&world_records_model(world)), pen)
+}
+
+/// The same screen's icons - the `TIME` tag, the portraits and their frames -
+/// out of the menu atlas, in surface pixels.
+pub fn records_sprites_for_world(
+    world: &legaia_engine_core::world::World,
+    rects: &ui::SaveMenuAtlasRects,
+    pen: (i32, i32),
+    stage_origin: (i32, i32),
+    stage_scale: u32,
+) -> Vec<ui::SpriteDraw> {
+    ui::records_screen_sprites_for(
+        rects,
+        &records_view(&world_records_model(world)),
+        pen,
+        stage_origin,
+        stage_scale,
+    )
+}
+
+fn world_records_model(world: &legaia_engine_core::world::World) -> RecordsScreen {
     let records: Vec<&[u8]> = world
         .party
         .roster
@@ -150,7 +172,7 @@ pub fn records_draws_for_world(
     // (`0x801C6460` / `0x801C6462`), which `4C CA/CB/CC` and the dance
     // results write.
     let slots = &world.field_vm.slot_table;
-    let model = dev_records_model(
+    dev_records_model(
         &records,
         (
             world.party.record_tally.battles,
@@ -158,8 +180,7 @@ pub fn records_draws_for_world(
         ),
         world.clock.records_play_seconds,
         (slots[0], slots[1]),
-    );
-    ui::records_screen_draws_for(font, &records_view(&model), pen)
+    )
 }
 
 /// Project the records model onto the draw builder's view, with

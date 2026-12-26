@@ -91,8 +91,8 @@ pub(super) fn continue_card(save: Option<&str>) -> Result<(MountedCard, u8), Str
     Err(format!("{card}: no save named {save:?}"))
 }
 
-/// The scripted pad for the title: Start through the logos and the Press
-/// Start prompt, then the cursor onto `row` and Cross. One edge every four
+/// The scripted pad for the title: Start through the logos,
+/// then the cursor onto `row` and Cross. One edge every four
 /// frames, as a player taps.
 fn title_pad(fe: &FrontEnd, frame: u32, row: u8) -> u16 {
     if !frame.is_multiple_of(4) {
@@ -100,7 +100,6 @@ fn title_pad(fe: &FrontEnd, frame: u32, row: u8) -> u16 {
     }
     match fe.title_session().map(|t| t.phase()) {
         None => START,
-        Some(TitlePhase::PressStart { .. }) => START,
         Some(TitlePhase::MainMenu { cursor }) if cursor < row => DOWN,
         Some(TitlePhase::MainMenu { cursor }) if cursor > row => UP,
         Some(TitlePhase::MainMenu { .. }) => CROSS,
@@ -120,7 +119,7 @@ pub(super) fn drive_title(session: &mut NativeSession, want: TitleOutcome) -> Re
     let mut opened = false;
     for frame in 0..FRONT_END_BUDGET {
         let pad = title_pad(&fe, frame, row);
-        match session.step_front_end(&mut fe, pad, &mut NoMovieLane) {
+        match session.step_front_end(&mut fe, pad, 0, &mut NoMovieLane) {
             FrontEndStep::TitleOpened(mode) => {
                 opened = true;
                 if mode != legaia_engine_mode::mode::GameMode::CardInit {
@@ -199,7 +198,7 @@ pub(super) fn drive_continue(
     let mut screen = ContinueScreen::open(ports);
     for frame in 0..FRONT_END_BUDGET {
         let pad = select_pad(screen.session(), screen.flow(), frame, grid_cell);
-        let load = match screen.step(pad, ports) {
+        let load = match screen.step(pad, 0, ports) {
             ContinueStep::Running { .. } => continue,
             ContinueStep::BackedOut { .. } => {
                 return Err("the save-select cancelled back to the title".into());
@@ -267,8 +266,9 @@ fn opts() -> FieldLiveOpts {
 /// name), and a Cross every other pair of frames otherwise, as a player
 /// mashes through the elder's lines.
 fn opening_pad(session: &NativeSession, frame: u64, naming_step: &mut u8) -> u16 {
-    if session.host.world.name_entry_active() {
-        if !frame.is_multiple_of(4) {
+    if let Some(entry) = session.host.world.party.name_entry.as_ref() {
+        // The window reads no pad while it slides in or out.
+        if !frame.is_multiple_of(4) || !entry.takes_input() {
             return 0;
         }
         let pad = [CROSS, UP, CROSS][(*naming_step as usize).min(2)];
