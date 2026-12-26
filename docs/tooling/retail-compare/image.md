@@ -14,7 +14,8 @@ display scans out from the same origin
 The compared frame is therefore the top `224` rows of the display crop; the rows below
 are never drawn. The port keeps a `320 x 240` logical screen whose row `y` is retail's
 draw row `y` (the `OFY = 114` bias puts the GTE origin on the same row in both). A state
-whose display is not `320` wide is not scored; every seeded corpus state's is.
+whose display is not `320` wide is not scored. Every seeded state in the corpus is `320`
+wide.
 
 ### Drawing for the comparison
 
@@ -35,7 +36,7 @@ PCSX-Redux](divergence.md#a-pcsx-redux-frame-keeps-what-the-console-floors)):
 
 The child for such a state runs with `LEGAIA_PSX_CAPTURE_RASTER=pcsx-redux`
 (`PsxTexelRule::PcsxRedux`), so the score measures the engine and not the rasteriser of
-the capture. A Mednafen capture matches the console's rule.
+the capture. A Mednafen capture follows the console's rules.
 
 Any other render mode is a capture at an integer scale `s` of the stage (engine row
 `s * y` is retail row `y`), whose top `224 * s` rows are box-filtered down by `s`. Those
@@ -65,8 +66,9 @@ engine frame would match it.
 The engine frame comes from `play-window`, run as a child in a scratch directory. Three
 settings keep its frame comparable:
 
-- The options file pins `camera_distance = "retail"`. The window's interactive default
-  frames the field further out than retail, and a comparison at that distance would
+- The options file pins `camera_distance = "retail"`. The window's default for
+  players shows the field from further away than retail, and a comparison at
+  that distance would
   measure the zoom.
 - Every presentation enhancement that the window defaults on is turned off: enhanced
   lighting, the volumetric ground fog, the camera-occlusion fade (it dissolves the walls
@@ -78,11 +80,12 @@ settings keep its frame comparable:
   the random stream in fogged scenes would change with the load on the machine.
 
 The report writes `retail | engine | |diff|` side by side for every scored state. Those
-PNGs are retail pixels; the report directory must stay gitignored (`captures/` is).
+PNGs contain retail pixels; the report directory must stay gitignored (`captures/` is).
 
 ## The pixel scores
 
-A frame can reach an `exact` of 1. A save state holds the ordering table and the frame,
+A frame can reach an `exact` of 1. A save state contains the ordering table and
+the frame,
 so retail's own packets can be drawn again under the rules of the GPU that drew them.
 Where the state still holds the displayed frame's table, that raster reproduces the frame
 to the last pixel on both emulators (`karisto_overworld_resident` on Mednafen,
@@ -91,8 +94,8 @@ two sources:
 
 - from the engine: a vertex, a texel, a colour or a draw that retail did not have
 - from the timing: the state is drawn a pass early or late, so a walking NPC, a scrolling
-  fog sheet or a clip is on another frame. Most battle states hold a later table than the
-  frame on screen, and for those the state alone does not show which it is.
+  fog sheet or a clip is on another frame. Most battle states have a later table than the
+  frame on screen, and for those the state does not show which of the two sources it is.
 
 The two emulators follow different rules:
 
@@ -110,8 +113,9 @@ The report's table gives both scores per class and emulator. A high `step` with 
 `exact` points to colour arithmetic or a light level one unit off. A low `step` points to
 texels or geometry out of place.
 
-A third figure, `moved`, counts the pixels past one step whose retail colour is on a
-neighbouring engine pixel. The loss of a still, like that of a film, is therefore split
+A third figure, `moved`, counts the pixels more than one step off whose retail
+colour is found on a neighbouring engine pixel. The loss of a still, like that
+of a film, is therefore split
 into colour arithmetic (`step - exact`), placement (`moved`) and the rest
 (`ImageScore::loss_split`), and the report's table sums the three in pixels. [The register
 of pixel reasons](../pixel-reasons.md) records which of those pixels have a known cause.

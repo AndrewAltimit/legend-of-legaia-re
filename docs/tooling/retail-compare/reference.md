@@ -42,7 +42,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
 The driver builds `legaia-engine` under the `release-test` profile, runs it and
 writes the report to `--out` (default `captures/retail-compare/`).
 
-- `--no-build` skips the build. `--bless` refuses `--no-build`, because a baseline
+- `--no-build` skips the build. `--bless` does not accept `--no-build`, because a baseline
   has to come from the tree it is committed with.
 - The driver looks for the save library and the extracted disc in the worktree and
   then in the main checkout. If either is missing, it prints a `[skip]` line and
@@ -71,9 +71,10 @@ To find out which seeded value put something in the wrong place in the frame, se
 ## Reading the report
 
 `report.md` starts with the channel means over the seeded states and the number of
-states in each class. Then it lists every seeded state, lowest score first, with both
-sides' values for each channel and the side-by-side image if the frame was rendered.
-The unseeded states are at the end, each with its reason. `report.json` has the same
+states in each class. Then it lists every seeded state, lowest score first, with the retail
+and engine values for each channel and the side-by-side image if the frame was rendered.
+The states that could not be seeded are at the end, each with the reason. `report.json` has
+the same
 rows for scripts.
 
 For each low-scoring state, decide first whether the difference comes from the
@@ -97,18 +98,18 @@ These environment variables print more about a battle state:
 | `LEGAIA_RC_NPC_Y=1` | on stderr, one `[npc-y]` line for each drawn placement whose height stands more than 8 units from retail's, read at retail's `(X, Z)`: the `npcs` channel scores `(X, Z)` alone |
 | `LEGAIA_RC_FX_TRACE=1` | on stderr, at the sampled tick: each active combatant's live pair, burn selector `+0x21F` and colour word, then the effect-VM pool (`FUN_801E0080`'s masters and children) with positions in the retail pool's whole units for comparison with the capture's `_DAT_8007BD30` pool |
 | `LEGAIA_RC_SEED_TRACE=1` | on stderr, one line per stream the battle search tried (prompt, drive or cast outcome, surprise opening, measured ground drift) and one for the undrift re-run's verdict |
-| `LEGAIA_RC_SEED_SCAN=1` | the battle search runs every stream instead of stopping at the first that reaches, so the seed trace lists each one's outcome ([pin search](battle-seeding.md#the-stream-at-the-entry)) |
+| `LEGAIA_RC_SEED_SCAN=1` | the battle search runs every stream instead of stopping at the first one that reaches the captured phase, so the seed trace lists the outcome of each ([pin search](battle-seeding.md#the-stream-at-the-entry)) |
 | `LEGAIA_RC_NO_PINS=1` | drops `BATTLE_RNG_PINS`: each state scores its first reaching list stream |
 
 The camera trace shows which component of a framing misses its endpoint and which
 input (a heading, a body pair or a yaw counter) caused it. The position trace shows
 how the combatants reached their positions. A run seeded from an
-[undrifted](../retail-compare.md#battle-states) capture names the ground it was seeded on in its drift,
-and the capture's own pairs in the trace.
+[undrifted](../retail-compare.md#battle-states) capture gives the positions it
+was seeded on in its drift, and the capture's own pairs in the trace.
 
 ## The ratchet
 
-`scripts/ci/retail-compare-baseline.json` holds each state's class, the score of each
+`scripts/ci/retail-compare-baseline.json` has each state's class, the score of each
 measured channel, and (in `pixels`) the
 [`exact`](image.md#the-pixel-scores) score of each rendered frame. The
 disc-gated test `retail_compare_corpus` runs the corpus again and fails when:
@@ -128,14 +129,16 @@ defaults; in a git worktree the data is in the main checkout.
 
 ### Accepting new scores
 
-`--bless` writes reviewed rises into the baseline. It merges into the existing file:
+`--bless` writes reviewed rises into the baseline. The new scores are merged into the
+existing file:
 
 - A state outside a `--filter`, or one that the run could not seed, keeps its
   baselined channels.
 - A run without a display keeps every baselined image score. So does a state whose
   frame could not be produced: the run prints `[frame-failed]`, and a later check
   reports it as `not measured` if the failure repeats.
-- Any other seeded state takes the channels of the new run. A channel that no longer
+- For any other seeded state, the channels of the new run replace the old ones. A channel
+  that no longer
   applies (a field state re-classed as `world_map` has no `facing`) is removed from
   the file, and later checks don't expect it.
 
@@ -150,9 +153,9 @@ the only capture of their scene, but they don't count as retail scores:
 - The channel means and the mean state score use the retail-disc states only. The
   report has a second channel table for the patched-disc states.
 - A drop prints `[patched-drift]` and does not fail the check.
-- `--bless` files each state under the list that its manifest entry names. A row found
+- `--bless` writes each state to the list that its manifest entry calls for. A row found
   in the other list prints `[misfiled]` and is still compared.
-- The readers that take the baseline as retail scores (the site's frame-match tile,
+- The tools that read the baseline as retail scores (the site's frame-match tile,
   `play-depth.py`) ignore `patched_states`.
 
 Confirm a difference on one of these states against a retail capture before treating
@@ -175,19 +178,19 @@ that image's files, so that both sides draw the same mesh for a swapped fighter.
   subdirectory (`old/legaia_shiny_charm_100.bin`).
 - `PROT.DAT`, `CDNAME.TXT` and `SCUS_942.54` are extracted once into
   `resident-discs/` under the report directory.
-- The state's report entry names the disc that the engine ran.
-- If the image is missing, the engine runs on the retail disc. The report says so at
-  its head and in the state's entry, `--check` prints `[skip]` with the reason, and
+- The state's report entry says which disc the engine ran.
+- If the image is missing, the engine runs on the retail disc. The report says so at the
+  top and in the state's entry, `--check` prints `[skip]` with the reason, and
   the state is neither compared with the baseline nor written to it.
 - The images are never committed.
 
 **Which image a state was made on.** The resident executable shows it. At every
-`SCUS_942.54` byte where a candidate image differs from retail, the state's RAM must
-hold the candidate's value. Any other difference must fall inside the runtime mask of
+`SCUS_942.54` byte where a candidate image differs from retail, the state's RAM must have
+the candidate's value. Any other difference must fall inside the runtime mask of
 the retail-clean states, the same mask that [`patch_taint_audit.py
 scan`](../pcsx-redux-automation.md#patched-disc-taint) learns. Builds that share an
-executable can't be told apart this way. The three Delilas images do, so there the
-capture's description names the image.
+executable can't be told apart this way. The three Delilas images share one, so for those
+the capture's description says which image was used.
 
 **Shiny Seru states.** The patch calls `rand()` once at battle init for its shiny roll
 (`legaia_code_hooks::shiny_seru`), before the formation draws. The engine's equivalent
@@ -206,13 +209,14 @@ A field state is scored as the scene that is running, which can differ from the 
 A walked door writes the destination's label to `0x8007050C` with the scene-change
 packet. The field init loads the block some frames later and stores its raw CDNAME
 define to `0x80084540`. A capture between the two has the new label but still shows the
-old scene's frame, camera, player and track. The corpus scores it as the scene that the
-define names, and records the label as `pending_scene` in the detail
+old scene's frame, camera, player and track. The corpus scores it as the scene given by the
+define, and records the label as `pending_scene` in the detail
 (`RetailObs::settle_on_loaded_scene`; [the arrival
 states](divergence-arrival.md#arrival-states-are-captured-before-the-town-runs)).
 
-Such a state holds the old scene's records. The engine leaves that scene when the
-gate's resume replays the scene change. A still samples at the gate's deadline. A
+Such a state still has the old scene's records. The engine leaves that scene when it
+resumes after the gate (the captured script position) and replays the scene change. A still
+is sampled at the gate's deadline. A
 [walk film](../walk-film.md) starts at the gate if the engine reaches it. If the
 engine never reaches the gate, the state is seeded again with the gate at the end
 of the settle window, and the film runs from there. Examples are in the [case
@@ -237,18 +241,17 @@ notes](case-notes.md#field-states-captured-across-a-door).
 | party / flags / bag / gold | `0x80084140`, `0x1A18` bytes | the live game-state window |
 | displayed frame | VRAM + display registers | [below](../retail-compare.md#the-image-channel) |
 
-The live game-state window is the front of a save block, byte for byte: the save
-composer copies these bytes over its buffer
+The live game-state window is identical to the front of a save block. The save composer
+copies these bytes over its buffer
 ([save-screen](../../subsystems/save-screen.md#which-buffer-the-sum-runs-over)). The
 corpus pads it to a block and reads it through
-`legaia_save::SaveFile::from_retail_sc_block`, as a memory-card load does. Both
-sides therefore have party, story flags, the 256-slot bag and gold in the
-engine's own format.
+`legaia_save::SaveFile::from_retail_sc_block`, as a memory-card load does. The party, story
+flags, 256-slot bag and gold of both sides are therefore in the engine's own format.
 
-A PCSX-Redux state carries its GPU as one protobuf submessage: the `GPUSTAT`
+A PCSX-Redux state stores its GPU as one protobuf submessage: the `GPUSTAT`
 word, a `0x400`-byte log of the last value written to each GP1 command, and
 the 1 MiB VRAM. `psx_pcsx_redux::gpu` finds it by shape (a `0x400` and a
-`0x100000` member side by side) and reads the display start off `GP1(0x05)`
-and the mode off `GP1(0x08)`. A mednafen state stores the same two values as
-`DisplayFB_XStart/YStart` and `DisplayMode`, so states from both emulators are
-cropped by one rule.
+`0x100000` member side by side) and reads the display start from `GP1(0x05)` and
+the mode from `GP1(0x08)`. A mednafen state stores the same two values as
+`DisplayFB_XStart/YStart` and `DisplayMode`, so states from both emulators are cropped by
+the same rule.
