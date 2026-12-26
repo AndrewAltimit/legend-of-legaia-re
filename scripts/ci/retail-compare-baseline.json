@@ -16879,6 +16879,22 @@
       "position": 1.0,
       "scene": 1.0
     },
+    "koin1_coin_counter_open_retail": {
+      "bgm": 1.0,
+      "camera": 1.0,
+      "facing": 1.0,
+      "flags": 1.0,
+      "fog_gate": 1.0,
+      "footing": 1.0,
+      "image": 0.915,
+      "inventory": 1.0,
+      "mode": 1.0,
+      "npcs": 1.0,
+      "party": 1.0,
+      "position": 1.0,
+      "scene": 1.0,
+      "view_window": 1.0
+    },
     "koin1_field_route_walk": {
       "bgm": 1.0,
       "camera": 1.0,
@@ -18628,6 +18644,12 @@
       "mode": 1.0,
       "scene": 1.0
     },
+    "minigame_muscle_dome_retail_interval": {
+      "image": 1.0,
+      "minigame": 1.0,
+      "mode": 1.0,
+      "scene": 1.0
+    },
     "minigame_muscle_dome_retail_red_piura_vahn_strike": {
       "battle_party": 1.0,
       "bgm": 1.0,
@@ -18746,6 +18768,22 @@
       "mode": 1.0,
       "phase": 1.0,
       "scene": 1.0
+    },
+    "name_entry_open_pcsx": {
+      "bgm": 1.0,
+      "camera": 1.0,
+      "facing": 1.0,
+      "flags": 1.0,
+      "fog_gate": 1.0,
+      "footing": 1.0,
+      "image": 1.0,
+      "inventory": 1.0,
+      "mode": 1.0,
+      "npcs": 1.0,
+      "party": 1.0,
+      "position": 1.0,
+      "scene": 1.0,
+      "view_window": 1.0
     },
     "name_input_ui": {
       "bgm": 1.0,
@@ -30106,6 +30144,7 @@
     "keikoku_chest_open": 0.9966,
     "keikoku_chest_pre": 0.9998,
     "keikoku_chest_preload": 0.9999,
+    "koin1_coin_counter_open_retail": 0.8521,
     "koin1_field_route_walk": 0.9918,
     "koin1_field_route_walk_displayed": 1.0,
     "koin1_room_61_102": 1.0,
@@ -30241,6 +30280,7 @@
     "minigame_fishing_retail_tackle_row2": 0.9999,
     "minigame_muscle_dome": 0.9993,
     "minigame_muscle_dome_retail_course_card": 1.0,
+    "minigame_muscle_dome_retail_interval": 0.976,
     "minigame_muscle_dome_retail_red_piura_vahn_strike": 1.0,
     "minigame_muscle_dome_retail_round_card": 1.0,
     "minigame_muscle_dome_retail_skeleton_hyper_arts": 0.9978,
@@ -30256,6 +30296,7 @@
     "movie_mv2_t900_retail": 1.0,
     "mule_summon_mid_cast": 0.9999,
     "mushura_summon_mid_cast": 0.9999,
+    "name_entry_open_pcsx": 0.9998,
     "name_input_ui": 0.9999,
     "new_game_cutscene_intro_a": 0.9993,
     "nighto_summon_mid_cast": 0.9999,
@@ -32098,6 +32139,7 @@
     "keikoku_chest_open": "field",
     "keikoku_chest_pre": "field",
     "keikoku_chest_preload": "world_map",
+    "koin1_coin_counter_open_retail": "field",
     "koin1_field_route_walk": "field",
     "koin1_field_route_walk_displayed": "field",
     "koin1_room_61_102": "field",
@@ -32244,6 +32286,7 @@
     "minigame_muscle_dome": "minigame",
     "minigame_muscle_dome_pcsx": "field",
     "minigame_muscle_dome_retail_course_card": "minigame",
+    "minigame_muscle_dome_retail_interval": "minigame",
     "minigame_muscle_dome_retail_red_piura_vahn_strike": "battle",
     "minigame_muscle_dome_retail_round_card": "minigame",
     "minigame_muscle_dome_retail_skeleton_hyper_arts": "battle",
@@ -32262,6 +32305,7 @@
     "movie_mv2_t900_retail": "cutscene",
     "mule_summon_mid_cast": "battle",
     "mushura_summon_mid_cast": "battle",
+    "name_entry_open_pcsx": "field",
     "name_input_ui": "field",
     "new_game_cutscene_intro_a": "field",
     "nighto_summon_mid_cast": "battle",
