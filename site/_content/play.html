@@ -762,10 +762,10 @@ div.play-vis-head { cursor: default; }
   <h1>Play the port</h1>
   <p class="lede">
     Play <em>Legend of Legaia</em> in this browser with a disc image of your own copy. Choose the image below
-    and the game starts at its title screen. The whole game plays, from New Game to the credits, on a new engine
-    written for this project; you may meet an occasional bug, and <a href="#what-works">what works</a> lists the
-    known gaps. Play with a game controller, the keyboard, or the touch pad on a phone: any USB or Bluetooth
-    controller the browser recognises works, laid out like a PlayStation pad, and every button can be rebound
+    and the game starts at its title screen. The whole game runs, from New Game to the credits, on a new engine written for this project. You may meet an
+    occasional bug, and <a href="#what-works">what works</a> lists the known gaps. You can play with a game
+    controller, the keyboard, or the touch pad on a phone. Any USB or Bluetooth controller that the browser
+    recognises works, laid out like a PlayStation pad, and you can change every button
     (<a href="#controllers">controllers</a>). To play the original game with mods in an emulator instead, use the
     <a href="tooling/rom-patcher.html">ROM patcher</a>.
   </p>
@@ -784,14 +784,14 @@ div.play-vis-head { cursor: default; }
       </span>
       <div class="play-disc-foot">
         <span class="play-pad-badge" data-pad-badge data-state="off" role="status" aria-live="polite"
-              title="Keyboard, controller and touch all play. Any USB or Bluetooth controller the browser recognises works; a browser only reports a controller after its first button press.">
+              title="You can play with a keyboard, a controller or touch. Any USB or Bluetooth controller the browser recognises works. A browser only reports a controller after you press a button on it.">
           <svg class="play-pad-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
             <path fill="currentColor" d="M7.5 6h9a5.5 5.5 0 0 1 5.4 6.5l-.9 4.6a2.6 2.6 0 0 1-4.5 1.2L14.4 16H9.6l-2.1 2.3a2.6 2.6 0 0 1-4.5-1.2l-.9-4.6A5.5 5.5 0 0 1 7.5 6zm-.5 3v1.5H5.5V12H7v1.5h1.5V12H10v-1.5H8.5V9H7zm9.75 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm-2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm4 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm-2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/>
           </svg>
           <span data-pad-badge-text>No controller detected - connect one and press any button</span>
         </span>
         <button type="button" id="play-copy-report" class="btn btn-ghost play-report-btn"
-                title="Copy what a bug report needs: the page's version, your browser and graphics chip, what the engine was doing, recent errors. No game data. Nothing is sent anywhere.">Copy report</button>
+                title="Copy the details that a bug report needs: the page's version, your browser and graphics chip, what the engine was doing and recent errors. It contains no game data, and nothing is sent anywhere.">Copy report</button>
       </div>
     </div>
 
@@ -824,7 +824,7 @@ div.play-vis-head { cursor: default; }
          button opens its panel under the row, one at a time. -->
     <div class="play-dock" id="play-modes" role="toolbar" aria-label="Play panels" style="display: none;">
       <button class="play-dock-btn" type="button" data-panel="scene" aria-expanded="false" aria-controls="play-scene-card"
-              title="Drop into any town, field or dungeon on the disc and walk it.">Scene picker</button>
+              title="Start in any town, field or dungeon on the disc.">Scene picker</button>
       <button class="play-dock-btn" type="button" data-panel="saves" aria-expanded="false" aria-controls="play-saves-card"
               title="Export the running session, or import a .lgsf / memory-card save.">Saves</button>
       <button class="play-dock-btn" type="button" data-panel="expansion" aria-expanded="false" aria-controls="play-expansion-card"
@@ -855,7 +855,7 @@ div.play-vis-head { cursor: default; }
 
       <div class="play-card" id="play-expansion-card" data-panel="expansion" hidden>
         <h3>Mods</h3>
-        <p class="play-mods-line" id="play-mods-line" aria-live="polite">No mods: the game as it shipped.</p>
+        <p class="play-mods-line" id="play-mods-line" aria-live="polite">No mods: the original game.</p>
         <h4>Expansion pack <span class="play-experimental">experimental, incomplete</span></h4>
         <label class="play-save-import">Install another pack (.lxpack, or drop one on this card)
           <input type="file" id="expansion-import" accept=".lxpack" disabled>
@@ -863,14 +863,14 @@ div.play-vis-head { cursor: default; }
         <div class="play-lib" id="expansion-library" aria-label="Installed packs"></div>
         <div class="play-btn-row">
           <button id="expansion-unload" type="button" disabled
-                  title="Turn the expansion pack off: the game as it shipped. The pack's progress stays in your saves.">Disable</button>
+                  title="Turn the expansion pack off and play the original game. The pack's progress stays in your saves.">Disable</button>
           <button id="play-back-to-title" type="button" disabled
-                  title="Leave the running game for the title card, where New Game and Continue play with the pack now enabled (or with none).">Back to title</button>
+                  title="Leave the running game and return to the title screen, where New Game and Continue use the pack that is enabled now (or none).">Back to title</button>
         </div>
         <div class="play-save-status" id="expansion-status" aria-live="polite">Load a disc first. Off by default. Expansion packs are experimental and incomplete: enabling one adds its maps and custom game modes to the Scenes list, and New Game and Continue play with it.</div>
         <h4>Language or disc patch</h4>
         <label class="play-save-import">Language
-          <select id="play-language" title="Community translations, put over your USA disc while you play. Nothing is written.">
+          <select id="play-language" title="Community translations, applied to your USA disc while you play. Your disc file is not changed.">
             <option value="">Your disc's own</option>
             <option value="de">Deutsch</option>
             <option value="es">Español</option>
@@ -887,21 +887,21 @@ div.play-vis-head { cursor: default; }
           <button id="disc-patch-remove" type="button" disabled
                   title="Play your disc without the patch again (the disc reloads).">Remove patch</button>
         </div>
-        <div class="play-save-status" id="disc-patch-status" aria-live="polite">None. It is laid over your disc as it is read: nothing is written, and it is gone when you leave the page. It stacks with an expansion pack. <a href="guides/installing-mods.html#disc-patches">About disc patches</a>.</div>
+        <div class="play-save-status" id="disc-patch-status" aria-live="polite">None. A patch is applied as your disc is read. Your disc file is not changed, and the patch is gone when you leave the page. You can use it together with an expansion pack. <a href="guides/installing-mods.html#disc-patches">About disc patches</a>.</div>
       </div>
 
       <div class="play-card play-keys-card" id="play-keys-card" data-panel="keys" hidden>
         <h3>Controls</h3>
         <div class="play-btn-row play-keys-actions">
           <button type="button" id="play-keys-reset"
-                  title="Put every key and controller button back to its default binding - the way out if a Key Config rebind left you without a way into the menu (the native legaia-engine config reset).">Reset keys and buttons</button>
-          <label class="play-volume" title="Stick dead zone: how far a controller's left stick moves before it walks or moves a cursor (the native launcher's Stick dead zone row, persisted with the other options). Higher ignores a worn stick's drift.">
+                  title="Put every key and controller button back to its default. Use this if a change in Key Config left you unable to open the menu.">Reset keys and buttons</button>
+          <label class="play-volume" title="How far a controller's left stick must move before it walks or moves a cursor. Raise it if a worn stick drifts. Remembered for your next visit.">
             Stick dead zone <input type="range" id="play-stick-dead-zone" min="20" max="80" step="10" value="50">
             <span id="play-stick-dead-zone-value">50%</span>
           </label>
         </div>
         <div class="play-btn-row play-touch-look" id="play-touch-look"
-             title="The on-screen controls of a touch screen (the native launcher's touch rows): how see-through and how big they are, and a short vibration under each press where the browser offers one. Remembered for your next visit.">
+             title="The on-screen controls of a touch screen: how transparent and how big they are, and a short vibration with each press if the browser supports it. Remembered for your next visit.">
           <label class="play-volume">Controls opacity <input type="range" id="play-touch-opacity" min="20" max="100" step="10" value="100">
             <span id="play-touch-opacity-value">100%</span></label>
           <label class="play-volume">Controls size <input type="range" id="play-touch-size" min="60" max="150" step="10" value="100">
@@ -909,7 +909,7 @@ div.play-vis-head { cursor: default; }
           <label><input type="checkbox" id="play-touch-vibrate"> Vibrate on touch</label>
         </div>
         <div class="play-btn-row play-touch-show" id="play-touch-show-row"
-             title="When the on-screen controls are up (the native launcher's On-screen controls rows). Auto: up while no controller is in use - a controller button or a key hides them, a touch on the picture brings them back. Always and Never fix them; the Touch pad button switches between the two. Remembered for your next visit.">
+             title="When the on-screen controls are shown. Auto shows them while no controller is in use: a controller button or a key hides them, and a touch on the picture brings them back. Always and Never keep them on or off, and the Touch pad button switches between the two. Remembered for your next visit.">
           <label class="play-volume">On-screen controls <select id="play-touch-show">
             <option value="auto">Auto</option><option value="always">Always</option><option value="never">Never</option>
           </select></label>
@@ -918,7 +918,7 @@ div.play-vis-head { cursor: default; }
         </div>
         <p class="play-pad-line">Controller: <span id="play-pad-status">No controller (press a button on one)</span></p>
         <details class="play-rebind" id="play-rebind">
-          <summary title="Bind each button to a key or a controller button, with or without a game running (the desktop launcher's Controls page; in game, the pause menu's Key Config does the same). Remembered for your next visit.">Rebind keys and buttons</summary>
+          <summary title="Assign each button to a key or a controller button, with or without a game running. During a game, the pause menu's Key Config does the same. Remembered for your next visit.">Rebind keys and buttons</summary>
           <p class="play-pad-line" id="play-rebind-status" aria-live="polite">Change a row, then press a key or a controller button. Esc cancels.</p>
           <div class="play-keys play-rebind-rows" id="play-rebind-rows"></div>
         </details>
@@ -939,10 +939,10 @@ div.play-vis-head { cursor: default; }
           <kbd>\</kbd><span>Card menu, with a pack that has cards</span>
           <kbd>Drag</kbd><span>Swing / tilt the camera (locked during cutscenes)</span>
           <kbd>Wheel</kbd><span>Zoom in / out</span>
-          <kbd>Dbl-click</kbd><span>Reset the camera to retail framing</span>
-          <kbd>F11</kbd><span>Fullscreen on / off, as the Fullscreen button</span>
-          <kbd>Touch</kbd><span>On-screen pad: touch the picture to bring it up; the Touch pad button shows or hides it</span>
-          <kbd>Pad</kbd><span>A controller plays by position (bottom Cross, right Circle, left Square, top Triangle); the left stick walks. Every connected pad drives the player</span>
+          <kbd>Dbl-click</kbd><span>Reset the camera to the original view</span>
+          <kbd>F11</kbd><span>Fullscreen on / off, like the Fullscreen button</span>
+          <kbd>Touch</kbd><span>On-screen pad: touch the picture to show it. The Touch pad button shows or hides it</span>
+          <kbd>Pad</kbd><span>Controller buttons work by position (bottom Cross, right Circle, left Square, top Triangle), and the left stick walks. Every connected controller moves the player</span>
           <kbd>Pad rebind</kbd><span>Rebind keys and buttons above, any time; in game, Pause menu, Options, Select: Key Config does the same</span>
           <!-- The host hotkeys, listed from the engine's own table
                (`host_hotkeys_json`) once a runtime is up. -->
@@ -1001,56 +1001,56 @@ div.play-vis-head { cursor: default; }
         <div class="play-btn-row">
           <button id="play-recenter" type="button">Reset camera</button>
           <button id="play-title-bar" type="button" disabled
-                  title="Leave the running game for the title card (New Game, Continue, Options). Progress since your last save is lost.">Back to title</button>
-          <button id="play-fullscreen" class="btn-accent" type="button" title="Present the viewport full screen (F11; Esc to exit)">Fullscreen</button>
+                  title="Leave the running game and return to the title screen (New Game, Continue, Options). Progress since your last save is lost.">Back to title</button>
+          <button id="play-fullscreen" class="btn-accent" type="button" title="Show the picture full screen (F11; Esc to exit)">Fullscreen</button>
           <button id="play-touch-pad" type="button" aria-pressed="false"
                   title="Show or hide the on-screen pad (D-pad, face buttons, shoulders, Start and Select) for a touch screen. Shown by default on a phone or tablet; remembered.">Touch pad</button>
-          <label class="play-volume" title="Master volume, 0-100%: the whole mix, music, sound effects, voices and movies (the desktop's Master volume row, same scale and default, persisted with the other options). Music volume and Sound effects volume below set the two buses.">
+          <label class="play-volume" title="Master volume, 0-100%: music, sound effects, voices and movies together. Music volume and Sound effects volume below set those two separately. Remembered for your next visit.">
             &#9834; Master volume <input type="range" id="play-volume" min="0" max="100" step="5" value="25">
             <span id="play-volume-value">25%</span>
           </label>
           <label class="play-dev-menu"
-                 title="Overlay the retail developer menu on the running scene (the native window's LEGAIA_DEV_MENU opt-in). Edits your own session only; off every page load by design - nothing in a link or in storage can carry it.">
+                 title="Show the original game's developer menu over the running scene (LEGAIA_DEV_MENU on the desktop). It changes only your own session, and it is off each time you load the page.">
             <input type="checkbox" id="play-dev-menu"> Dev menu
           </label>
           <label class="play-dev-menu"
-                 title="The debug orbit vantage instead of the follow camera (the native F3, and the Tools page of its F12 panel). Off every page load.">
+                 title="A free camera that orbits your character, instead of the normal follow camera (F3 on the desktop). It is off each time you load the page.">
             <input type="checkbox" id="play-debug-camera"> Debug camera
           </label>
           <label class="play-dev-menu"
-                 title="The readout bar under the picture (the native F1 and its diagnostic rows, on its Tools page).">
+                 title="Show a bar with technical readings under the picture (F1 on the desktop).">
             <input type="checkbox" id="play-diag-rows"> Diagnostics
           </label>
           <label class="play-dev-menu"
-                 title="Free-angle movement (on by default): the movement vector follows the camera azimuth at full angular resolution instead of retail's quantised 8-way remap (the native window's R toggle, persisted like its other options). Simulation knob - off keeps the retail decode, and No enhancements forces it off.">
+                 title="Free-angle movement (on by default): walk in any direction relative to the camera, instead of the original's 8 directions (R on the desktop). No enhancements turns it off. Remembered for your next visit.">
             <input type="checkbox" id="play-precise-move" checked> Free-angle movement
           </label>
           <label class="play-dev-menu"
-                 title="Cast speed controls (on by default): during a magic cast, Cross doubles its speed and Triangle skips to the hit and then to the next turn (the native launcher's row of the same name, persisted with the other options). Damage and results are the same. No enhancements forces it off.">
+                 title="Cast speed controls (on by default): during a magic cast, Cross doubles its speed and Triangle skips to the hit and then to the next turn. Damage and results are the same. No enhancements turns it off. Remembered for your next visit.">
             <input type="checkbox" id="play-cast-speed" checked> Cast speed controls
           </label>
           <label class="play-dev-menu"
-                 title="Photosensitivity guard: slew-limit the palette light animations so scenes like the koin3 dance floor cannot strobe (the native launcher's Reduce flashing row, persisted with the other options). Off restores retail's full-swing palette steps.">
+                 title="Photosensitivity guard: softens flashing colours, so that scenes like the Sol Tower dance floor (koin3) do not strobe. Off shows the original's full flashes. Remembered for your next visit.">
             <input type="checkbox" id="play-reduce-flashing"> Reduce flashing
           </label>
           <label class="play-dev-menu"
-                 title="Pause when not focused: hold the game still while you are in another window or tab (the native launcher's row of the same name, persisted with the other options). Off, the default, keeps the game running, for streaming.">
+                 title="Pause the game while you are in another window or tab. Off, the default, keeps the game running, which is useful for streaming. Remembered for your next visit.">
             <input type="checkbox" id="play-pause-on-blur"> Pause when not focused
           </label>
-          <label class="play-volume" title="Music level, 0-100% (80% is the original mix): the mixer's BGM bus, the native launcher's Music volume row. Persisted with the other options.">
+          <label class="play-volume" title="Music level, 0-100% (80% is the original mix). Remembered for your next visit.">
             Music volume <input type="range" id="play-bgm-volume" min="0" max="10" step="1" value="8">
             <span id="play-bgm-volume-value">80%</span>
           </label>
-          <label class="play-volume" title="Sound-effect level, 0-100% (80% is the original mix): the mixer's SFX bus, the native launcher's Sound effects volume row. Persisted with the other options.">
+          <label class="play-volume" title="Sound-effect level, 0-100% (80% is the original mix). Remembered for your next visit.">
             Sound effects volume <input type="range" id="play-sfx-volume" min="0" max="10" step="1" value="8">
             <span id="play-sfx-volume-value">80%</span>
           </label>
           <label class="play-dev-menu"
-                 title="Mono output: mix everything - voices and movie audio included - down to one channel, for single-speaker setups (the native launcher's Mono output row, persisted with the other options). The in-game Sound: Monaural row is the original's own mono mode and is separate.">
+                 title="Mono output: play all sound, including voices and movies, on one channel, for a single speaker. The Sound: Monaural setting in the game's own options is separate. Remembered for your next visit.">
             <input type="checkbox" id="play-downmix-mono"> Mono output
           </label>
           <label class="play-dev-menu"
-                 title="Debug overlay: mark every overworld placement (towns, caves, doors) with the port's entity marker (the native window's LEGAIA_WORLD_MAP_MARKERS). Retail draws nothing there.">
+                 title="Mark every town, cave and door on the world map with a coloured post (LEGAIA_WORLD_MAP_MARKERS on the desktop). The original draws no markers.">
             <input type="checkbox" id="play-world-map-markers"> Overworld markers
           </label>
         </div>
@@ -1090,7 +1090,7 @@ div.play-vis-head { cursor: default; }
           </div>
           <details class="play-vis-more play-vis-more-actions"><summary>About these controls</summary>
             <ul>
-              <li><strong>Look and feel:</strong> Enhanced puts every setting on this page that changes how the game looks or plays back on the port's default; your sound levels are kept. Original plays as on a PlayStation, with No enhancements and PlayStation pixel look both on. Custom is any other combination; choosing it after Original returns to the settings you had. This is the first row of the desktop launcher and of the in-game <kbd>F12</kbd> panel.</li>
+              <li><strong>Look and feel:</strong> Enhanced puts every setting on this page that changes how the game looks or plays back to the port's default, and keeps your sound levels. Original plays as on a PlayStation, with No enhancements and PlayStation pixel look both on. Custom is any other combination; choosing it after Original returns to the settings you had. This is the first row of the desktop launcher and of the in-game <kbd>F12</kbd> panel.</li>
               <li><strong>Picture:</strong> Sets the picture filters below together. Crisp, the default, turns every filter off. Smooth uses Temporal AA, xBR textures and light sharpening. Scanlines, CRT (with CRT gamma) and LCD apply that display filter to the crisp picture. Custom is any other combination, and choosing it changes nothing. This is the second row of the desktop launcher and of the <kbd>F12</kbd> panel.</li>
               <li><strong>No enhancements:</strong> Turns every enhancement off and keeps the sharp picture, like <code>--retail</code> on the desktop. It covers the living ground pulse, Smarter monsters, overworld markers, the saved-chain Arts list, the ledge-hop landing guard, the changes to battle rules, enhanced lighting and its shadows, ground fog, see-through walls, bloom, camera distance, free-angle movement (back to 4 or 8 directions) and Reduce flashing, and it turns the original ground and prop culling on. Your own settings are kept, and come back when you untick the box. The box is remembered for your next visit.</li>
               <li><strong>Reset to defaults:</strong> Puts every setting in this panel back to its default.</li>
@@ -1100,7 +1100,7 @@ div.play-vis-head { cursor: default; }
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-dyn-light"> <span class="play-vis-name">Enhanced lighting</span> <kbd>I</kbd>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
-              <p class="play-vis-desc">A time-of-day mood, real lamp lights, glowing props and soft halos over the game&rsquo;s baked shading.</p>
+              <p class="play-vis-desc">Adds a time-of-day mood, light from lamps, glowing props and soft halos to the game&rsquo;s own shading.</p>
               <details class="play-vis-more"><summary>More about this setting</summary><p>Adds a time-of-day mood over the game's own shading, light from lamps and glowing props, surfaces that glow (such as the Genesis Tree) and soft halos. The original has no light source, so turn this off for its shading.</p></details>
             </li>
             <li class="play-vis-row">
@@ -1123,7 +1123,7 @@ div.play-vis-head { cursor: default; }
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-bloom"> <span class="play-vis-name">Bloom</span> <kbd>F10</kbd>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
-              <p class="play-vis-desc">Bright lamps, lit windows and sunlit sky bleed a soft glow into their surroundings.</p>
+              <p class="play-vis-desc">Bright lamps, lit windows and sunlit sky spread a soft glow into their surroundings.</p>
               <details class="play-vis-more"><summary>More about this setting</summary><p>The bright parts of the 3D scene (lamp halos, glowing props, lit windows, sunlit sky) spread a soft glow into their surroundings, more strongly at night. It does not affect the HUD. The original has no bloom.</p></details>
             </li>
             <li class="play-vis-row">
@@ -1200,7 +1200,7 @@ div.play-vis-head { cursor: default; }
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-see-through" checked> <span class="play-vis-name">See-through walls</span> <kbd>F4</kbd>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
-              <p class="play-vis-desc">Walls and roofs between the camera and your character dissolve so you can always see yourself.</p>
+              <p class="play-vis-desc">Walls and roofs between the camera and your character turn see-through, so that you can always see your character.</p>
               <details class="play-vis-more"><summary>More about this setting</summary><p>Walls and roofs between the camera and your character become a see-through pattern. The original relies on its camera placement instead.</p></details>
             </li>
             <li class="play-vis-row">
@@ -1213,13 +1213,13 @@ div.play-vis-head { cursor: default; }
               <div class="play-vis-head"><span class="play-vis-name">Camera distance</span> <kbd>T</kbd>
                 <span class="play-vis-tag is-enh">Enhancement</span></div>
               <p class="play-vis-desc"><button id="play-camera-distance" type="button">Camera: far</button>
-                How far back the follow camera sits: retail, far or farther.</p>
+                How far the camera stays behind your character: retail, far or farther.</p>
               <details class="play-vis-more"><summary>More about this setting</summary><p>Cycles between retail, far and farther.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-psx-render"> <span class="play-vis-name">PlayStation pixel look</span>
                 <span class="play-vis-tag is-retail">Retail look</span></label>
-              <p class="play-vis-desc">The PS1&rsquo;s own 240-line picture (320&times;240, wider in widescreen): chunky pixels, wobbling vertices and 15-bit colour dither. Off draws a clean image.</p>
+              <p class="play-vis-desc">The PS1&rsquo;s 240-line picture (320&times;240, wider in widescreen), with large pixels, wobbling edges and 15-bit colour dither. Off draws a clean image.</p>
               <details class="play-vis-more"><summary>More about this setting</summary><p>Draws the whole frame at the PS1's 240 lines (320x240 at 4:3, 426x240 at 16:9) and enlarges it with square pixels. Every vertex snaps to that pixel grid, which causes the wobble, and shading is dithered to 15-bit colour with the PS1's 4x4 pattern. On the desktop the option is <code>--psx-render</code>.</p></details>
             </li>
             <li class="play-vis-row">
@@ -1320,75 +1320,75 @@ div.play-vis-head { cursor: default; }
           <p class="play-vis-intro">Changes to the rules, controls and pacing. The options guide explains each one: <a href="guides/playing-and-viewing-options.html#opt-camera-motion">camera and motion</a>, <a href="guides/playing-and-viewing-options.html#opt-play">play</a>, <a href="guides/playing-and-viewing-options.html#opt-tweaks">gameplay tweaks</a>.</p>
           <div class="play-btn-row">
             <label class="play-dev-menu"
-                   title="Smooth motion: the field and battle cameras, your character's walk, the townsfolk and cutscene walkers, and the L1 map screen move every frame; the original steps them 15 to 30 times a second (the desktop launcher's Smooth motion row; play-window --no-smooth-motion turns it off). Presentation only - the game plays the same. No enhancements holds it off. Remembered for your next visit.">
+                   title="Smooth motion: the cameras, your character, the townsfolk, people in cutscenes and the L1 map screen move on every frame. The original moves them 15 to 30 times a second. The game plays the same either way. On the desktop, --no-smooth-motion turns it off. No enhancements turns it off too. Remembered for your next visit.">
               <input type="checkbox" id="play-smooth-motion" checked> Smooth motion
             </label>
             <label class="play-dev-menu"
-                   title="Instant controls: on the field and the world map your character answers a button on the frame you press it; the original acts on it a frame late, so a very short tap can go unread (the launcher's Instant controls row; play-window --no-instant-controls turns it off). No enhancements holds it off. Remembered for your next visit.">
+                   title="Instant controls: on the field and the world map your character reacts to a button on the frame you press it. The original reacts a frame later and can miss a very short tap. On the desktop, --no-instant-controls turns it off. No enhancements turns it off too. Remembered for your next visit.">
               <input type="checkbox" id="play-instant-controls" checked> Instant controls
             </label>
             <label class="play-dev-menu"
-                   title="Skip loading pauses: no black holds around the pause menu, shops, doors and battles, which the original waits through while the disc loads (the launcher's Skip loading pauses row; play-window --load-pauses plays them). No enhancements plays them. Remembered for your next visit.">
+                   title="Skip loading pauses: no black screens around the pause menu, shops, doors and battles, where the original waits for the disc. On the desktop, --load-pauses brings them back. No enhancements brings them back too. Remembered for your next visit.">
               <input type="checkbox" id="play-skip-load-pauses" checked> Skip loading pauses
             </label>
             <label class="play-dev-menu"
-                   title="Now and then a capturable Seru spawns shiny: +35% stats, and once caught its magic deals +35% damage (the patcher's --shiny-seru; the desktop launcher's Shiny Seru row, play-window --no-shiny-seru turns it off). Not retail; No enhancements holds it off. Starts on the engine's default.">
+                   title="Now and then a Seru you can catch is shiny: it has +35% stats, and once caught its magic deals +35% damage. Not in the original game. On by default. On the desktop, --no-shiny-seru turns it off, and the patcher has --shiny-seru. No enhancements turns it off.">
               <input type="checkbox" id="play-shiny-seru"> Shiny Seru
             </label>
             <label class="play-dev-menu"
-                   title="A successful escape banks 5% of the fled fight's EXP into every party member (the patcher's --flee-exp; play-window --flee-exp). Not retail; No enhancements holds it off.">
+                   title="When you escape from a fight, every party member gets 5% of its EXP. Not in the original game. On the desktop and in the patcher the option is --flee-exp. No enhancements turns it off.">
               <input type="checkbox" id="play-flee-exp"> Run-away EXP
             </label>
             <label class="play-dev-menu"
-                   title="Jette's Absolute Fortress keeps its random battles and its Door of Light on a save that left the Floating Castle with under a minute on the clock (the patcher's --fortress-encounter-fix; play-window --no-fortress-encounter-fix turns it off). A healthy save plays the same either way; No enhancements holds it off. Starts on the engine's default.">
+                   title="Jette's Absolute Fortress keeps its random battles and its Door of Light on a save that left the Floating Castle with under a minute on the clock. Other saves play the same either way. On by default. On the desktop, --no-fortress-encounter-fix turns it off, and the patcher has --fortress-encounter-fix. No enhancements turns it off.">
               <input type="checkbox" id="play-fortress-fix"> Fortress battles fix
             </label>
             <label class="play-dev-menu"
-                   title="A spar with Tetsu fought before Mei measures Vahn still counts, so talking to Tetsu afterwards brings the hunters home; in the original the story cannot go on (play-window --no-tetsu-spar-fix turns it off). A game played in the original order plays the same either way; No enhancements holds it off. Starts on the engine's default.">
+                   title="A spar with Tetsu fought before Mei measures Vahn still counts, so talking to Tetsu afterwards brings the hunters home; in the original the story cannot go on. If you do both in the usual order, nothing changes. On by default. On the desktop, --no-tetsu-spar-fix turns it off. No enhancements turns it off.">
               <input type="checkbox" id="play-tetsu-spar-fix"> Tetsu spar order fix
             </label>
             <label class="play-dev-menu"
-                   title="The Point Card and the Lippian Flute can only be aimed at monsters; in the original one Left from the first monster can step onto the ally your last item targeted, and a Point Card spent there freezes the fight (play-window --no-enemy-item-cursor-fix turns it off). No enhancements holds it off. Starts on the engine's default.">
+                   title="The Point Card and the Lippian Flute can only be aimed at monsters. In the original, pressing Left on the first monster can move the cursor to the ally your last item targeted, and using a Point Card there freezes the fight. On by default. On the desktop, --no-enemy-item-cursor-fix turns it off. No enhancements turns it off.">
               <input type="checkbox" id="play-enemy-item-cursor-fix"> Enemy items aim at enemies
             </label>
             <label class="play-dev-menu"
-                   title="Elemental jewels, guards and All Guard protect against the boss cinematic casts (Xain, Cort, the Delilas trio), which retail lets through (the patcher's --jewel-fix; play-window --jewel-fix). Not retail; No enhancements holds it off.">
+                   title="Elemental jewels, guards and All Guard protect against the bosses' special attacks (Xain, Cort, the Delilas trio). In the original they do not. On the desktop and in the patcher the option is --jewel-fix. No enhancements turns it off.">
               <input type="checkbox" id="play-jewel-fix"> Boss casts respect jewels
             </label>
             <label class="play-dev-menu"
-                   title="Stops the retail battle softlock where a party member's HP readout stops short of their live HP and the battle waits on it forever, the camera circling (play-window --no-hp-readout-guard turns it off). A port fix with no patcher twin; No enhancements holds it off. Starts on the engine's default.">
+                   title="Prevents a freeze in the original where a party member's HP display stops before it reaches their real HP, and the battle waits forever while the camera circles. On by default. On the desktop, --no-hp-readout-guard turns it off. The patcher does not have this fix. No enhancements turns it off.">
               <input type="checkbox" id="play-hp-readout-guard"> Battle freeze guard
             </label>
             <label class="play-dev-menu"
-                   title="After Iota's attack, a monster turned to stone stands back at full size; the original leaves it shrunk to a sliver (play-window --no-stone-scale-fix turns it off). A fix of an original oversight; No enhancements holds it off. Starts on the engine's default.">
+                   title="After Iota's attack, a monster turned to stone returns to full size. The original leaves it shrunk very thin. On by default. On the desktop, --no-stone-scale-fix turns it off. No enhancements turns it off.">
               <input type="checkbox" id="play-stone-scale-fix"> Stoned foes keep their size
             </label>
             <label class="play-dev-menu"
-                   title="Walking into the Bio Castle on the Drake overworld from any side takes you through its door; the original opens that door from the west side only (play-window --no-bio-castle-approach turns it off). An enhancement; No enhancements holds it off. Starts on the engine's default.">
+                   title="On the Drake world map you can enter the Bio Castle from any side. In the original you can enter it only from the west. On by default. On the desktop, --no-bio-castle-approach turns it off. No enhancements turns it off.">
               <input type="checkbox" id="play-bio-castle-approach"> Bio Castle from any side
             </label>
             <label class="play-dev-menu"
-                   title="A character healed in battle by an item, a Grail or a healing spell shows the amount over them in green. The original throws no number for a heal and only counts the HP figure up (play-window --heal-numerals turns it on). Off by default; No enhancements holds it off.">
+                   title="A character healed in battle by an item, a Grail or a healing spell shows the amount over them in green. The original shows no number for a heal and only counts the HP up. Off by default. On the desktop, --heal-numerals turns it on. No enhancements turns it off.">
               <input type="checkbox" id="play-heal-numerals"> Heal numbers
             </label>
             <label class="play-dev-menu"
-                   title="Now and then a won battle also grants one random piece of equipment, on top of the normal drop (a 5% roll; the patcher's --equipment-drops; play-window --equipment-drops). Not retail; No enhancements holds it off.">
+                   title="A won battle has a 5% chance to give one random piece of equipment as well as the normal drop. Not in the original game. On the desktop and in the patcher the option is --equipment-drops. No enhancements turns it off.">
               <input type="checkbox" id="play-bonus-drop"> Bonus equipment drops
             </label>
             <label class="play-dev-menu"
-                   title="The pause menu's Save row works in every scene, not only on the world map and at save points as in the original (play-window --save-anywhere). Not retail; No enhancements holds it off.">
+                   title="The pause menu's Save row works in every scene, not only on the world map and at save points as in the original. On the desktop the option is --save-anywhere. No enhancements turns it off.">
               <input type="checkbox" id="play-save-anywhere"> Save anywhere
             </label>
             <label class="play-dev-menu"
-                   title="A faster, platformer-style walk in towns and dungeons: momentum, Square to jump (and again in mid-air), R2 to dash, the run button to sprint (play-window --action-movement). Not retail; No enhancements holds it off.">
+                   title="A faster, platformer-style walk in towns and dungeons: momentum, Square to jump (and again in mid-air), R2 to dash, the run button to sprint. Not in the original game. On the desktop the option is --action-movement. No enhancements turns it off.">
               <input type="checkbox" id="play-action-movement"> Action movement
             </label>
             <label class="play-dev-menu"
-                   title="Monsters aim single-target attacks at the weakest living party member instead of retail's uniform random pick (the desktop launcher's Smarter monsters row, play-window --smart-monsters). Not retail; the random stream is unchanged; No enhancements holds it off.">
+                   title="Monsters aim attacks on one target at the weakest living party member. In the original they choose at random. The game's other random results do not change. On the desktop the option is --smart-monsters. No enhancements turns it off.">
               <input type="checkbox" id="play-smart-monsters"> Smarter monsters
             </label>
             <label class="play-dev-menu"
-                   title="The Arts command opens the port's saved-chain list instead of retail's per-press directional input (the native --arts-saved-list, the launcher's Saved-chain Arts list row). Not retail; No enhancements holds it off. Remembered for your next visit.">
+                   title="The Arts command opens a list of chains you have saved, instead of asking you to enter the directions. Not in the original game. On the desktop the option is --arts-saved-list. No enhancements turns it off. Remembered for your next visit.">
               <input type="checkbox" id="play-arts-saved-list"> Saved-chain Arts list
             </label>
           </div>
@@ -1397,7 +1397,7 @@ div.play-vis-head { cursor: default; }
           <summary>Battle tuning</summary>
           <p class="play-vis-intro">Multipliers for rewards, enemies and AP. Each starts at the original game's value (<a href="guides/playing-and-viewing-options.html#opt-tuning">what each one does</a>).</p>
           <div class="play-btn-row">
-            <label title="Multiplies every monster's EXP reward (the patcher's --exp-scale; play-window --exp-rate). 1x is retail; No enhancements holds it at 1x.">
+            <label title="Multiplies every monster's EXP reward. 1x is the original value, and No enhancements uses 1x. The option is --exp-rate on the desktop and --exp-scale in the patcher.">
               EXP rate
               <select id="play-exp-rate">
                 <option value="1000">1x</option>
@@ -1408,7 +1408,7 @@ div.play-vis-head { cursor: default; }
                 <option value="500">0.5x</option>
               </select>
             </label>
-            <label title="Multiplies every monster's gold reward (the patcher's --gold-scale; play-window --gold-rate). 1x is retail; No enhancements holds it at 1x.">
+            <label title="Multiplies every monster's gold reward. 1x is the original value, and No enhancements uses 1x. The option is --gold-rate on the desktop and --gold-scale in the patcher.">
               Gold rate
               <select id="play-gold-rate">
                 <option value="1000">1x</option>
@@ -1419,7 +1419,7 @@ div.play-vis-head { cursor: default; }
                 <option value="500">0.5x</option>
               </select>
             </label>
-            <label title="Multiplies every monster's HP / MP / ATK / UDF / LDF / INT / SPD; EXP, gold and drops stay retail (a uniform --enemy-stat-scale; play-window --enemy-stat-scale). 1x is retail; No enhancements holds it at 1x.">
+            <label title="Multiplies every monster's HP / MP / ATK / UDF / LDF / INT / SPD; EXP, gold and drops do not change. 1x is the original value, and No enhancements uses 1x. On the desktop and in the patcher the option is --enemy-stat-scale.">
               Enemy strength
               <select id="play-enemy-stats">
                 <option value="1000">1x</option>
@@ -1432,7 +1432,7 @@ div.play-vis-head { cursor: default; }
                 <option value="500">0.5x</option>
               </select>
             </label>
-            <label title="Multiplies how many hits monsters land with their standard attacks by dividing each attack's AGL price; a monster keeps at least one hit (the patcher's --enemy-attack-count; play-window --enemy-attack-count). 1x is retail.">
+            <label title="Multiplies how many hits monsters land with their standard attacks by dividing each attack's AGL price; a monster keeps at least one hit. 1x is the original value. On the desktop and in the patcher the option is --enemy-attack-count.">
               Enemy attack count
               <select id="play-enemy-attacks">
                 <option value="1000">1x</option>
@@ -1442,7 +1442,7 @@ div.play-vis-head { cursor: default; }
                 <option value="500">0.5x</option>
               </select>
             </label>
-            <label title="AP the Spirit command charges into the gauge; 32 is retail, negative drains it (the patcher's --spirit-ap; play-window --spirit-ap). No enhancements holds 32.">
+            <label title="The AP that the Spirit command adds to the gauge. 32 is the original value, and No enhancements uses 32. A negative number takes AP away. On the desktop and in the patcher the option is --spirit-ap.">
               Spirit AP
               <select id="play-spirit-ap">
                 <option value="32">32</option>
@@ -1455,7 +1455,7 @@ div.play-vis-head { cursor: default; }
                 <option value="-32">-32</option>
               </select>
             </label>
-            <label title="AP a party member gains per 100% of max HP an enemy hit takes; 100 is retail, negative drains it (the patcher's --damage-ap; play-window --damage-ap). No enhancements holds 100.">
+            <label title="The AP a party member gains when an enemy hit takes 100% of their maximum HP. Smaller hits give proportionally less. 100 is the original value, and No enhancements uses 100. A negative number takes AP away. On the desktop and in the patcher the option is --damage-ap.">
               AP from damage
               <select id="play-damage-ap">
                 <option value="100">100</option>
@@ -1467,7 +1467,7 @@ div.play-vis-head { cursor: default; }
                 <option value="-100">-100</option>
               </select>
             </label>
-            <label title="One catch chance for every capturable Seru; Original keeps each Seru's own (the patcher's --seru-catch-rate; play-window --seru-catch-rate). No enhancements holds Original.">
+            <label title="One catch chance for every Seru you can catch. Original keeps each Seru's own chance, and No enhancements uses Original. On the desktop and in the patcher the option is --seru-catch-rate.">
               Seru catch rate
               <select id="play-seru-catch-rate">
                 <option value="-1">Original</option>
@@ -1484,27 +1484,27 @@ div.play-vis-head { cursor: default; }
           <summary>Battle tools</summary>
           <p class="play-vis-intro">Start a fight or a minigame from here, choose who fights, and other controls for testing (<a href="guides/playing-and-viewing-options.html#panel-tools">the Tools page</a> of the guide describes most of them).</p>
           <div class="play-btn-row">
-            <label title="Present-party composition in battle order, the native --party flag: names (vahn, noa, gala, terra) or roster indices, comma-separated. Members without stats are seeded from the disc's new-game template. terra is seated as the original seats her: in battle only, last, as the computer-controlled companion beside one or two others (noa,terra), by raising her companion flag; she never joins the field party.">
+            <label title="Who is in the party, in battle order (--party on the desktop): names (vahn, noa, gala, terra) or roster numbers, separated by commas. Members without stats get their New Game stats. Terra works as in the original: she fights last, controlled by the computer, beside one or two others (noa,terra), and never joins the party outside battle.">
               Party <input type="text" id="play-party" size="14" placeholder="vahn,noa,gala">
             </label>
             <button id="play-party-apply" type="button">Apply party</button>
             <label class="play-dev-menu"
-                   title="Debug: outline every battle effect sprite so a spawn stays visible when its texture is not resident (the native window's LEGAIA_DIAG_FX). Retail draws no outline.">
+                   title="For debugging: draw an outline around every battle effect sprite, so that you can see it even if its texture is not loaded (LEGAIA_DIAG_FX on the desktop). The original draws no outline.">
               <input type="checkbox" id="play-fx-outline"> Effect outlines
             </label>
             <label class="play-dev-menu"
-                   title="Run the battle pass (action state machine, animation, effects) once per battle frame, retail's cadence, instead of once per vsync (the native LEGAIA_BATTLE_FRAME_CADENCE; 0 turns it off). Starts on the engine's default.">
+                   title="Update battles (actions, animation, effects) once per battle frame, as the original does, instead of once per screen refresh. On the desktop, LEGAIA_BATTLE_FRAME_CADENCE=0 turns it off.">
               <input type="checkbox" id="play-battle-frame-cadence"> Retail battle cadence
             </label>
             <label class="play-dev-menu"
-                   title="Pace voiced field cutscenes on PCSX-Redux's CD timing, which the retail captures were recorded on, instead of a console's (the native LEGAIA_FIELD_CD_TIMING=pcsx-redux). Off plays at hardware pacing. Lasts for this session only.">
+                   title="Time voiced cutscenes to the CD speed of the PCSX-Redux emulator, which was used to record the original, instead of a real console's. On the desktop: LEGAIA_FIELD_CD_TIMING=pcsx-redux. Lasts for this session only.">
               <input type="checkbox" id="play-field-pcsx-cd-timing"> PCSX-Redux voice pacing
             </label>
             <label class="play-dev-menu"
-                   title="Pace voiced battle frames (summons, item and Spirit lines, arts shouts) on PCSX-Redux's CD timing, which the retail captures were recorded on, instead of a console's (the native LEGAIA_BATTLE_CD_TIMING=pcsx-redux). Off plays at hardware pacing. Lasts for this session only.">
+                   title="Time the voices in battle (summons, item and Spirit lines, arts shouts) to the CD speed of the PCSX-Redux emulator, which was used to record the original, instead of a real console's. On the desktop: LEGAIA_BATTLE_CD_TIMING=pcsx-redux. Lasts for this session only.">
               <input type="checkbox" id="play-battle-pcsx-cd-timing"> PCSX-Redux battle voice pacing
             </label>
-            <label title="Walk straight into a minigame from this scene, through the same door warp a casino, arena or fishing-spot door arms (the native L / O / B / M / K keys); Dance how-to opens the tutorial floor (the native U key). Start leaves it.">
+            <label title="Start a minigame from this scene, as if you had walked through its door (L / O / B / M / K on the desktop). Dance how-to opens the tutorial (U on the desktop). Press Start to leave.">
               Minigame
               <select id="play-mg-warp">
                 <option value="">enter...</option>
@@ -1516,7 +1516,7 @@ div.play-vis-head { cursor: default; }
                 <option value="howto">Dance how-to</option>
               </select>
             </label>
-            <label title="The port's custom game modes (experimental, not part of the original game) - poker, Grid Duel, golf, racing, prop hunt - from the loaded expansion pack, or the built-in practice set without one (the native backquote key and --mode flag). Start inside a mode asks to leave.">
+            <label title="The port's custom game modes (experimental, not part of the original game) - poker, Grid Duel, golf, racing, prop hunt - from the loaded expansion pack, or a built-in practice set if there is no pack (the backquote key or --mode on the desktop). Press Start inside a mode to leave it.">
               Custom game mode
               <select id="play-pack-mode">
                 <option value="">enter...</option>
@@ -1525,7 +1525,7 @@ div.play-vis-head { cursor: default; }
               </select>
             </label>
             <a href="modes.html" title="Play the custom game modes laid out in the world on their own page, in 3D">custom modes page</a>
-            <label title="The loaded expansion pack's trading cards: the card menu (binder, boosters, sell, deck) or the binder alone, drawn by the engine (the native backslash key). Circle backs out, Start leaves.">
+            <label title="The loaded expansion pack's trading cards: the card menu (binder, boosters, sell, deck) or the binder alone, drawn by the engine (the backslash key on the desktop). Circle goes back, Start leaves.">
               <span id="play-cards-label">Cards</span>
               <select id="play-cards">
                 <option value="">open...</option>
@@ -1535,7 +1535,7 @@ div.play-vis-head { cursor: default; }
               </select>
             </label>
             <details class="play-netplay" id="play-netplay">
-              <summary title="Join a multiplayer room hosted by a native play window (--host) or a legaia-relay server. A browser cannot host. Inside the room: Tab opens the room screen.">Online</summary>
+              <summary title="Join a multiplayer room hosted by the desktop game (--host) or a legaia-relay server. A browser cannot host a room. In a room, Tab opens the room screen.">Online</summary>
               <label>Relay <input type="text" id="play-net-url" size="22" placeholder="ws://192.168.1.4:7462/"></label>
               <label>Room <input type="text" id="play-net-room" size="7" maxlength="6" placeholder="K7QX2M"></label>
               <label>Name <input type="text" id="play-net-name" size="10" maxlength="24" placeholder="Player"></label>
@@ -1553,19 +1553,19 @@ div.play-vis-head { cursor: default; }
                 </select>
               </label>
               <form id="play-net-chat-form"><label>Chat <input type="text" id="play-net-chat" size="24" maxlength="256"></label></form>
-              <span id="play-net-build" title="A room takes players on one build only: compare this with the host's (the desktop Multiplayer screen shows its version under the hints)."></span>
+              <span id="play-net-build" title="Everyone in a room needs the same version. Compare this with the host's, which the desktop Multiplayer screen shows under the hints."></span>
             </details>
             <button id="play-force-battle" type="button"
-                    title="Arm a fight from this scene's own encounter table right now (the native --battle first).">Start a battle here</button>
-            <label title="Battle BGM id: 0 keeps the field track playing through the fight, blank restores the shipped default (2026). The native --battle-bgm flag.">
+                    title="Start a fight now, chosen from this scene's random encounters (--battle on the desktop).">Start a battle here</button>
+            <label title="The battle music's track id. 0 keeps the current music playing through the fight, and blank uses the normal battle music (2026). On the desktop the option is --battle-bgm.">
               Battle BGM <input type="number" id="play-battle-bgm" min="0" max="9999" size="5" placeholder="2026">
             </label>
             <label class="play-dev-menu"
-                   title="Auto-resolve party turns (each member attacks the first living monster) instead of the player-driven command flow - the native --no-player-battle. Encounters still roll.">
+                   title="The party fights on its own: each member attacks the first living monster. Random encounters still happen. On the desktop the option is --no-player-battle.">
               <input type="checkbox" id="play-auto-battle"> Auto-battle
             </label>
             <label class="play-dev-menu"
-                   title="Turn OFF random encounters entirely (explore but never fight) - the native --no-live-loop.">
+                   title="Turn off random encounters, so that you can explore without fighting. On the desktop the option is --no-live-loop.">
               <input type="checkbox" id="play-no-encounters"> No encounters
             </label>
           </div>
@@ -1574,7 +1574,7 @@ div.play-vis-head { cursor: default; }
           <summary>Cheats</summary>
           <p class="play-vis-intro">What each cheat does is in <a href="guides/playing-and-viewing.html#cheats">the guide</a>. They change the running game, so save first if you want to go back.</p>
           <div class="play-btn-row">
-            <label title="Set every party member to this level. Raising grants the experience that reaches it, so the stat gains are each character's own retail growth; lowering rebuilds the character from its New Game stats plus the growth for the levels it keeps (stat-up items are lost).">
+            <label title="Set every party member to this level. Raising the level gives the experience for it, so stats grow as they do in the game. Lowering it rebuilds the character from its New Game stats plus the growth up to that level, and any stat-up items used are lost.">
               Level <input type="number" id="play-cheat-level" min="1" max="99" size="3" placeholder="20">
             </label>
             <button id="play-cheat-level-apply" type="button">Set level</button>
@@ -1616,7 +1616,7 @@ div.play-vis-head { cursor: default; }
             <button id="play-cheat-coins-apply" type="button">Set coins</button>
           </div>
           <div class="play-btn-row">
-            <label title="Item name (or its id). Items stack to 99 and land in the bag the way a pickup would.">
+            <label title="Item name (or its id). Items stack to 99 and are added to the bag like an item you pick up.">
               Item <input type="text" id="play-cheat-item" size="16" list="play-cheat-item-names" placeholder="Healing Leaf" autocomplete="off">
             </label>
             <datalist id="play-cheat-item-names"></datalist>
@@ -1626,7 +1626,7 @@ div.play-vis-head { cursor: default; }
             <button id="play-cheat-item-apply" type="button">Add item</button>
           </div>
           <div class="play-btn-row">
-            <label title="Teach a spell to a party member at level 1, prepended to their list (the native --learn-spell): the Seru-magic ids are 0x81..0x8b.">
+            <label title="Teach a party member a spell at level 1 and put it first in their list (--learn-spell on the desktop). The Seru magic ids are 0x81..0x8b.">
               Learn spell
               <select id="play-learn-slot">
                 <option value="0">Vahn</option>
@@ -1636,17 +1636,17 @@ div.play-vis-head { cursor: default; }
               <input type="text" id="play-learn-spell" size="5" placeholder="0x81">
             </label>
             <button id="play-learn-apply" type="button">Learn</button>
-            <label title="Raise or clear a story / system flag in the shared bank (the native --set-flag). Decimal or 0x hex.">
+            <label title="Set or clear a story or system flag (--set-flag on the desktop). Decimal or 0x hex.">
               Flag <input type="text" id="play-flag-id" size="6" placeholder="0x142">
             </label>
             <button id="play-flag-set" type="button">Set</button>
             <button id="play-flag-clear" type="button">Clear</button>
           </div>
           <div class="play-btn-row">
-            <label title="GameShark lines (AAAAAAAA VVVV) or a Mednafen .cht file's text. Codes write through the engine's map of retail RAM cells, the same applier as the native window's --cheat-file; codes with no engine cell are counted as unmapped.">
+            <label title="GameShark lines (AAAAAAAA VVVV) or a Mednafen .cht file's text. The engine translates each code's address in the original game to its own data, as --cheat-file does on the desktop. Codes for an address it does not know are counted as unmapped.">
               Codes <textarea id="play-cheat-codes" rows="2" cols="24" spellcheck="false" placeholder="80084E28 FFFF"></textarea>
             </label>
-            <label title="Skip every write that follows a D0 / E0 conditional gate (the engine does not emulate the gate) instead of treating the gate as always true - the native --cheat-strict flag.">
+            <label title="The engine does not check the condition in a D0 / E0 code. Tick this to skip the code that follows one, instead of always applying it (--cheat-strict on the desktop).">
               <input type="checkbox" id="play-cheat-codes-strict"> Strict
             </label>
             <button id="play-cheat-codes-apply" type="button">Apply codes</button>
@@ -1678,10 +1678,9 @@ div.play-vis-head { cursor: default; }
       <li>The save bar resumes a session you exported earlier, or a memory-card image from your emulator.</li>
     </ul>
     <p>
-      In the scene picker you arrive where the game's own doors would put you, such as a town's gate. Scenes that
-      no door leads to, such as Rim Elm and some cutscene-only maps, start you at a standable spot. If the story
-      opens the scene with a cutscene, it plays. Choosing any scene after Rim Elm counts the village as left
-      behind, so the Genesis Tree is already revived when you walk back in.
+      In the scene picker you arrive where the game's own doors would put you, such as a town's gate. In scenes that no door leads to, such as Rim Elm and some cutscene-only maps, you start at a spot where you can
+      stand. If the story opens the scene with a cutscene, it plays. If you choose any scene after Rim Elm, the
+      game counts the village as already completed, so the Genesis Tree is revived when you go back.
     </p>
   </section>
 
@@ -1704,11 +1703,10 @@ div.play-vis-head { cursor: default; }
       A game controller plays the whole game, menus and minigames included, with no setup. Connect it by USB or
       Bluetooth, before or after the page loads, and press any button on it; the <em>Controller</em> line under
       <em>Controls</em> shows the name the browser gives it. Buttons follow their position on the pad (bottom
-      Cross, right Circle, left Square, top Triangle) and the left stick or the d-pad walks. More than one
-      controller can be connected; each drives the player. <em>Rebind keys and buttons</em> under the picture, or
+      Cross, right Circle, left Square, top Triangle) and the left stick or the d-pad walks. You can connect more than one controller, and each one moves the player. <em>Rebind keys and buttons</em> under the picture, or
       Key Config in the pause menu's Options, rebinds any button, and the stick dead zone is set under
-      <em>Controls</em>. A controller the browser reports without the standard layout gets a best guess at its
-      buttons, which the notice line says; set them once in Key Config.
+      <em>Controls</em>. If the browser does not know a controller's layout, the page guesses its buttons and says
+      so in the notice line. Set the wrong ones once in Key Config.
     </p>
 
     <h4>On a phone</h4>
@@ -1721,7 +1719,7 @@ div.play-vis-head { cursor: default; }
     <h4>Towns, dungeons and the world map</h4>
     <ul>
       <li>Each map is built from the disc's own models, tiles and collision data
-        (<a href="subsystems/renderer.html">renderer</a>), and you walk it with the original's movement rules
+        (<a href="subsystems/renderer.html">renderer</a>), and your character moves by the original's rules
         (<a href="subsystems/field-locomotion.html">field locomotion</a>).</li>
       <li>Townsfolk follow their routes. Press <kbd>Z</kbd> (Cross on a controller) beside one to talk.</li>
       <li>Walk into a door to load the next scene.</li>
@@ -1741,8 +1739,8 @@ div.play-vis-head { cursor: default; }
     </p>
     <p>
       The logos, the title, the New Game rules and the movies are 4:3 pictures, so they have black at the sides.
-      Some rooms end just past the old screen edge and show darkness beyond it, and the special battle openings of
-      a few fights play in the middle with black beside them. A fixed shape wider than the browser window has black
+      Some rooms end just past the edge of the original picture, so you see darkness beyond it. The special
+      openings of a few battles play in the middle with black at the sides. A fixed shape wider than the browser window has black
       bars above and below.
     </p>
 
@@ -2114,7 +2112,7 @@ div.play-vis-head { cursor: default; }
       },
       resume: (bytes, landed) => {
         try { runtime.import_save(bytes); } catch (err) {
-          saveMsg(`The kept game did not load: ${err.message || err}`, true);
+          saveMsg(`The saved copy of your game did not load: ${err.message || err}`, true);
           return false;
         }
         resumeLoadedSave(landed);
@@ -2302,7 +2300,7 @@ div.play-vis-head { cursor: default; }
       return loadDisc(file);
     }
     if (discPatch !== own) return undefined;
-    discPatchMsg(`Playing with ${own.name}${own.patch.description ? ` (${own.patch.description})` : ''}, laid over ${file.name || 'your disc'}. ${note ? `${note} ` : ''}Remove patch goes back to the disc as it is.`);
+    discPatchMsg(`Playing with ${own.name}${own.patch.description ? ` (${own.patch.description})` : ''}, applied to ${file.name || 'your disc'}. ${note ? `${note} ` : ''}Remove patch returns to the original disc.`);
     return loadDisc(new File([patched], file.name || 'disc.bin'));
   }
 
@@ -2341,7 +2339,7 @@ div.play-vis-head { cursor: default; }
       await checkFile();
       prog.indeterminate('Starting the engine…');
       runtime = new wasm.LegaiaRuntime();
-      prog.indeterminate('Walking ISO9660 + parsing PROT.DAT…');
+      prog.indeterminate('Reading the disc…');
       await prog.paint();   /* the parse below blocks the main thread */
       /* The raw disc stays page-side: the runtime keeps only PROT.DAT + the
        * executable, and hands back raw-sector extents (`disc_file_extent_json`)
@@ -2583,13 +2581,13 @@ div.play-vis-head { cursor: default; }
       expansionMsg(`This save was made with the expansion pack "${info.dormant}", which is not loaded. Its progress is kept; load the pack to play it.`, true);
     } else if (info.compat && info.compat.notice) {
       /* A save from another version of the active pack: what it lost. */
-      expansionMsg(`${info.compat.notice}. Everything else in the save plays on.`, true);
+      expansionMsg(`${info.compat.notice}. Everything else in the save works.`, true);
     }
   }
 
   async function expansionDiscReady() {
     expansionInput.disabled = false;
-    expansionMsg('Off: the game as it shipped. Enable a pack above to add its maps and custom game modes to the Scenes list (experimental, incomplete).');
+    expansionMsg('Off: the original game. Turn on a pack above to add its maps and custom game modes to the Scenes list (experimental, incomplete).');
     if (packLibrary) packLibrary.render();
     renderModsLine();
     /* A patch change reloaded the disc under a pack the player had on. */
@@ -2752,7 +2750,7 @@ div.play-vis-head { cursor: default; }
         partyNote = ' The pack\'s party stays until the disc is loaded again.';
       }
     }
-    expansionMsg(`Off: the game as it shipped. The pack's progress stays in your saves.${partyNote}`);
+    expansionMsg(`Off: the original game. The pack's progress stays in your saves.${partyNote}`);
   }
   expansionUnloadBtn.addEventListener('click', () => { expansionUnload(); });
 
@@ -2777,7 +2775,7 @@ div.play-vis-head { cursor: default; }
     try { pack = runtime ? JSON.parse(runtime.expansion_info_json()).pack : null; } catch (e) { pack = null; }
     if (pack && pack.id) parts.push(`expansion pack ${pack.name || pack.id} ${pack.version || ''}`.trim());
     if (discPatch) parts.push(`disc patch ${discPatch.name}`);
-    modsLine.textContent = parts.length ? `Active: ${parts.join(' + ')}.` : 'No mods: the game as it shipped.';
+    modsLine.textContent = parts.length ? `Active: ${parts.join(' + ')}.` : 'No mods: the original game.';
     discPatchRemove.disabled = !discPatch;
     languageSelect.value = discPatch ? discPatch.language : '';
   }
@@ -2805,7 +2803,7 @@ div.play-vis-head { cursor: default; }
     if (baseDisc) {
       await load(baseDisc);
     } else {
-      discPatchMsg(`${name} is ready: it is laid over your disc when you load it.`);
+      discPatchMsg(`${name} is ready: it is applied when you load your disc.`);
     }
   }
 
@@ -2842,7 +2840,7 @@ div.play-vis-head { cursor: default; }
     const name = discPatch.name;
     discPatch = null;
     renderModsLine();
-    discPatchMsg(`Removed ${name}: the disc as it is.`);
+    discPatchMsg(`Removed ${name}: the original disc is back.`);
     if (baseDisc) await load(baseDisc);
   }
 
@@ -2867,7 +2865,7 @@ div.play-vis-head { cursor: default; }
       const head = new Uint8Array(await f.slice(0, 4).arrayBuffer());
       if (/\.lxpack$/i.test(name)) {
         setDockPanel('expansion');
-        if (expansionInput.disabled) { expansionMsg('Load your disc first, then drop the pack again: a pack plays over your disc.', true); return; }
+        if (expansionInput.disabled) { expansionMsg('Load your disc first, then drop the pack again. A pack needs your disc.', true); return; }
         await expansionInstall(new Uint8Array(await f.arrayBuffer()), name);
       } else if (window.LegaiaDiscPatch && window.LegaiaDiscPatch.looksLikePatch(name, head)) {
         setDockPanel('expansion');
@@ -3088,7 +3086,7 @@ div.play-vis-head { cursor: default; }
           /* A WASM trap poisons the engine instance; rebuild it from the
            * disc and re-enter, so a single bad frame doesn't
            * cost a page refresh (Bug-3 belt-and-suspenders). */
-          statusEl.textContent = `Engine hiccup - recovering… (${msg})`;
+          statusEl.textContent = `The engine had an error and is recovering… (${msg})`;
           LegaiaPlayReport.note(`engine trap: ${msg}`);
           recoverRuntime();
         },
@@ -3126,7 +3124,7 @@ div.play-vis-head { cursor: default; }
     prewarmedRenderer = null;
     if (!view) return;
     view.stop();
-    statusEl.textContent = 'The browser took the graphics away. The game goes on as soon as it gives them back.';
+    statusEl.textContent = 'The browser took the graphics away. The game continues when the browser returns them.';
   });
   canvas.addEventListener('webglcontextrestored', () => {
     if (!contextLost) return;
@@ -4004,7 +4002,7 @@ div.play-vis-head { cursor: default; }
       if (recoveryTimes.length > 3) label = OPENING_SCENE;
       if (recoveryTimes.length > 6) {
         view.stop();
-        statusEl.textContent = 'Engine kept failing - please reload the page.';
+        statusEl.textContent = 'The engine keeps failing. Please reload the page.';
         return;
       }
 
@@ -4107,7 +4105,7 @@ div.play-vis-head { cursor: default; }
     try {
       if (typeof view?.rt?.scene_rolls_encounters === 'function'
           && !view.rt.scene_rolls_encounters()) {
-        hint = ' No random encounters in this scene (retail) - head out to a field area to fight.';
+        hint = ' This scene has no random encounters, as in the original. Go to a field area to fight.';
       }
     } catch (e) {}
     return `Running ${running}. Click the canvas, then walk with the arrow keys.${hint}`;
@@ -4450,7 +4448,7 @@ div.play-vis-head { cursor: default; }
   function importSaveBytes(bytes, opts) {
     opts = opts || {};
     if (!runtime) {
-      saveMsg('Load your disc image first - it is picked up from the browser cache automatically.', true);
+      saveMsg('Load your disc image first. The browser keeps it for your next visits.', true);
       return;
     }
     try {
@@ -4528,7 +4526,7 @@ div.play-vis-head { cursor: default; }
 
   function resumeSession(entry) {
     if (!runtime) {
-      saveMsg('Load your disc image first - it is picked up from the browser cache automatically.', true);
+      saveMsg('Load your disc image first. The browser keeps it for your next visits.', true);
       return;
     }
     const stored = LegaiaSaves.getSession(entry.id);
@@ -4623,7 +4621,7 @@ div.play-vis-head { cursor: default; }
    * screen does, then the one landing call every load path takes. */
   function resumeBrowserCardSave(meta) {
     if (!runtime) {
-      saveMsg('Load your disc image first - it is picked up from the browser cache automatically.', true);
+      saveMsg('Load your disc image first. The browser keeps it for your next visits.', true);
       return;
     }
     const bytes = LegaiaSaves.getBrowserCard();
@@ -4655,9 +4653,9 @@ div.play-vis-head { cursor: default; }
         }),
         emptyText:
           'No saves in this browser yet. Save in game at a save point or on the world map '
-          + '(it goes on this browser\'s memory card and shows up here), or import an engine '
+          + '(the save goes to this browser\'s memory card and appears here), or import an engine '
           + '<b>.lgsf</b> or an emulator memory-card save (<b>.mcr / .gme / .mcs</b>) to pick up '
-          + 'your party - it persists here and resumes straight into the running engine. '
+          + 'your party. It stays in this browser and you can load it into the running game. '
           + 'Nothing is uploaded.',
       });
     }
@@ -4693,7 +4691,7 @@ div.play-vis-head { cursor: default; }
   /* Which stored save id is in each port, so a re-render keeps the picks. */
   const portSaveIds = [BROWSER_CARD, null];
 
-  const UNREADABLE_CARD = 'The browser memory card could not be read. It is kept aside in this '
+  const UNREADABLE_CARD = 'The browser memory card could not be read. A copy stays in this '
     + 'browser\'s storage, and a fresh card took its place.';
 
   /* The browser card's bytes, formatting (and storing) a fresh one the first
@@ -4902,7 +4900,7 @@ div.play-vis-head { cursor: default; }
     note.innerHTML = 'Save at a save point (or from the world map\'s pause menu) to write into '
       + 'the inserted card, and <b>Continue</b> / <b>Load</b> to read a save off it. Slot 1 starts '
       + 'with this browser\'s own card; import an emulator card above (<b>.mcr / .mcd / .srm / .gme / .mcs</b>) '
-      + 'to use yours. Export when you want to carry it back to your emulator.';
+      + 'to use yours. Export the card to use it in your emulator again.';
     cardRackEl.appendChild(note);
   }
 
@@ -5323,7 +5321,7 @@ div.play-vis-head { cursor: default; }
     if (rt) rt.set_ui_layout_file('');
     uiLayoutFileEl.value = '';
     uiLayoutFileClearEl.hidden = true;
-    uiLayoutFileStatusEl.textContent = 'Back to the shipped layouts.';
+    uiLayoutFileStatusEl.textContent = 'Back to the built-in layouts.';
   });
   /* The UI layout picker: one schematic preview per preset, drawn from the
    * presets' own rules (`LegaiaRuntime::ui_layout_previews_json`, the rects
@@ -5562,7 +5560,7 @@ div.play-vis-head { cursor: default; }
     const shown = steps.filter((id) => id !== 'scale75' || !steps.includes('scale50'));
     qualityNoteEl.classList.toggle('is-hidden', !shown.length);
     document.getElementById('play-quality-text').textContent = shown.length
-      ? `Lowered for this session to hold the frame rate: ${shown.map((id) => QUALITY_NAMES[id]).join(', ')}. Your saved options are unchanged.`
+      ? `Lowered for this session to keep the frame rate: ${shown.map((id) => QUALITY_NAMES[id]).join(', ')}. Your saved options are unchanged.`
       : '';
   }
   document.getElementById('play-quality-restore').addEventListener('click', () => {
@@ -5572,7 +5570,7 @@ div.play-vis-head { cursor: default; }
   window.__playArmQualityLadder = () => {
     view.armQualityLadder(() => retailModeEl.checked || psxRenderEl.checked || !autoQualityEl.checked, (steps, stepped) => {
       showQualitySteps(steps);
-      if (stepped && window.__playShowNotice) window.__playShowNotice('Quality lowered to hold the frame rate');
+      if (stepped && window.__playShowNotice) window.__playShowNotice('Quality lowered to keep the frame rate');
     });
   };
   function syncRenderToggles() {
@@ -6345,7 +6343,7 @@ div.play-vis-head { cursor: default; }
     let ok = false;
     const fishing = sub === 0 && typeof rt.play_fishing_start === 'function';
     try { ok = fishing ? !!rt.play_fishing_start() : !!rt.play_mg_debug_warp(sub); } catch (e) { ok = false; }
-    saveMsg(ok ? (fishing ? 'Fishing started.' : 'Minigame door armed.')
+    saveMsg(ok ? (fishing ? 'Fishing started.' : 'The minigame is starting.')
                : 'Load a scene before entering a minigame.', !ok);
     canvas.focus();
   });
@@ -6383,7 +6381,7 @@ div.play-vis-head { cursor: default; }
     let err = '';
     try {
       err = id === 'picker'
-        ? (rt.play_pack_mode_picker() ? '' : 'Modes open from the field or the overworld.')
+        ? (rt.play_pack_mode_picker() ? '' : 'You can start a mode in the field or the overworld.')
         : rt.play_pack_mode_enter(id);
     } catch (e) { err = 'This page build has no game modes yet.'; }
     saveMsg(err || 'Game mode started. Start asks to leave.', !!err);
@@ -6432,7 +6430,7 @@ div.play-vis-head { cursor: default; }
     }
     const ok = !!rt.play_cards_open(screen);
     saveMsg(ok ? 'Card screen open. Start leaves.'
-               : 'Cards open from the field or the overworld, with a pack that has cards.', !ok);
+               : 'You can open the card screen in the field or the overworld, with a pack that has cards.', !ok);
     canvas.focus();
   });
   window.__playApplyBattleTools = applyBattleTools;
