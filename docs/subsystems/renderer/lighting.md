@@ -6,36 +6,33 @@ Part of [the renderer](../renderer.md): what issues a colour op, the light-sourc
 
 ## Light sources in retail
 
-Nearly every primitive is shaded by a
-colour word baked into its TMD, run through the GTE depth cue and multiplied
-into the texel by the GPU (`out = texel * colour / 128`). The one exception is
-the [light-source rows](#the-light-source-rows) - TMD group flags
-`0x10..=0x17` - which carry no colour word and take their colour from the GTE
-light against their normals. The port does both by default on both hosts. The
-full pixel chain - palette, colour word, depth cue, blend, dither - is
-[`shading.md`](../shading.md); this section holds the renderer-side evidence.
+Nearly every primitive is shaded by a colour word baked into its TMD, run through the
+GTE depth cue and multiplied into the texel by the GPU (`out = texel * colour / 128`).
+The one exception is the [light-source rows](#the-light-source-rows) (TMD group flags
+`0x10..=0x17`), which have no colour word and take their colour from the GTE light
+against their normals. The port does both by default on both hosts. The full pixel chain
+(palette, colour word, depth cue, blend, dither) is [`shading.md`](../shading.md); this
+section has the renderer-side evidence.
 
-The trap for any new draw path: an unbound colour attribute defaults to
-white, and white is `texel * 255/128`, so a missing colour stream reads as
-"too bright", not as "unlit". A synthetic Lambert survives only in two viewer
-aids - the asset-viewer's bare-geometry `MESH_SHADER_SRC` and the site
-bestiary's opt-in "lit preview" toggle - and neither is a claim about retail.
-The bestiary itself defaults to the retail path: each face's baked colour word
-(`monster_mesh_colors`) multiplies its texel, and the view keeps the lit look
-only when the wasm bundle carries no colour stream, for exactly this trap.
+A new draw path can easily get this wrong. An unbound colour attribute defaults to
+white, and white is `texel * 255/128`, so a missing colour stream reads as "too bright",
+not as "unlit". A synthetic Lambert exists only in two viewer aids, the asset-viewer's
+bare-geometry `MESH_SHADER_SRC` and the site bestiary's opt-in "lit preview" toggle, and
+neither is a claim about retail. The bestiary itself defaults to the retail path: each
+face's baked colour word (`monster_mesh_colors`) multiplies its texel. It falls back to
+the lit look only when the wasm bundle has no colour stream, because the default white
+would be too bright.
 
 <a id="what-issues-a-colour-op"></a>
 
 ## Colour operations
 
-- The two table-driven renderers issue one. `FUN_8002735C` and its
-  light-source sibling `FUN_80029888` between them issue exactly one GTE
-  colour op: `DPCS` (`cop2 0x780010`; command `0x10`, `sf = 1`), the depth
-  cue. Neither issues `NCDS` / `NCDT` / `NCS` / `NCT` / `NCCS` / `NCCT` /
-  `CDP` / `CC`.
-- The light matrices are populated anyway. `FUN_8005B648`
-  (`SetLightMatrix`) fills `L` (cr8-12) and `FUN_8005B678` (`SetColorMatrix`)
-  fills `LC` (cr16-20).
+- **The two table-driven renderers issue one.** `FUN_8002735C` and its light-source
+  sibling `FUN_80029888` between them issue exactly one GTE colour op: `DPCS`
+  (`cop2 0x780010`; command `0x10`, `sf = 1`), the depth cue. Neither issues `NCDS` /
+  `NCDT` / `NCS` / `NCT` / `NCCS` / `NCCT` / `CDP` / `CC`.
+- **The light matrices are populated anyway.** `FUN_8005B648` (`SetLightMatrix`) fills
+  `L` (cr8-12) and `FUN_8005B678` (`SetColorMatrix`) fills `LC` (cr16-20).
 - **Four handlers consume them.** A disc-wide `cop2` census
   (`scripts/ghidra-analysis/find-gte-light-consumers.py`, over `SCUS_942.54`
   plus every statically based overlay image) finds five light-matrix consumer
@@ -43,25 +40,22 @@ only when the wasm bundle carries no colour stream, for exactly this trap.
   `FUN_8004423C` / `FUN_80044434` / `FUN_800445B0`): `NCCS` at `0x800441C8`,
   `0x800443C8` and `0x80044750`, `NCCT` at `0x80044540` and `0x80044724`. No
   overlay contains one, and `NCS` / `NCT` / `NCDS` / `NCDT` occur nowhere.
-- Nothing else can reach `L`. `MVMVA` can select the light matrix through
-  its `mx` field, and disc-wide none does: 29 select the rotation matrix, one
-  the colour matrix. The sweep covers 238 GTE command words over roughly two
-  megabytes of code.
+- **Nothing else uses `L`.** `MVMVA` can select the light matrix through its `mx` field,
+  and disc-wide none does: 29 select the rotation matrix, one the colour matrix. The
+  sweep covers 238 GTE command words over roughly two megabytes of code.
 
-The census is of opcodes because the light matrix is consumed implicitly, by
-the GTE's own normal-colour commands; an xref query cannot answer it. A GTE
-command word is four unrelocated bytes, so it also occurs in data (`"ATK "`
-in a menu string, words of PROT 0899's and 0895's data segments). The sweep
-keeps a hit only when it sits among several **distinct** `lwc2` / `mtc2` /
-`mfc2` / `swc2` neighbours - real commands have five to eight, data hits zero
-or one - which rejects 37 GTE-shaped words.
+The census searches for opcodes because the GTE's own normal-colour commands read the
+light matrix implicitly, so an xref query does not find the readers. A GTE command word
+is four unrelocated bytes, so it also occurs in data (`"ATK "` in a menu string, words
+of PROT 0899's and 0895's data segments). The sweep keeps a hit only when it is among
+several **distinct** `lwc2` / `mtc2` / `mfc2` / `swc2` neighbours. Real commands have
+five to eight, data hits zero or one. This rejects 37 GTE-shaped words.
 
-Two instrument limits to keep in mind when re-measuring: the static recomp's
-`gte_ring` records only `RTPS` / `RTPT` (`0x01` / `0x30`) and `INTPL`
-(`0x11`), so "zero NCC in a GTE-ring dump" is vacuous; and a scene with a
-white back colour (`town01`, op `4C 8A`) draws its few lit rows at or above
-neutral, where a frame cannot tell them from baked ones. `cave01`'s dark
-walls can.
+Two limits of the instruments matter when re-measuring. The static recomp's `gte_ring`
+records only `RTPS` / `RTPT` (`0x01` / `0x30`) and `INTPL` (`0x11`), so "zero NCC in a
+GTE-ring dump" proves nothing. A scene with a white back colour (`town01`, op `4C 8A`)
+draws its few lit rows at or above neutral, where a frame cannot tell them from baked
+ones; `cave01`'s dark walls show the difference.
 
 ## The light-source rows
 
@@ -131,19 +125,18 @@ lit rows sit on them) shades its frame-0 rest pose with each normal turned by
 its bone (`tmd_to_vram_mesh_posed_rot_lit`) before the draw's rotation folds
 in. `play-window` re-shades a prop off its rest pose every frame; the two
 browser pages re-pose positions only and keep the frame-0 colours. The
-kingdom overworld packs carry no light-source rows, so the world-overview
-page has nothing to shade. The prologue legs shade like any scene: their dim
+kingdom overworld packs have no light-source rows, so the world-overview page has
+nothing to shade. The scenes of the opening prologue shade like any other; their dim
 ambient is the scene-load back colour.
 
 ### Light-source rows in battle
 
-One battle model carries light-source rows: Gala's weapon `0x19`, two objects
-of flags `0x11`. No other equipment record of the four player files has one,
-and no monster mesh does.
+One battle model has light-source rows: Gala's weapon `0x19`, two objects of flags
+`0x11`. No other equipment record of the four player files has one, and no monster mesh
+does.
 
-The body draw `FUN_80048A08` sends those objects to `FUN_8004409C` and loads no
-light matrix. What the GTE holds is the last matrix the switch into the battle
-loaded:
+The body draw `FUN_80048A08` sends those objects to `FUN_8004409C` and loads no light
+matrix. The GTE still has the last matrix loaded during the switch into the battle:
 
 | Step | Routine | Light matrix |
 |---|---|---|
@@ -151,11 +144,11 @@ loaded:
 | While the fight loads | `FUN_800172C0` | rebuilds it with the half turn on X, as in the field (`0x800172F8`) |
 | Every battle frame | `FUN_80026F50` | loads none |
 
-So every fight shades under one fixed matrix, and no bone or facing is folded
-in: the light meets the object's own normal, and a face keeps its shade through
-every pose. `RGBC` is the body's colour word `+0x74` (a rotted limb's quartered
-word) times the object's colour. The leaf issues no `DPCS`, so the body's
-distance fade `+0x78` does not reach these faces.
+Every fight therefore shades under one fixed matrix, and no bone or facing is folded in.
+The light is applied to the object's own normal, and a face keeps its shade through
+every pose. `RGBC` is the body's colour word `+0x74` (a rotted limb's quartered word)
+times the object's colour. The leaf issues no `DPCS`, so the body's distance fade
+`+0x78` does not reach these faces.
 
 Evidence: `autorun_battle_light_matrix.lua` logs each load and each lit leaf
 entry in order, over a switch from `karisto_sol_pre_encounter` and over
@@ -184,12 +177,12 @@ difference:
 | Cast and summon modules' own spawn records | none on model `2` |
 | Move-power records | record 3 names `0x27` and `0x28` |
 
-Record 3 belongs to action `0x06`. The map `0x801F4E63` is `0x80` bytes long, so
-the byte `3` that ids `0xCC` and `0xEC` would read lies in the table behind it,
-past the end of the spell table as well. No monster's spell list holds an id
-under `0x25`, the AI's own picks (`FUN_801E9FD4`) store other literals, and a
-party member casts ids from `0x81` up. Action `0x06` can therefore only be
-written in by hand. Grade `disassembly` + disc bytes.
+Record 3 belongs to action `0x06`. The map `0x801F4E63` is `0x80` bytes long, so the
+byte `3` that ids `0xCC` and `0xEC` would read is in the table behind it, past the end
+of the spell table as well. No monster's spell list has an id under `0x25`, the AI's own
+picks (`FUN_801E9FD4`) store other literals, and a party member casts ids from `0x81`
+up. Action `0x06` therefore occurs only when it is written into memory by hand. Grade
+`disassembly` + disc bytes.
 
 ## The baked colour word and the depth cue
 
@@ -202,9 +195,9 @@ byte. The renderer loads the word into the GTE's `RGBC`, runs `DPCS`, and
 hands the result to the GPU as the packet colour. What the GPU does with it
 is [`shading.md` step 4](../shading.md#step-4-the-colour-word---why-raw-textures-look-darker-or-brighter).
 
-Across the field scenes' environment packs about 79% of colour components
-sit below `0x80`, 12% at it and 10% above, so retail's field has more contrast than a
-render without the colour stream.
+Across the field scenes' environment packs about 79% of colour components are below
+`0x80`, 12% at it and 10% above, so retail's field has more contrast than a render
+without the colour stream.
 
 `DPCS` blends the colour toward the far colour (`RFC` / `GFC` / `BFC`,
 cr21-23) by `IR0`. Both are staged per drawn object: `FUN_80029888` writes
@@ -234,8 +227,8 @@ prologue's per-node pull is a view-depth `IR0` ramp
 ## Vertex colours in `.glb` files
 
 An exported model has to keep the packet colour too. The three exporters
-(`legaia_actor_formats::monster_gltf` / `scene_gltf` / `character_gltf`)
-carry it as a **`COLOR_0` vertex attribute** under the one convention in
+(`legaia_actor_formats::monster_gltf` / `scene_gltf` / `character_gltf`) store it as a
+**`COLOR_0` vertex attribute** under the one convention in
 `legaia_actor_formats::gltf_color`:
 
 | prim | attribute | over |
@@ -243,15 +236,14 @@ carry it as a **`COLOR_0` vertex attribute** under the one convention in
 | textured | `srgb_to_linear(colour / 128)` | `baseColorTexture` (the atlas) |
 | untextured | `srgb_to_linear(colour / 255)` | a white base (the fill) |
 
-- The divisor differs between the halves. Reading one array for both
-  halves a textured model or doubles an untextured one.
-- The ratio goes through the sRGB EOTF. Retail (and the site's WebGL
-  canvas) multiplies in display space; a glTF viewer multiplies in linear
-  light after sRGB-decoding the texture. The raw ratio would render
-  `texel * (colour/128)^(1/2.2)`, washing dark packet words toward gray (dark
-  clothing at about x0.79 instead of x0.59). The linearized factor cancels
-  the viewer's round trip - exactly for untextured fills, to within a few
-  8-bit steps for textured prims.
+- **The divisor differs between the halves.** Using one divisor for both halves a
+  textured model or doubles an untextured one.
+- **The ratio goes through the sRGB EOTF.** Retail (and the site's WebGL canvas)
+  multiplies in display space; a glTF viewer multiplies in linear light after
+  sRGB-decoding the texture. The raw ratio would render `texel * (colour/128)^(1/2.2)`,
+  washing dark packet words toward gray (dark clothing at about x0.79 instead of x0.59).
+  The linearized factor cancels the viewer's round trip: exactly for untextured fills,
+  to within a few 8-bit steps for textured prims.
 - **The accessors are float.** A faithful factor exceeds 1.0
   (`0xFF / 128 = 1.99` display, about 4.9 linear), which normalized integer
   `COLOR_0` cannot express. The PSX clamps the *product* at 255, and an LDR
@@ -269,16 +261,16 @@ and compares its `COLOR_0` accessors against the stream the canvas uploads.
 ## Lit handlers and the overworld
 
 The lit kinds 8..11 run for field light-source rows and for the one
-[battle weapon](#light-source-rows-in-battle) that has them. Other battle,
-summon and `map01` samples never catch them, and the `map01`-class world map dispatches through its own jump table
-(`0x801F8968` to the 0901 overlay's emit leaves), so it never reaches the
-SCUS handlers. Not the kingdom slot-4 "landmark meshes": slot 4 is an ANM
-animation bank with no geometry
+[battle weapon](#light-source-rows-in-battle) that has them. Other battle, summon and
+`map01` samples never catch them. The `map01`-class world map dispatches through its own
+jump table (`0x801F8968` to the 0901 overlay's emit leaves), so it never reaches the
+SCUS handlers. The kingdom slot-4 "landmark meshes" are not a source either: slot 4 is
+an ANM animation bank with no geometry
 ([`world-map-overlay.md`](../../formats/world-map-overlay.md)).
 
-Exec breakpoints settle it, since they cannot miss an execution.
-`scripts/pcsx-redux/autorun_w4d_light_kind_hits.lua` arms one on each of
-`0x8004409C` / `0x8004423C` / `0x80044434` / `0x800445B0` and walks the pad:
+Exec breakpoints confirm this, since they cannot miss an execution.
+`scripts/pcsx-redux/autorun_w4d_light_kind_hits.lua` arms one on each of `0x8004409C` /
+`0x8004423C` / `0x80044434` / `0x800445B0` and walks the pad:
 
 | Run | What it covers | Lit hits (8/9/10/11) |
 |---|---|---|
@@ -286,10 +278,10 @@ Exec breakpoints settle it, since they cannot miss an execution.
 | `octam_to_sebucus_worldmap` | `map02` for 347 frames, then the `ropeway` field scene | 0 / 0 / 0 / 0 |
 | `karisto_sol_pre_encounter` | rolls straight into a random encounter; about 1160 battle frames | 0 / 0 / 0 / 0 |
 
-A zero needs a live control, and **the control has to change when the scene
-does**. In the town window the SCUS bank-0 handlers for kinds 12..19 plus
-kind 16 bank 1 fire (eight of nine inside the first frame). On the overworld
-that same list reads zero over 1111 frames, because the terrain renders
-through PROT 0901's replacements; re-armed on those (`0x801F7644` / `7838` /
-`7AA4` / `7CCC` / `7F78` / `8198` / `8454` / `8690`), all eight fire on
-`map03` at vsync 276 of the run that reads zero on the lit set.
+A zero count means something only if other breakpoints fire in the same run, and **those
+control breakpoints have to change with the scene**. In the town window the SCUS bank-0
+handlers for kinds 12..19 plus kind 16 bank 1 fire (eight of nine inside the first
+frame). On the overworld that same list reads zero over 1111 frames, because the terrain
+renders through PROT 0901's replacements. Re-armed on those (`0x801F7644` / `7838` /
+`7AA4` / `7CCC` / `7F78` / `8198` / `8454` / `8690`), all eight fire on `map03` at vsync
+276 of the run that reads zero on the lit set.

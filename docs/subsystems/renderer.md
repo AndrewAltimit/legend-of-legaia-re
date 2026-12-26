@@ -209,7 +209,8 @@ Both hosts draw against an emulated 1024x512 VRAM page that the port uploads per
 
 ## Culling
 
-Every loaded body is drawn; what a frame loses is to back-face culling, the near rejects and the GPU and GTE limits.
+Every loaded body is drawn. Primitives are dropped only by back-face culling, the near
+rejects and the GPU and GTE limits.
 
 - [Renderer: culling and near rejects](renderer/culling.md) - no distance culling, stub meshes, back-face culling and the near rejects.
 - [Renderer: the GPU and GTE limits](renderer/limits.md) - the GPU polygon-size limit, whole units inside the limits and the GTE's register limits.
@@ -234,77 +235,76 @@ instance env-pack meshes exactly as the field hosts do.
 | 4 | browser dance-hall venue | `web-minigames` `dance_presentation.rs` |
 | 5 | browser fishing venue | `web-minigames` `fishing_scene_web.rs` |
 
-A kernel wired into one and not another is invisible in a diff, because no
-file holds two of the columns. Host-drift
+A kernel can be wired into one surface and missed in another, and a diff does not show
+it, because no single file covers two of the surfaces. Host-drift
 [tier 7](../tooling/host-drift.md#tier-7---render-kernels-same-draw-list-same-kernel-every-surface)
-is the gate that measures it.
+is the check that finds this.
 
 <a id="the-structural-split-what-a-browser-surface-can-share"></a>
 
 ### Kernels a browser surface can share
 
-`engine-render` links wgpu, so neither `web-play` nor `web-viewer` can depend on it. Every kernel
-that lives there - `psx_dither`, `psx_blend`, `dyn_light`, the shadow half of
-`scene_lights`, `occlusion_fade` - is native-only as code, and its browser
-twin is a second implementation in GLSL or JS. Kernels in `engine-core`,
-`engine-vm`, `render-kernels` or `legaia-tmd`
-are one implementation both hosts link, which tier 7 can pair by name. That
-is why `gte`, `vram_capture`, `billboard`, `streak_pass`, `screen_prim` and
-the `battle_intro` emitter live in `render-kernels`.
+`engine-render` links wgpu, so neither `web-play` nor `web-viewer` can depend on it.
+Every kernel that lives there - `psx_dither`, `psx_blend`, `dyn_light`, the shadow half
+of `scene_lights`, `occlusion_fade` - is native-only as code, and the browser has a
+second implementation of it in GLSL or JS. Kernels in `engine-core`, `engine-vm`,
+`render-kernels` or `legaia-tmd` have one implementation that both hosts link, and tier
+7 can pair them by name. For that reason `gte`, `vram_capture`, `billboard`,
+`streak_pass`, `screen_prim` and the `battle_intro` emitter live in `render-kernels`.
 
-So the two halves of the render law are policed differently: the draw-list
-half is one kernel, and a checker can ask "does this surface call it"; the
-fragment half is one law written in two shading languages, and only a
-rendered frame from each host compares those
+The two halves of the render code are therefore checked differently. The draw-list half
+is one shared kernel, and a script can check that each surface calls it. The fragment
+half is the same rule written in two shading languages, and only a rendered frame from
+each host compares those
 ([host-drift.md](../tooling/host-drift/decisions-field-render.md#the-two-hosts-do-not-share-a-shading-law)).
 
 <a id="kernels-expressed-twice-by-intent"></a>
 
 ### Kernels implemented twice
 
-Three asymmetries are deliberate:
+Three differences between the hosts are deliberate:
 
-- **`set_psx_mode`** (vertex snap + 15-bit dither) is opt-in and defaults off
-  on both hosts; the page's "PlayStation pixel look" box drives its own GLSL twin
+- **`set_psx_mode`** (vertex snap + 15-bit dither) is opt-in and defaults off on both
+  hosts; the page's "PlayStation pixel look" box drives its own GLSL version
   (`setPsxMode`).
 - **`set_dynamic_lighting`**'s shadow maps are pixel-identical when off; the
   page draws its own (`setDynShadows`, the "Lamp shadows" box), and the rest
   of enhanced lighting reaches it through the shared `scene_lighting` kernel.
-- **`LEGAIA_DIAG_*`** bisect gates are development instruments; the
+- **`LEGAIA_DIAG_*`** switches turn off parts of the renderer to isolate a fault, and
+  are development tools. The
   [tier 6](../tooling/host-drift.md#tier-6---diagnostics-is-a-debug-draw-off-on-both-hosts)
-  rule is only that an additive one needs a default-off twin.
+  rule is only that a switch which adds something to the picture needs a default-off
+  counterpart on the other host.
 
 <a id="placement-rotation-is-three-angles-on-every-surface"></a>
 
 ### Placement rotation
 
-A `.MAP` object record carries three authored angles (`+0x08` pitch, `+0x0A`
-yaw, `+0x0C` roll), and retail composes all three as `Rx * Ry * Rz`
-(`FUN_80026988`; the port's pinned copy is
-`legaia_render_kernels::battle_intro::placement_rotation`, the browser's is
-`placementModelEuler` in `site/js/webgl-math.js`).
+A `.MAP` object record has three authored angles (`+0x08` pitch, `+0x0A` yaw, `+0x0C`
+roll), and retail composes all three as `Rx * Ry * Rz` (`FUN_80026988`; the port's
+pinned copy is `legaia_render_kernels::battle_intro::placement_rotation`, the browser's
+is `placementModelEuler` in `site/js/webgl-math.js`).
 
-A placed object a script or its motion stream turns draws on the same table
-matrix of its live angles: the case-5 draw rebuilds it from the actor's
-`+0x24..+0x28` every frame (`FUN_8001ADA4`, `addiu a0,s0,0x24` /
-`jal 0x80026988` at `0x8001AF04`). The port turns the spawn model by
-`R(live) * R(seed)^-1` with both matrices the q3.12 table pair and the seed's
-undone by its inverse (`field_env::object_turn_matrix`). An exact-trigonometry
-turn stood a turned draw's corners up to a pixel off the GTE's: on
-`conc3_ceremony_mist_monsters_displayed` the Mist ring's sheets left 595
-differing pixels that way, and none on the table matrix.
+When a script or its motion stream turns a placed object, the object draws with the same
+table matrix built from its live angles: the case-5 draw rebuilds it from the actor's
+`+0x24..+0x28` every frame (`FUN_8001ADA4`, `addiu a0,s0,0x24` / `jal 0x80026988` at
+`0x8001AF04`). The port turns the spawn model by `R(live) * R(seed)^-1`, where both
+matrices are the q3.12 table pair and the seed's is undone by its inverse
+(`field_env::object_turn_matrix`). Turning with exact trigonometry put the corners up to
+a pixel away from the GTE's: on `conc3_ceremony_mist_monsters_displayed` the Mist ring's
+sheets left 595 differing pixels that way, and none on the table matrix.
 
 The yaw-only builders (`placementModelScaled*`) take a **negated** yaw,
 because their inline `Ry` is transposed and the two negations cancel. That
 cancellation is specific to `Ry`: a tilted placement has to be handed a whole
 model matrix.
 
-Across 49 field scenes, **94 of 1667 placements carry a nonzero `rot_x` or
-`rot_z`**, and the distribution is lumpy: `juui1` tilts all nine of its
-placements a quarter turn about X, `vozz` 31 of 119, `jouina` 21 of 103,
-`koin3` 17 of 63. Terrain-layer cells tilt more often than the placed layer:
-`retona` composes 56 tilted draws against 3 tilted placements. A surface that
-reads only the yaw loses those scenes.
+Across 49 field scenes, **94 of 1667 placements have a nonzero `rot_x` or `rot_z`**, and
+they are concentrated in a few scenes: `juui1` tilts all nine of its placements a
+quarter turn about X, `vozz` 31 of 119, `jouina` 21 of 103, `koin3` 17 of 63.
+Terrain-layer cells tilt more often than the placed layer: `retona` composes 56 tilted
+draws against 3 tilted placements. A surface that reads only the yaw draws those scenes
+wrongly.
 <a id="rendering-knobs-what-is-faithful-what-is-a-choice"></a>
 
 ## Rendering knobs
@@ -323,11 +323,11 @@ Each rendering knob is either the faithful behaviour or a labelled choice; the f
 ## Stage geometry detector (signal only)
 
 `crates/scene-formats/src/stage_geom.rs` detects a 12-byte fixed prefix
-`00 F0 84 7F 01 F0 1F 00 00 F1 00 00` repeated at 20-byte stride. That is not
-stage geometry: it is the standard primitive-group header of Legaia TMD group
-data when `((flags >> 1) - 8) >> 1 == K` for the group type with a 20-byte
-stride. The detector is a hint that a buffer contains a TMD with effect-style
-primitives; for geometry use the TMD parser (`crates/tmd::legaia_prims`).
+`00 F0 84 7F 01 F0 1F 00 00 F1 00 00` repeated at 20-byte stride. That prefix is the
+standard primitive-group header of Legaia TMD group data when
+`((flags >> 1) - 8) >> 1 == K` for the group type with a 20-byte stride, and it does not
+mark stage geometry. The detector only hints that a buffer contains a TMD with
+effect-style primitives; for geometry use the TMD parser (`crates/tmd::legaia_prims`).
 
 ## See also
 

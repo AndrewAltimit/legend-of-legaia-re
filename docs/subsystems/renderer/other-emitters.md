@@ -4,11 +4,11 @@ Part of [the renderer](../renderer.md): the other SCUS-band emitters, the billbo
 
 ## Other SCUS-band emitters
 
-Beyond the TMD renderers, the SCUS render band carries smaller GTE / GPU
+Besides the TMD renderers, the render code of `SCUS_942.54` has smaller GTE / GPU
 emitters. Per-address roles are in
 [`reference/functions.md` § Renderer / GPU primitives](../../reference/functions/renderer.md#renderer--gpu-primitives).
-Each is either ported behind its render half, or reproduced by the wgpu path
-and carried as a scope row in `scripts/ci/port-catalog-ignore.toml`:
+Each is either ported behind its render half, or reproduced by the wgpu path and listed
+as a scope row in `scripts/ci/port-catalog-ignore.toml`:
 
 | Routine | What it is | Port |
 |---|---|---|
@@ -50,25 +50,24 @@ GTE transform.
   `0x3C800000`.
 ## The billboard projector (`FUN_800195A8`)
 
-Every camera-facing rectangle in the game goes through one helper: `MVMVA`
-the centre point into view space, fan four corners out around it with 16-bit
-adds, reset the GTE rotation to identity with `TR` zeroed, optionally compose
-an in-plane `Rz` from the 12-bit-angle LUT, then `RTPT` + `RTPS` the corners
-and hand back four SXY words plus `SZ3 >> 2` as the OT bucket. Riders include
-the battle move-FX afterimage streak and ribbon (`FUN_801E1AB0` /
-`FUN_801E1D98`), the on-screen probe `FUN_8005126C` below, and the cutscene
-and world-map sprite emitters.
+Every camera-facing rectangle in the game goes through one helper. It transforms the
+centre point into view space with `MVMVA`, places four corners around it with 16-bit
+adds, resets the GTE rotation to identity with `TR` zeroed, and optionally composes an
+in-plane `Rz` from the 12-bit-angle LUT. Then it projects the corners with `RTPT` +
+`RTPS` and returns four SXY words plus `SZ3 >> 2` as the OT bucket. Its callers include
+the battle move-FX afterimage streak and ribbon (`FUN_801E1AB0` / `FUN_801E1D98`), the
+on-screen probe `FUN_8005126C` below, and the cutscene and world-map sprite emitters.
 
-Two properties of the projection are hardware, and a port has to reproduce
+Two properties of the projection come from the hardware, and a port has to reproduce
 them:
 
 - The perspective divide is the GTE's **UNR reciprocal**, not an exact
   `h * x / z`, and `MAC0 >> 16` is an arithmetic shift - it floors. A
   symmetric box does not project symmetrically about the screen centre.
 - `swc2` stores the **SXY FIFO** entry, already saturated to signed 11 bits
-  (`[-0x400, 0x3FF]`). A behind-camera corner is not a special case: `SZ3`
-  clamps to `0`, the divide returns its saturated `0x1FFFF` quotient, and the
-  corner lands near `OFX + 2 * IR1` - the classic behind-the-lens smear.
+  (`[-0x400, 0x3FF]`). A corner behind the camera is not a special case: `SZ3` clamps to
+  `0`, the divide returns its saturated `0x1FFFF` quotient, and the corner is drawn near
+  `OFX + 2 * IR1`, which produces the familiar smear of geometry behind the lens.
 
 Port: [`legaia_render_kernels::billboard`](../../../crates/render-kernels/src/billboard.rs),
 on the same `gte_divide` / `saturate_sxy` kernels the `Camera::transform`
@@ -104,14 +103,13 @@ viewport still reads as on-screen.
 Port: [`legaia_render_kernels::battle_on_screen`](../../../crates/render-kernels/src/battle_on_screen.rs)
 (`battle_actor_on_screen`), on
 [`billboard::project_billboard`](../../../crates/render-kernels/src/billboard.rs).
-It is inert, and so is retail's: `0x8005126C` has no reference of any kind on
-the disc - no literal address word, `jal`, `j`, PC-relative branch or
-`lui`+`addiu` pair - across `SCUS_942.54`, every based overlay image and the
-raw bytes of every `PROT.DAT` entry
-([`address-reference-scan.md`](../../tooling/address-reference-scan.md);
+It is inert in the port and in retail: `0x8005126C` has no reference of any kind on the
+disc - no literal address word, `jal`, `j`, PC-relative branch or `lui`+`addiu` pair -
+across `SCUS_942.54`, every based overlay image and the raw bytes of every `PROT.DAT`
+entry ([`address-reference-scan.md`](../../tooling/address-reference-scan.md);
 [`battle.md` § Unreferenced SCUS entry points](../../reference/functions/battle.md#unreferenced-scus-entry-points)).
-No pass consults the verdict, so the port's lack of a cull here is parity;
-the port carries the routine as a
+Retail never uses the result, so the port matches it by culling nothing here. The port
+catalogue lists the routine as a
 [`REPLACED-BY`](../../tooling/port-catalog.md#replaced-by) row.
 ## 2D and HUD emitters
 
@@ -169,10 +167,10 @@ table, same name / AP / command-arrow layout) in
 [`field-menu/pause-and-status.md`](../field-menu/pause-and-status.md#moves-list-submenu-3); the two differ in row
 pitch and host screen. See `ghidra/scripts/funcs/80034358.txt`.
 
-Its one caller is the per-frame widget walker `FUN_80031D00`, for a kind-`0xC`
-text actor. The battle arts entry registers one for its Triangle list window
-(`FUN_801DBB8C`, re-registered by the panel rebuild `FUN_801D99BC`). The pen, ink and arrow-alignment law, the window's slide, and the
-port are in
+Its one caller is the per-frame widget walker `FUN_80031D00`, for a kind-`0xC` text
+actor. The battle arts entry registers one for its Triangle list window (`FUN_801DBB8C`,
+re-registered by the panel rebuild `FUN_801D99BC`). The rules for the pen position, ink
+and arrow alignment, the window's slide, and the port are in
 [`minigame-muscle-dome.md`](../minigame-muscle-dome.md#the-triangle-arts-list).
 
 ## TMD pointer table
@@ -194,12 +192,10 @@ The per-actor `OBJECT[i]` is a 28-byte struct copied into
 
 ### `FUN_8001E890`
 
-Its name is inherited
-from the dev string `data\field\player.lzs`, which maps to PROT 876
-(`player_data`) - a streaming VAB + TIM_LIST + SEQ payload, not a TMD pack.
-The `DAT_8007C018[0..4]` character TMDs come from PROT 0874 (`befect_data`)
-section 0; see
-[`world-map-overlay.md` § Disc-side source of `[0..4]`](../formats/world-map-overlay.md#disc-side-source-of-04).
-What `FUN_8001E890` does write into `DAT_8007C018[0..2]` is the post-install
-group-count cap (`entry[+0x08] = 10`) and the equipment-conditional patch
-dispatch into `FUN_8001EBEC`.
+The name comes from the dev string `data\field\player.lzs`, which maps to PROT 876
+(`player_data`), a streaming VAB + TIM_LIST + SEQ payload and not a TMD pack. The
+`DAT_8007C018[0..4]` character TMDs come from PROT 0874 (`befect_data`) section 0; see
+[`world-map-overlay.md` § Disc-side source of
+`[0..4]`](../../formats/world-map-overlay.md#disc-side-source-of-04). `FUN_8001E890`
+does write into `DAT_8007C018[0..2]`: the post-install group-count cap
+(`entry[+0x08] = 10`) and the equipment-conditional patch dispatch into `FUN_8001EBEC`.

@@ -38,16 +38,41 @@ In `gimard_burning_attack`'s ordering table the rings are `GT3`s only. No world-
 ## Port
 
 - **Split.** `render_kernels::sprite_arm::subdivide_quad`. The draw-kind-4 default emitter (`effect_default_arm::vram_mesh`) applies it when the colour word carries the bit, and both hosts draw that emitter's mesh. A mesh part's model draw takes the same bank, so `World::part_draw_vram_mesh` splits the part's kind-19 quads (group flags `>> 1`) on such a word and leaves its other kinds whole (`summon::split_bank3_quads`).
-- **Corner order.** The leaf lists each `GT3`'s corners in the reverse of the port's order (staged index bytes `0x50 0x30 0x00` and siblings at `0x80045BB4..0x80045BE0`). In that order the rim triangles `(1, 3, 4)` / `(2, 4, 5)` of every edge wind against the quad. The port turns each such triangle to the parent quad's winding (`sprite_arm::subdivide_quad_quad_wound`) for the host's face cull. A `GT3` rasterises the same either way.
+- **Corner order.** The leaf lists each `GT3`'s corners in the reverse of the port's
+  order (staged index bytes `0x50 0x30 0x00` and siblings at `0x80045BB4..0x80045BE0`).
+  In that order the rim triangles `(1, 3, 4)` / `(2, 4, 5)` of every edge are wound the
+  opposite way to the quad. The port turns each such triangle to the parent quad's
+  winding (`sprite_arm::subdivide_quad_quad_wound`) for the host's face cull. A `GT3`
+  rasterises the same either way.
 - **Whole-quad rejects.** `prim_near_reject::bank3_quad_rejected` over the corners' GTE projection (`gte_sxy`, `QuadView`), applied ahead of the split by `effect_draws::part_seen_mesh` on both hosts. The broken group walk behind a culled quad is not ported, since no shipped word reaches it.
-- **Link order.** The port's depth buffer has no bucket to tie on, so `effect_draws` scales a node on this bank about the eye by `1 - TESSELLATED_LINK_NEARER_SHARE`, on both hosts. Each vertex comes a `256`th of its depth nearer along its own view ray and lands on the pixel it had. The share is the port's, not retail's.
+- **Link order.** The port's depth buffer has no bucket to tie on, so `effect_draws`
+  scales a node on this bank about the eye by `1 - TESSELLATED_LINK_NEARER_SHARE`, on
+  both hosts. Each vertex comes a `256`th of its depth nearer along its own view ray and
+  still projects to the same pixel. The share is the port's own value, not one from
+  retail.
 
 The differential `quad_split` runs the leaf through the dispatcher against the port with the GTE seeded: the split, and the rejects on quads scattered round and past the frame.
 
 ## Case notes
 
-**V-Windhash's trail.** The trail is four quads that run from the blade's edge to tips past the screen. Drawn as two triangles each, its texture smeared across the frame. The pairs seat on the pass's drained focus ([cast module](../cast-module/notes-enemy-casts.md#prot-0947-v-windhash-and-neo-windhash)). Against a retail table of the arm, the split's sub-triangle corners and colours (corners `0` / `0x80` cued by the level) match packet for packet. For a quad wholly in front of the eye the off-screen test drops only what lies off screen; on V-Windhash's films it drops the trail quads that sweep above the frame and every film scores as it did.
+**V-Windhash's trail.** The trail is four quads that run from the blade's edge to tips
+past the screen. Drawn as two triangles each, its texture smeared across the frame. The
+pairs are placed on the pass's drained focus
+([cast module](../cast-module/notes-enemy-casts.md#prot-0947-v-windhash-and-neo-windhash)).
+Against a retail table of the arm, the split's sub-triangle corners and colours (corners
+`0` / `0x80` cued by the level) match packet for packet. For a quad wholly in front of
+the eye the off-screen test drops only quads that are off screen. On V-Windhash's films
+it drops the trail quads that sweep above the frame, and every film's score is
+unchanged.
 
 **Puera's card.** Culled per triangle in the leaf's corner order, a single-sided split quad drew as its inner diamond.
 
-**Two sheets at one depth.** The port's depth is a 32-bit float `1 - near / z`, whose step grows with the depth. The two discs of PROT 0921's arm 5 stand `0x2000` draw units out, where two model matrices a turn about the view axis apart round further apart than a two-unit offset. On whole passes the additive disc failed the depth test against the opaque disc's texels and showed only through that disc's holes, as hard-edged patches where retail's frame holds a smooth sheet. Hiding the opaque record with `LEGAIA_DIAG_CAST_HIDE` showed the sheet whole. An offset along the view axis large enough to clear the rounding moves a far sheet across the screen, which the Juggernaut film reads; the scaling about the eye does not.
+**Two sheets at one depth.** The port's depth is a 32-bit float `1 - near / z`, whose
+step grows with the depth. The two discs of PROT 0921's arm 5 are `0x2000` draw units
+away. Their model matrices differ by a turn about the view axis, and at that distance
+the two round further apart than a two-unit offset. On whole passes the additive disc
+failed the depth test against the opaque disc's texels and showed only through that
+disc's holes, as hard-edged patches where retail's frame has a smooth sheet. Hiding the
+opaque record with `LEGAIA_DIAG_CAST_HIDE` showed the sheet whole. An offset along the
+view axis large enough to clear the rounding moves a far sheet across the screen, and
+the Juggernaut film's score shows it; the scaling about the eye does not.
