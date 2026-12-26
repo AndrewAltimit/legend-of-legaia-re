@@ -11,22 +11,22 @@ parentheses is the test under `crates/retail-exec/tests/`.
 ### Battle init
 
 `FUN_80055B6C` and the setup `FUN_800513F0` each run whole with their loaders stubbed
-(`battle_init`, `battle_setup`). Both of these draws were missing from the port, and both move the
-battle's `rand()` stream from its first value:
+(`battle_init`, `battle_setup`). Both of these draws were missing from the port, and both change
+the battle's `rand()` stream from its first value:
 
 - The [species-order rebuild](../../subsystems/battle.md#the-species-order-rebuild). A formation
-  of two species draws one `rand()` and, on an odd draw, opens with the other species in front.
-  The port seated every formation as authored.
+  of two species draws one `rand()` and, on an odd draw, starts with the other species in front.
+  The port always used the order in the formation data.
 - The [opening clip phase](../../subsystems/battle.md#the-opening-clip-phase). The setup draws one
-  `rand()` for each seated body. The port started every idle on frame `0`, so monsters of one kind
+  `rand()` for each fighter. The port started every idle on frame `0`, so monsters of one kind
   idled in step.
 
 The seat tables, both family addends, the scripted-fight byte, the special-word arms, the battle
 tally, the rumble seed and both entry fades match. The first-live-monster scan `FUN_801DB8B4`
-falls through to the fifth monster's seat when the first four are down; the port returned the band
-end. The party-table rebuild `FUN_801DE190` matches `rebuild_battle_party_table` (`party_table`),
-which the battle entry's companion seat reads. Retail would also append Terra beside a full party
-or beside Terra, which the engine's seat refuses.
+returns the fifth monster's seat when the first four are down; the port returned the end of the
+band. The party-table rebuild `FUN_801DE190` matches `rebuild_battle_party_table` (`party_table`),
+which the battle entry's companion seat reads. Retail would also append Terra to a full party, or
+to one that already has her. The engine refuses this.
 
 ### Monster loader
 
@@ -44,17 +44,19 @@ assembler `FUN_80052FA0`, run whole for three seats from the loader's stream tab
 port's merged TMD, swing entries and texture uploads.
 
 The player-file streamer's equipment selector (`FUN_80052770` case 4) stores on every entry that
-matches an equipped id, and so keeps the last; the port kept the first. It also takes the section
-default when the stored size is still zero. No shipped player file repeats an id inside a section.
+matches an equipped id, so the last one remains; the port kept the first. It also takes the
+section default when the stored size is still zero. No shipped player file repeats an id inside a
+section.
 
 ### Summon installer
 
-`FUN_801F19EC`, run over every player cast's creature record off `summon.dat`, matches the record
-layout that the port reads. The name, TMD and pool words become pointers off the record. Each part
-word is a pointer off the record or, for the seven big summons, off `*0x8007B85C + 0x44000`, where
-the previous slot's part pool is loaded and from which the port reads those parts. Each part's
-links resolve off the record's table. The seat's resets match `World::seat_summon_actor`, with the
-module's own seat-arm stores taken as the arm's.
+`FUN_801F19EC`, run over every player cast's creature record from `summon.dat`, matches the record
+layout that the port reads. The name, TMD and pool words become pointers relative to the record.
+Each part word is a pointer relative to the record or, for the seven big summons, to `*0x8007B85C
++ 0x44000`, where the previous slot's part pool is loaded and from which the port reads those
+parts. Each part's links are resolved through the record's table. The resets of the seat match
+`World::seat_summon_actor`. The stores that the module's own seat arm makes are counted as part of
+that arm.
 
 ### Loading routines that match
 
@@ -73,15 +75,15 @@ module's own seat-arm stores taken as the arm's.
 ### MAN installer
 
 `FUN_8003AEB0` (`man_install`) runs whole over a generated MAN, with the scene control block reset
-and the map-install tail live beneath it. It matches the port's pieces in the order it runs them:
-the entry flag, the save permission, the back-from-battle flag stores with the game-over hand-off
-and the escape clock's penalty, and the place-name banner with the flag it consumes.
+and the map-install tail live beneath it. It matches the port's functions in the order in which it
+does the same work: the entry flag, the save permission, the flag stores after a battle with the
+change to game over and the escape clock's penalty, and the place-name banner with the flag that
+it clears.
 
-System flag `0x16` is cleared on every scene load and raised only under the boot latch
-`DAT_8007B71C`, so it means "the first scene since boot". A card save taken in such a scene holds
-it set, and no scene script on the disc reads it. The port seats the latch as
-`World::man_load_boot_latch`, and the test hands it the case's latch and compares the bit with the
-rest.
+System flag `0x16` is cleared on every scene load and set only if the boot latch `DAT_8007B71C` is
+set, so it means "the first scene since boot". It is set in a card save made in such a scene, and no
+scene script on the disc reads it. In the port the latch is `World::man_load_boot_latch`. The test
+sets it to the value of each case and compares the bit with the rest.
 
 The MAN section-0 carve `FUN_8003A110` and the motion-script installer `FUN_8003A9D4` match over
 every scene.
@@ -91,12 +93,12 @@ every scene.
 The same run compares the card-load seat (`0x8003B764..0x8003B798`) with
 `SceneHost::arm_resume_seat`, over the position that `read_retail_field_position` reads off the
 save block. The two position words go into the entry operand, and the arrival facing is zeroed.
-One difference is the engine's own: a save whose snapshot reads `(0, 0)`, never taken, gets the
-scene's seat, where retail seats the party on the grid's corner.
+The engine differs in one case. If the snapshot in a save is `(0, 0)`, because it was never taken,
+the engine uses the scene's start position, and retail puts the party on the corner of the grid.
 
 ### Field initialiser
 
-A large routine whose port is a slice of it runs whole with `Cpu::stub_outside` and its few live
+This large routine is only partly ported. It runs whole with `Cpu::stub_outside` and its few live
 callees hooked. `FUN_801D6704` (`field_init`) matches `field_spawn`, `field_bgm_plan` and
 `field_prim_buffer_bytes` over every entry mode. The two-part one-shot `_DAT_8007B9B8` gates the
 BGM wait barrier as well as the read.
@@ -105,16 +107,16 @@ The environment words vary too: sound-flag bit 2, the field and battle BGM sourc
 walker's status (pack read, scene objects, MAN decode argument), the field SFX bank latch and the
 read time that the `0x7E` floor absorbs. They are compared against
 `World::release_field_init_voices`, `SfxBankResidency::field_init` and `FIELD_INIT_FLOOR_VSYNCS`.
-A MAN decode that takes the party-wipe arm (game mode `0x16`) skips the BGM poll and keeps CARD
-INIT with both sources closed. The engine takes a wipe off the battle instead (`take_party_wipe`),
-and its hold queues no field track.
+If the MAN decode takes the party-wipe arm (game mode `0x16`), it skips the BGM poll and keeps
+CARD INIT with both sources closed. The engine handles a wipe directly after the battle instead
+(`take_party_wipe`) and does not queue a field track during its wait.
 
 ### Scene-change packet
 
 `FUN_8001FD44` runs with its resolver `FUN_8001D7F8` over the define table that the loader builds.
-The buffer at `0x80084558` holds the destination's own label: on the shipped arm
+The buffer at `0x80084558` contains the destination's own label: on the shipped arm
 (`_DAT_8007B8C2 != 0`) the packet copies the active buffer into it after the resolver has
-overwritten that buffer with the staged name. Every block on the library cards carries the active
+overwritten that buffer with the staged name. Every block on the library cards has the active
 label there. The port wrote the scene that the player had left.
 
 ### Set-up routines that match
@@ -135,39 +137,40 @@ label there. The port wrote the scene that the player had left.
 
 `FUN_8001F05C` with its registrars live beneath it (`asset_dispatch`), over generated chunks of
 every type byte in both storage modes, installs what `decode` returns and registers the members
-that `parse_pack` and `vdf_entry` find. The flag types and the unknown ones touch nothing. Run
-under the two walkers over every scene block, it registers each scene's models in
-`SceneModelBank`'s order. The VDF record table at `0x80083E58` runs on across installs: `edbalden`
-stages a bundle slot and a stream chunk, and a reader's buffer is the last one.
+that `parse_pack` and `vdf_entry` find. The flag types and the unknown ones have no effect. When
+the two walkers call it over every scene block, it registers each scene's models in
+`SceneModelBank`'s order. The VDF record table at `0x80083E58` continues from one install to the
+next: `edbalden` stages a bundle slot and a stream chunk, and a reader's buffer is the last one.
 
 ### Chunk walks
 
 - The streaming-chunk installer `FUN_8001E54C` (`chunk_install`) reads the next word as the next
   header when a chunk is shorter than a word, and its type-3 budget is plain wrapping subtraction.
-  The port stopped the walk and saturated. No disc stream carries either shape.
+  The port stopped the walk and saturated. No stream on the disc has either form.
 - The battle-stage stream walker `FUN_8001FE70` (`container_walkers`) copies its lead chunk whole
   and tests the type only of the headers after it, so a lead chunk of type `0x02` does not end the
   walk. The port's walk stopped on it.
 
 ### CD layer
 
-`cd_plumbing` stands in for the drive: the libcd calls answer "done", and the VSync that a
-blocking wait spins on delivers the sectors that the kick computed. The stream-file shims and the
-cursor seek match `StreamFileHost` on the cursor, the deferred-op park and the bytes read.
+`cd_plumbing` simulates the drive: the libcd calls return "done", and the VSync call in a blocking
+wait delivers the sectors that the start of the read calculated. The stream-file shims and the
+cursor seek match `StreamFileHost` on the cursor, the storing of a deferred op and the bytes read.
 
 The DMA primitives showed three defects in the offline host, which only tests build:
 
-- The kick reads from the cursor that a completed wait advances (`0x8003E030..0x8003E050`). The
+- A read starts from the cursor that a completed wait advances (`0x8003E030..0x8003E050`). The
   host read from the last lookup's start, so a second read repeated the first.
-- The lookup drains a read in flight.
-- The blocking wait answers `2`, where the host answered `0`.
+- The lookup waits for a read that is in progress.
+- The blocking wait returns `2`, where the host returned `0`.
 
 The stream load queue `FUN_8003DDA0`, the overlay loaders `FUN_8003EBE4` / `FUN_8003EC70` and the
 read sync `FUN_8005EA84` match.
 
-The CD-XA stop `FUN_8003EE00` (`field_xa_stop`) re-arms the field's battle pre-stage, or parks its
-loader while the mode switch is off `0`, only in game mode `3` (`0x8003EE30`). The port did so in
-every mode, so a voice line that ended after a fight had begun restarted the loader under it.
+The CD-XA stop `FUN_8003EE00` (`field_xa_stop`) starts the field's battle pre-stage again, or
+stops its loader while the mode switch is not `0`, only in game mode `3` (`0x8003EE30`). The port
+did so in every mode, so a voice line that ended after the start of a fight restarted the loader
+during the fight.
 
 ### LZS decoder
 

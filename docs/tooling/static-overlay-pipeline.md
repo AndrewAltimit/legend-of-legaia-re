@@ -399,11 +399,17 @@ confirms this explanation. It has two consequences:
 # Inspect the map.
 asset overlay list
 
-# Scan: recover each entry's base + print its leading dev string, which often # shows what the entry is. --base filters to one slot (e.g. the slot-A base). # The output is not committed; it can be reproduced from the disc.
+# Scan: recover each entry's base + print its leading dev string, which often
+# shows what the entry is. --base filters to one slot (e.g. the slot-A base).
+# The output is not committed; it can be reproduced from the disc.
 asset overlay scan extracted/PROT.DAT --from 895 --to 985
 asset overlay scan extracted/PROT.DAT --from 895 --to 985 --base 0x801CE818
 
-# Search all entries for the first bytes of a function and, given the function's # VA, work out the load base of the overlay that contains it. This finds an # overlay's PROT entry without a capture (the menu overlay was found from # FUN_801CF650's signature). The signature is the function's first few # instructions as little-endian hex.
+# Search all entries for the first bytes of a function and, given the function's
+# VA, work out the load base of the overlay that contains it. This finds an
+# overlay's PROT entry without a capture (the menu overlay was found from
+# FUN_801CF650's signature). The signature is the function's first few
+# instructions as little-endian hex.
 asset overlay find-sig extracted/PROT.DAT "1e80043c a046838c e0ffbd27" --anchor-va 0x801DC6B4
 
 # Re-extract from your PROT.DAT and assert every committed fingerprint

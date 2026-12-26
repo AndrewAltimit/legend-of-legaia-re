@@ -19,35 +19,35 @@ its scale, the finisher and the two wrappers `FUN_801DD4B0` / `FUN_801DD6B4`:
 - When a monster hits a monster, the defender's element does not come from the party table, as it
   did in the port.
 - In a special battle the tail returns before spell XP and the Seru debuff.
-- No spell XP is banked off a Stoned victim whose hit the finisher has zeroed.
+- There is no spell XP for a Stoned victim whose hit the finisher has set to zero.
 - A cast module's own roll includes both seats' Venom and Toxic, draws two `rand()` values on the
   bypass wrapper (the port drew three), and gives a Stoned victim no damage.
 
 A third test calls each capture-class special the way its module's damage site does. It reads the
-site's `jal`, which names the wrapper, and its `addiu a0, zero, imm`, which is the power, off the
-module image, and holds `World::enemy_move_predamage` on the move id to the result, with half the
-victims in the Spirit stance. This checks the routing from a move id to its module, power and
-wrapper, which the wrapper tests take as given.
+site's `jal`, which names the wrapper, and its `addiu a0, zero, imm`, which is the power, from the
+module image, and compares the result with `World::enemy_move_predamage` for the move id, with
+half the victims in the Spirit stance. This checks the routing from a move id to its module, power
+and wrapper, which the wrapper tests take as given.
 
 ### Every damage roll in the module images
 
 A sweep of the slot-B images (`summon_roll_sites`) finds every `jal FUN_801DD0AC` in `0903..0966`:
-thirty-two in the images' own code and two in inherited tails. Each is held to the port routine
-that rolls it through the finisher.
+thirty-two in the images' own code and two in inherited tails. Each is compared, through the
+finisher, with the port routine for the same roll.
 
 ### Order of the random draws
 
-Each cast arm below draws `rand()` in its host rather than in its module body. The arm is run off
+Each cast arm below draws `rand()` in its host rather than in its module body. The arm is run from
 the module image.
 
 | Cast | Retail |
 |---|---|
 | Steal, PROT 0941 (`FUN_801F730C`) | Opens a party victim's draw with a `rand()` gate (`0x801F779C`). The port skipped it. A monster that robs a monster raises a line (`"`" + name + the module's `0x801F83E0` text), which the port left blank. |
-| Split, PROT 0940 (`FUN_801F78B8`) | Flips its coin only for `0xAE`; the port also drew for `0x50`. It copies the clone's HP off the caster before the coin (`0x801F8090`), where the port left both halves of a weakened caster on 1 HP. It zeroes the weakened caster's MP. |
+| Split, PROT 0940 (`FUN_801F78B8`) | Draws its coin only for `0xAE`; the port also drew for `0x50`. It copies the clone's HP from the caster before the coin (`0x801F8090`), where the port left both halves of a weakened caster on 1 HP. It zeroes the weakened caster's MP. |
 | Element Change, PROT 0964 (`FUN_801F88EC`) | Re-draws only while the draw repeats the last one. The port drew 33 values in advance. |
 | Water Hazard, PROT 0956 (`FUN_801F7298`) | Draws each seat's damage and then its Venom before the next seat. The port rolled the whole row's damage first. |
-| Mushura's chase, PROT 0915 | Trades its target with `rand() % 4 + 3`, redrawn on a repeat, over all four monster seats. The port drew once from the other living seats. |
-| Nighto, PROT 0907 | Skips the resist throw for an immune target (`0x801F6C20`). |
+| Mushura's chase, PROT 0915 | Changes its target with `rand() % 4 + 3`, drawn again on a repeat, over all four monster seats. The port drew once from the other living seats. |
+| Nighto, PROT 0907 | Skips the resist roll for an immune target (`0x801F6C20`). |
 
 The attack ring's builder `FUN_801D8A88` and step `FUN_801D8D00` match, and so do PROT 0922's
 crystal deal (by test) and the deals of PROT 0955's Void Accessories and PROT 0957's Death Game
@@ -56,23 +56,22 @@ crystal deal (by test) and the deals of PROT 0955's Void Accessories and PROT 09
 ### Water Hazard
 
 The monster leg sweeps the whole monster row, whatever single seat the code names. The port struck
-the one seat and rolled neither damage nor Venom on that leg.
+only that seat and rolled neither damage nor Venom on that leg.
 
-Arm 3 (`FUN_801F7298` in PROT 0956) holds after its countdown until every seat that its target
-code names has settled: a live seat idle, and a dead one on its down clip or faded out. The port's
-director passed on the countdown alone, so the band could end while a hit seat still played its
-reaction.
+After its countdown, arm 3 (`FUN_801F7298` in PROT 0956) waits for every seat that its target code
+names: a live seat must be idle, and a dead one on its down clip or faded out. The port's director
+only waited for the countdown, so the band could end while a hit seat still played its reaction.
 
 ### Ozma's ladder hits
 
 Arm `0x18` of PROT 0934 runs pass by pass against `World::summon_stager_tick`, with `FUN_801DD0AC`
 live beneath both sides (`ozma_ladder`). The arm draws its spray's six `rand()` values at its
-head. The port seated the spray after the module's tick, so every ladder hit rolled off different
+start. The port created the spray after the module's tick, so every ladder hit used different
 draws.
 
 Every `FUN_801DD0AC` call runs the finisher `FUN_801DDB30`, with its spell XP and Spirit. The
 port's ladder rolls skipped it, and so did Mule's wave. The fold also overwrote `module_hit_xp`
-with the inline grant, which discarded what the pre-hits had banked. Kiss of Death's arm 4
+with the inline grant, so the XP of the earlier hits was lost. Kiss of Death's arm 4
 (`kiss_of_death`) matches `kiss_of_death_tick` on both legs, the refund and a Stoned victim's
 skip.
 
@@ -80,28 +79,30 @@ skip.
 
 Arm 16 of PROT 0929 (`mule_wave`) walks every monster seat to `ctx[+1]` and tests HP inside the
 loop (`0x801F7DEC`). A fallen seat therefore takes the skip path, loses its staged clip
-(`0x801F80A0`) and rides the lift. The port walked only the living row. The draws and rolls match.
+(`0x801F80A0`) and is lifted with the others. The port walked only the living seats. The draws and
+rolls match.
 
 ### Seru side effect
 
-The stager `FUN_801F3D3C` reads the scripted bypass off the formation's first record, whoever is
-targeted and whether or not that seat stands; the port rolled it on the first enemy the cast
-targeted. For a group cast it walks to the first seat with HP left, and stages with no compare
-when there is none; the port compared the first target.
+The stager `FUN_801F3D3C` reads the scripted bypass from the formation's first record, whoever is
+targeted and whether or not that seat is alive. The port rolled it on the first enemy that the
+cast targeted. For a group cast it walks to the first seat with HP left, and stages with no
+compare when there is none; the port compared the first target.
 
 ### Learned-spell list
 
 Two routines scan a caster's learned spells (`spell_list_scans`): the killing blow's test for an
 already-known Seru, `FUN_801E91E8`, and the summon return's "No effect." pass `FUN_801F3C34`. Both
-compare `id - 0x80` as a word (`0x801E92B0`), so an id below `0x80` goes negative and matches
-nothing. The port's byte subtraction wrapped it onto a token of `0x80` or more. No game reaches
-this, since a Seru id is small and a list holds spell ids. The scans match over lists of every
-length and every gate.
+compare `id - 0x80` as a word (`0x801E92B0`), so an id below `0x80` becomes negative and matches
+nothing. The port's byte subtraction wrapped it to a value of `0x80` or more. This does not happen
+in a game, because a Seru id is small and a list contains spell ids. The scans match over lists of
+every length and every gate.
 
 ### Genocidal Cannon's hit rate
 
 In PROT 0963 the sweep's rate store comes after the skip label, so every party seat takes rate
-`2`, not only the struck ones. A walk at a party row with a fallen and a Stoned seat shows it.
+`2`, not only the struck ones. The test shows this with a party in which one seat has fallen and
+one is Stoned.
 
 ### Cast routines that match
 
@@ -140,10 +141,10 @@ The streak loop and the list spawns' CLUT copies match, compared with the afteri
 `effect_vm` runs the battle effect pool whole: the init and pack fixup `FUN_801DE914` over the
 real `efect.dat`, the spawn call `FUN_801DFDF0` over every effect id (with the side call of ids
 `4` / `0x13`), and the walker `FUN_801E0080` frame by frame at frame steps `0..=3`. It compares
-every master and child slot and holds every pass-2 packet to `child_billboards`.
+every master and child slot, and every pass-2 packet with `child_billboards`.
 
 - A spawn writes its randomized offsets into the shared script buffer, so a second spawn of an
-  effect re-deals the legs of an earlier master that is still releasing children. The port kept
+  effect changes the offsets of an earlier master that is still releasing children. The port kept
   them per master.
 - Both entries do nothing once the battle-end byte leaves `0xFF`. The engine's spawn, walk and
   draw did not test it.
@@ -152,9 +153,9 @@ The placement clamp `FUN_801DF570` (`approach_clamp`) matches.
 
 ### Effect scripts
 
-The stepper `FUN_801DEA50` runs from a seated `World` through its terminator, with party and
-monster seats live and felled, every scope band, and the caster and the context's active actor
-kept apart.
+The stepper `FUN_801DEA50` runs from a prepared `World` to its terminator, with party and monster
+seats alive and fallen, every scope band, and the caster and the context's active actor kept
+apart.
 
 - The table form's terminator `0x7F` runs the move record's `+0x0E` launch list. The direct form's
   terminator `0xFF` does not. The port ran it for both; nine shipped monster clips end on `0xFF`,
@@ -166,9 +167,9 @@ The stepper's other arms match (`effect_script`).
 ### Weapon trail
 
 `weapon_trail` runs the band emitter `FUN_800485BC` with the billboard projector `FUN_800195A8`
-live beneath it, its sweep driver `FUN_80048310` and the trigger `FUN_8005112C`. The emitter hands
-the projector a box of half-size `1` and points all four of its out-pointers at one slot, so the
-point it keeps is the last corner, a view unit right and down of the control point.
+live beneath it, its sweep driver `FUN_80048310` and the trigger `FUN_8005112C`. The emitter
+passes the projector a box of half-size `1` and points all four of its out-pointers at one slot.
+The point that remains is the last corner, a view unit right and down of the control point.
 
 The port projects through the same matrix: `FieldGteView::from_battle_pose` builds the integer
 matrix that the battle frame loads, and `project_trail_point` stands for the projector call. The
@@ -177,17 +178,18 @@ ordering-table links match.
 
 ### After-images
 
-The walk `FUN_80049348` (`afterimage_walk`) divides `8` by the anim rate with no guard. A frozen
-actor's quotient is all ones, so the walk draws nothing, where the port drew a deep pair. A
-monster at rate `1` samples depths `16` and `32`, where the port clamped to `15`.
+The walk `FUN_80049348` (`afterimage_walk`) divides `8` by the anim rate without a test for zero.
+For a frozen actor, the quotient has all bits set, so the walk draws nothing, where the port drew
+a pair at a large depth. A monster at rate `1` samples depths `16` and `32`, where the port
+clamped to `15`.
 
 ### Streak ribbon
 
 In `FUN_801E1D98` (PROT 0898, `streak_ribbon`), run with generated bottom quads from its corner
-builder, the chain loop is a `do`-`while`: the first segment above the bottom quad is drawn
-whatever the baseline. The port tested first, so a bottom billboard at or above the top of the
-screen grew no segment and drew four `rand()` values too few. The single-quad sibling
-`FUN_801E1AB0` (`afterimage_quad`) matches.
+builder, the chain loop is a `do`-`while`: the first segment above the bottom quad is always
+drawn. The port tested first, so a bottom billboard at or above the top of the screen got no
+segment and drew four `rand()` values too few. The single-quad sibling `FUN_801E1AB0`
+(`afterimage_quad`) matches.
 
 ### Effect routines that match
 
@@ -204,50 +206,50 @@ screen grew no segment and drew four `rand()` values too few. The single-quad si
 ### Floor and actors
 
 Two drawing routines match on their first run: both passes of the battle floor's grid
-`FUN_801D02C0`, every packet, with the GTE answered by the interpreter's (`ground_grid`), and the
-per-actor draw `FUN_80048A08`, per object and with the shadow (`actor_draw`). The per-actor draw
-tick `FUN_800480D8` matches too (`actor_draw_tick`).
+`FUN_801D02C0`, every packet, on the interpreter's GTE (`ground_grid`), and the per-actor draw
+`FUN_80048A08`, per object and with the shadow (`actor_draw`). The per-actor draw tick
+`FUN_800480D8` matches too (`actor_draw_tick`).
 
 ### Battle transition
 
-The field-to-battle transition (PROT 0979) runs off the disc packet for packet.
+The field-to-battle transition (PROT 0979) runs from the disc and is compared packet by packet.
 
 #### Seeders
 
 `intro_seeders` runs the four seeders with the production `IntroEnv`. `_DAT_8007B7F8` is the
 cosine table and `_DAT_8007B81C` the sine. The port had them swapped, so every particle of
-`FUN_801CFBB4` / `FUN_801D0164` and every tile of `FUN_801D081C` tumbled about the wrong axis, and
+`FUN_801CFBB4` / `FUN_801D0164` and every tile of `FUN_801D081C` turned around the wrong axis, and
 the swirl `FUN_801D1564` built its rings transposed. The port's heading was a floating-point
 `atan2`, where retail reads the bearing `FUN_80019B28`, and the radial seeder's root a float
 `sqrt`, where retail runs `FUN_8005AF0C`. The seeders match when given the same draws. The draws
-are retail's own: BIOS `rand()` over the world stream, taken where the transition's init found it.
+are retail's own: BIOS `rand()` on the world stream, from its position at the transition's init.
 
 #### Particles
 
 In `FUN_801CFDA0` / `FUN_801D0370` every per-frame integration term is multiplied by the frame
-step and shifted with `sra`, which floors. The port rounded toward zero. Only the spin-up's z adds
-`7` to a negative product first (`0x801D0628..0x801D0638`).
+step and shifted with `sra`, which rounds down. The port rounded toward zero. Only the spin-up's z
+adds `7` to a negative product first (`0x801D0628..0x801D0638`).
 
 #### Tile shatter
 
 `FUN_801D0D24` / `FUN_801D0E54` run with the SCUS dispatcher `FUN_80043390` and its leaves live.
-The emitter hands the dispatcher the record's progress, and a non-zero one selects the depth-cue
-bank. Slot 17 is then `FUN_80044DC8`, which drops a quad that is wholly off the screen
+The emitter passes the record's progress to the dispatcher, and a non-zero value selects the
+depth-cue bank. Slot 17 is then `FUN_80044DC8`, which drops a quad that is wholly off the screen
 (`FUN_80044798`) and fades the colour toward black by `IR0 = progress`. The port drew every flying
-tile at its face's full grey.
+tile at the full brightness of its face.
 
 #### Swirl
 
 The early submit `FUN_801D1A20` uses the same bank through its flag word's top byte, which also
 links each quad at its largest corner `SZ`. Under the double-sided `NCLIP` mask an edge-on quad is
 still dropped, which the port's double-sided arm skipped. The tick `FUN_801D1888` matches. The
-late swirl hands the band to the shatter renderer `FUN_80029888` and runs through the port's
-shatter kernel; the test leaves it out.
+late swirl passes the band to the shatter renderer `FUN_80029888`, and in the port it runs through
+the shatter kernel. The test does not cover it.
 
 The intro's style pick and `POLY_GT4` builder match (`intro_style`).
 
 ### Intro name banner
 
 The banner `FUN_801D9D3C` matches `enemy_menu_rows` and `layout_enemy_menu_rows` over the text
-measure. When four labels cannot sit side by side inside `6..0x13A`, retail's relax-and-clamp loop
-never settles and runs for ever. The port stops at its bound.
+measure. When four labels do not fit side by side inside `6..0x13A`, retail's loop, which moves
+them apart and clamps them, never ends. The port stops after a fixed number of steps.

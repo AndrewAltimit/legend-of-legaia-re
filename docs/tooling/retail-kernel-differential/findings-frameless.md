@@ -18,7 +18,7 @@ with its registers applied to the port's `Spu`. The port differed in five ways:
 - `FUN_8006688C` keys a note-off on the program. The port keyed it on the channel.
 - A pan or volume event reaches voices that are already released.
 - The sequence volume does not re-read a moved pan.
-- A pause silences the tails.
+- A pause silences the release tails.
 - The allocation scan reads the flush's own record, where the port read live voices. This made the
   voice numbers differ in every score.
 
@@ -37,8 +37,8 @@ match:
 
 - The replay `FUN_800628F0` moves the cursor. It leaves the pending wait, the tempo, the channels
   and every sounding note as they were.
-- The stop `FUN_800641EC`, under the source stop `FUN_800266E0`, puts the record back to its start,
-  with the header's tempo and the sixteen channels at rest, and leaves no voice of the score
+- The stop `FUN_800641EC`, called by the source stop `FUN_800266E0`, resets the record to its
+  start, with the header's tempo and the sixteen channels at rest, and leaves no voice of the score
   sounding.
 
 ### Voices, volume and pitch
@@ -46,34 +46,33 @@ match:
 The voice chooser `FUN_80066B00` (`voice_choose`), the key-on volume chain `FUN_80067550` on the
 sequencer and cue paths (`key_on_volume`), the key-on and bend pitch `FUN_80066D8C` /
 `FUN_80066E50` / `FUN_80067A1C` (`audio_pitch`) and the SEQ slot release `FUN_8001FF58` match. The
-pitch arms match on every shift that the disc's VABs hold (`0..=0x7F`); a larger one would read
-past the 192-entry table. The monaural fold of libsnd's three volume paths, compared as sound,
-agrees.
+pitch arms match on every shift in the disc's VABs (`0..=0x7F`); a larger one would read past the
+192-entry table. The monaural fold of libsnd's three volume paths, compared as sound, agrees.
 
-libsnd's per-voice walks run on one voice file beside the port's sequencer: the note-off
+libsnd's per-voice walks and the port's sequencer run on the same voice file: the note-off
 `FUN_8006688C`, the bend `FUN_80067C1C`, the CC7 / CC10 re-volume `FUN_8006861C`, the
 sequence-volume walk `FUN_80067E9C`, the flush's envelope read and silent history `FUN_80065BAC`,
-the explicit cue key-on `FUN_80065034` and the game's BGM pause `FUN_80026740`. Each run seats a
-random record file on both sides (notes of the sequence sounding or released, voices that a cue
-took, records that another sequence holds) and compares the shadow registers and dirty bits that
-each walk writes with the port's voices. They agree. Two differences are left, neither audible: a
-second key-off of a voice that is already releasing, and a pause that keys off a vsync sooner
-under a level already zero.
+the explicit cue key-on `FUN_80065034` and the game's BGM pause `FUN_80026740`. Each run uses the
+same random record file on both sides (notes of the sequence sounding or released, voices that a
+cue took, records of another sequence) and compares the shadow registers and dirty bits that each
+walk writes with the port's voices. They agree except for two differences that cannot be heard: a
+second key-off of a voice that is already releasing, and a pause that keys off a vsync sooner when
+the level is already zero.
 
 ### Closing a sound source
 
 `FUN_80026520` runs over random voice files against the sequencer's close. A track change silences
 the outgoing score. After the stop keys the notes off, `SsSeqClose` `FUN_80061D18` opens with the
-sequence-volume walk at level `0` (`0x80061D38`), so every voice that the score holds, a release
-tail included, is at `(0, 0)` by the next flush. The port only keyed off and let the tails sound
-under the next track.
+sequence-volume walk at level `0` (`0x80061D38`), so every voice of the score, including a release
+tail, is at `(0, 0)` by the next flush. The port only keyed off, so the tails were still heard
+during the next track.
 
 In its closed-bank case the volume walk uses the bank last selected, because `FUN_80068B98`'s `-1`
-is ignored. Every such voice in the save-state corpus sits in the Muscle Dome with its envelope at
-zero.
+is ignored. In the save-state corpus, such voices occur only in the Muscle Dome, with their
+envelopes at zero.
 
-The field init's voice reset `FUN_80064BD0` silences all 24 voices and gives up their records, so
-the next score adopts no tail. The port's close behind the ramp matches (`seq_transport`).
+The field init's voice reset `FUN_80064BD0` silences all 24 voices and frees their records, so the
+next score does not take over a tail. The port's close after the ramp matches (`seq_transport`).
 
 ## Sound effects and music changes
 
@@ -84,9 +83,9 @@ The cue ring runs frame by frame with the libsnd key calls logged: the enqueue t
 the drainer `FUN_80016B6C` up to its loop's exit. It is compared with `SfxScheduler` and the
 `SfxBank` voice choice. For a sustained runtime row with no voices, the drainer releases the held
 run before it tests the count (`0x80016DC4..0x80016E00`); the port keyed nothing and the old run
-kept sounding. The ring, the one-shot cursor, the sustained run and its latch match. The drainer
-goes on past the ring into the frame's vsync pacing, which rewrites the frame step, so the test
-stops it at `0x80016EA4`.
+kept sounding. The ring, the one-shot cursor, the sustained run and its latch match. After the
+ring, the drainer continues with the frame's vsync pacing, which rewrites the frame step, so the
+test stops it at `0x80016EA4`.
 
 ### Positional emitter
 
@@ -100,7 +99,7 @@ walk's emitter release `FUN_8002519C` and the sustained-cue teardown (in `sfx_dr
 The BGM poller `FUN_800243F0` runs from a changed track word through its first three stages to the
 payload read (`bgm_resolver`). Retail loads `_DAT_8007BC64 + id - 2000`, one linear run from
 extraction `988`. The port routed an id through the curated sound-test row's entry, a map that
-steps two entries past `1055`, so it was two entries off from `2069` on:
+skips two entries after `1055`, so it was two entries off from `2069` on:
 
 | Scene | Id | Retail | Port |
 |---|---|---|---|
@@ -126,61 +125,62 @@ The routine's `0x400` arm leaves the node at the base block times its `+0x14`, w
 
 ### Register-file GTE
 
-The engine's `Gte` struct differed from the hardware in three registers. It read `H`, `DQA`,
-`ZSF3` and `ZSF4` back as raw words, where `cfc2` sign-extends the halfword. It clamped `MAC0` on
-`NCLIP` / `AVSZ`, where the register keeps the low 32 bits. It raised `FLAG` bit 31 for an `IR3`
-saturation, which the hardware leaves out of it.
+The engine's `Gte` struct differed from the hardware in three registers. It read `H`, `DQA`, `ZSF3`
+and `ZSF4` back as raw words, where `cfc2` sign-extends the halfword. It clamped `MAC0` on `NCLIP`
+/ `AVSZ`, where the register keeps the low 32 bits. It set `FLAG` bit 31 for an `IR3` saturation,
+which the hardware does not do.
 
 ### Field camera and integer projection
 
 The field camera build `FUN_800172C0` and the single-point `RTPS` `FUN_8003D368` match
 `render_kernels::gte::FieldGteView`, an integer port of the matrix that the build loads. The
-kernels that stand for one of retail's own `RTPS` calls had projected through the hosts' `f32`
-view. On screen that missed retail's `SXY` on nearly every point: by a pixel from the divide and
-the integer matrix, and by hundreds where a point sits within `H / 2` of the eye and the divide
-saturates. The framebuffer grab's `rtps_point` and the drop shadow's grid project through
+kernels that replace one of retail's own `RTPS` calls used to project through the hosts' `f32`
+view. The result differed from retail's `SXY` on nearly every point: by a pixel because of the
+divide and the integer matrix, and by hundreds when a point is within `H / 2` of the eye and the
+divide saturates. The framebuffer grab's `rtps_point` and the drop shadow's grid project through
 `FieldGteView`, and so does the [fog pass](findings-field-menu.md#fog).
 
 ### Cast scale, group aim and body tint
 
-Three kernels differed only on values that no staged fight reaches:
+Three kernels differed only on values that do not occur in a fight:
 
 | Routine | Retail | Port |
 |---|---|---|
 | Cast roll's scale stage `FUN_801DD864` (`scale_stage`) | Products wrap at the word (`mult` / `mflo` at `0x801DD954` and the weaken's `sll` / `addu`) | Saturated |
-| Group aim `FUN_801DCEAC` (`group_aim`) | Reads its extent back as a halfword before the `0x400` floor (`0x801DD084..0x801DD08C`), so a spread past `0x7FFF` takes the floor | Floored the word |
+| Group aim `FUN_801DCEAC` (`group_aim`) | Reads its extent back as a halfword before the `0x400` floor (`0x801DD084..0x801DD08C`), so a spread past `0x7FFF` becomes the floor value | Floored the word |
 | Body colour pass `FUN_8004A908` (`actor_tint`), view transform hooked | Scales each depth-cue channel with a signed `mult` over whole words and a `divu` (`0x8004AAC8`) | Truncated both operands to 16 bits, which coloured a negative radius or a depth past `0xFFFF` sixteenths differently |
 
-The scale stage runs against the kernels that the port splits it into, over the affinity tables in
-PROT 0898. It matches on every seat pairing, both weaken bits, the Spirit stance and the summon
-body's magic-level arm, with the unlearned spell's slot `0x20` included.
+The port splits the scale stage into several kernels. They are compared with it over the affinity
+tables in PROT 0898. It matches on every seat pairing, both weaken bits, the Spirit stance and the
+summon body's magic-level arm, with the unlearned spell's slot `0x20` included.
 
 ### TMD renderer
 
 `FUN_8002735C` matches on its corner loads over every TMD on the disc. A second run has its clip
-live and its packet call hooked, and compares each ring it hands on with `far_arm_mesh`. A flat
-object is one colour throughout, and the triangles drawn before its quads leave that colour in the
-corner records, so the test poisons the records ahead of the shape arms. The animated-mesh
-renderer `FUN_8001B964`, posing a sprite-arm node's parts, matches.
+live and its packet call hooked, and compares each ring that it passes on with `far_arm_mesh`. A
+flat object is one colour throughout, and the triangles drawn before its quads leave that colour in
+the corner records, so the test fills the records with invalid values before the shape arms run.
+The animated-mesh renderer `FUN_8001B964`, posing a sprite-arm node's parts, matches.
 
 ### Mesh builder
 
 The procedural builder `FUN_80028158` matches `effect_default_arm::build` byte for byte over every
-shape and texture mode. Shapes 1 and 3 on the planes that start at `z` extrapolate vertex 6
-through two pads that nothing wrote, so the test seeds the pads zero.
+shape and texture mode. Shapes 1 and 3 on the planes that start at `z` extrapolate vertex 6 through
+two pads that nothing wrote, so the test sets the pads to zero.
 
 ### CLUT colour cycling
 
 The HSV writer `FUN_80019D50` (`clut_cell`) adds the three channels when it repacks a texel
-(`0x80019FC8..0x80019FE0`). The port ORed them. Op `0x44` takes a signed white-blend velocity and
-the mode-3 integrator has no floor, so the white amount can go below zero; a channel then goes
-negative and its sign bits carry into the next field. The RGB / HSV pair under it matches (`hsv`).
+(`0x80019FC8..0x80019FE0`). The port ORed them. Op `0x44` has a signed white-blend velocity and the
+mode-3 integrator has no lower limit, so the white amount can go below zero. A channel is then
+negative, and its sign bits change the next field. The RGB / HSV pair that it calls matches
+(`hsv`).
 
 ### Sprite descriptors
 
-The dispatcher `FUN_800198E0` (`title_prims`) closes every upload other than type `0x11` by
-recording the texpage's CLUT row in the table at `0x8007BEC0`, which the port did not do. It
-stores the strip width as a halfword, so a `w * h` past `0xFFFF` wraps; the port saturated.
+The dispatcher `FUN_800198E0` (`title_prims`) records the texpage's CLUT row in the table at
+`0x8007BEC0` after every upload other than type `0x11`. The port did not do this. It stores the
+strip width as a halfword, so a `w * h` past `0xFFFF` wraps; the port saturated.
 
 ### Projection and drawing routines that match
 
@@ -197,44 +197,44 @@ stores the strip width as a halfword, so a `w * h` past `0xFFFF` wraps; the port
 | Gouraud colour spread and display X mirror | `render_leaves` |
 | Warp fade repack `FUN_801D58F0` | |
 
-One arm of the drop shadow differs on purpose. A near actor whose blob sorts within ten slots of
-the front links below the ordering table's base in retail, and the port floors the slot at `0`.
-Field depths keep the blob far from it.
+One arm of the drop shadow differs on purpose. If the shadow of a near actor sorts within ten slots
+of the front, retail links it below the ordering table's base. The port uses slot `0` at the
+lowest. At the depths in the field, a shadow never comes that near.
 
 ## Movies
 
 ### STR overlay
 
-PROT 0970 runs from the frame bytes to the MDEC word list. The Iki converter `FUN_801D0378` with
-the table LZSS `FUN_801D0604` (`iki_decode`) matches `psx_mdec::iki_mdec_codes` word for word over
-sampled frames of all six movies, header copy and `0xFE00` padding included.
+PROT 0970 is compared from the frame bytes to the MDEC word list. The Iki converter `FUN_801D0378`
+with the table LZSS `FUN_801D0604` (`iki_decode`) matches `psx_mdec::iki_mdec_codes` word for word
+over sampled frames of all six movies, header copy and `0xFE00` padding included.
 `MdecDecoder::decode_frame` runs through that list and the MDEC stage `decode_mdec_codes`, as
-retail splits the work, and is pixel-identical to a fused decoder. The STRv2 decoder
-`FUN_801D070C` (`strv2_decode`), one-shot and resumed in chunks, and its table unpacker
-`FUN_801F1A00` match on generated streams.
+retail splits the work, and is pixel-identical to a fused decoder. The STRv2 decoder `FUN_801D070C`
+(`strv2_decode`), one-shot and resumed in chunks, and its table unpacker `FUN_801F1A00` match on
+generated streams.
 
 The play loop `FUN_801CF098` and the master dispatch `FUN_801CEA3C` match, with the context init,
 the frame poll and slice callback, the stream open and frame pump over the nine retail dispatch
 slots on their own movies, the MDEC output word, the slice-callback install and the four MDEC DMA
 sync routines (`str_player`, `mdec_sync`). Further points:
 
-- An empty ring takes the frame poll through its `0x7D0` spins to `0`, and the pump through its
-  own to `-1`, which is the port's `PumpIdle::NeedSectors`.
-- Every other movie runs with the Iki word clear, which is the dispatch to the STRv2 decoder that
-  the dev slots take.
-- The play loop's first-slice kick and the slice callback's match `slice_word_count` on a frame
-  with no rows too.
+- On an empty ring, the frame poll returns `0` after its `0x7D0` spins, and the pump returns `-1`
+  after its own. The latter is the port's `PumpIdle::NeedSectors`.
+- Every second movie runs with the Iki word clear. This selects the STRv2 decoder, as for the dev
+  slots.
+- The first slice, which the play loop starts, and those of the slice callback match
+  `slice_word_count` also on a frame with no rows.
 - The loop's CD search retry and its stall re-seeks are not ported: the engine reads each movie
   off the disc image a sector at a time.
 
 ### Stream ring
 
-The PsyQ `St` ring (`st_ring`) runs as one stream of operations over generated movies:
-`StSetRing`, `StSetStream` with its window installer, the demux `FUN_8005F024` on its
-memory-source path, `StGetNext` and `StFreeRing`. It matches `StRing` on every slot status, the
-cursors (`StRing::cursors`), the trace codes and the frames read. The demux compares `chunks - 1`
-as a word, so a header that claims zero chunks leaves its frame filling, where the port completed
-it. The frame latch `FUN_8005ECD4` matches.
+The PsyQ `St` ring (`st_ring`) runs as one stream of operations over generated movies: `StSetRing`,
+`StSetStream` with its window installer, the demux `FUN_8005F024` on its memory-source path,
+`StGetNext` and `StFreeRing`. It matches `StRing` on every slot status, the cursors
+(`StRing::cursors`), the trace codes and the frames read. The demux compares `chunks - 1` as a
+word, so with a header that gives zero chunks, the frame is never complete. The port completed it.
+The frame latch `FUN_8005ECD4` matches.
 
 ## System
 
@@ -248,8 +248,8 @@ the audio level's apply and the debug frame skip.
 
 ### Square root
 
-The SCUS root `FUN_8005AF0C`, under the fishing lure's record, reads the GTE's `LZCR`, which
-counts a negative input's leading ones. The port counted its leading zeros.
+The SCUS root `FUN_8005AF0C`, under the fishing lure's record, reads the GTE's `LZCR`. For a
+negative input, this register counts the leading ones. The port counted its leading zeros.
 
 ### System routines that match
 
