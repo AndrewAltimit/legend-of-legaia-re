@@ -15,7 +15,7 @@ The SCUS string cluster at RAM `0x8007B380` (file offset `0x6BB80`) holds the fi
 | `0x8007B3B4` | `".dpk"` | Per-scene sound pack - the format `FUN_8001FA88` loads. |
 | `0x8007B3BC` | `".MAP"` | **Not sound.** The field map, `DATA\FIELD\<scene>.MAP` ([`field-map.md`](field-map.md)); `FUN_8001F7C0`. |
 | `0x8007B3C4` | `".PCH"` | **Not sound.** The walk-on trigger sidecar `<scene>.PCH` ([`scene-v12-table.md`](scene-v12-table.md)); `FUN_8001F7C0`. |
-| `0x8007B3CC` | `".LZS"` | Duplicate, fallback. |
+| `0x8007B3CC` | `".LZS"` | A second copy. |
 | `0x8007B3D4` | `".pac"` | Per-scene generic pack. |
 | `0x8007B3DC` | `"STR"` | Streaming audio (raw PSX `.STR` containers). |
 
@@ -32,10 +32,10 @@ Two SCUS functions touch the cluster (located via [`ghidra/scripts/find/find_sou
 
 ## Dev-build vs retail-build paths
 
-Both `FUN_8001FA88` and `FUN_8001FC00` carry a `_DAT_8007B8C2` (debug-flag) carve-out:
+Both `FUN_8001FA88` and `FUN_8001FC00` have two branches, chosen by the debug flag `_DAT_8007B8C2`:
 
 - Retail branch (`_DAT_8007B8C2 != 0`, the value retail boots with) loads sound data via PROT indices. `FUN_8001FA88`'s retail branch loads raw TOC index `0x37A` (= extraction 888, `bse.dat`) plus `param_1 + 5` for the per-scene `.dpk`, via the index-based loader (`FUN_8003EB98`).
-- Dev branch (`_DAT_8007B8C2 == 0`) opens an `h:\` path through `FUN_8003E6BC`. That helper does no name resolution - it is `strcpy`, then `FUN_800608F0` (`break 0x103`, a dev-station host trap), then fseek/fread/fclose. Retail hardware cannot service it.
+- Dev branch (`_DAT_8007B8C2 == 0`) opens an `h:\` path through `FUN_8003E6BC`. That function calls `strcpy`, then `FUN_800608F0` (`break 0x103`, a call to the host of a development station), then fseek/fread/fclose. Retail hardware cannot service it.
 
 Only the retail branch runs on a real disc; the dev branch is a build-time artefact whose paths are not present in the filesystem. The same dev/retail split appears in [`FUN_800255B8`](../subsystems/asset-loader.md), so it's a pattern that repeats across asset-loading subsystems.
 
@@ -48,7 +48,7 @@ count     = *(u16 *)(bse_base + 2)
 gp[0x678] = bse_base + (count & ~1)        ; (count/2)*2 -- an even byte offset
 ```
 
-So `bse.dat` leads with `[u16 tag @0][u16 @2 = even byte-offset of the record table][records …]`, and the `>>1 … *2` is a round-to-even of that offset, not a division of the data. `+2` is not a record-count divisor, and the file is not **two sections**: `@2` is `4` in both retail carriers, so the "second section" is simply the record table and there is nothing before it but the header. What follows the table in entry 888 belongs to a different file - see [`bse-dat.md`](bse-dat.md#the-bytes-past-the-table-are-not-this-banks). The pointer indexes the battle-loaded bank, not the per-scene `.dpk`.
+So `bse.dat` leads with `[u16 tag @0][u16 @2 = even byte-offset of the record table][records …]`, and the `>>1 … *2` is a round-to-even of that offset, not a division of the data. `+2` is not a record-count divisor, and the file is not **two sections**: `@2` is `4` in both retail carriers, so the "second section" is simply the record table and there is nothing before it but the header. What follows the table in entry 888 belongs to a different file - see [`bse-dat.md`](bse-dat.md#the-bytes-past-the-table-are-not-this-banks). The pointer refers to the bank loaded for battle, not the per-scene `.dpk`.
 
 <a id="dpk-is-a-streaming-chunk-container"></a>
 
@@ -73,13 +73,12 @@ layout. The chunk payloads, pinned from the disc:
 |---|---|---|
 | `0` | VAB **header** section | `pBAV` (`0x5641_4270` LE) |
 | `1` | VAB **sample** section (SPU-ADPCM / VAG waveform pool) | - (raw samples) |
-| `2` | **SEQ** (the stream terminator) | `pQES` |
+| `2` | **SEQ** (the last chunk) | `pQES` |
 
 The decisive invariant: **type-0 + type-1 reconstitute one contiguous VAB**
 whose header `total_size` (`+0x0C`) equals `chunk[0].size + chunk[1].size`.
 Byte-verified across `0877`..=`0885` (e.g. `0877`: `0x2820 + 0x1BA90 ==
-0x1E2B0`); the reconstituted VAB parses with `psx_vab` and the terminator
-SEQ with `psx_seq`.
+0x1E2B0`); `psx_vab` parses the joined VAB and `psx_seq` the SEQ.
 
 The **type-1 chunk payload** is the VAB's sample pool. On the *graphics*
 battle-init walk, `FUN_8001FE70`'s type-1 handler is the TIM/CLUT upload
@@ -89,8 +88,7 @@ container differs (type-2-terminated streaming chunks vs the chunk0-prefixed
 form). Decoder: [`legaia_container_formats::sound_pack`](../../crates/container-formats/src/sound_pack.rs)
 (`extract` returns the reconstituted VAB + the SEQ); disc-gated
 `sound_pack_vab_seq_real` test. The `.dpk` is not a *bare* VAG-record
-container: the VAG samples are the type-1 section *of a VAB*, indexed by the
-type-0 header, not a header-less stream.
+container: the VAG samples are the type-1 section *of a VAB*, and the type-0 header has their index.
 
 <a id="map-and-pch-are-field-files"></a>
 
@@ -116,7 +114,7 @@ pointer word to any of them) are `.spk` in the streaming-asset loader
 So `.MAP` is the [field map](field-map.md) (slot 0 of every scene block, the
 fixed `0x12000` footprint) and `.PCH` the
 [walk-on trigger sidecar](scene-v12-table.md) (slot 1, one `0x800` sector).
-Neither is a PsyQ SoundArtist intermediate, and both are on the retail disc.
+Both are on the retail disc, and they are not PsyQ SoundArtist files.
 
 ## See also
 

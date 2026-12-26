@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; seq - psyq sequenced-music format</div>
   <h1>SEQ sequenced music <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">A SEQ file is a piece of music stored as instructions: play this note now, change instrument, wait, stop the note. It holds no sound; the console plays the notes with the instruments of a <a href="vab.html">VAB</a> bank. The format is close to a one-track MIDI file, but two small differences make a MIDI reader fail on it. This page reads a short track byte by byte, then covers the header, the events, loops and tempo.</p>
+  <p class="lede">A SEQ file is a piece of music stored as instructions: play this note now, change instrument, wait, stop the note. It contains no sound; the console plays the notes with the instruments of a <a href="vab.html">VAB</a> bank. The format is close to a one-track MIDI file, but two small differences make a MIDI reader fail on it. This page reads a short track byte by byte, then covers the header, the events, loops and tempo.</p>
 </header>
 
 <section class="doc-section" id="one-note-track">
@@ -99,7 +99,7 @@
 <section class="doc-section" id="overview">
   <h2>Differences from standard MIDI</h2>
   <ul class="bullets">
-    <li>The header's version field is a big-endian u32. The PsyQ documentation gives it as a u16. Every later field is two bytes further on, so a parser for the 13-byte header reads the wrong PPQN and tempo.</li>
+    <li>The header's version field is a big-endian u32. The PsyQ documentation gives it as a u16. Every later field is two bytes further on, so a parser written for the 13-byte header reads a wrong PPQN and tempo.</li>
     <li>Meta events have no length byte. MIDI writes a tempo change as <code>FF 51 03 tt tt tt</code>, and SEQ writes <code>FF 51 tt tt tt</code>.</li>
   </ul>
   <p>A parser that expects the <code>03</code> reads the first tempo byte as a length, skips the notes that follow as payload, and loses the tempo change. Every retail track has a placeholder of 240&nbsp;BPM in its header, which the first tempo event replaces, so the track then plays about 3x too fast.</p>
@@ -148,17 +148,17 @@
     <dt>Header</dt><dd>15 bytes on the disc (13 in the PsyQ documentation); big-endian fields; <code>version</code> is 1 as a u32; PPQN always 480</dd>
     <dt>Header tempo</dt><dd>A 240 BPM placeholder (250000 &micro;s per quarter note) that the first body tempo event overrides</dd>
     <dt>Events used</dt><dd>Channel statuses <code>0x9n</code>, <code>0xBn</code>, <code>0xCn</code>, <code>0xEn</code> only; metas <code>FF 51</code> (tempo) and <code>FF 2F</code> (end of track), neither with a length field</dd>
-    <dt>Looping</dt><dd>Control change <code>0x63</code> with value 20 (loop start) / 30 (loop end); 88 of the 92 tracks carry the markers</dd>
+    <dt>Looping</dt><dd>Control change <code>0x63</code> with value 20 (loop start) / 30 (loop end); 88 of the 92 tracks have the markers</dd>
     <dt>Retail reader</dt><dd>Decoder <code>FUN_80063CEC</code>; loader <code>FUN_80062410</code></dd>
     <dt>Parser</dt><dd><code>crates/seq</code> (binary <code>seq</code>); playback <code>engine-audio::Sequencer</code></dd>
-    <dt>Confidence</dt><dd>Confirmed - public PsyQ shape; the differences are established by the retail loader and by the tempo values of every track (<a href="#how-we-know">evidence</a>)</dd>
+    <dt>Confidence</dt><dd>Confirmed - the format is the public PsyQ one; the differences are shown by the retail loader and by the tempo values of every track (<a href="#how-we-know">evidence</a>)</dd>
     <dt>Used by</dt><dd><a href="../subsystems/audio.html">Audio stack</a>, <a href="../media.html">Media player</a>, <a href="../viewer.html">Asset viewer</a></dd>
   </dl>
 </section>
 
 <section class="doc-section" id="header">
   <h2>Header</h2>
-  <p><code>crates/seq::parse_header</code> accepts two shapes. It reads the u32 big-endian at <code>+4</code>: if that is 1 it takes the Legaia layout, otherwise the layout the PsyQ documentation describes. Every SEQ on the disc is the Legaia layout; the 13-byte shape is what synthetic test fixtures use.</p>
+  <p><code>crates/seq::parse_header</code> accepts two layouts. It reads the u32 big-endian at <code>+4</code>: if that is 1 it takes the Legaia layout, otherwise the layout the PsyQ documentation describes. Every SEQ on the disc is the Legaia layout; only synthetic test files use the 13-byte one.</p>
   <h3 id="legaia-layout">Legaia layout (15 bytes, <code>HEADER_LEN_LEGAIA</code>)</h3>
   <div class="byte-map" role="img" aria-label="Legaia SEQ header: magic, u32 BE version, PPQN, u24 tempo, time signature numerator and denominator, then events">
     <div class="bm-cell bm-dim" style="--w:4"><span class="bm-off">+0x00</span><span class="bm-name">magic <code>pQES</code></span><span class="bm-size">4 B</span></div>
@@ -181,9 +181,9 @@
       <tr><td><code>0x0F</code></td><td>-</td><td>event stream</td><td>Runs to the end-of-track meta.</td></tr>
     </tbody>
   </table></div>
-  <p>The retail loader <code>FUN_80062410</code> checks <code>version</code>; a file with any value other than 1 emits the <code>s_This_is_an_old_SEQ_Data_Format_*</code> message and is rejected as an old SEQ format.</p>
+  <p>The retail loader <code>FUN_80062410</code> checks <code>version</code>; a file with any value other than 1 is rejected with the message <code>s_This_is_an_old_SEQ_Data_Format_*</code>.</p>
   <h3 id="psyq-layout">PsyQ-documented layout (13 bytes, <code>HEADER_LEN</code>)</h3>
-  <p>The same fields with a two-byte version, so everything after it sits two bytes earlier.</p>
+  <p>The same fields with a two-byte version, so everything after it is two bytes earlier.</p>
   <details class="disclosure">
     <summary>Byte map and field table of the 13-byte header</summary>
     <div class="disclosure-body">
@@ -221,16 +221,16 @@
       <tr><td><code>0x80..=0x8F</code></td><td>Note Off</td><td>2: key, velocity</td><td>Never used</td></tr>
       <tr><td><code>0x90..=0x9F</code></td><td>Note On</td><td>2: key, velocity</td><td>The note event; <code>velocity == 0</code> is Note Off</td></tr>
       <tr><td><code>0xA0..=0xAF</code></td><td>Poly Aftertouch</td><td>2</td><td>Absent from retail data</td></tr>
-      <tr><td><code>0xB0..=0xBF</code></td><td>Control Change</td><td>2: controller, value</td><td>CC7 volume and CC10 pan are dynamic and busy; CC99 carries loop markers</td></tr>
+      <tr><td><code>0xB0..=0xBF</code></td><td>Control Change</td><td>2: controller, value</td><td>CC7 volume and CC10 pan change often; CC99 is used for loop markers</td></tr>
       <tr><td><code>0xC0..=0xCF</code></td><td>Program Change</td><td>1: program</td><td>Selects a VAB program slot</td></tr>
       <tr><td><code>0xD0..=0xDF</code></td><td>Channel Aftertouch</td><td>1</td><td>Absent from retail data</td></tr>
-      <tr><td><code>0xE0..=0xEF</code></td><td>Pitch Bend</td><td>2: LSB, MSB (both 7-bit)</td><td>Heavy use: thousands of events across a handful of music banks</td></tr>
+      <tr><td><code>0xE0..=0xEF</code></td><td>Pitch Bend</td><td>2: LSB, MSB (both 7-bit)</td><td>Used often: thousands of events in a few music banks</td></tr>
       <tr><td><code>FF 51</code></td><td>Set Tempo</td><td>3 bytes, u24 BE</td><td>No length prefix; overrides future events only</td></tr>
-      <tr><td><code>FF 2F</code></td><td>End of Track</td><td>none</td><td>Two bytes total; retail writes a trailing <code>00</code> the parser never reads</td></tr>
+      <tr><td><code>FF 2F</code></td><td>End of Track</td><td>none</td><td>Two bytes total; retail writes a <code>00</code> after it, which the parser does not read</td></tr>
     </tbody>
   </table></div>
   <p>A pitch bend changes the pitch of the notes that are sounding, within the tone's own <code>pbmin</code> / <code>pbmax</code>. It does not affect later notes on the channel.</p>
-  <p>A disc-wide sweep of every SEQ-bearing PROT entry (<code>engine-audio/tests/real_seq_expressive_events.rs</code>) confirms the set: retail data uses <code>0x90</code>, <code>0xB0</code>, <code>0xC0</code> and <code>0xE0</code> only, the sequencer acts on the pitch bends, and aftertouch (<code>0xD0</code> / <code>0xA0</code>) never appears.</p>
+  <p>A test over every PROT entry with a SEQ (<code>engine-audio/tests/real_seq_expressive_events.rs</code>) confirms this: retail data uses <code>0x90</code>, <code>0xB0</code>, <code>0xC0</code> and <code>0xE0</code> only, the sequencer acts on the pitch bends, and aftertouch (<code>0xD0</code> / <code>0xA0</code>) never appears.</p>
 
   <h3 id="vlq">Delta times</h3>
   <p>A variable-length quantity (VLQ) is a big-endian sequence of 7-bit groups. The high bit of each byte is 1 for "more bytes follow" and 0 on the final group, with at most 4 bytes per delta. SEQ uses VLQs for delta times only (<code>psx_seq::read_vlq</code>).</p>
@@ -248,102 +248,102 @@
   <p>For example, the first event <code>FF 51 0B 71 B0</code> sets 750000 &micro;s per quarter note, 80 BPM, in place of the header's placeholder of 250000 &micro;s (240 BPM).</p>
 
   <h3 id="meta-running-status">Running status after a meta event</h3>
-  <p>The retail decoder <code>FUN_80063CEC</code> latches <code>0xFF</code> into the channel's running-status byte when it reads a meta (<code>sb v0,0x16(s3)</code> at <code>0x80063EE4</code>). A data byte under that latch is dispatched as the next meta's kind (<code>0x80063F44</code> &rarr; <code>0x80064014</code>).</p>
-  <p><code>FF 51 t t t &lt;delta&gt; 51 t t t</code> is therefore two tempo events, the second with no <code>FF</code>, and a channel event after a meta needs its own status byte. A parser that keeps the previous channel status across a meta falls one byte out of phase on the <a href="#prot-1045">one track that relies on this</a>.</p>
+  <p>The retail decoder <code>FUN_80063CEC</code> stores <code>0xFF</code> in the channel's running-status byte when it reads a meta (<code>sb v0,0x16(s3)</code> at <code>0x80063EE4</code>). A data byte that follows is then taken as the type of the next meta (<code>0x80063F44</code> &rarr; <code>0x80064014</code>).</p>
+  <p><code>FF 51 t t t &lt;delta&gt; 51 t t t</code> is therefore two tempo events, the second with no <code>FF</code>, and a channel event after a meta needs its own status byte. A parser that keeps the previous channel status across a meta is one byte off after this point in the <a href="#prot-1045">one track that uses it</a>.</p>
 
   <h3 id="loop-markers">Loop markers</h3>
-  <p>Looping is encoded as ordinary control changes on controller 99, with the loop count carried by a second controller. 88 of the 92 retail tracks carry these markers.</p>
+  <p>Loops are ordinary control changes on controller 99, and a second controller gives the loop count. 88 of the 92 retail tracks have these markers.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Controller</th><th>Value</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>0x63</code> (99)</td><td>20</td><td>Loop Start: remembers the current position and arms the count</td></tr>
+      <tr><td><code>0x63</code> (99)</td><td>20</td><td>Loop Start: stores the current position and waits for a count</td></tr>
       <tr><td><code>0x06</code> (6) or <code>0x62</code> (98)</td><td>n</td><td>A data entry, or the NRPN LSB, after a Loop Start: the loop's count (<code>127</code> means endless)</td></tr>
       <tr><td><code>0x63</code> (99)</td><td>30</td><td>Loop end: jump back to the last Loop Start while the count lasts</td></tr>
     </tbody>
   </table></div>
   <p>The parser returns them as ordinary <code>ControlChange</code> events. The engine <code>Sequencer</code> interprets them at playback time, as retail's handlers do:</p>
   <ul class="bullets">
-    <li><strong>Loop Start</strong> saves the position after the marker (<code>+0x08</code>, unconditionally, so the last one read wins) and arms the count (<code>+0x1C</code>).</li>
-    <li><strong>A data entry or an NRPN LSB</strong>, while armed and with no count running, stores the count (<code>+0x1D</code>) and marks it running (<code>+0x15</code>). <code>FUN_80062410</code> opens a sequence with both zero.</li>
-    <li><strong>A loop end</strong> with a zero count clears <code>+0x15</code> and reads on. A count of <code>127</code> or more always jumps back. Any other count is decremented and jumps while it stays non-zero.</li>
+    <li><strong>Loop Start</strong> always stores the position after the marker (<code>+0x08</code>), so the last one read is used, and sets the flag that a count may follow (<code>+0x1C</code>).</li>
+    <li><strong>A data entry or an NRPN LSB</strong>, when that flag is set and no count is running, stores the count (<code>+0x1D</code>) and marks it as running (<code>+0x15</code>). <code>FUN_80062410</code> sets both to zero when it opens a sequence.</li>
+    <li><strong>A loop end</strong> with a zero count clears <code>+0x15</code> and continues. A count of <code>127</code> or more always jumps back. Any other count is decremented, and the jump is made while it is not zero.</li>
   </ul>
-  <details class="disclosure"><summary>The retail handlers behind the three markers</summary><div class="disclosure-body">
-    <p>The control-change dispatch <code>FUN_8006171C</code> sends each controller through its slot of the vector table <code>0x801CD238</code>, which the installer <code>FUN_80026234</code> fills.</p>
+  <details class="disclosure"><summary>The retail handlers of the three markers</summary><div class="disclosure-body">
+    <p>The control-change dispatch <code>FUN_8006171C</code> calls the handler for each controller from the table <code>0x801CD238</code>, which <code>FUN_80026234</code> fills.</p>
     <div class="table-wrap"><table>
-      <thead><tr><th>Controller</th><th>Handler</th><th>Dispatch site</th></tr></thead>
+      <thead><tr><th>Controller</th><th>Handler</th><th>Called at</th></tr></thead>
       <tbody>
         <tr><td>CC 6 (data entry)</td><td><code>FUN_80060A94</code></td><td><code>0x800617A0</code></td></tr>
         <tr><td>CC 98 (NRPN LSB)</td><td><code>FUN_8006126C</code></td><td><code>0x800617E8</code></td></tr>
         <tr><td>CC 99 (loop marker)</td><td><code>FUN_8006139C</code></td><td><code>0x800617D0</code></td></tr>
       </tbody>
     </table></div>
-    <p>The two count handlers carry the same five instructions: <code>0x80060B24..0x80060B58</code> and <code>0x800612BC..0x800612E8</code>.</p>
+    <p>The two count handlers have the same five instructions: <code>0x80060B24..0x80060B58</code> and <code>0x800612BC..0x800612E8</code>.</p>
   </div></details>
 
   <h4 id="end-of-track">End of track</h4>
-  <p>The end-of-track routine <code>FUN_80063AA8</code> bumps the pass counter <code>+0x21</code> and compares it with the play count <code>+0x20</code>. A count of <code>0</code> restarts from the score head <code>+0x04</code>; a count that is spent stops the sequence, with its flags cleared and its notes keyed off by <code>FUN_800684CC</code>.</p>
+  <p>The end-of-track routine <code>FUN_80063AA8</code> increases the counter <code>+0x21</code> and compares it with the play count <code>+0x20</code>. With a play count of <code>0</code> the track starts again from its beginning <code>+0x04</code>. When the play count is reached, the sequence stops, its flags are cleared and its notes are keyed off by <code>FUN_800684CC</code>.</p>
   <p>The field BGM attach <code>FUN_80026478</code> plays with a count of <code>1</code> (<code>FUN_80062880(seq, 1, 1)</code>), so a retail score with no counted loop plays once and stops. In a capture with track <code>2050</code> started from a field state, the read cursor passes the end after about seven seconds and the flags stay <code>0</code> from then on (<code>scripts/pcsx-redux/autorun_seq_end_watch.lua</code>).</p>
   <p>The scores of the <code>music_01</code> bank fall into these groups:</p>
   <div class="table-wrap"><table>
-    <thead><tr><th>Score shape</th><th>Tracks</th><th>Plays</th></tr></thead>
+    <thead><tr><th>Markers in the score</th><th>Tracks</th><th>Plays</th></tr></thead>
     <tbody>
-      <tr><td>Loop Start, count <code>127</code> by data entry, loop end (some with several Loop Starts: the last wins)</td><td>all but those below</td><td>loops from the last Loop Start</td></tr>
+      <tr><td>Loop Start, count <code>127</code> by data entry, loop end (some with several Loop Starts: the last is used)</td><td>all but those below</td><td>loops from the last Loop Start</td></tr>
       <tr><td>Loop Start, count <code>127</code> by NRPN LSB, loop end</td><td><code>2057</code>, <code>2072</code>, <code>2073</code> (extraction <code>1045</code>, <code>1060</code>, <code>1061</code>)</td><td>loops from the Loop Start</td></tr>
       <tr><td>Loop Start, count <code>127</code>, no loop end</td><td><code>2036</code>, <code>2037</code></td><td>once</td></tr>
-      <tr><td>No markers</td><td><code>2050</code>, and the entry past the sound-test list at extraction <code>1057</code></td><td>once</td></tr>
+      <tr><td>No markers</td><td><code>2050</code>, and the entry after the sound-test list at extraction <code>1057</code></td><td>once</td></tr>
     </tbody>
   </table></div>
-  <p>A sequencer that reads the count from CC 6 alone plays the three NRPN-LSB scores once and stops, where retail loops them (<code>2057</code>, the requiem, after about <code>99</code> s). The <a href="../tooling/measuring-parity.html">keying differential</a> shows the difference.</p>
+  <p>A sequencer that reads the count only from CC 6 plays the three NRPN-LSB scores once and stops, while retail loops them (<code>2057</code>, the requiem, after about <code>99</code> s). The <a href="../tooling/measuring-parity.html">keying differential</a> shows the difference.</p>
 
   <h4 id="loop-jump">Loop jumps, voices and timing</h4>
   <p>A loop jump does not cut sounding notes and, for an endless loop, takes no time.</p>
   <details class="disclosure">
-    <summary>Held notes and the time of the jump</summary>
+    <summary>Held notes and timing of the jump</summary>
     <div class="disclosure-body">
   <ul class="bullets">
-    <li>A jump does not affect sounding voices. Most looping scores hold notes across their loop end (54 of the 73 in <code>music_01</code>, up to 14 notes), and those keep sounding until the next pass's note-off for the key.</li>
-    <li>An endless loop jumps without waiting. The jump lands on the event after the marker without waiting that event's delta: the Loop Start saved the cursor past it (<code>0x80061410..0x80061424</code>), and the endless-loop branch discards the delta at the loop end and zeroes <code>+0x90</code> (<code>0x8006147C..0x80061490</code>).</li>
+    <li>A jump does not affect sounding voices. Most looping scores hold notes across their loop end (54 of the 73 in <code>music_01</code>, up to 14 notes), and those keep sounding until the note-off for the key in the next repeat.</li>
+    <li>An endless loop jumps without waiting. Playback continues with the event after the marker, without waiting that event's delta: the Loop Start stored the position after the delta (<code>0x80061410..0x80061424</code>), and the code for an endless loop ignores the delta at the loop end and sets <code>+0x90</code> to zero (<code>0x8006147C..0x80061490</code>).</li>
     <li>A counted loop waits the delta read at the loop end before it jumps.</li>
-    <li>In <code>music_01</code> the delta behind a Loop Start is usually one tick. A port that waits it again falls behind by a tenth of a vsync per pass.</li>
-    <li>On the sample clock (<code>set_exact_tempo</code>) the integer clock is reset, so the looped body re-fires on the same sample offset every pass.</li>
+    <li>In <code>music_01</code> the delta after a Loop Start is usually one tick. A port that waits for it again is a tenth of a vsync later with every repeat.</li>
+    <li>On the sample clock (<code>set_exact_tempo</code>) the integer clock is reset, so the events are at the same sample offsets in every repeat.</li>
   </ul>
-  <p><code>Sequencer::set_loop_to</code> is a viewer's choice to repeat a score at its end; no play host sets it.</p>
+  <p><code>Sequencer::set_loop_to</code> lets a viewer repeat a score at its end; the game does not use it.</p>
     </div>
   </details>
   <h3 id="tempo-math">Tempo math</h3>
-  <p><code>tempo</code> is microseconds per quarter note and <code>ppqn</code> is ticks per quarter note, so per-tick duration is <code>tempo / ppqn</code> microseconds as written. A mid-stream Set Tempo overrides future events only; events that already fired at the previous tempo are unaffected.</p>
-  <p>The engine clock keeps every term integer. It accumulates in units of <code>sample &times; ppqn &times; 1&nbsp;000&nbsp;000</code> and fires a delta-<code>d</code> event once the accumulator reaches <code>d &times; tempo &times; 44100</code>, so long tracks do not drift. <code>psx_seq::us_per_tick(tempo, ppqn)</code> returns the float form for inspection only.</p>
-  <p>Retail does not play the written tempo precisely. Its driver turns each tempo into an integer BPM and a per-vsync tick budget rounded to tenths of a tick, so a track runs at the rate that budget implies: <code>80</code> BPM plays at <code>80.25</code>, and slow tempos differ the most.</p>
-  <p>The engine <code>Sequencer</code> plays that retail rate by default and the written score behind <code>set_exact_tempo(true)</code>; the <a href="../subsystems/audio-internals.html#ssapi">audio internals</a> page has the derivation.</p>
+  <p><code>tempo</code> is microseconds per quarter note and <code>ppqn</code> is ticks per quarter note, so a tick lasts <code>tempo / ppqn</code> microseconds as written. A Set Tempo in the track affects only the events after it.</p>
+  <p>The engine clock uses only integers. It counts in units of <code>sample × ppqn × 1 000 000</code> and plays an event with delta <code>d</code> when the count reaches <code>d &times; tempo &times; 44100</code>, so long tracks do not drift. <code>psx_seq::us_per_tick(tempo, ppqn)</code> returns the float form for inspection only.</p>
+  <p>Retail does not play the written tempo precisely. Its driver turns each tempo into an integer BPM and a per-vsync tick budget rounded to tenths of a tick, so the real tempo is slightly different: <code>80</code> BPM plays at <code>80.25</code>, and slow tempos differ the most.</p>
+  <p>The engine <code>Sequencer</code> plays at that retail rate by default and at the written tempo with <code>set_exact_tempo(true)</code>. The <a href="../subsystems/audio-internals.html#ssapi">audio internals</a> page explains the computation.</p>
 </section>
 
 <section class="doc-section" id="program-change-unused-slot">
   <h2>Edge cases</h2>
   <h3 id="unused-slot">Program change to an unused VAB slot</h3>
-  <p>A <code>0xCn</code> Program Change names a <code>ProgAtr</code> slot in the paired <a href="vab.html">VAB</a>. Retail resolves the slot to a tone page by its rank among the used slots, so a change to an unused slot refers to the next used slot's page.</p>
-  <p>This is not audible. A note-on searches only the slot's own <code>ProgAtr.tones</code> rows, and an unused slot's count is zero, so its notes key no voice. The full mechanism (<code>FUN_80068D94</code>, <code>FUN_80068B98</code>, <code>FUN_80066308</code>, <code>FUN_80068568</code>) is on the <a href="vab.html#program-slots-vs-tone-pages">VAB page</a>.</p>
-  <p>It occurs in retail data. A disc sweep of every in-container <code>[VAB][SEQ]</code> pair (<code>engine-audio/tests/real_seq_program_change_coverage.rs</code>) finds eight such changes across four entries:</p>
+  <p>A <code>0xCn</code> Program Change names a <code>ProgAtr</code> slot in the paired <a href="vab.html">VAB</a>. Retail finds the slot's tone page by counting the used slots before it, so a change to an unused slot refers to the next used slot's page.</p>
+  <p>This is not audible. A note-on searches only the slot's own <code>ProgAtr.tones</code> rows, and an unused slot's count is zero, so its notes start no voice. The full mechanism (<code>FUN_80068D94</code>, <code>FUN_80068B98</code>, <code>FUN_80066308</code>, <code>FUN_80068568</code>) is on the <a href="vab.html#program-slots-vs-tone-pages">VAB page</a>.</p>
+  <p>It occurs in retail data. A test over every <code>[VAB][SEQ]</code> pair on the disc (<code>engine-audio/tests/real_seq_program_change_coverage.rs</code>) finds eight such changes in four entries:</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Entry</th><th>Program</th><th>Retail</th><th>Port (<code>engine-audio::vab_bind</code>)</th></tr></thead>
     <tbody>
-      <tr><td>PROT 868</td><td class="num">5</td><td>Aliases to the next used page; notes follow and key no voice</td><td>Same alias, same silence</td></tr>
-      <tr><td>PROT 996</td><td class="num">19</td><td>As above; a breakpoint census shows the note reaches no voice allocation</td><td>Same</td></tr>
-      <tr><td>PROT 994</td><td class="num">42</td><td>Alias index runs past the tone region and reads garbage</td><td>Left an empty page</td></tr>
+      <tr><td>PROT 868</td><td class="num">5</td><td>Uses the next used page; notes follow and start no voice</td><td>The same</td></tr>
+      <tr><td>PROT 996</td><td class="num">19</td><td>As above; breakpoints show that no voice is allocated for the note</td><td>Same</td></tr>
+      <tr><td>PROT 994</td><td class="num">42</td><td>The index is past the tone region and reads other data</td><td>An empty page</td></tr>
       <tr><td>PROT 988</td><td class="num">127</td><td>No notes follow the change</td><td>No effect</td></tr>
     </tbody>
   </table></div>
 
   <h3 id="truncation">Stream termination and truncation</h3>
-  <p>A well-formed stream ends on its own <code>FF 2F</code> marker. Retail always writes a trailing <code>00</code> after it; the parser stops at the marker, so that byte is invisible to decoding but present on the disc.</p>
-  <p>Two things the parser cannot size stop it early: a meta type other than <code>0x51</code> / <code>0x2F</code>, and a system-common or SysEx status byte (<code>0xF0..=0xFE</code>). In both cases it appends a synthetic End of Track event, and the remaining bytes are not decoded.</p>
-  <p>The synthetic event looks the same as a real one, so a truncated track appears complete. Code that needs the whole track must check <code>Seq::termination</code> (or the <code>Seq::is_complete</code> shorthand).</p>
-  <p>Every stream in the disc's SEQ-bearing PROT entries is clean. <code>engine-audio/tests/real_seq_stream_integrity.rs</code> requires the count of truncated streams to be zero.</p>
+  <p>A well-formed stream ends on its own <code>FF 2F</code> marker. Retail always writes a <code>00</code> after it, which the parser does not reach.</p>
+  <p>The parser stops early at two things whose length it does not know: a meta type other than <code>0x51</code> / <code>0x2F</code>, and a system-common or SysEx status byte (<code>0xF0..=0xFE</code>). In both cases it adds an End of Track event of its own, and the remaining bytes are not decoded.</p>
+  <p>This event looks the same as a real one, so a truncated track appears complete. Code that needs the whole track must check <code>Seq::termination</code> (or the <code>Seq::is_complete</code> shorthand).</p>
+  <p>No SEQ on the disc is truncated. <code>engine-audio/tests/real_seq_stream_integrity.rs</code> checks this.</p>
   <details class="disclosure" id="prot-1045">
     <summary>Running status in PROT 1045</summary>
     <div class="disclosure-body">
-      <p>PROT 1045 (sound test 57, the "sorrowful event" requiem) closes on a ritardando written with the meta latch: <code>FF 51 0E C4 3E</code> (62 BPM), then <code>51 0F 42 40</code> (60 BPM) with no second <code>FF</code>.</p>
-      <p>If <code>51 0F 42</code> is read as a note, the parser is one byte out of phase from there. It reads the closing volume fade (<code>B5 07 nn</code> / <code>B6 07 nn</code>) as long deltas and notes, walks through the real <code>FF 2F 00</code> and halts on a <code>0xF4</code> eleven bytes past it. The last bars are garbled and the loop is not reached.</p>
-      <p>The stream itself is valid. <code>engine-audio/tests/real_seq_meta_running_status.rs</code> pins the rule and the track.</p>
+      <p>PROT 1045 (sound test 57, the "sorrowful event" requiem) ends with a ritardando that uses running status after a meta: <code>FF 51 0E C4 3E</code> (62 BPM), then <code>51 0F 42 40</code> (60 BPM) with no second <code>FF</code>.</p>
+      <p>If <code>51 0F 42</code> is read as a note, the parser is one byte off from there. It reads the final volume fade (<code>B5 07 nn</code> / <code>B6 07 nn</code>) as long deltas and notes, misses the real <code>FF 2F 00</code> and stops at a <code>0xF4</code> eleven bytes after it. The last bars are wrong and the loop is not reached.</p>
+      <p>The stream is valid. <code>engine-audio/tests/real_seq_meta_running_status.rs</code> tests the rule and the track.</p>
     </div>
   </details>
 </section>
@@ -351,30 +351,30 @@
 <section class="doc-section" id="where-the-data-lives">
   <h2>Location and playback</h2>
   <p>A SEQ is stored after its VAB inside a scene streaming container (<a href="scene-bundles.html">scene bundles</a>), at a non-zero offset.</p>
-  <p>The field VM's BGM opcode (<code>0x35</code>) writes the slot <code>_DAT_8007BAC8</code>. <code>FUN_800243F0</code> consumes it, resolves a SEQ payload through the <a href="cdname.html">CDNAME</a> per-scene block, and hands it to <code>FUN_80062340</code> (<code>SsSeqOpen</code>) for playback. The rest of that PsyQ <code>SsSeqOpen</code> family is on the <a href="../subsystems/audio.html">audio stack</a> page.</p>
+  <p>The field VM's BGM opcode (<code>0x35</code>) writes the slot <code>_DAT_8007BAC8</code>. <code>FUN_800243F0</code> reads it, finds the SEQ through the <a href="cdname.html">CDNAME</a> per-scene block, and passes it to <code>FUN_80062340</code> (<code>SsSeqOpen</code>) for playback. The rest of that PsyQ <code>SsSeqOpen</code> family is on the <a href="../subsystems/audio.html">audio stack</a> page.</p>
   <h3 id="in-the-port">In the port</h3>
   <div class="cli"><code>seq info &lt;PATH&gt;</code></div>
   <div class="cli"><code>seq events &lt;PATH&gt;</code></div>
   <div class="cli"><code>seq json &lt;PATH&gt;</code></div>
-  <p><code>info</code> prints the header plus an event-type histogram, <code>events</code> disassembles every event, <code>json</code> dumps the full parse. The engine side is <code>legaia_engine_audio::Sequencer</code>: a parsed <code>Seq</code> plus a loaded <code>VabBank</code> driving the from-scratch SPU model.</p>
+  <p><code>info</code> prints the header and a count of each event type, <code>events</code> prints every event, and <code>json</code> writes everything as JSON. In the engine, <code>legaia_engine_audio::Sequencer</code> plays a parsed <code>Seq</code> with a loaded <code>VabBank</code> on the project's SPU model.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
   <h2>Evidence</h2>
-  <p>The header and event shapes are the public PsyQ ones; each divergence is pinned by a retail routine or by arithmetic over every track on the disc.</p>
+  <p>The header and events follow the public PsyQ format. Each difference is shown by a retail routine or by a calculation over every track on the disc.</p>
   <details class="disclosure"><summary>Provenance by claim</summary><div class="disclosure-body">
   <table>
-    <thead><tr><th>Claim</th><th>Function / address</th><th>What it establishes</th></tr></thead>
+    <thead><tr><th>Claim</th><th>Function / address</th><th>What it shows</th></tr></thead>
     <tbody>
       <tr><td>Version check</td><td><code>FUN_80062410</code> (SsAPI loader, SCUS)</td><td>Reads the version word and rejects <code>!= 1</code></td></tr>
-      <tr><td>No meta length byte</td><td>Corpus arithmetic</td><td>Read raw, every retail tempo lands on a round BPM (65, 70, 80, 128, 130, 140, 150, 160, 170); a phantom length byte shifts every payload one byte and scatters them. <code>real_seq_stream_integrity.rs</code> asserts the roundness</td></tr>
-      <tr><td>A meta latches the running status</td><td><code>FUN_80063CEC</code> (<code>sb v0,0x16(s3)</code> at <code>0x80063EE4</code>)</td><td><code>0xFF</code> stored as the channel's running status; a data byte under it dispatches as a meta kind (<code>0x80063F44</code>)</td></tr>
-      <tr><td>Loop markers and their count</td><td><code>FUN_8006171C</code> &rarr; <code>FUN_80060A94</code> / <code>FUN_8006126C</code> / <code>FUN_8006139C</code></td><td>CC 6 and CC 98 store the count alike; CC 99 arms and jumps</td></tr>
-      <tr><td>A score with no counted loop plays once</td><td><code>FUN_80063AA8</code>; <code>FUN_80026478</code> (<code>FUN_80062880(seq, 1, 1)</code>)</td><td>End of track compares the pass counter with a play count of 1; capture-confirmed on track <code>2050</code></td></tr>
-      <tr><td>Retail tempo quantisation</td><td><code>FUN_80062410</code> / <code>FUN_80061954</code> (shared tail)</td><td>Integer BPM plus a rounded tenths-of-a-tick budget per <code>SsSeqCalc</code></td></tr>
-      <tr><td>Event usage, loop markers, pitch bend</td><td>Disc-wide sweep of every SEQ-bearing entry</td><td>Which status bytes occur, how often, and where program changes land on unused slots</td></tr>
-      <tr><td>BGM slot resolution</td><td><code>_DAT_8007BAC8</code> &rarr; <code>FUN_800243F0</code></td><td>Field-VM BGM slot resolved through CDNAME to the streaming entry</td></tr>
-      <tr><td>Program-slot aliasing</td><td><code>FUN_80068D94</code> (bank open)</td><td>Used-program counter stored per slot, read back as tone-page index</td></tr>
+      <tr><td>No meta length byte</td><td>Calculation over all tracks</td><td>Without a length byte, every retail tempo is a round BPM (65, 70, 80, 128, 130, 140, 150, 160, 170); with one, every payload shifts by a byte and the values are not round. <code>real_seq_stream_integrity.rs</code> checks this</td></tr>
+      <tr><td>A meta sets the running status</td><td><code>FUN_80063CEC</code> (<code>sb v0,0x16(s3)</code> at <code>0x80063EE4</code>)</td><td><code>0xFF</code> stored as the channel's running status; a data byte after it is taken as a meta type (<code>0x80063F44</code>)</td></tr>
+      <tr><td>Loop markers and their count</td><td><code>FUN_8006171C</code> &rarr; <code>FUN_80060A94</code> / <code>FUN_8006126C</code> / <code>FUN_8006139C</code></td><td>CC 6 and CC 98 both store the count; CC 99 marks the start and jumps</td></tr>
+      <tr><td>A score with no counted loop plays once</td><td><code>FUN_80063AA8</code>; <code>FUN_80026478</code> (<code>FUN_80062880(seq, 1, 1)</code>)</td><td>End of track compares the counter with a play count of 1; confirmed by a capture of track <code>2050</code></td></tr>
+      <tr><td>Retail tempo quantisation</td><td><code>FUN_80062410</code> / <code>FUN_80061954</code> (shared tail)</td><td>Integer BPM, and ticks per <code>SsSeqCalc</code> rounded to a tenth</td></tr>
+      <tr><td>Event usage, loop markers, pitch bend</td><td>Test over every entry with a SEQ</td><td>Which status bytes occur, how often, and which program changes select unused slots</td></tr>
+      <tr><td>BGM slot resolution</td><td><code>_DAT_8007BAC8</code> &rarr; <code>FUN_800243F0</code></td><td>The streaming entry is found from the field-VM BGM slot through CDNAME</td></tr>
+      <tr><td>Program-slot aliasing</td><td><code>FUN_80068D94</code> (bank open)</td><td>A count of used programs is stored per slot and read as the tone-page index</td></tr>
     </tbody>
   </table>
   </div></details>

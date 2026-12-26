@@ -20,7 +20,7 @@ For the map between each track's sound-test id, the scene it plays in and its OS
 
 ## Header
 
-`crates/seq::parse_header` accepts two shapes. It reads `u32 BE` at `+4`; if that is `1` it takes the Legaia layout, otherwise the PsyQ-documented one. Every SEQ on the disc is the Legaia layout; the 13-byte shape is what synthetic test fixtures use.
+`crates/seq::parse_header` accepts two layouts. It reads `u32 BE` at `+4`; if that is `1` it takes the Legaia layout, otherwise the PsyQ-documented one. Every SEQ on the disc is the Legaia layout; only synthetic test files use the 13-byte one.
 
 ### Legaia layout (15 bytes, `HEADER_LEN_LEGAIA`)
 
@@ -82,8 +82,7 @@ treat that byte as data.
 
 Channel index is the low nibble of the status byte (`0..=15`). Retail data
 only uses `0x90` / `0xB0` / `0xC0` / `0xE0` (Note Off is `0x90` with
-`velocity == 0`). A disc-wide sweep of every SEQ-bearing PROT entry
-(`engine-audio/tests/real_seq_expressive_events.rs`) confirms this set:
+`velocity == 0`). A test over every PROT entry with a SEQ (`engine-audio/tests/real_seq_expressive_events.rs`) confirms this:
 pitch bend (`0xE0`) is present (thousands of events across a handful of
 music banks) and is acted on by the sequencer; channel/poly aftertouch
 (`0xD0` / `0xA0`) never appear.
@@ -136,7 +135,7 @@ PSX SEQ encodes looping through NRPN-style control changes on `0xB0`:
 
 | Controller | Value | Meaning |
 | ---------- | ----- | ------- |
-| `0x63` (99) | 20 | Loop Start - remembers the current position, arms the count |
+| `0x63` (99) | 20 | Loop Start - stores the current position and waits for a count |
 | `0x06` (6) or `0x62` (98) | n | Data entry, or the NRPN LSB, after a Loop Start: the loop's count (`127` = for good) |
 | `0x63` (99) | 30 | Loop end - jump back to the last Loop Start while the count lasts |
 
@@ -149,8 +148,7 @@ retail's handlers do. The control-change dispatch `FUN_8006171C` sends CC 6 to
 (`0x800617A0`, `0x800617E8`, `0x800617D0`, each through its slot of the vector
 table `0x801CD238` the installer `FUN_80026234` fills):
 
-- A Loop Start saves the position after the marker (`+0x08`, unconditionally, so
-  the last one read wins) and arms the count (`+0x1C`).
+- A Loop Start always stores the position after the marker (`+0x08`), so the last one read is used, and sets the flag that a count may follow (`+0x1C`).
 - A data entry or an NRPN LSB while armed and no count is running stores the count
   (`+0x1D`) and marks it running (`+0x15`): the two handlers carry the same five
   instructions (`0x80060B24..0x80060B58`, `0x800612BC..0x800612E8`).
@@ -160,9 +158,7 @@ table `0x801CD238` the installer `FUN_80026234` fills):
   non-zero.
 
 End-of-track (`FUN_80063AA8`) never looks at a Loop Start. It bumps the pass counter
-`+0x21` and compares it with the play count `+0x20`: a count of `0` restarts from the
-score head `+0x04`, and one that is spent stops the sequence (flags cleared, its
-notes keyed off by `FUN_800684CC`). The field BGM attach `FUN_80026478` plays with a
+`+0x21` and compares it with the play count `+0x20`: with a play count of `0` the track starts again from its beginning `+0x04`, and when the play count is reached the sequence stops (flags cleared, its notes keyed off by `FUN_800684CC`). The field BGM attach `FUN_80026478` plays with a
 count of `1` (`FUN_80062880(seq, 1, 1)`), so **a retail score with no counted loop
 plays once**. A capture confirms it: with `2050` started from a field state its read
 cursor runs off the end about seven seconds in, and its flags stay `0` from then on
@@ -170,12 +166,12 @@ cursor runs off the end about seven seconds in, and its flags stay `0` from then
 
 Across `music_01` that splits the scores like this:
 
-| Score shape | Tracks | Plays |
+| Markers in the score | Tracks | Plays |
 |---|---|---|
-| Loop Start, count `127` by data entry, loop end (some with several Loop Starts: the last wins) | all but those below | loops from the last Loop Start |
+| Loop Start, count `127` by data entry, loop end (some with several Loop Starts: the last is used) | all but those below | loops from the last Loop Start |
 | Loop Start, count `127` by NRPN LSB, loop end | `2057`, `2072`, `2073` (extraction `1045`, `1060`, `1061`) | loops from the Loop Start |
 | Loop Start, count `127`, no loop end | `2036`, `2037` | once |
-| No markers | `2050`, and the entry past the sound-test list at extraction `1057` | once |
+| No markers | `2050`, and the entry after the sound-test list at extraction `1057` | once |
 
 The three NRPN-LSB scores read as uncounted while the port took only CC 6 for the
 count: they played once and fell silent at their end, where retail loops them
@@ -183,44 +179,34 @@ count: they played once and fell silent at their end, where retail loops them
 ([audio](../subsystems/audio/differentials.md#the-keying-differential)) is what showed it.
 
 A jump touches no voice. Most looping scores hold notes across their loop end (54 of
-the 73 in `music_01`, up to 14 notes), and those keep sounding until the next pass's
-note-off for the key. The jump lands on the event *after* the marker with no wait for that
-event's delta: the Loop Start saved the cursor past it (`0x80061410..0x80061424`), and the
-arm that loops for good discards the delta at the loop end and zeroes `+0x90`
+the 73 in `music_01`, up to 14 notes), and those keep sounding until the note-off for the key in the next repeat. The jump lands on the event *after* the marker with no wait for that
+event's delta: the Loop Start stored the position after the delta (`0x80061410..0x80061424`), and the code for an endless loop ignores the delta at the loop end and sets `+0x90` to zero
 (`0x8006147C..0x80061490`). A counted loop's jump waits the delta read at the loop end
-instead. In `music_01` the delta behind a Loop Start is usually one tick, which is a tenth of a
-vsync of phase per pass when a port waits it again. On the sample clock (`set_exact_tempo`) the
-integer clock is reset so the looped body re-fires on the same sample offset every pass. `Sequencer::set_loop_to` is a viewer's
-choice to repeat a score at its end; no play host sets it.
+instead. In `music_01` the delta after a Loop Start is usually one tick. A port that waits for it again is a tenth of a vsync later with every repeat. On the sample clock (`set_exact_tempo`) the integer clock is reset, so the events are at the same sample offsets in every repeat. `Sequencer::set_loop_to` lets a viewer repeat a score at its end; the game does not use it.
 
 ### ProgramChange to an unused VAB slot
 
 A `0xCn` ProgramChange names a `ProgAtr` slot in the paired [VAB](vab.md).
-Retail resolves the slot to a tone page by its rank among the used slots, so a
-change to an **unused** slot aliases onto the next used slot's page. The alias
+Retail finds the slot's tone page by counting the used slots before it, so a change to an **unused** slot refers to the next used slot's page. The alias
 is silent for the score: a note-on searches only the slot's own `ProgAtr.tones`
-rows, and an unused slot's count is zero, so its notes key no voice. The full
+rows, and an unused slot's count is zero, so its notes start no voice. The full
 mechanism (`FUN_80068D94`, `FUN_80068B98`, `FUN_80066308`, `FUN_80068568`) is on
 [`vab.md`](vab.md#program-slots-vs-packed-tone-pages).
 
-The retail corpus exercises it. A disc sweep of every in-container `[VAB][SEQ]`
-pair (`engine-audio/tests/real_seq_program_change_coverage.rs`) finds eight such
-ProgramChanges across four entries:
+The retail corpus exercises it. A test over every `[VAB][SEQ]` pair on the disc (`engine-audio/tests/real_seq_program_change_coverage.rs`) finds eight such ProgramChanges in four entries:
 
 | Entry | Program | Retail | Port (`engine-audio::vab_bind`) |
 |---|---|---|---|
-| PROT 868 | 5 | Aliases to the next used page; notes follow and key no voice | Same alias, same silence |
+| PROT 868 | 5 | Uses the next used page; notes follow and start no voice | The same |
 | PROT 996 | 19 | As above (breakpoint census: the note reaches no voice allocation) | Same |
-| PROT 994 | 42 | Alias index runs past the tone region and reads garbage | Left an empty page |
+| PROT 994 | 42 | The index is past the tone region and reads other data | An empty page |
 | PROT 988 | 127 | No notes follow the change | No effect |
 
 ## Stream termination and truncation
 
-A well-formed stream ends on its own `FF 2F` marker. Retail always writes a
-trailing `00` after it, which the parser never reads - it stops at the
-marker - so the byte is invisible to decoding but present on disc.
+A well-formed stream ends on its own `FF 2F` marker. Retail always writes a `00` after it, which the parser does not reach.
 
-Two things the parser cannot size stop it early: a meta type other than
+The parser stops early at two things whose length it does not know: a meta type other than
 `0x51` / `0x2F`, and a system-common / SysEx status byte (`0xF0..=0xFE`).
 In both cases it appends a **synthetic** `EndOfTrack` so the event list
 stays well-formed for consumers, and the remaining bytes are never decoded.
@@ -232,7 +218,7 @@ shorthand) is the only way to tell them apart, and anything that cares about
 getting a whole track - a player, a note-level parity oracle, a corpus sweep
 - must check it.
 
-Every stream in the disc's SEQ-bearing PROT entries is clean.
+No SEQ on the disc is truncated.
 `engine-audio/tests/real_seq_stream_integrity.rs` pins the count of non-clean
 streams at zero, so a parser change that starts truncating tracks fails loudly.
 
@@ -240,22 +226,17 @@ streams at zero, so a parser change that starts truncating tracks fails loudly.
 
 ### Running status after a meta event
 
-The retail decoder `FUN_80063CEC` latches `0xFF` into the channel's
+The retail decoder `FUN_80063CEC` stores `0xFF` in the channel's
 running-status byte when it reads a meta (`sb v0,0x16(s3)` at `0x80063EE4`),
-and a data byte under that latch is dispatched as the next meta's **kind**
-(`0x80063F44` -> `0x80064014`). So `FF 51 t t t <delta> 51 t t t` is two
+and a data byte that follows is taken as the **type** of the next meta (`0x80063F44` -> `0x80064014`). So `FF 51 t t t <delta> 51 t t t` is two
 tempo events, the second with no `FF`, and a channel event after a meta needs
 its own status byte.
 
 One track depends on it: PROT 1045 (sound test 57, the "sorrowful event"
 requiem) closes on a ritardando written that way - `FF 51 0E C4 3E` (62 BPM),
 then `51 0F 42 40` (60 BPM). A parser that keeps the previous *channel*
-status across a meta reads `51 0F 42` as a note, falls one byte out of phase,
-reads the closing volume fade (`B5 07 nn` / `B6 07 nn`) as long deltas and
-notes, walks through the real `FF 2F 00`, and halts on a `0xF4` eleven bytes
-past it - the track's last bars garbled and its loop never reached. The stream
-itself is valid. `engine-audio/tests/real_seq_meta_running_status.rs` pins the
-rule and the track.
+status across a meta reads `51 0F 42` as a note, is one byte off from there, reads the final volume fade (`B5 07 nn` / `B6 07 nn`) as long deltas and
+notes, misses the real `FF 2F 00`, and stops at a `0xF4` eleven bytes after it. The last bars are wrong and the loop is not reached. The stream is valid. `engine-audio/tests/real_seq_meta_running_status.rs` tests the rule and the track.
 
 ## Tempo math
 
