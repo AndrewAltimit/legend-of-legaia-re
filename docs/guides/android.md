@@ -68,11 +68,11 @@ under the shoulder buttons, so nothing covers the game's texts at the top and
 bottom. The controls disappear when you press a button on a controller and come
 back when you touch the screen.
 
-![Rim Elm on a phone: Vahn by the village tree with two children, the party HUD at the top left, and the touch controls over the picture: L2 and L1 top left, the menu button top centre, R1 and R2 top right, the d-pad bottom left, Select and Start bottom centre and the four face buttons bottom right](../../site/img/guides/android-touch.jpg)
+![The overworld on a phone: Vahn at a town gate, the party HUD at the top, and the touch controls at the sides: L2 and L1 top left with Select and the menu button under them, R1 and R2 top right with Start under them, the d-pad bottom left and the four face buttons bottom right](../../site/img/guides/android-touch.jpg)
 
 The touch controls in the game, at the default 50% opacity.
 
-![The in-game settings over the title screen, on the Touch controls section: On-screen controls Auto focused, then Show them on touch, Hide them for a controller, Controls opacity 50%, Controls size 100% and Vibrate on touch, then the Window rows, with the focused row's help under them](../../site/img/guides/android-settings.jpg)
+![The in-game settings over the village: Look and feel focused and Picture, then the touch controls' rows, On-screen controls Auto, Show them on touch, Hide them for a controller, Controls opacity 50%, Controls size 100% and Vibrate on touch, then the window's rows, with the focused row's help under them](../../site/img/guides/android-settings.jpg)
 
 The settings that the menu button opens. The *Touch controls* rows come first.
 

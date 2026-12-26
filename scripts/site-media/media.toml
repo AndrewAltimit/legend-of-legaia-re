@@ -398,7 +398,7 @@ colors = 128
 [[guide]]
 name = "android-touch"
 file = "android-touch.jpg"
-caption = "Rim Elm under the touch controls"
+caption = "the overworld under the touch controls"
 kind = "android"
 shot = "field"
 width = 960
@@ -406,7 +406,7 @@ width = 960
 [[guide]]
 name = "android-settings"
 file = "android-settings.jpg"
-caption = "the in-game settings opened with the menu button, on the touch controls row"
+caption = "the in-game settings opened with the menu button, the touch controls' rows near the top"
 kind = "android"
 shot = "settings"
 width = 960
