@@ -34,7 +34,7 @@ page's `play-app.js` / `play-view-*.js`.
 - [World scale](#world-scale)
 - [Viewing modes: first-person](#viewing-modes-first-person)
 - [Spawn placement](#spawn-placement)
-- [Locomotion + controls](#controls)
+- [Controls](#controls)
 - [Availability + diagnostics](#availability--diagnostics)
 - [Session lifecycle](#session-lifecycle)
 - [Verification](#verification)

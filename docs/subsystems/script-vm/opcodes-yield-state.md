@@ -18,11 +18,10 @@ Part of [the field script VM](../script-vm.md): the yield (motion) family, items
 
 ## 0x37 / 0x41 / 0x47 YIELD family (motion ops)
 
-A touched record runs on the touched actor's own context, however the touch arrived: a player's Cross, or another record's `B1 <id> 08`. Its plain actor ops (`22`, `23`, `37`, `38`, `41`, `47`) therefore move that actor, and `33 0A` waits on the leg it armed. `cave01` P1[2] is the worked case: the walk-on `P2[9]` engages Terra, and each quiz stop ends with her own `22 09`, `37`, `23`, `22 0A`.
+A touched record runs on the touched actor's own context, however the touch arrived: a player's Cross, or another record's `B1 <id> 08`. Its plain actor ops (`22`, `23`, `37`, `38`, `41`, `47`) therefore move that actor, and `33 0A` waits for the walk to end. `cave01` P1[2] is the worked case: the walk-on `P2[9]` engages Terra, and each quiz stop ends with her own `22 09`, `37`, `23`, `22 0A`.
 
 All three park the running script: they save the op's own PC into `ctx[+0x94]`,
-clear the cursor `ctx[+0x54]`, and set `ctx[+0x10]` bit 0x400 (HALT). A player
-context propagates the halt to the caller.
+clear the cursor `ctx[+0x54]`, and set `ctx[+0x10]` bit 0x400 (HALT). If the context is the player's, the caller is halted too.
 
 The parked op is then interpreted **in place, each frame, by the walk kernel
 `FUN_8003774C`** (which resolves the `0x80` ext-target convention). The operand
@@ -32,8 +31,8 @@ decode differs per op:
 - **0x47** - walk-to-tile. Base step `4 << (b2 & 7)`, approach mode `b2 >> 4`.
 
 The landing frame clears the walked actor's cursor `+0x54` and halt bit, and when that actor is the player it clears the **caller's** too (`0x80037FF8..0x80038028`). The caller's `+0x54` is also the op-`0x4A` accumulator, and the kernel runs after the record's slice in the caller's tick (`FUN_8003BC08`: runner at `0x8003BD34`, kernel at `0x8003BD50`), so a record that runs on past a player leg into a `4A` loses what it counted while the player walked and counts its whole span again from the landing.
-A leg that lands on the frame that armed it (a walk onto the tile the player stands on) clears the count that frame's `4A` visit made: `tunnelc` `P2[5]` runs `C7 F8 37 11 33` onto the player's own tile and holds its `4A 2D` `46` vsyncs at step `2`, a frame more than the wait alone.
-`tower`'s lift (`P0[17]`) runs `B7 F8 04 C1`, fades to white and waits `4A 3C` before `A3 F8 1F 2B` moves the player: retail's move lands `60` vsyncs after the glide, `90` after the fade began (capture: `autorun_field_walk_film.lua`, the record's `+0x9E` holding `+0x147` from the glide's first frame to the move). Port: the prop runner and the timeline slices zero `wait_accum` after the slice a player leg lands on. For the same reason the record's next cross-context op on the player runs on the pass after the landing, not on the landing pass: the slice that pass already found the leg in flight (`tower`'s lift, whose later legs had each started a pass early).
+A walk that ends in the frame in which it starts (onto the tile the player is already on) clears the count made by `4A` in that frame: `tunnelc` `P2[5]` runs `C7 F8 37 11 33` onto the player's own tile and its `4A 2D` lasts `46` vsyncs at step `2`, a frame more than the wait alone.
+`tower`'s lift (`P0[17]`) runs `B7 F8 04 C1`, fades to white and waits `4A 3C` before `A3 F8 1F 2B` moves the player: retail's move lands `60` vsyncs after the glide, `90` after the fade began (capture: `autorun_field_walk_film.lua`, the record's `+0x9E` holding `+0x147` from the glide's first frame to the move). Port: the prop runner and the timeline slices zero `wait_accum` after the slice in which a player walk ends. For the same reason the record's next cross-context op on the player runs on the pass after the landing, not on the landing pass: the slice that pass already found the leg in flight (`tower`'s lift, whose later legs had each started a pass early).
 
 **No "synthesised motion bytecode" exists** - the record bytes *are* the stream the
 walk kernel reads. See [`motion-vm.md`](../motion-vm.md).
@@ -57,16 +56,13 @@ frame: `dolk2`'s market beat (`P2[11]`) runs `C7 1F 46 5B 32` and then the
 has reached her tile beside Vahn. This is how a partition-2 beat
 choreographs its cast - the town01 post-naming Mei beat (`P2[4]`) drives
 `C7 46 11 1B 33` / `C7 46 11 1A 33` to walk Mei (channel `0x46`, placement 34)
-from her door seat to the conversation tile `(17,26)`, and `C7 F8 12 1A 33` to
-walk the player to the beat's camera-focus tile `(18,26)`. The paired
+from her position at the door to the conversation tile `(17,26)`, and `C7 F8 12 1A 33` to walk the player to the scene's camera-focus tile `(18,26)`. The paired
 cross-context `A2 <id> <move_id>` ExecMove (`0x801DE998`) selects the clip
 the anim clock (`FUN_800204F8`) plays while the kernel moves the actor - the
 walk cycle (Mei: clip 61 walking, 60 idle). It stores `+0x5E = 0xFFFE` ahead of
 the bind (`0x801DEAAC`), so the clip restarts at frame `0` even when it is the
 one playing; the port restarts it the same way (`World::restart_npc_clip`). Engine port:
-`CutsceneTimeline::npc_walks` for an NPC (the record runs on) and
-`CutsceneTimeline::walk_wait` for the player (the record parks), over the
-motion-VM glide (`engine-core`), with the NPC anim cue surfaced from
+`CutsceneTimeline::npc_walks` for an NPC (the record continues) and `CutsceneTimeline::walk_wait` for the player (the record waits), using the motion-VM glide (`engine-core`), with the NPC anim cue surfaced from
 `exec_move`. A talk record's `B7` / `C1 <id>` compass walk on a placement
 runs the same way outside a timeline (`FieldNpcState::glide_legs`): the
 talk advances past the op, and a later cross-context op on the walking
@@ -91,8 +87,7 @@ walk (`C7 <id>`, the leg `rayman` and `doman` stage helpers with), the seat
 (`A3 <id> x z`, including the `7F 7F` hide tile), and the flag word (`B1` /
 `B2 <id> <bit>`, sharing `World::poke_channel_cflag` with the system script, so
 bit 8 engages the target and a placed object's word is written too). `CC <id>
-A0` / `A1` read the target's words for the same reason: `retock` `P1[46]` raises
-bit 0 with `B1 0D 00` and tests it with `CC 0D A0 00 05 00`. A talker naming its
+A0` / `A1` read the target's words for the same reason: `retock` `P1[46]` sets bit 0 with `B1 0D 00` and tests it with `CC 0D A0 00 05 00`. A talker naming its
 own id keeps its own context, and bit 3 (the retire) and bit 10 (halt) stay off
 this route. A morph-word op is the last route: `CB <id> ..` arms the target's
 VDF lanes, and `AB` / `AC` / `AD <id>` on bits `10..=15` reach its envelope
@@ -102,7 +97,7 @@ walk-kernel `motions` leg included; `B2 <id> 0A` is the op's one carve-out
 (`0x801DE90C..0x801DE944`).
 
 A talk that engages another context has done its work, so the raw `0x21` after
-it ends the talk and no first text segment is shown in its place. `uru`'s
+it ends the talk and the record's first text segment is not shown instead. `uru`'s
 sleepers (`P1[7..=14]`) tick a counter, run `B1 2E 08` and end, and the spirit
 `P1[25]` speaks, one block per engagement. The press that closes a script box
 is spent for the tick (`DialogState::input_consumed`), as a talk box's is, so
@@ -110,12 +105,9 @@ it does not read as a new talk with whoever the player faces.
 
 A walk is exclusive. The park leaves the target's halt bit `0x400` set until
 the kernel lands it, and the dispatcher prologue (`0x801DE90C..0x801DE944`)
-returns with the PC still on any cross-context op whose target carries
-`0x400` while the scene word `*(_DAT_801C6EA4) + 8` is zero, unless the
+returns the unchanged PC for any cross-context op whose target has `0x400` set while the scene word `*(_DAT_801C6EA4) + 8` is zero, unless the
 caller's `+0x50` is `0xFB`. A spawned record never is: `FUN_8003BDE0` stamps
-its global record index there (`0x8003C094`). So a second record that pokes an
-actor another record is walking, turning or gliding waits at that op until the
-first leg ends. `dolk2`'s post-Caruban beat runs P2[12] to P2[15] at once, and
+its global record index there (`0x8003C094`). If a second record uses an actor that another record is walking, turning or gliding, it therefore waits at that op until the first movement ends. `dolk2`'s post-Caruban beat runs P2[12] to P2[15] at once, and
 both P2[12] (`C7 F8 48 53 23`) and P2[15] (`C7 F8 46 4C 33`) walk the player;
 the second walk starts only when the first lands. The engine keeps the same
 rule for the modal timeline and the helper contexts
@@ -126,11 +118,9 @@ The acquiring arms test the target again themselves, and that test reads no call
 4C 80 and 4C 85 / 8E / 8F keep the PC when the target holds `0x400` while the bracket
 word is zero, or runs no script and is not the player (`0x801DEE90`, `0x801DEF28`,
 `0x801DEFC0`, `0x801DF384`, `0x801E1BC0`, `0x801E1ECC`, `0x801E2148`). So the system
-script waits too, on a leg already running. The second clause reaches nothing: every
-addressable context is created with `+0x94 = -1`. The port runs the first clause in
+script waits too, on a leg already running. The second case never occurs, because every addressable context is created with `+0x94 = -1`. The port runs the first clause in
 `FieldHaltHost::field_halt_acquire_predicate` and, for the system script's facing ops,
-in `World::facing_acquire_refused`. A zero-budget face lands within its own call and
-holds the target only for the rest of that game frame, as retail clears the bit on the
+in `World::facing_acquire_refused`. A turn with a budget of zero ends within its own call and blocks the target only for the rest of that game frame, as retail clears the bit on the
 target's own tick after the system node, so `town0e`'s and `geremi`'s per-frame snaps
 acquire on every pass.
 
@@ -149,7 +139,7 @@ its id waits. `tunnelc` `P1[4]` (Xain) turns Vahn with `CC F8 85 0C 00 0C` and t
 The same park holds for the compass-walk ops against the **player**. `B7 F8 b0 b1`
 (op `0x37`, rate `0x80`; `0x41` is the `0x40` twin) moves the player along the
 direction `b0 & 7` names in the axis table at `0x80073F14`, for
-`(b1 & 0x3F) * (4 << sel)` speed units spent one per vsync. The arm does not
+`(b1 & 0x3F) * (4 << sel)` speed units, one per vsync. The arm does not
 park the record on a player target: it seats the op on the player's `+0x94`,
 raises the player's `0x400` and returns past the op (`s7 = 3` at
 `0x801DEEFC`), so the record runs on and its next cross-context op on the
@@ -161,8 +151,7 @@ walks the player out of the cave this way; the disassembler prints the op as
 `Yield (Standard)`, which is its dispatch class, not what it does. A record
 that waits for a player gesture pokes the clip and spins on its end latch
 (`A2 F8 <clip>` / `AC F8 08` / `AD F8 08`), and the spin lasts the clip's
-frames whichever bank it binds from: `FUN_800204F8` raises the latch at the end
-of a pass for a clamped clip and a looping one alike (`0x800206E4..0x8002072C`,
+frames whichever bank it binds from: `FUN_800204F8` sets the latch at the end of a pass, for clamped and looping clips (`0x800206E4..0x8002072C`,
 grade: disassembly), and the bank only picks the pointer (`0x80020524..0x800205A8`).
 `town01`'s Tetsu scene waits 14 vsyncs on `A2 F8 04` under the party-bank bit,
 a 7-frame clip at rate 8 (grade: capture). A talk's lead waits on the
@@ -183,10 +172,8 @@ engaged bit does); the length accounting and the pad rule are in
 An **NPC** target takes the same arm. The run-on exit is not a player
 special case: `0x801DEEDC..0x801DEF00` seats the op on whatever context the
 target byte resolved to and leaves `s7 = 3` for every target; only the extra
-halt on the caller (`0x801DEF04..0x801DEF14`) is player-only. So
-`B7 <id> b0 b1` glides a placement while the record runs on, and the record's
-next cross-context op on that actor waits for the leg. `bylon`'s first Maya
-meeting (`P2[9]`) opens this way: `A3 3F 53 32` seats Maya (channel `0x3F`,
+halt on the caller (`0x801DEF04..0x801DEF14`) is player-only. `B7 <id> b0 b1` therefore glides a placement while the record continues, and the record's next cross-context op on that actor waits for the end of the glide. `bylon`'s first Maya
+meeting (`P2[9]`) starts this way: `A3 3F 53 32` places Maya (channel `0x3F`,
 placement 28) at the top of the shrine stairs and `B7 3F 00 84` walks her
 512 units down into the room before her first line. Engine port:
 `CutsceneTimeline::npc_glides`.
@@ -216,16 +203,14 @@ A scene's controller script lists every reachable destination as one of these op
 
 Both `op0 == 0xFF` and every `op0 < 100` run one body, the **scripted-battle
 install** - not a field interaction, and not a dialogue opener. The arm
-(`FUN_801DE840`, field overlay PROT 0897, from `0x801E06D4`) reads `op0`
-exactly twice: `beq v1,0xFF` at `0x801E06FC`, and `sltiu v0,v1,0x64` in its
+(`FUN_801DE840`, field overlay PROT 0897, from `0x801E06D4`) reads `op0` only twice: `beq v1,0xFF` at `0x801E06FC`, and `sltiu v0,v1,0x64` in its
 delay slot feeding `beqz` at `0x801E0704`, which sends `op0 >= 100` to the
 door-warp below. Nothing after that reads the byte, so `3E 00 02` installs row 2, as `3E FF 02` does. The body, in order:
 
 1. Both arms first store `0xFF` to `player[+0x8E]` and `player[+0x8F]`
    (`0x801E06E4` / `0x801E06F0`; player = `*(0x8007C348 + 0x1C)`) - the
    region reader's cached tile, forced stale.
-2. `FUN_801D9E1C(player, 0)`. With `a1 = 0` the region reader re-derives the
-   player's region and re-seats its battle setup, then returns at `beqz fp`
+2. `FUN_801D9E1C(player, 0)`. With `a1 = 0` the region reader determines the player's region again and stores its battle setup, then returns at `beqz fp`
    (`0x801DA16C`) before the step roll - see
    [the region battle setup](#the-region-battle-setup).
 3. `_DAT_8007B868 != 0` (the dev word) skips the rest; so does a missing
@@ -237,13 +222,13 @@ door-warp below. Nothing after that reads the byte, so `3E 00 02` installs row 2
 5. `_DAT_8007B5FC = FUN_801DDF48()` (the step-counter reroll), then
    `FUN_8003CE08(0xE)` (the battle mode request); PC += 3.
 
-The disc carries ten clean non-`0xFF` sites (`asset field-op-census --only
+The disc has ten clean non-`0xFF` sites (`asset field-op-census --only
 3E`): `town0b` `3E 00 02` five times, `stone` `3E 00 03` four times and
 `jagaroom` `3E 01 00` once, each behind a flag SET and a wait or a battle
 BGM cue - the shape of every `3E FF` boss entry. Engine:
 `FieldSceneHost::scripted_battle` → `World::trigger_scripted_battle` for every
 `op0`; `engine-scene-host/tests/scripted_battle_low_op0_disc.rs` steps one site per
-scene into `SceneMode::Battle` against the named MAN row.
+scene into `SceneMode::Battle` against the given MAN row.
 
 ## The region battle setup
 
@@ -262,7 +247,7 @@ stores, and who reads each:
 | `_DAT_8007B64B` | `(region[+8] >> 5) & 1` | `FUN_800513F0` keeps the backdrop's object 1 when set (`0x80051ABC`) |
 | `0x80084628` / `0x80084624` / `0x8008462C` | `region[+9] \| (region[+5] & 0x7F) << 8`, `region[+0xA]`, `region[+0xB]` | the world-map return point: the map word is the overworld scene's CDNAME index, the pair its tile |
 
-The disc bears the reading out: every `map01` region carries `0x40` (Door of
+The data on the disc confirms this: every `map01` region carries `0x40` (Door of
 Wind only), every `cave01` region `0x80` or `0xA0` (Door of Light) with a
 return point on `map01` (`0x55`), and `town01` neither. The pinned
 per-scene backdrops are this arithmetic - `town01`'s village regions carry
@@ -288,9 +273,9 @@ The `op0 >= 100` arm of op `0x3E` is the **minigame entry warp**. Unlike the nam
 2. **Mode-24 OTHER INIT** `FUN_80025980` (static `SCUS_942.54`): **backs up the active scene name** - `memcpy(0x8007BAE8, 0x80084548, 8)` - and the companion scene-id word `_DAT_80084540` into the gp-pool slot `0x8007BAC4` (`gp+0x7ac`, `gp = 0x8007B318`). Then loads the per-sub-id minigame overlay into slot A via `FUN_8003EBE4(sub_id + 0x4D)` (`sub_id >= 6` adds 2 first), calls the sub-id's init entry in the freshly loaded overlay (switch on `_DAT_8007BA34`, bracketed by the `"other init"` / `"other init end"` debug prints), and hands off to mode 0x19 (OTHER MODE run). `see ghidra/scripts/funcs/80025980.txt`.
 3. **Return warp** `FUN_80026018` (static SCUS; the minigame overlays call it on exit): **restores the scene name** - `memcpy(0x80084548, 0x8007BAE8, 8)` - and `_DAT_80084540` from `0x8007BAC4`, commits the session winnings into the casino-coin bank (`_DAT_800845A4 += _DAT_80084440`, saturating at 9,999,999), and sets `_DAT_8007B83C = 2` (mode 2 MAIN INIT), whose per-scene initializer `FUN_801D6704` reloads the restored scene - completing the round trip. `see ghidra/scripts/funcs/80026018.txt`.
 
-The return also latches the field-entry word `_DAT_8007B8B8 = 2` (`0x80026094`), the warp arm a battle's return takes ([field-locomotion](../field-locomotion/spawn.md#what-the-initializer-does-with-it)): the actor lists are re-hydrated rather than respawned, so placements stand where the departing record left them, and the MAN loader re-runs the scene-entry script `P1[0]`. That re-run is how a minigame's outcome reaches the field.
+The return also sets the field-entry word `_DAT_8007B8B8 = 2` (`0x80026094`), the warp arm a battle's return takes ([field-locomotion](../field-locomotion/spawn.md#what-the-initializer-does-with-it)): the actor lists are re-hydrated rather than respawned, so placements stand where the departing record left them, and the MAN loader re-runs the scene-entry script `P1[0]`. That re-run is how a minigame's outcome reaches the field.
 
-`koin3`'s how-to record `P2[5]` stages Noa, raises `0x59B` and warps (`3E 6A`); on the return the entry tests `0x59B` at `+0x16C`, clears it and spawns `44 56` = `P2[8]`, the Disco King's points line, while Noa still stands where `P2[5]` put her (`koin3_disco_king_points_box`). The contest's markers `0x59C` / `0x59D` spawn the judging the same way.
+`koin3`'s how-to record `P2[5]` stages Noa, raises `0x59B` and warps (`3E 6A`); on the return the entry tests `0x59B` at `+0x16C`, clears it and spawns `44 56` = `P2[8]`, the Disco King's points line, while Noa is still where `P2[5]` placed her (`koin3_disco_king_points_box`). The flags `0x59C` / `0x59D` of the contest start the judging in the same way.
 
 The return makes no scene-kind test of its own (it stores mode `2` at `0x80026038` when the word was up), so an overworld departure - the fishing doors on `map02` / `map03` - comes back to the overworld; the port's return warp restores `SceneMode::WorldMap` for a kingdom-map label (`engine-session/tests/overworld_fishing_return_disc.rs`). The port raises `MinigameState::entry_rerun_pending` in `World::minigame_return_warp` and `SceneHost::tick` reloads `P1[0]` over the resident field, the same reload a battle's return gets (`engine-session/tests/koin3_dance_return_disc.rs`).
 
@@ -317,8 +302,7 @@ all, just bytes inside an unrelated one. A `ghidra/scripts/funcs/` dump
 filed under one of these addresses is only the minigame's code if it was
 produced against that sub-id's PROT entry; a dump taken from the field
 image decompiles to a fragment with uninitialised `in_v0`-style inputs.
-Check the dump header's overlay tag before reading one as the minigame
-init, and see [`static-overlay-pipeline.md`](../../tooling/static-overlay-pipeline.md)
+Check the overlay tag in the dump header before using such a dump, and see [`static-overlay-pipeline.md`](../../tooling/static-overlay-pipeline.md)
 for extracting the right image.
 
-The PROT indices follow the overlay-loader arithmetic - `prot_index = param + 0x37F` in extraction index space (see [boot.md § overlay loaders](../boot.md#game-mode-state-machine)): the in-RAM TOC at `0x801C70F0` is raw `PROT.DAT` from byte 0 (byte-verified against the `door_warp_town01_to_map01` save state), so the resolver's `toc[idx+2]` start-LBA read sits 2 entries above the extraction's per-entry indexing. The runtime image for each sub-id is the slice `[entry_start, next_entry_start)` (the resolver's size return), which is why the minigame entries' larger extraction footprints over-read into their neighbours.
+The PROT indices follow the overlay-loader arithmetic - `prot_index = param + 0x37F` in extraction index space (see [boot.md § overlay loaders](../boot.md#game-mode-state-machine)): the in-RAM TOC at `0x801C70F0` is raw `PROT.DAT` from byte 0 (byte-verified against the `door_warp_town01_to_map01` save state), so the resolver's `toc[idx+2]` start-LBA read is 2 entries above the extraction's per-entry indexing. The runtime image for each sub-id is the slice `[entry_start, next_entry_start)` (the resolver's size return), which is why the minigame entries' larger extraction footprints over-read into their neighbours.

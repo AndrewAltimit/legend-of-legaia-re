@@ -38,8 +38,7 @@ overwrites the staging block, no scripted shot survives APPLY, and the port
 drops its mirror of the staged slots (`camera.state.params`) there too: kept,
 it handed the frame back to the stale shot through the release glide and on
 every later camera-less record of the scene (`taiku` P2[4]'s security-door
-shot reappearing on the P2[0] / P2[1] bulkhead toggles). Reading APPLY as "commit
-the staged shot and go cinematic" freezes such a scene's camera on the
+shot reappearing on the P2[0] / P2[1] bulkhead toggles). If APPLY is implemented as "commit the staged shot and go cinematic", such a scene's camera freezes on the
 terrain-less fallback pose (`H = 512`, the zone-miss depth) instead of the
 region's own shot.
 
@@ -51,10 +50,8 @@ opened "Noa: Vahn!" over the previous stair shot where a retail recording has
 cut to the follow pose (pitch `215`, yaw `-80`, `H` `768`) twenty frames
 earlier.
 
-A record that issues **no** `0x45` leaves the camera globals where the field
-camera put them, so its frame is the follow shot. The engine's scripted
-camera (`camera_view::cutscene_view`) therefore owns a frame only once some
-beat has staged a slot (`camera_view::cutscene_owns_camera`, the gate both
+A record that issues **no** `0x45` leaves the camera globals as the field camera set them, so the follow shot is shown. The engine's scripted
+camera (`camera_view::cutscene_view`) therefore controls the camera only once a script has staged a slot (`camera_view::cutscene_owns_camera`, the gate both
 hosts use): a running timeline alone is not enough. `garmel`'s Songi taunt
 (`P2[62]`: three BGM ops and the text) is captured on the walk framing;
 a host that switched to the per-slot fallbacks with nothing staged framed an
@@ -67,7 +64,7 @@ the camera switch `0x8007B606`, the freeze bit `0x1F800394 & 0x400` and whether
 the player moved (`0x801DB550..0x801DB5A4`). While a record holds the player
 nothing moves him, so its shot stands; once it lets go, the shot stands until
 the first pass the player walks, and that pass composes and eases toward the
-follow pose. Records that end on a shot are common: talks (`koin4` P1[1]
+follow pose. Many records end without releasing their shot: talks (`koin4` P1[1]
 glides to a shot, waits on it with `4C CD`, prints its line and ends on
 `21`; `bubu1` P1[22] stages five), door records (`balden` P0[7] / P0[14]
 snap the arrival shot behind a fade and loop) and named records (`town01`
@@ -76,16 +73,13 @@ drops its focus latch (`Camera::release_unheld_shot`) once no glide is in
 flight, no timeline runs and the player is free, without the hand-back snap,
 and drops its mirror of the staged slots there as APPLY does. A latch kept
 past the record freezes the follow camera on the shot for the rest of the
-scene. A cutscene timeline's shot hands back the same way: when the timeline
-ends with no glide in flight, the camera keeps the shot and the follow ease
-starts from it on the player's first step. A port-side snap to the zone pose
-on that edge read `vozz`'s Genesis Tree record (a glide, `4C CD`, `21`) about
-700 units off retail's focus for the rest of its film. The census is
+scene. The same applies to the shot of a cutscene timeline: when the timeline ends with no glide in flight, the camera keeps the shot and the follow ease
+starts from it on the player's first step. When the port snapped to the zone pose at that point, the focus in `vozz`'s Genesis Tree record (a glide, `4C CD`, `21`) was about 700 units away from retail's for the rest of the film. The census is
 `engine-core/tests/field_camera_shot_census_disc.rs`; the executing checks
 are `engine-session/tests/talk_shot_release_disc.rs` and
 `record_shot_release_disc.rs`.
 
-The APPLY `s16` is a glide trigger, never a jump target. `urudre2`'s only door
+The `s16` of APPLY is not a jump target. `urudre2`'s only door
 record carries `45 C0 00 00` about `0x670` bytes before its `0x3F` -> `map01`
 tail; read as a jump, a target of zero would restart the record.
 
@@ -130,8 +124,7 @@ sub-A / sub-B are 10** (`+1` each for the extended `0x80` header, which the
 prologue at `0x801DE948` has already added to `s8`). See
 `ghidra/scripts/funcs/overlay_0897_801de840.txt`.
 
-`urudre2` `P2[9]`'s `C3 2B 0A 76 70 50 00 32 00 A0` therefore names
-`Y = -160`, not `PC = 160`.
+`urudre2` `P2[9]`'s `C3 2B 0A 76 70 50 00 32 00 A0` therefore means `Y = -160`, not `PC = 160`.
 
 If halt was *not* acquired: `j 0x801DEE4C`, which restores `s8` from the
 invocation's entry PC (`s4`) instead of advancing.
@@ -150,10 +143,9 @@ watcher** (`FUN_801D5D60`): when the arc lands it clears `0x400` - the halt
 bit this arm's acquire raised - from the arced actor, or, when the actor is the
 player, from the calling context and the player both. `follow` is `1` for
 sub-`1`/`0xB` and makes the watcher run the follow-camera ease on the player
-while the arc flies. The disc carries 492 clean sites across the four sub-ops
+while the arc flies. The disc has 492 clean sites across the four sub-ops
 (`asset field-op-census`: `43 01` 293, `43 0A` 124, `43 00` 68, `43 0B` 7).
-All 492 are extended: 323 arc the player (`0xF8`), the rest an NPC
-channel, and all but six sit in partition-2 cutscene records.
+All 492 are extended: 323 move the player (`0xF8`) and the rest an NPC channel, and all but six are in partition-2 cutscene records.
 
 The engine runs the arc. `legaia_engine_vm::field_ledge_hop_arc::ScriptArcRequest`
 decodes the operand from the arm's loads; the cutscene timeline's `C3 F8` arm
@@ -170,20 +162,14 @@ through `World::field_npc_render_y`.
 free-roam follow step, not just an ease: on a frame the player moved it
 re-composes the shot (`jal 0x801DAB90` at `0x801DB5B4`), eases the live globals
 toward it, and pins the focus to `-player` unless the zone's mode nibble is `5`
-(`0x801DB724..0x801DB734`, `0x801DB820..0x801DB83C`). The watcher calling it
-every frame therefore hands the camera back to the follow step for the length
-of a sub-`1` / `0xB` player arc, cutscene or not. The engine does the same:
-`World::script_arc_follow_camera` is true while such an arc flies, and the
-camera's tick runs its follow writeback and zone step through a cutscene for
-those frames, without the snap a cutscene hand-back takes (the watcher never
-calls `FUN_801DB8EC`). A glide in flight keeps the frame.
+(`0x801DB724..0x801DB734`, `0x801DB820..0x801DB83C`). Because the watcher calls it every frame, the camera follows the player during a sub-`1` / `0xB` player arc, even in a cutscene. The engine does the same:
+`World::script_arc_follow_camera` is true during such an arc, and for those frames the camera's tick runs its follow writeback and zone step even in a cutscene. It does not snap as at the end of a cutscene, because the watcher never calls `FUN_801DB8EC`. A camera glide that is still running keeps control of the camera.
 
 <a id="the-acquire-refuses-an-actor-already-mid-arc"></a>
 
 #### An actor already in an arc
 
-The arm's acquire
-(`0x801DF384..0x801DF40C`) fails when the target carries the halt bit `0x400`
+The arm cannot take over the actor (`0x801DF384..0x801DF40C`) when the target has the halt bit set, `0x400`
 and the scene word `*(_DAT_801C6EA4) + 8` is zero, and a failed acquire
 leaves the PC on the instruction (`beqz v0, 0x801DEE4C`; `0x801DEE4C` is
 `move s8, s4`) - the op waits and retries, it is never skipped. The scene word
@@ -207,9 +193,7 @@ frame until it retires. The acquire refuses only a target that still carries
 again mid-flight. `edson` `P2[0]` sends flat `12` on a 470-frame arc at
 `+0xF7`, clears its halt at `+0x127`, seats it with `4C 51` at `+0x13F` and
 arcs it onto that seat with a 146-frame drop at `+0x1E7`; the long arc
-outlives the drop and lands it on its own tile `(23, 58)`. A PCSX-Redux state
-mid-sequence (`credits_edson_fullscreen_pcsx`) holds one live helper on flat
-`12`, its cursor `+0x9C` at 96% of the long flight and the flat's `+0x94` on
+outlives the drop and lands it on its own tile `(23, 58)`. A PCSX-Redux state in the middle of the sequence (`credits_edson_fullscreen_pcsx`) shows one live helper on flat `12`, its cursor `+0x9C` at 96% of the long flight and the flat's `+0x94` on
 the drop's `C3 0C 0A`; a later one (`credits_edson_panel_pcsx`) has it on
 `(3008, 7488)`. The engine keeps every arc it starts
 (`World::start_field_script_arc`) and steps them in start order, so during
@@ -220,10 +204,8 @@ The pair is first visited a frame late, and outlives its landing.
 `FUN_801D25EC` links the helper and the watcher on list `0`
 (`FUN_80020DE0` with `_DAT_8007C34C`), at its tail (`FUN_80020454`). The
 walk `FUN_8002519C` reads a node's next pointer before it runs the node
-(`0x800251D8`), so a pair a record context links while nothing stands behind
-it is past the walk's end: its first step is on the next game frame. A
-placement's or a talk's record runs on list `2`, after list `0`, and its pair
-waits the same way. On the landing frame the helper and the watcher both set
+(`0x800251D8`), so if a record links the pair while it is the last node, the walk ends before the pair, and the pair's first step is on the next game frame. A
+placement's or a talk's record runs on list `2`, after list `0`, and its pair also waits one frame. On the landing frame the helper and the watcher both set
 their dead bit `8`; the next walk marks each freed (`0x2000000`) and the one
 after unlinks it (`0x800251E8..0x800252A8`), so for those two frames, as for
 the whole flight, the pair is a node behind the records and a node a record
@@ -242,25 +224,20 @@ pass. The engine keeps the rule in `World::arc_pair_waits_a_frame`
 (`FieldScriptArc::fresh`), `World::glide_armed_after_walk` and
 `FieldVmState::dead_arc_slices`.
 
-A pool actor a record spawned retires the same way: an op-`0x34` colour tween
-(`FUN_801DDC20`) that sets its dead bit stays linked behind the records for the
-two walks that free it, and a pair a record links then is reached on its arming
-frame. `nivora_cutscene_delilas_intro`'s flat-`85` record arcs flat `32` at
+A pool actor spawned by a record is removed in the same way: an op-`0x34` colour tween
+(`FUN_801DDC20`) that sets its dead bit stays in the list for the two walks that free it, and a pair linked in that time is reached in the frame that creates it. `nivora_cutscene_delilas_intro`'s flat-`85` record arcs flat `32` at
 vsync `1886` with its tween still linked dead (`+0x10 = 0x02000008` on the
 state at `1885`, `retail-exec actor-ticks`), and the one-step arc lands on the
 arming frame; the record moves on at `1888`
 (`FieldVmState::dead_pool_slices`).
 
-The watcher calls the follow ease ahead of its retire test
+The watcher calls the follow ease before it tests for the end
 (`0x801D5D70..0x801D5DA0`, then `0x801D5DB4`), so the camera also follows on
-the landing frame (`FieldScriptActorState::follow_landed`), the focus pinned
-on the landed player rather than where the locked player tick's pass began
+the landing frame (`FieldScriptActorState::follow_landed`), with the focus on the landed player and not on the player's position at the start of the pass
 (`tunnelc` `P2[6]`: focus X `-3008` on vsync `74`).
 
-A glide armed in the same slice ahead of the arc is linked past the walk's
-end with the pair and does not carry the walk on to it
-(`FieldVmState::mover_linked_tick`): `deroa` `P2[9]` arms `45 0B .. 45 00` and
-arcs flat `23` in one slice, and the arc takes its first step a frame later.
+A glide started in the same slice before the arc is also linked after the end of the walk, so the pair is still not reached in that frame
+(`FieldVmState::mover_linked_tick`): `deroa` `P2[9]` runs `45 0B .. 45 00` and starts the arc of flat `23` in one slice, and the arc takes its first step a frame later.
 
 #### Retail capture of a player arc
 
@@ -322,12 +299,12 @@ per-triangle maths and the flag table are in
 shipped flag words are `1`, `4`, `5`, `6`, `7` and `0xC`.
 
 Port: `World::npcs.face_rows` / `faces` / `face_ramps`, read back as
-`World::field_npc_shatter`, which both hosts hand to the shatter kernel
+`World::field_npc_shatter`, which both hosts pass to the shatter kernel
 (`legaia_render_kernels::shatter`) to break the NPC's mesh into its
 triangles; the draw pose is untouched. Placements only; a player target writes
 the row and draws undeformed. The sweep's view frame is not modelled
 ([`renderer.md`](../renderer.md#the-shatter-renderer-fun_80029888--fun_80029dd8)).
-The battle reads the same row table: the Jette hook stages its row `2` there.
+The battle reads the same row table: the Jette hook writes row `2` there.
 
 ### 0x43 sub-3..6 - the camera-register zone ramp
 
@@ -339,7 +316,7 @@ word is `0x80037018`, so the actor's per-frame `+0x0C` handler is the
 while the player stands inside the tile rectangle, `dest` lerps from `start`
 to `end` on his **Z**. X is a gate only. The four byte operands are tile
 coordinates (`tile * 0x80 + 0x40` in world units); both halfwords come through
-`FUN_8003CE9C` and are sign-extended, so a ramp may run downward.
+`FUN_8003CE9C` and are sign-extended, so the end value may be below the start value.
 
 All four destinations are **field camera-configuration registers**, read by
 the field-overlay camera composer (`0x801DABA4` in PROT 0897) into the same
@@ -366,8 +343,7 @@ camera-zone record load (the loader `FUN_801DBC20`, stores at
 `0x801DBD90..0x801DBE84`, reached through the query `FUN_801DE3E0` at
 `0x801DE3F8`) rewrites all four registers. The port does both in `World::man_load_actor_reset`: the
 records go and the register file returns to its zone-miss set. The two
-decoded sites are `retockin` (Ratayu) `P1[0]` and its ending twin
-`edretoin` `P1[0]`, the same `43 03 0E 5A 13 5F 58 01 A0 00`.
+decoded sites are `retockin` (Ratayu) `P1[0]` and its ending version `edretoin` `P1[0]`, both `43 03 0E 5A 13 5F 58 01 A0 00`.
 
 Not a "sound register ramp" writing four target values over a `ticks`
 duration with a `curve`; see
@@ -395,16 +371,13 @@ bounds-checks the sub-op (`< 0x16`) and jumps through the 22-entry JT at
 On disc the family is exclusive to the **ten** ending-sequence scenes
 (`edteien`, `edbylon`, `edbalden`, `edlast`, `edretoin`, `edkorout`,
 `edson`, `edstati3`, `edbubu`, `eddoman`), all but one site in partition-2
-(cutscene-timeline) records. Decoding every partition record of every MAN
-carrier of every CDNAME scene (124 scene blocks, 101 of them with a MAN,
-103 carriers: 90 bundle MANs and 13 streaming variants) finds 311
+(cutscene-timeline) records. Decoding every partition record of every MAN of every CDNAME scene (124 scene blocks, 101 of them with a MAN, 103 MANs in total: 90 bundle MANs and 13 streaming variants) finds 311
 **widget** sub-op sites among 1081 decoded op-`0x43` sites. The disc-gated
 test `crates/engine-core/tests/screen_fx_widgets.rs` re-runs that census and
 **prints** it, asserting only that each spawn sub-op is carried by some scene
 and reaches a draw list - so the count and the ten-scene list are a
 measurement, not a gate. The one exception to "partition-2" is
-`edlast` `P1[0]`, the scene's system script: its last act is a sub-`0x11`
-letterbox mask (`+0x4C`, rect `0, 16, 320, 204`), decoded with no error from
+`edlast` `P1[0]`, the scene's system script: it ends with a sub-`0x11` letterbox mask (`+0x4C`, rect `0, 16, 320, 204`), decoded with no error from
 the record's start to its idle tail. The choreography:
 mask-to-black (`0x11` with the degenerate rect `[0x20,0x20,0x20,0x20]`) →
 fullscreen photo panel (`0x13`, every retail record `[0,0,0x140,0xE0,
@@ -419,7 +392,7 @@ a scene load frees every scene node on that list. Walking the list in the
 mednafen ending states: `ending_panel_corner` (`edteien`) holds the mask, the
 panel and two credit sprites; `ending_scene_load_gap`, the load into
 `edbylon`, holds only the three persistent head nodes; and
-`ending_vignette_biron` holds the one mask `edbylon`'s own record spawned. The
+`ending_vignette_biron` holds the one mask spawned by `edbylon`'s own record. The
 port drops the widget host in `World::man_load_actor_reset`; kept, a
 vignette's corner panel drew the next scene's VRAM at `(512, 0)` over it. Sub-0x12 is not a widget op, so the 311 above
 leave it out; `asset field-op-census --only "43 12"` finds twelve clean
@@ -444,15 +417,13 @@ func_0x800468a4(6, signed16(operand[1..3]), signed16(operand[3..5]),
                    signed16(operand[9..11]), signed16(operand[11..13]));
 ```
 
-The shifted call is issued **first**, so the unshifted copy lands over it
-in the ordering table. The three shifts are deliberately asymmetric - the
+The shifted call is issued **first**, so the unshifted copy comes on top of it in the ordering table. The three shifts are deliberately asymmetric - the
 source advances `0xF0`, the destination `0x100`, and the width shrinks by
 `0xE0` rather than the `0x100` an even split would use.
 
 `FUN_800468A4` itself guards `0 < slot && slot < _DAT_1F8003A6`, so
 **slot 0 is rejected** along with any overrun, and the guard runs before
-the primitive buffer is advanced - a rejected call allocates nothing. On
-success it biases the **source** Y by `0xF0` when the back-buffer flag
+the primitive buffer is advanced - a rejected call allocates nothing. On success it adds `0xF0` to the **source** Y when the back-buffer flag
 `DAT_8007B74C` is set (the second framebuffer page starts 240 lines
 down; the destination corner is never biased), then builds the packet.
 
@@ -477,14 +448,12 @@ which the decompiler renders as short-circuit `||` in one and nested
 `FUN_80057914` still writes the whole packet body and merely tags it
 zero-length, while `FUN_80058490` queues nothing and returns `-1`.
 
-A zero-length tag makes the GPU skip the packet while it still occupies
-its ordering-table slot; the coordinate words are written either way.
+With a zero-length tag the GPU skips the packet, although it still occupies its ordering-table slot. The coordinate words are written in both cases.
 
 Engine port: `legaia_engine_vm::vram_rect_copy` (`build_packet` /
-`enqueue` / `op43_sub12_calls`). The VM arm resolves the split and hands
-the host the one or two calls in emission order.
+`enqueue` / `op43_sub12_calls`). The VM arm calculates the split and passes the one or two calls to the host in order.
 
-Nine of the ten ending-vignette scenes (`edteien`, `edbylon`, `edbalden`,
+Nine of the ten ending scenes (`edteien`, `edbylon`, `edbalden`,
 `edretoin`, `edkorout`, `edbubu`, ... - all but the `edlast` credits crawl) each issue
 `43 12 00 00 00 00 40 01 E0 00 00 02 00 00` just before the image panel
 `43 13` with the same payload: copy the frame the GPU has drawn (`(0, 0)`,

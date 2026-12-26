@@ -130,10 +130,9 @@ The tick folds the parent's position and `+0x14..+0x18` onto the stack
 (`0x801E450C`), and reads the extents and colours after it, so a light whose
 keyframe moves its lift draws at the lift the previous frame's step left, with
 this frame's size and colours. `dream`'s two lights rise from `-240` to `-230`
-while they fade: one unit of lift is about one screen row on their rims, and
-the frame on screen carries it.
+while they fade: one unit of lift is about one screen row at their rims, so the delay is visible.
 
-The tick reads two bits of the parent's `+0x10` and nothing else of its state
+Of the parent's state, the tick reads only two bits of `+0x10`
 (`0x801E4490..0x801E44B8`): `8` retires the light, `2` - the visibility cull
 `FUN_801D79E8` - skips its frame. A parent's zero render scale is not a test, so a
 light may hang on an invisible marker: `dream` `P2[1]`, Noa's first dream, hangs
@@ -155,7 +154,7 @@ scenes (`asset field-op-census`).
 `FUN_8003D344` has MVMVA'd it through the field view matrix, then projects
 the four corners through an identity rotation (`FUN_8003D178`,
 `FUN_8005BAC8`). The view matrix `FUN_800172C0` composes at `0x1F8003C8`
-carries the base-matrix scale `_DAT_8007BF10` (`24576 * I`, six times world
+includes the base-matrix scale `_DAT_8007BF10` (`24576 * I`, six times world
 scale - [`renderer.md`](../renderer.md)), so the rim radius on screen is
 `H * ext / vz` with `vz` the eye depth in that scaled space: an extent of
 `0x1000` is a sixth of `0x1000` world units. `FUN_801E4470` then passes the
@@ -182,13 +181,11 @@ and `H` is the live GTE `H` (`_DAT_8007B6F4`).
 
 `World::field_light_draws` projects the same way: the engine's eye space is the
 `1x` reduction of retail's (`tr_eye / S`), so the extents divide by the same
-`S` before the `H / z` scale. Fed the `dolk` state's own camera globals with
-the player at the state's position, the engine puts the rim at `201` px round
+`S` before the `H / z` scale. With the camera globals and player position of the `dolk` state, the engine puts the rim at `201` px round
 `(154, 94)`, within a pixel of the packets. Both hosts draw the pool beneath
 the party HUD, as the capture's frame shows it, sorted in one ordering-table
 list with the fog sheets and move strips (the page's single screen-prim pass;
-the native window's `under_overlay` list). Pinned, retail side and engine
-side, by `crates/parity/tests/attached_light_retail_capture_disc.rs` and
+the native window's `under_overlay` list). Tested against retail and the engine by `crates/parity/tests/attached_light_retail_capture_disc.rs` and
 `crates/parity/tests/attached_light_cave01_retail_capture_disc.rs`.
 `jiji`'s one attached-light site (`P1[0]` `+0x73`, a white
 `B4 F8 11 FF FF FF ...`) is unpinned: it did not spawn on two retail entries
@@ -243,13 +240,11 @@ bit), sub-op 9 sets bit 0 - and bit 0 decides when the selected track is
 heard. The swap poller `FUN_800243F0` leaves the field-BGM source alone while
 it is up (`0x80024630..0x80024640`) and, once the load has settled, returns
 without installing until the commit's release-ack bit 4
-(`0x800246D4..0x800246FC`). So the outgoing track keeps the slot from the
-select to the [commit](#sub-op-0xa-is-the-swap-commit), and the incoming one
-sounds from the commit. 204 of the disc's 205 sub-op 9 starts are committed
+(`0x800246D4..0x800246FC`). The old track therefore keeps the slot from the select to the [commit](#sub-op-0xa-is-the-swap-commit), and the new one starts at the commit. 204 of the disc's 205 sub-op 9 starts are committed
 later in their own record, 91 of them after a sub-op 5 timed release that
 fades the outgoing score out (`engine-scene-host/tests/bgm_swap_commit_disc.rs`).
 
-Sub-op 11 is the barrier's arming half: `_DAT_8007BA9C = -1` can never equal a
+Sub-op 11 prepares the wait: `_DAT_8007BA9C = -1` can never equal a
 resolved index, so a following sub-op 9 blocks until a load completes.
 
 The engine port resolves BGM bytes synchronously (`SceneHost::music_bank_entry_bytes`
@@ -268,7 +263,7 @@ the slot holding `2043` stopped and `2033` / `2052` pending).
 
 #### Sub-op 0xA: swap-commit
 
-Sub-op 9 selects; sub-op `0xA` commits. Its arm at `0x801E0264`:
+Sub-op 9 selects a track and sub-op `0xA` commits it. The arm of `0xA` is at `0x801E0264`:
 
 ```text
 801e0268  lw v0,-18328(v0)      ; _DAT_8007B868 != 0 -> whole op is a no-op
@@ -285,8 +280,7 @@ Sub-op 9 selects; sub-op `0xA` commits. Its arm at `0x801E0264`:
 Bit 3 has exactly one setter in the whole static corpus: `0x800246D0` inside
 `FUN_800243F0`, the BGM resolver/poller - it fires when a track swap's
 payload is staged and the settle delay has elapsed. And after setting it,
-the poller **stalls its own install** while bit 0 (set by sub-op 9) is up and
-bit 4 is not (`0x800246E0..E8`) - so under a scripted swap the old, paused
+the poller **stalls its own install** while bit 0 (set by sub-op 9) is set and bit 4 is not (`0x800246E0..E8`) - so under a scripted swap the old, paused
 track holds the slot until this op releases it. That is the whole design:
 the cutscene decides the exact beat the outgoing score dies on. The full
 protocol, the flag word's bit map, and the `FUN_800266E0`-vs-`FUN_80026520`
@@ -335,13 +329,9 @@ byte `0x8007B648` (`0x80`), `1` waits out a read in flight (`FUN_8003DE7C(1)`),
 `2` issues the seek (`FUN_8003EAE4`) and `3` waits for it to settle
 (`FUN_8003F2B8(1)`); each answers `1` and steps on, and stage `4` answers `0`
 and stays. On entry, a busy byte that is not `0x80` restarts it at stage `0`
-(`0x800197A8..0x800197BC`). So a seek holds its script at the op for at least
-four passes and runs on with the fifth, and a second seek with nothing between
-runs straight through. The one-shot starter zeroes the state word
+(`0x800197A8..0x800197BC`). A seek therefore keeps its script at the op for at least four passes, and the script continues with the fifth. A second seek directly after it does not wait. The one-shot starter zeroes the state word
 (`0x8003D5C0`), and a field entry clears the busy byte (`0x80025D18`, the
-mode-init core reset), so the next seek after a voice line or a scene change
-holds again. The shipped field scripts carry the seek at about forty sites,
-each ahead of the line it names.
+mode-init core reset), so the next seek after a voice line or a scene change waits again. The field scripts on the disc use the seek about forty times, each time before the line it belongs to.
 
 The port has no drive: `World::field_xa_seek_ahead` keeps the stage count, and
 stage `1` waits on the reads it models, a track swap's and the battle
@@ -368,9 +358,7 @@ Mednafen from `garmel_zeto_threshold`, Zeto's `534`-vsync line starts `22` vsync
 from the music block, and the drive word clears `542` vsyncs after the op.
 
 Measured on PCSX-Redux (`autorun_seek_ahead_hold.lua` from
-`chapter2_garmel_pre_zeto`), `garmel` `P2[12]`'s seek at `+0x3EE` holds five
-passes at frame step `2`: the four stepping passes and one more where stage 3's
-settle wait answered `1`. The engine holds four, so the beat's voice line
+`chapter2_garmel_pre_zeto`), `garmel` `P2[12]`'s seek at `+0x3EE` waits five passes at frame step `2`: the four passes of the stages and one more in which stage 3's wait returned `1`. The engine holds four, so the beat's voice line
 (`36 16 02 39 00` at `+0x43F`) lands two vsyncs early where it landed ten early
 before. The film's `cues` column tags the stage (`seek<n>`) and a one-shot's
 start (`xa`). The seek also raises the drive word `0x8007BC20` to `1` (`FUN_8003EAE4`,
@@ -395,9 +383,9 @@ variable `vab_01` side-band bank ([audio.md](../audio/loading.md#vab-slots---one
 slot `3`, installed by `FUN_800243F0`, which is also the routine that latches the
 acknowledge cell from the request at `0x8002448C` / `0x800244F0`). `-1` on the
 acknowledge cell is the *idle* sentinel: the field overlay seeds the pair `(8, -1)`
-at `0x801D6880..0x801D688C` and tears it down to `(-1, -1)` at
+at `0x801D6880..0x801D688C` and resets it to `(-1, -1)` at
 `0x801D74AC..0x801D74B8`, and a busy-wait around a direct `FUN_800243F0` call at
-`0x801D72E4..0x801D7300` spins on the same equality. Sub `3`'s teardown clears
+`0x801D72E4..0x801D7300` waits for the same equality. Sub `3`'s teardown clears
 `_DAT_8007BA88` - the cell `FUN_800243F0` reads at `0x800244C0` to force the
 latch - so the three subs are one small protocol: request, wait, tear down.
 
@@ -409,9 +397,7 @@ latch - so the three subs are one small protocol: request, wait, tear down.
 | bit 15 set, sub `2` | Halt at PC unless the pair is equal (`0x801E03A8`). |
 | bit 15 clear | Halt at PC unless the pair is equal - **unless** `_DAT_8007B868 != 0`, which bypasses the test (`0x801E03E8..0x801E0410`). |
 
-So `_DAT_8007B868` points the two halves in opposite directions: it removes the
-bit-15-set arm and it opens the bit-15-clear one. Retail boots that word `0` and no
-static writer ever sets it non-zero (it is the dev/dual-mode flag - see the op-`0x35`
+`_DAT_8007B868` therefore has opposite effects: it disables the bit-15-set arm and removes the wait from the bit-15-clear one. In retail the word starts as `0` and no code sets it to a non-zero value (it is the dev/dual-mode flag - see the op-`0x35`
 sub-op `0xA` note above), so in play the sub-switch always runs and the XA arm always
 waits on the bank.
 
