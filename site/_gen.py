@@ -61,7 +61,7 @@ THEME_COLOR = "#0d1117"
 
 # Site-wide fallback description (also the home page's og:description).
 DEFAULT_DESCRIPTION = (
-    "Legend of Legaia (PSX, 1998) reverse engineered end to end: play the "
+    "Legend of Legaia (PSX, 1998) reverse engineered: play the "
     "from-scratch engine port in your browser via WebAssembly, browse every "
     "asset, patch your disc with the randomizer, and read byte-level format "
     "docs. Bring your own disc image - no Sony data is distributed."
@@ -126,7 +126,7 @@ DESCRIPTIONS: dict[str, str] = {
     "characters": (
         "Legend of Legaia's party in 3D: Vahn, Noa, Gala and their Ra-Seru "
         "forms, with field and battle meshes assembled the way the game "
-        "itself builds them."
+        "builds them."
     ),
     "npcs": (
         "Every Legend of Legaia NPC rendered in 3D from the scene files: "
@@ -174,7 +174,7 @@ DESCRIPTIONS: dict[str, str] = {
     "tooling/rom-patcher": (
         "Randomize Legend of Legaia in your browser: drops, encounters, "
         "chests, shops, doors, and more, patched client-side onto your own "
-        "disc image - which never leaves your machine."
+        "disc image. The disc never leaves your machine."
     ),
     "tooling/save-editor": (
         "Edit a Legend of Legaia memory card or save in your browser: coins, "
@@ -200,7 +200,7 @@ DESCRIPTIONS: dict[str, str] = {
         "in minutes."
     ),
     "architecture": (
-        "How the Legend of Legaia RE project stacks from raw PSX disc "
+        "The layers of the Legend of Legaia RE project, from raw PSX disc "
         "sectors to a running from-scratch engine: formats, parsers, "
         "subsystems, and the WASM port."
     ),
@@ -236,9 +236,9 @@ DESCRIPTIONS: dict[str, str] = {
         "languages, and what to try when something goes wrong."
     ),
     "writeups/index": (
-        "Technical deep-dives from reverse engineering Legend of Legaia: a "
-        "retail softlock's anatomy, fishing's rarest catch, the community's "
-        "glitch list traced to its causes, and the tiers of patching a sealed disc."
+        "Technical articles from reverse engineering Legend of Legaia: the cause of "
+        "a retail softlock, fishing's rarest catch, the causes of the glitches on the "
+        "community's list, and the methods used to patch a finished disc."
     ),
     "writeups/glitches/index": (
         "Legend of Legaia's known glitches and oversights, listed by what you see: "
@@ -2442,7 +2442,7 @@ def build_sample_pack_contents() -> str:
                      f"{len(waves)} more, {extra} monsters" if waves else "-",
                      "boss" if any(b.get("formation") == key for b in bosses.values()) else ""])
     out.append('<h3 id="sample-formations">Formations</h3>')
-    out.append(_table(["Formation", "Opening seats", "Waves", ""], rows))
+    out.append(_table(["Formation", "First enemies", "Waves", ""], rows))
     enc = battle.get("encounters", [])
     if enc:
         rows = [[_scene_display(e.get("scene", "")) if any(r["label"] == e.get("scene") for r in CDNAME_SCENES)
@@ -2542,7 +2542,7 @@ def build_sample_pack_contents() -> str:
                                 ("encounters", "encounter zone"))),
                      "; ".join(ways) or "Travel page"])
     out.append('<h3 id="sample-maps">Maps</h3>')
-    out.append(_table(["Map", "Tiles", "Scenery from", "Holds", "Way in"], rows))
+    out.append(_table(["Map", "Tiles", "Scenery from", "Contents", "Entrances"], rows))
     return "\n".join(out)
 
 

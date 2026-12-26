@@ -31,49 +31,49 @@ id = "A"
 title = "Static-table overwrites"
 page = "a-static-tables.html"
 published = true
-summary = "Same-size byte edits to a fixed table in SCUS or a raw overlay. No compression, no relocation - but reverse-engineered to the exact field."
+summary = "Same-size byte edits to a fixed table in SCUS or a raw overlay. Nothing is compressed or moved, but the exact field has to be known."
 
 [[tier]]
 id = "B"
 title = "Editing inside LZS"
 page = "b-lzs-slots.html"
 published = true
-summary = "The value lives in a compressed slot: decompress, mutate, re-pack (one-step lazy matching, about as tight as Sony's - not tighter), zero-pad back to the fixed slot so nothing downstream moves."
+summary = "The value is in a compressed slot: decompress it, change it, compress it again (one-step lazy matching, about as small as Sony's but no smaller) and pad with zeros to the fixed slot size, so nothing after it moves."
 
 [[tier]]
 id = "C"
 title = "Rewriting field-VM bytecode"
 page = "c-field-vm-operands.html"
 published = true
-summary = "The data is bytecode - rewrite an opcode's inline operand and recompress the per-scene MAN within its original footprint budget. Needs an opcode-aware walk to find sites safely."
+summary = "The data is bytecode: rewrite an opcode's inline operand and recompress the per-scene MAN within its original size. The script has to be decoded opcode by opcode to find the right places safely."
 
 [[tier]]
 id = "D"
 title = "Variable-length relocation"
 page = "d-man-relocation.html"
 published = true
-summary = "When an edit must change a byte count: rebuild the decompressed MAN, fix every internal offset / table / delta, keep it inside the asset's footprint."
+summary = "When an edit must change a byte count: rebuild the decompressed MAN, fix every internal offset / table / delta, and keep it inside the asset's space on the disc."
 
 [[tier]]
 id = "E"
 title = "Code injection via the rodata gap"
 page = "e-rodata-gap-code.html"
 published = true
-summary = "Behavior the game can't express as data: detour an existing routine into hand-assembled MIPS parked in a reclaimed all-zero region of the executable."
+summary = "For behavior the game can't express as data: redirect an existing routine to hand-assembled MIPS placed in an unused all-zero region of the executable."
 
 [[tier]]
 id = "F"
 title = "Overlay dead-region injection"
 page = "f-overlay-dead-region.html"
 published = true
-summary = "Host hand-assembled code inside a resident overlay's reference-free dead space - so a whole new screen or system costs nothing and never competes for the shared rodata gap."
+summary = "Place hand-assembled code in a part of a loaded overlay that nothing references, so a whole new screen or system uses none of the shared rodata gap."
 
 [[tier]]
 id = "G"
 title = "Carrying a RAM patch on disc"
 page = "g-ram-payload-carrier.html"
 published = true
-summary = "A payload that targets free RAM no overlay covers cannot be hosted - it must be streamed: parked in annex sectors and read to its address at load time by an injected stub calling the game's own CD reader. Also the rung where a third-party mod's bytes ride the disc verbatim."
+summary = "A payload for free RAM that no overlay covers has to be loaded separately: it is stored in annex sectors, and an injected stub calls the game's own CD reader to load it to its address. This tier also covers third-party mods whose bytes are stored on the disc unchanged."
 
 # ---------------------------------------------------------------------------
 # Variant specializations (shown as tags, not tiers).
@@ -295,7 +295,7 @@ edit = "in-place"
 gap = false
 status = "shipped"
 test = "encounter_patch_real.rs"
-notes = "incl. encounter-scope + on-by-default solo-strong pass"
+notes = "incl. encounter-scope + on-by-default solo-strong adjustment"
 
 [[mod]]
 key = "fortress_encounter_fix"
@@ -397,7 +397,7 @@ edit = "in-place"
 gap = true
 status = "shipped"
 test = "enemy_ally_real.rs"
-notes = "A per-battle chance to flip an enemy onto your side, riding the game's own Confuse/Charm retarget; gated to multi-enemy fights so scripted solo and tutorial battles can't softlock. Full story on the Tier E page."
+notes = "A per-battle chance to flip an enemy onto your side, using the game's own Confuse/Charm retarget; limited to multi-enemy fights so scripted solo and tutorial battles can't softlock. Details on the Tier E page."
 
 [[mod]]
 key = "shiny_seru"
@@ -409,7 +409,7 @@ edit = "in-place"
 gap = true
 status = "shipped"
 test = "shiny_seru_real.rs"
-notes = "Some capturable enemies appear with +35% stats, and the Seru captured from one keeps +35% damage for good."
+notes = "Some capturable enemies appear with +35% stats, and the Seru captured from one keeps +35% damage permanently."
 more = "shiny-seru"
 
 # ---------------------------------------------------------------------------
@@ -427,7 +427,7 @@ edit = "in-place"
 gap = false
 status = "shipped"
 test = "seru_trade_real.rs"
-notes = "config blob is the only gap-resident byte; the UI escapes the gap entirely"
+notes = "only the config blob is in the gap; the UI code is outside it"
 
 [[mod]]
 key = "enemy_hp_bar"
@@ -512,7 +512,7 @@ edit = "SCUS injection-gap code + the free 16th learned-id slot (+0x75D performe
 gap = true
 status = "shipped"
 test = "super_art_list_real"
-notes = "a Super Art has no AP field but the chain that performs it pays; rows appear once performed"
+notes = "a Super Art has no AP field, so the cost is that of the chain that performs it; rows appear once performed"
 
 [[mod]]
 key = "super_art_power"
@@ -524,7 +524,7 @@ edit = "same-size byte edits inside the LZS record, recompressed into the retail
 gap = false
 status = "shipped"
 test = "super_art_power_real"
-notes = "composes with everything - a damage row claims none of the SCUS arena"
+notes = "can be combined with any other mod, because a damage row uses none of the SCUS arena"
 
 [[mod]]
 key = "monster_texture"

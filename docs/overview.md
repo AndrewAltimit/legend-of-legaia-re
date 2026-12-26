@@ -11,9 +11,9 @@ This page describes what the project consists of, how the disc's data is layered
 | **The port** | The game's engine re-implemented in Rust. Field, battle, menus, minigames, audio, cutscenes and saves run from the disc's own data, on a native window and in the browser. | [`guides/playing-and-viewing.md`](guides/playing-and-viewing.md), [`subsystems/engine.md`](subsystems/engine.md) |
 | **Extraction** | Parsers and CLIs that turn the disc into PNG / WAV / OBJ / JSON / `.glb`, plus viewers. | [`guides/extracting-assets.md`](guides/extracting-assets.md), [`tooling/extraction.md`](tooling/extraction.md) |
 | **The disc patcher** | Randomizer, translation packs, content mods and MIPS code hooks, applied to a user-supplied `.bin` or emitted as a PPF. | [`guides/modding-and-translation.md`](guides/modding-and-translation.md), [`tooling/randomizer.md`](tooling/randomizer.md) |
-| **The reference** | Byte-level format specs, subsystem documentation, traced functions and the RAM map, each claim carrying its provenance. | [`formats/overview.md`](formats/overview.md), [`reference/functions.md`](reference/functions.md) |
+| **The reference** | Byte-level format specs, subsystem documentation, traced functions and the RAM map, with a source given for each claim. | [`formats/overview.md`](formats/overview.md), [`reference/functions.md`](reference/functions.md) |
 
-The port is written in Rust from the format docs and the Ghidra-traced disassembly. It is not a decompilation or a static recompilation of `SCUS_942.54` ([how the three methods compare](decomp-recomp-reimplementation.md), and [the method this one follows](porting-by-reimplementation.md)). Retail behaviour is the measured ground truth and a retail-faithful mode stays testable, but the port is not bound by it: enhanced lighting, volumetric fog, the camera-occlusion fade, precise movement and VR ship as toggles, several on by default ([`subsystems/engine.md`](subsystems/engine.md#fidelity-and-enhancements)).
+The port is written in Rust from the format docs and the Ghidra-traced disassembly. It is not a decompilation or a static recompilation of `SCUS_942.54` ([how the three methods compare](decomp-recomp-reimplementation.md), and [the method this one follows](porting-by-reimplementation.md)). Retail behaviour is the measured reference and a retail-faithful mode stays testable, but the port also adds to it: enhanced lighting, volumetric fog, the camera-occlusion fade, precise movement and VR ship as toggles, several on by default ([`subsystems/engine.md`](subsystems/engine.md#fidelity-and-enhancements)).
 
 ## How the layers stack
 
@@ -35,7 +35,7 @@ flowchart TD
 
 | Layer | Crate | Spec |
 |---|---|---|
-| Raw sectors and the ISO9660 walk; `RawDisc::read_sector(lba)` returns the 2048 user-data bytes | `iso` | [`formats/disc.md`](formats/disc.md) |
+| Raw sectors and the ISO9660 file listing; `RawDisc::read_sector(lba)` returns the 2048 user-data bytes | `iso` | [`formats/disc.md`](formats/disc.md) |
 | PROT table of contents and entry sizes | `prot` | [`formats/prot.md`](formats/prot.md) |
 | Entry names: `#define name N` marks a block start, names inherit forward | `prot` | [`formats/cdname.md`](formats/cdname.md) |
 | LZS compression | `lzs` | [`formats/lzs.md`](formats/lzs.md) |
@@ -73,7 +73,7 @@ Choose by what you are trying to do:
 | Look up a key function or RAM address | [`reference/functions.md`](reference/functions.md), [`reference/memory-map.md`](reference/memory-map.md) |
 | Cross-reference another region's build | [`reference/builds.md`](reference/builds.md) |
 | Find an open question to work on | [`reference/open-rev-eng-threads.md`](reference/open-rev-eng-threads.md) |
-| Look up an answered question, and how firmly it is pinned | [`reference/re-settled-threads.md`](reference/re-settled-threads.md) |
+| Look up an answered question and the strength of its evidence | [`reference/re-settled-threads.md`](reference/re-settled-threads.md) |
 | Check whether a plausible reading was already disproved | [`reference/re-do-not-re-walk.md`](reference/re-do-not-re-walk.md) |
 
 ## Workspace
@@ -125,28 +125,28 @@ flowchart TD
     patcher --> web
 ```
 
-An arrow runs from a crate to the crates built on it. The exact edges, and the gate that pins the ones among the engine's kernel crates, are in [`subsystems/engine.md`](subsystems/engine.md#crate-layering).
+An arrow runs from a crate to the crates built on it. The exact edges, and the check that enforces them among the engine's kernel crates, are in [`subsystems/engine.md`](subsystems/engine.md#crate-layering).
 
-**Formats and extraction.** `bytes` (shared checked readers) sits under the disc layer `iso`, `prot`, `lzs`. The per-format parsers are `tim`, `tmd`, `vab`, `xa`, `seq`, `mes`, `anm`, `mdt`, `art`, `font`, `mdec` and `save`.
+**Formats and extraction.** The disc layer `iso`, `prot`, `lzs` uses the shared checked readers in `bytes`. The per-format parsers are `tim`, `tmd`, `vab`, `xa`, `seq`, `mes`, `anm`, `mdt`, `art`, `font`, `mdec` and `save`.
 
-Over them sit the format-family crates: `container-formats` (asset dispatch, chunk stream, pack), `scene-formats` (field and world-map scenes), `actor-formats` (the character and monster model formats), `minigame-formats`, `ui-formats`, `game-tables` (the static data tables) and `overlay-images` (the code-overlay image formats). `disc-audit` measures the whole disc, `asset` is the command-line binary over it and the format families, and `extract` drives the whole pipeline. `mednafen` and `pcsx-redux` read emulator save states over the shared `ram-image`; `gamedata` and `cheats` are curated label sets.
+The format-family crates build on them: `container-formats` (asset dispatch, chunk stream, pack), `scene-formats` (field and world-map scenes), `actor-formats` (the character and monster model formats), `minigame-formats`, `ui-formats`, `game-tables` (the static data tables) and `overlay-images` (the code-overlay image formats). `disc-audit` measures the whole disc, `asset` is the command-line binary for it and the format families, and `extract` runs the whole pipeline. `mednafen` and `pcsx-redux` read emulator save states over the shared `ram-image`; `gamedata` and `cheats` are curated label sets.
 
-**The port.** `engine-core` holds the `World` and its tick. Above it, the World drivers hold a running `World` from outside: `engine-scene-host` (scene entry and tick), `engine-menu-runtime` (the pause menu), `engine-battle-hud` and `engine-world-views` (the hosts' reads), `engine-cheats` and `engine-save-state` (LGSF saves).
+**The port.** `engine-core` contains the `World` and its tick. Above it, the World drivers operate a running `World` from outside: `engine-scene-host` (scene entry and tick), `engine-menu-runtime` (the pause menu), `engine-battle-hud` and `engine-world-views` (the hosts' reads), `engine-cheats` and `engine-save-state` (LGSF saves).
 
-Directly below `engine-core`, `engine-scene` is the disc-facing half: it resolves a scene to its PROT entries and loads what the scene is built from, without naming `World`.
+Directly below `engine-core`, `engine-scene` reads from the disc: it resolves a scene to its PROT entries and loads the scene's data, and it does not use `World`.
 
-Below that sit the kernels that never touch `World` - `engine-battle`, `engine-field`, `engine-menus` with its siblings `engine-battle-menus` (the battle command picker) and `engine-title` (the title front end), `engine-dialog`, `engine-effects`, `engine-system`, `engine-mode`, `engine-camera` (the shared GTE camera), `engine-dev-menu` (the developer-menu bodies), `engine-minigames` and `engine-fishing`, and `engine-minigame-scenes` over both, `engine-battle-loop` (the battle loop's state below `World`), `engine-run-rules` (difficulty presets, New Game+, the randomizer seed), `engine-modes` (the port's own game modes) and `engine-expansion` (an expansion pack's runtime) -
+Below that are the kernels, which do not use `World` - `engine-battle`, `engine-field`, `engine-menus` with its siblings `engine-battle-menus` (the battle command picker) and `engine-title` (the title front end), `engine-dialog`, `engine-effects`, `engine-system`, `engine-mode`, `engine-camera` (the shared GTE camera), `engine-dev-menu` (the developer-menu bodies), `engine-minigames` and `engine-fishing`, and `engine-minigame-scenes` over both, `engine-battle-loop` (the battle loop's state below `World`), `engine-run-rules` (difficulty presets, New Game+, the randomizer seed), `engine-modes` (the port's own game modes) and `engine-expansion` (an expansion pack's runtime) -
 and the ported VMs in `engine-vm`, `engine-battle-vm` (the battle side, with the slot-B cast / summon modules one rank above it in `engine-cast`) and `engine-motion-vm`. No crate re-exports another, so a path's first segment is the crate that contains the code.
 
-On the presentation side, `engine-ui` builds renderer-agnostic draw lists over the shared `render-kernels`; `engine-screens` composes the screens both hosts draw (shop family, battle HUD, pause menu) once; `engine-session` is the `BootSession` and BGM director every play host ticks. `engine-render` (winit + wgpu) is the native renderer and `engine-audio` (SPU + sequencer; cpal natively, WebAudio in the browser) the audio stack both hosts link, `engine-shell` is the `legaia-engine` binary, `engine-export` the `.glb` exporter behind `export-glb`, and `parity` holds the retail oracles over the capture seeds in `engine-capture`.
+On the presentation side, `engine-ui` builds renderer-agnostic draw lists over the shared `render-kernels`; `engine-screens` composes the screens that both hosts draw (shop family, battle HUD, pause menu); `engine-session` is the `BootSession` and BGM director that every play host runs. `engine-render` (winit + wgpu) is the native renderer and `engine-audio` (SPU + sequencer; cpal natively, WebAudio in the browser) the audio stack both hosts link, `engine-shell` is the `legaia-engine` binary, `engine-export` the `.glb` exporter behind `export-glb`, and `parity` contains the retail comparisons, which use the capture seeds in `engine-capture`.
 
-`asset-viewer`, the `web-play` browser hosts and the WASM modules that ship them (`web-play-bundle` for the play, minigames and game-modes pages, `web-viewer` for every other page, `web-party` loaded only when a pack names a party) sit beside them. `engine-netplay` puts the `netplay` crate's rooms and lockstep cores into the play hosts.
+`asset-viewer`, the `web-play` browser hosts and the WASM modules that ship them (`web-play-bundle` for the play, minigames and game-modes pages, `web-viewer` for every other page, `web-party` loaded only when a pack names a party) are in the same layer. `engine-netplay` puts the `netplay` crate's rooms and lockstep cores into the play hosts.
 
-**Mods and the desktop programs.** `expansion-format` is the expansion-pack format and `mod-sdk` (the `legaia-mod` binary) builds packs from text; `randomizer` holds the seeded planning both the patcher and the run rules use. `explorer` (Legaia Explorer) and the game launcher share `app-theme` and `updater`, and `release-version` is the number every shipped program reports.
+**Mods and the desktop programs.** `expansion-format` is the expansion-pack format and `mod-sdk` (the `legaia-mod` binary) builds packs from text; `randomizer` contains the seeded planning that both the patcher and the run rules use. `explorer` (Legaia Explorer) and the game launcher share `app-theme` and `updater`, and `release-version` is the number every shipped program reports.
 
-The port ships three hosts on that one engine: the native `play-window`, the browser play page, and the browser minigames page. `engine-session`, `engine-screens` and `engine-ui` carry no wgpu or winit dependency (and reach cpal only through `engine-audio` on native targets), so the same session code runs natively and in `wasm32`. The gates that keep the hosts in step are in [`tooling/host-drift.md`](tooling/host-drift.md).
+The port ships three hosts (programs that run the engine): the native `play-window`, the browser play page, and the browser minigames page. `engine-session`, `engine-screens` and `engine-ui` have no wgpu or winit dependency (and reach cpal only through `engine-audio` on native targets), so the same session code runs natively and in `wasm32`. The checks that keep the hosts consistent are in [`tooling/host-drift.md`](tooling/host-drift.md).
 
-**The disc patcher.** `patcher` (the `legaia-patcher` binary) sits over `disc-patch` (sector write-back, PPF output, the free-space ledger) with `translate` (language packs), `party-swap` (the battle-model swap kernels), `texture-replace` (texture, battle-art and save-icon replacement), `code-hooks` (MIPS code injection), `arts-patch` (the Tactical Arts mods), `delilas-party` (the play-as-Delilas mod) and `delilas-challenge` (the Delilas Challenge dome course) as separate crates under it.
+**The disc patcher.** `patcher` (the `legaia-patcher` binary) is built on `disc-patch` (sector write-back, PPF output, the free-space ledger), with `translate` (language packs), `party-swap` (the battle-model swap kernels), `texture-replace` (texture, battle-art and save-icon replacement), `code-hooks` (MIPS code injection), `arts-patch` (the Tactical Arts mods), `delilas-party` (the play-as-Delilas mod) and `delilas-challenge` (the Delilas Challenge dome course) as separate crates under it.
 
 Build and test:
 
@@ -160,4 +160,4 @@ Each crate's `tests/*.rs` build as one `integration` binary, which is why a sing
 
 ## Public docs vs operational state
 
-The documents under `docs/` and the pages under `site/` are technical reference. They describe the formats and subsystems as they are, and contain no roadmaps, status tables or session notes. Operational state (work-in-progress, "what to do next") lives in git log and PR descriptions.
+The documents under `docs/` and the pages under `site/` are technical reference. They describe the formats and subsystems as they are, and contain no roadmaps, status tables or session notes. Operational state (work-in-progress, "what to do next") is in git log and PR descriptions.

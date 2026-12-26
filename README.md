@@ -107,7 +107,7 @@ This project ships no Sony-owned bytes. The repository and the release archives 
 
 Extraction output is derived from Sony's data, so it stays on your machine: `extracted/`, `ghidra/projects/`, the per-function Ghidra dumps under `ghidra/scripts/funcs/` and exported translation packs are all gitignored. The licenses below cover this repository's code and documentation and grant no rights to Sony's IP.
 
-For contributors, this is the one hard constraint: never commit Sony bytes, including decompiled C that carries literal asset data or text strings. Tests that need a real disc skip, and pass, when `LEGAIA_DISC_BIN` is unset, so CI runs without disc data. Please keep that gating.
+Contributors must never commit Sony bytes, including decompiled C that contains literal asset data or text strings. Tests that need a real disc skip, and pass, when `LEGAIA_DISC_BIN` is unset, so CI runs without disc data. Please keep that gating.
 
 The reference dumps:
 
@@ -164,7 +164,7 @@ DISC="/path/to/Legend of Legaia (USA).bin"     # a .cue works anywhere a .bin do
 ./target/release/legaia-patcher translate --help
 ```
 
-Every binary answers `--help`, and `legaia-engine --help` groups its subcommands into playing, exploring and development diagnostics.
+Every binary accepts `--help`, and `legaia-engine --help` groups its subcommands into playing, exploring and development diagnostics.
 
 ## Documentation
 
@@ -181,7 +181,7 @@ The guides cover one task each:
 
 For the technical reference, start at [`docs/overview.md`](docs/overview.md), which describes the layers from disc to sub-asset and where to read next for each task.
 
-| Section | Holds |
+| Section | Contents |
 |---|---|
 | [`docs/guides/`](docs/guides/getting-started.md) | Walkthroughs for the shipped tools. |
 | [`docs/formats/`](docs/formats/overview.md) | Byte-level specs for every format on the disc, each with a confidence level and Ghidra provenance. |
@@ -293,7 +293,7 @@ A scene takes the same path on every host: [`iso`](crates/iso/README.md) reads t
 
 ### Around the crates
 
-| Path | Holds |
+| Path | Contents |
 |---|---|
 | `docs/` | The technical reference: formats, subsystems, tooling, reference tables ([start here](docs/overview.md)). |
 | `site/` | The project site's sources: page fragments, the browser hosts' JS, the generator `site/_gen.py`. |
@@ -313,8 +313,8 @@ A worked example runs the generic crates on a made-up game built in code: `cargo
 |---|---|---|---|
 | [`iso`](crates/iso/README.md) | Mode 2/2352 reader, ISO9660 walk, EDC/ECC re-encode, in-place file patch | Generic | `RawDisc::open`, `iso9660::walk_files`, `write::patch_file_logical` |
 | [`xa`](crates/xa/README.md) | CD-XA ADPCM demux and decode to WAV | Generic | `demux::demux_raw_sectors`, `decode` |
-| [`tim`](crates/tim/README.md) | TIM parse, PNG export, PNG-to-TIM encode, software VRAM | Quirk: `Vram::upload_tim` lands CLUTs as Legaia's loader does | `parse`, `decode_rgba8`, `encode::encode_replacement` |
-| [`vab`](crates/vab/README.md) | VAB bank parse and VAG decode | Standalone VABs via `parse`; Legaia's two-chunk carriage has its own helpers | `parse`, `decode_vag` |
+| [`tim`](crates/tim/README.md) | TIM parse, PNG export, PNG-to-TIM encode, software VRAM | Quirk: `Vram::upload_tim` places CLUTs as Legaia's loader does | `parse`, `decode_rgba8`, `encode::encode_replacement` |
+| [`vab`](crates/vab/README.md) | VAB bank parse and VAG decode | Standalone VABs via `parse`; Legaia's two-chunk layout has its own helpers | `parse`, `decode_vag` |
 | [`seq`](crates/seq/README.md) | libsnd SEQ parser | `u32` version header, meta events with no length byte | `Seq::parse` |
 | [`lzs`](crates/lzs/README.md) | LZSS (4 KB ring at `0xFEE`) decode and re-pack | Zero-filled ring, no size header, Legaia container | `decompress`, `compress` |
 | [`mdec`](crates/mdec/README.md) | STR sector assembly, A/V demux, MDEC decode | Decoder is the Iki bitstream; STRv2 needs Legaia's VLC table | `str_av::demux_str_av`, `MdecDecoder` |
@@ -349,7 +349,7 @@ The licenses apply only to the code and documentation in this repository. Sony's
 - [**Vancepants**](https://github.com/Vancepants): playtesting and bug reports with screenshots and video, which found defects the automated tests did not. See [every issue they have reported](https://github.com/AndrewAltimit/legend-of-legaia-re/issues?q=is%3Aissue%20author%3AVancepants).
 - **Public community research on unused content and builds** - developer attribution (Prokion / Contrail), debug-flag addresses, the catalog of 14 known builds.
 - [**Sam Ste's PROT.DAT unpacker**](https://github.com/SamSteProjects/LegendOfLegaia_.Dat_unpacker) - early Python proof-of-concept that pointed at the right TOC slots and the TIM-pack heuristic.
-- [**PSXRecomp**](https://github.com/mstan/psxrecomp) (mstan / [SamSteProjects](https://github.com/SamSteProjects)) - a PlayStation 1 static recompiler (MIPS R3000A -> C -> native, recompiled SCPH1001 BIOS as the kernel, no HLE), and the [Legend of Legaia recomp](https://github.com/SamSteProjects/legend-of-legaia-recomp) built on it, whose runtime work carries the game from boot through field, battle, and the CD/XA cutscene path. We run it as a second, independent execution of the retail code to check the port against (GTE registers, overlay identity, render-dispatch and sound-driver behaviour), and never as a source of Sony bytes. Built on the [N64Recomp](https://github.com/N64Recomp/N64Recomp) static-recompilation model (RT64 team).
+- [**PSXRecomp**](https://github.com/mstan/psxrecomp) (mstan / [SamSteProjects](https://github.com/SamSteProjects)) - a PlayStation 1 static recompiler (MIPS R3000A -> C -> native, recompiled SCPH1001 BIOS as the kernel, no HLE), and the [Legend of Legaia recomp](https://github.com/SamSteProjects/legend-of-legaia-recomp) built on it, which runs the game from boot through field, battle, and the CD/XA cutscene path. We run it as a second, independent execution of the retail code to check the port against (GTE registers, overlay identity, render-dispatch and sound-driver behaviour), and never as a source of Sony bytes. Built on the [N64Recomp](https://github.com/N64Recomp/N64Recomp) static-recompilation model (RT64 team).
 - [**ZetaPhoenix's "Legaia Arts Data" spreadsheet**](https://docs.google.com/spreadsheets/d/1_U_AKdEncylFwE0lXkvPG-OhMWpNXgUdoaSGZ6vSUg0/edit?usp=drive_link) - a public Google Sheets catalog of the Tactical Arts, Miracle Arts and Super Arts trigger strings and finisher replacements. The `legaia-art` `MiracleMatcher` / `SuperMatcher` tables (`crates/art/src/miracle.rs`, `super_art.rs`) cross-reference and validate against it. His damage-formula analysis (the Offense Value / Defense Value shape, the per-command equipment selection and halving, and the Vahn vs Evil Fly worked example) organises [`docs/subsystems/battle-formulas.md`](docs/subsystems/battle-formulas.md), where each claim is checked against the disassembly.
 - [**Meth962's "Legend of Legaia 100% Walkthrough"** (GameFAQs)](https://gamefaqs.gamespot.com/ps/197766-legend-of-legaia/faqs/53721) and his damage-formula threads on the old legendoflegaia.net forums (archived [thread 800](https://web.archive.org/web/20161205053304/https://www.legendoflegaia.net/forums/viewtopic.php?f=66&t=800&sid=b9049876cd2bcdd56c9eb66fe8614cf4&start=30), [thread 941](https://web.archive.org/web/20161203095801/https://www.legendoflegaia.net/forums/viewtopic.php?f=66&t=941&sid=10471c996f5bab205174f85853bf65e7)) - the original community damage analysis, and the v1.10 "all Enemy stats section" + Seru-magic + magic-leveling tables ground three layers of `legaia-gamedata`:
   - `enemies.toml` carries Meth's per-enemy HP / MP / EXP / Gold / ATK / SPD / UDF / LDF / INT / AGL / element columns for every entry (extracted from in-RAM memory, so fan-recorded values rather than retail-binary-extracted constants - useful as labels for the binary monster records `crates/actor-formats/src/monster_archive.rs` decodes from PROT 0867).
