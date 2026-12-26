@@ -40,6 +40,9 @@ _spec.loader.exec_module(nt)
 
 SET = REPO / "scripts/ci/film-sets/npc-blocks.txt"
 CACHE = REPO / "captures/film-retail/npc-blocks"
+# Films whose frames run past their step on some vsyncs, recorded again with
+# the pacer's columns (`ring_cur`, `frame_cost`), which say when each opened.
+CACHE_RING = REPO / "captures/film-retail/npc-blocks-ring"
 BASELINE = REPO / "scripts/ci/npc-blocks-baseline.json"
 A_SCENE = 3
 
@@ -100,6 +103,11 @@ def film(job):
     return None if (dst / f"{flat}.csv").is_file() else f"{label}:{flat}: {r.stderr.strip()[-300:]}"
 
 
+def kept(caches, label, flat):
+    """The first cache that holds the film."""
+    return next((c for c in caches if (c / label / f"{flat}.poke").is_file()), None)
+
+
 def digest(cache, label, flat):
     return hashlib.sha1((cache / label / f"{flat}.a.csv").read_bytes()).hexdigest()[:12]
 
@@ -145,7 +153,7 @@ def main():
     ap.add_argument("--record", action="store_true")
     ap.add_argument("--iso", default=os.environ.get("LEGAIA_DISC_BIN"))
     ap.add_argument("--set", default=str(SET))
-    ap.add_argument("--cache", type=Path, default=CACHE)
+    ap.add_argument("--cache", type=Path, help="one cache in place of the two under captures/film-retail")
     ap.add_argument("--out", type=Path, default=REPO / "target/npc-blocks")
     ap.add_argument("--only", default="", help="labels, or label:flat, comma-separated")
     ap.add_argument("--jobs", type=int, default=8)
@@ -158,10 +166,10 @@ def main():
         return plan()
     only = [s for s in a.only.split(",") if s]
     todo = [(l, f) for l, f in nt.talks(a.set) if not only or l in only or f"{l}:{f}" in only]
-    cache, out = a.cache.resolve(), a.out.resolve()
+    caches, out = [c.resolve() for c in ([a.cache] if a.cache else [CACHE_RING, CACHE])], a.out.resolve()
     if a.record:
-        record(todo, cache, a.iso)
-    have = [(l, f) for l, f in todo if (cache / l / f"{f}.poke").is_file()]
+        record([t for t in todo if not kept(caches, *t)], caches[-1], a.iso)
+    have = [(l, f, c) for l, f in todo if (c := kept(caches, l, f))]
     if not have:
         print("[skip] no recording of the set on this machine")
         return 0
@@ -169,11 +177,11 @@ def main():
         exe = os.environ.get("LEGAIA_ENGINE_BIN") or REPO / "target/release-test/legaia-engine"
         lane_guards.require_oracles(exe, "npc-blocks")
         with cf.ThreadPoolExecutor(a.jobs) as ex:
-            for err in ex.map(film, [(l, f, cache, out, exe) for l, f in have]):
+            for err in ex.map(film, [(l, f, cache, out, exe) for l, f, cache in have]):
                 if err:
                     print("[no film]", err)
     rows, n, off = {}, 0, 0
-    for label, flat in have:
+    for label, flat, cache in have:
         if not (out / label / f"{flat}.actors.csv").is_file():
             off += 1
             rows[f"{label}:{flat}"] = {"off": 1 << 16, "recording": digest(cache, label, flat)}

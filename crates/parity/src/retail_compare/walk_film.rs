@@ -186,6 +186,13 @@ fn recorded_frames(ring: &[u32], cost: &[u32], step: &[u32]) -> Vec<Option<Seate
     out
 }
 
+/// Whether a recording's frame step (one a vsync, the first row vsync `1`)
+/// first shows a longer value on vsync `t`. A shorter one can be the frame
+/// that opened there, done inside the vsync.
+fn longer_step_on(steps: &[u32], t: usize) -> bool {
+    t >= 2 && steps.get(t - 1).is_some_and(|s| *s > steps[t - 2])
+}
+
 /// The vsyncs on which a recording leaves the movie mode (`0x1A`), each with
 /// the vsync the field runs again on (mode `3`), by its `mode` column.
 fn movie_ends(mode: &[u32]) -> Vec<(usize, usize)> {
@@ -1676,6 +1683,10 @@ pub struct FilmDrive {
     hand: Option<Pager>,
     /// The first tick's accumulators must be held ([`seat_frame_phase`]).
     hold_first: bool,
+    /// The film has opened a game frame of its own.
+    frame_opened: bool,
+    /// The clock's wait while a step's own vsync holds the next frame off.
+    wait_kept: Option<Option<u8>>,
     /// The scene stood under its field init on the last tick.
     in_load: bool,
     /// What a tick lies behind the recording's vsync since the last load.
@@ -1812,6 +1823,8 @@ impl FilmDrive {
             boxes_only,
             hand,
             hold_first,
+            frame_opened: false,
+            wait_kept: None,
             in_load: false,
             load_shift: 0,
             yield_owed: retail.script_yield_latch,
@@ -1949,7 +1962,24 @@ impl FilmDrive {
             .and_then(|i| self.film.steps.get(i))
         {
             let clock = &mut session.host.world.clock;
-            clock.pass_wait = Some(clock.frame_step);
+            // The frame the state was saved in waits out the state's own wait
+            // byte: its step is the one it closes on, not the one it ran at
+            // (`conc3_mist_night_free_displayed`: wait `3`, a stand-in sample
+            // that resolves to `2`, and retail's next pass on vsync `3`).
+            if let Some(wait) = self.wait_kept.take() {
+                clock.pass_wait = wait;
+            }
+            if self.frame_opened {
+                clock.pass_wait = Some(clock.frame_step);
+            }
+            // The pacer stores the step as the frame's work ends and then
+            // waits for one vblank at least (`0x80017120..0x800171C0`), so
+            // no frame opens on the vsync a longer step first shows on: the
+            // work ran past the wait.
+            if longer_step_on(&self.film.steps, t as usize) {
+                self.wait_kept = Some(clock.pass_wait);
+                clock.pass_wait = Some(u8::MAX);
+            }
             clock.next_frame_step = Some(step.clamp(1, 4) as u8);
         }
         self.seat_open(session, t);
@@ -2083,8 +2113,10 @@ impl FilmDrive {
         if self.depart_seat.is_some() && session.host.world.clock.game_tick_fired {
             self.depart_spent += i32::from(session.host.world.clock.frame_step);
         }
+        self.frame_opened |= session.host.world.clock.game_tick_fired;
         if self.hold_first && t == 0 {
             seat_frame_accums(&mut session.host.world, 0);
+            self.frame_opened = false;
         }
     }
 }
@@ -2567,6 +2599,15 @@ mod tests {
     /// The first pass opens `step - phase` vsyncs on: `phase - 1` on the
     /// accumulators, a held first vsync on `0`, and a state saved on the
     /// return itself (`phase == step`) fires on the film's first vsync.
+    #[test]
+    fn a_longer_step_names_the_vsync_the_pacer_stored_it_on() {
+        let steps = [2, 2, 3, 3, 2, 4];
+        let on: Vec<usize> = (0..9)
+            .filter(|&t| super::longer_step_on(&steps, t))
+            .collect();
+        assert_eq!(on, vec![3, 6]);
+    }
+
     #[test]
     fn the_film_seats_the_frame_phase_of_the_state() {
         let mut w = legaia_engine_core::world::World::new();

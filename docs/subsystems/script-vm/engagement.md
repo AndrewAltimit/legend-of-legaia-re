@@ -137,6 +137,13 @@ A section that raises another actor's mark is a talk proxy
 hand-off run first. `jiji`'s inn `P1[3]` calls its keeper to the mat and
 turns her (`A3 0D 3F 51`, `B8 0D 84 00`), then hands her the talk.
 
+A seat op links its target at the tail of the placement list (`FUN_801D81E0`), so a speaker the
+proxy seats stands behind it, for any index. The walk reaches her on the frame of the touch,
+and her record engages the player there (`FUN_80039B7C`). The placements between the two still take
+one step of their streams on that frame. The end of a talk follows the same list: the placements
+ahead of the speaker stand for one more frame. `conc3` flat `68` is seated by `P2[10]`
+(`A3 44 1D 24`) and has no stream, and all four walkers of the scene are ahead of it.
+
 The **scene system script** (ctx `0xFB`, MAN `P1[0]`) is also an ordinary context. `FUN_8003AB2C` binds it to an actor whose tick is the SYSTEM entity SM
 `FUN_801DA51C` (actor descriptor `0x80073EA0`), and that SM's tail
 (`0x801DA750..0x801DA7C4`) is the script's driver:

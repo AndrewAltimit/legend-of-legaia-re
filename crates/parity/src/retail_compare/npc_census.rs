@@ -344,6 +344,9 @@ impl Around {
     }
 }
 
+/// Within eight tiles of the park tile's centre, `16320`: off the map.
+const PARK_EDGE: i32 = 16320 - 1024;
+
 /// Whether a placement is apart from retail's in a word the port decides.
 fn apart(r: &NpcRow, e: &NpcRow) -> bool {
     let word = |n: &NpcRow| {
@@ -351,7 +354,12 @@ fn apart(r: &NpcRow, e: &NpcRow) -> bool {
         (at, n.scale, n.blend)
     };
     let falls = r.flags & 2 == 0 && r.pos[1] != e.pos[1];
-    (word(e) != word(r) || falls) && !(e.ambient && r.ambient)
+    // One a motion stream walks is compared on being on the map at all.
+    let off = |n: &NpcRow| n.pos[0] >= PARK_EDGE && n.pos[2] >= PARK_EDGE;
+    if e.ambient && r.ambient {
+        return off(r) != off(e);
+    }
+    word(e) != word(r) || falls
 }
 
 /// Ticks a replayed record may take to its end.

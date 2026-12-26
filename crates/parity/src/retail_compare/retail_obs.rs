@@ -539,6 +539,9 @@ pub struct RetailObs {
     /// ([`retail_ambient_streams`]): what a run resuming from the state, so
     /// its `rand()` stream can match retail's, seats after the settle.
     pub ambient_streams: Vec<RetailAmbientStream>,
+    /// The placements' actor list ([`retail_actor_list`]), for the same
+    /// states.
+    pub actor_list: Vec<u16>,
     /// Every placement turning under a budgeted op-`0x38` at the save
     /// ([`retail_held_turns`]): its flat index, the op's two operands and the
     /// kernel's spent frames.
@@ -1065,6 +1068,11 @@ impl RetailObs {
             } else {
                 Vec::new()
             },
+            actor_list: if matches!(class, StateClass::Field | StateClass::WorldMap) {
+                retail_actor_list(ram)
+            } else {
+                Vec::new()
+            },
             held_turns: if matches!(class, StateClass::Field | StateClass::WorldMap) {
                 retail_held_turns(ram)
             } else {
@@ -1556,6 +1564,9 @@ pub fn seat_ambient_streams(session: &mut NativeSession, retail: &RetailObs) {
     let world = &mut session.host.world;
     let order: Vec<u16> = retail.ambient_streams.iter().map(|s| s.seat.flat).collect();
     world.seed_ambient_order(&order);
+    if !retail.actor_list.is_empty() {
+        world.seed_actor_list(&retail.actor_list);
+    }
     for s in &retail.ambient_streams {
         world.seed_ambient_walker(s.seat.flat, s.x, s.z, s.heading);
         world.seed_ambient_stream(&s.seat);

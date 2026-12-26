@@ -65,6 +65,10 @@ CACHE_MORE = REPO / "captures/film-retail/npc-talks-region"
 # The talks `--plan` added from the casts of scripts/ci/npc-casts.py and from
 # the rooms of scenes no other state stands in.
 CACHE_CASTS = REPO / "captures/film-retail/npc-talks-casts"
+# Talks of `CACHE` recorded again with the pacer's columns (`ring_cur`,
+# `frame_cost`), where a frame ran past its step and the step alone does not
+# say when the next one opened. These win over the older film.
+CACHE_RING = REPO / "captures/film-retail/npc-talks-ring"
 BASELINE = REPO / "scripts/ci/npc-talks-baseline.json"
 MANIFEST = REPO / "scripts/scenarios.toml"
 LIBRARY = REPO / "saves/library"
@@ -563,7 +567,7 @@ def main():
     ap.add_argument("--record", action="store_true")
     ap.add_argument("--iso", default=os.environ.get("LEGAIA_DISC_BIN"))
     ap.add_argument("--set", default=str(SET))
-    ap.add_argument("--cache", type=Path, help="one cache in place of the three under captures/film-retail")
+    ap.add_argument("--cache", type=Path, help="one cache in place of the four under captures/film-retail")
     ap.add_argument("--baseline", type=Path, default=BASELINE)
     ap.add_argument("--out", type=Path, default=REPO / "target/npc-talks")
     ap.add_argument("--only", default="", help="labels, or label:flat, comma-separated")
@@ -581,7 +585,7 @@ def main():
         return plan()
     only = [s for s in a.only.split(",") if s]
     todo = [(l, f) for l, f in talks(a.set) if not only or l in only or f"{l}:{f}" in only]
-    caches = [c.resolve() for c in ([a.cache] if a.cache else [CACHE, CACHE_MORE, CACHE_CASTS])]
+    caches = [c.resolve() for c in ([a.cache] if a.cache else [CACHE_RING, CACHE, CACHE_MORE, CACHE_CASTS])]
     out = a.out.resolve()
     if a.record:
         record([(l, f) for l, f in todo if not any((c / l / f"{f}.poke").is_file() for c in caches)], caches, a.iso)

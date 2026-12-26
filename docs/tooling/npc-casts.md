@@ -102,7 +102,7 @@ and a cast's random sequence is its own.
 | Entry | Placements | Cause |
 |---|---|---|
 | `bylon_mist_*` | 65 | Seated by flag `0x2A7` (`P1[30]`), which a later record clears |
-| `conc3_mist_night_free`, `_displayed` | 38, 64 | An event with no flag of its own |
+| `conc3_mist_night_free` | 38 | `P1[4]` tests flag `0x3E5`, which the running `P2[10]` raised after the scene loaded |
 | `garmel_zeto_defeat_pre_line` | 29 | `P2[12]` drops its shadow, ahead of the running `P2[14]` |
 | `koin3_disco_king_points_box_displayed` | 49, 75 | Moved by `P2[5]`, which raises no flag |
 | `kor5_p2_5_pre_raise` | 9 to 13 | Turned by `P2[4]`, ahead of the running `P2[5]` |

@@ -1098,6 +1098,39 @@ fn a_speaker_ahead_of_its_talk_proxy_starts_a_game_frame_later() {
     assert_eq!(start_frame(3), 10, "the speaker's visit was still to come");
 }
 
+/// A proxy whose section seats its speaker (`A3`) puts it at the list's tail
+/// (`FUN_801D81E0`), so the walk reaches it on the touch's frame, behind the
+/// streams between the two: `jiji`'s flats `14`, `15` and `13`.
+#[test]
+fn the_streams_between_a_proxy_and_its_relinked_speaker_run_on_the_touch() {
+    let mut world = World::new();
+    world.clock.game_tick_live = true;
+    world.npcs.talk_proxies.insert(3, (2, (64, 64)));
+    for slot in [1, 4, 5] {
+        world.npcs.ambient.insert(
+            slot,
+            crate::world::FieldNpcAmbient {
+                defers: false,
+                walks: true,
+                variants: Vec::new(),
+                live: None,
+                vm: legaia_engine_motion_vm::ambient_motion::AmbientMotion::new(u32::from(slot), 0),
+            },
+        );
+    }
+    world.note_talk_hand_off(2, (64, 64));
+    assert!(world.npcs.talk_handed_at.is_some() && world.npcs.talk_passed_at.is_none());
+    world.npcs.tail_relinks.push(2);
+    world.note_talk_hand_off(2, (64, 64));
+    assert!(world.npcs.talk_handed_at.is_none());
+    let (_, between) = world
+        .npcs
+        .talk_passed_at
+        .clone()
+        .expect("the speaker is behind");
+    assert_eq!(between.into_iter().collect::<Vec<_>>(), vec![4, 5]);
+}
+
 /// `tunnelc` `P1[4]`'s shape (`CC F8 85 0C 00 0C`, then an op naming the
 /// talker): the acquire of the player raises the caller's halt beside the
 /// player's, so an op aimed at the talker waits for the player's turn, and

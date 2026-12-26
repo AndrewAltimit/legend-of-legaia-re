@@ -251,6 +251,10 @@ pub struct FieldNpcState {
     ///
     /// [`World::drive_inline_dialogue`]: crate::world::World::drive_inline_dialogue
     pub(crate) talk_handed_at: Option<(u64, u8)>,
+    /// The frame a talk proxy handed its touch to a speaker the walk reaches
+    /// behind it, and the ambient channels between the two
+    /// (`World::note_talk_hand_off`).
+    pub(crate) talk_passed_at: Option<(u64, std::collections::BTreeSet<u8>)>,
     pub(crate) glide_legs:
         std::collections::BTreeMap<u8, legaia_engine_field::cutscene_timeline::TimelineNpcGlide>,
     /// Slots of [`Self::glide_legs`] a record that ended this tick handed
@@ -551,6 +555,7 @@ impl FieldNpcState {
             landed_ticks: std::collections::BTreeMap::new(),
             talk_player_landed: None,
             talk_handed_at: None,
+            talk_passed_at: None,
             glide_legs: std::collections::BTreeMap::new(),
             glide_legs_handed: std::collections::BTreeSet::new(),
             models: std::collections::BTreeMap::new(),

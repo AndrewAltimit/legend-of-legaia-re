@@ -330,6 +330,25 @@ impl World {
         self.npcs.ambient_order = slots;
     }
 
+    /// Capture alignment: the whole placement list `flats` (flat MAN indices,
+    /// head to tail) a capture holds, with the placements that carry no
+    /// stream. The spawn loop links in ascending order, so what follows the
+    /// first step down was linked back at the tail since
+    /// ([`FieldNpcState::tail_relinks`]).
+    ///
+    /// [`FieldNpcState::tail_relinks`]: crate::world::FieldNpcState::tail_relinks
+    pub fn seed_actor_list(&mut self, flats: &[u16]) {
+        let slots: Vec<u8> = flats
+            .iter()
+            .filter_map(|&flat| self.ambient_seat_slot(flat))
+            .collect();
+        let spawned = slots
+            .windows(2)
+            .position(|w| w[1] < w[0])
+            .map_or(slots.len(), |at| at + 1);
+        self.npcs.tail_relinks = slots[spawned..].to_vec();
+    }
+
     /// Move ambient channel `slot` to the tail of
     /// [`FieldNpcState::ambient_order`]: a `4C D2` re-seat allocates a fresh
     /// node and links it after the list's last (`FUN_80020454`).
@@ -963,6 +982,21 @@ impl World {
     ) -> std::collections::BTreeSet<u8> {
         use crate::world::AmbientEngageOwner as Owner;
         let order = &self.npcs.ambient_order;
+        // A streamless owner a seat op linked back at the tail stands behind
+        // everything linked before it: `conc3`'s flat `68`, which `P2[10]`
+        // seats with `A3 44 1D 24`, holds all four walkers for the pass its
+        // talk ends on.
+        if let Some(Owner::Placement(slot)) = owner
+            && !order.contains(&slot)
+            && self.npcs.tail_relinks.contains(&slot)
+        {
+            let at = self.actor_list_key(slot);
+            return order
+                .iter()
+                .copied()
+                .filter(|&s| self.actor_list_key(s) < at)
+                .collect();
+        }
         let ahead = match owner {
             // An owner with no stream of its own has no entry here: it sits
             // where the spawn loop put it, among the channels still in spawn
@@ -986,6 +1020,17 @@ impl World {
             None => 0,
         };
         order[..ahead].iter().copied().collect()
+    }
+
+    /// The channels the walk reaches behind placement `a` and ahead of `b`.
+    pub(crate) fn ambient_channels_between(&self, a: u8, b: u8) -> std::collections::BTreeSet<u8> {
+        let (a, b) = (self.actor_list_key(a), self.actor_list_key(b));
+        self.npcs
+            .ambient
+            .keys()
+            .copied()
+            .filter(|&s| (a..b).contains(&self.actor_list_key(s)) && a != self.actor_list_key(s))
+            .collect()
     }
 
     /// The channels that still read the engaged bit clear on the pass a
@@ -1192,6 +1237,15 @@ impl World {
             self.npcs.ambient_engage_owner = Some(Owner::Object);
         }
         let handing = handing.unwrap_or_default();
+        // A speaker behind its proxy raises the bit again further down the
+        // same walk, so the streams between the two run on the touch pass:
+        // `jiji`'s flat `15`, behind flat `14`, ends its leg on it.
+        let passed_free = self
+            .npcs
+            .talk_passed_at
+            .take_if(|(at, _)| *at == self.frame)
+            .map(|(_, slots)| slots)
+            .unwrap_or_default();
         for slot in slots {
             // A retired actor is off the list `FUN_8002519C` walks: no driver
             // tick, no stream. Its tail-section-1 record restarts if `4C D2`
@@ -1282,7 +1336,7 @@ impl World {
             // REF: FUN_80038158 (0x80038188..0x800381F4)
             let defer = FieldNpcAmbient::defer_gate(
                 *defers,
-                (player_engaged && !handed_free.contains(&slot))
+                (player_engaged && !handed_free.contains(&slot) && !passed_free.contains(&slot))
                     || release_held.contains(&slot)
                     || handing.contains(&slot)
                     || talker == Some(slot),
@@ -1833,6 +1887,17 @@ mod release_hold_tests {
         w.npcs.ambient_engage_owner = Some(AmbientEngageOwner::Placement(21));
         let held = w.ambient_engage_release_held(false);
         assert_eq!(held.into_iter().collect::<Vec<_>>(), vec![5, 9, 13]);
+    }
+
+    #[test]
+    fn a_relinked_streamless_owner_holds_everything_linked_before_it() {
+        // `conc3`: slot 34 runs its record, has no stream and was seated to
+        // the tail behind 30; 4 was seated after it.
+        let mut w = world_with_order(&[9, 31, 40, 30, 4]);
+        w.npcs.tail_relinks = vec![30, 34, 4];
+        w.npcs.ambient_engage_owner = Some(AmbientEngageOwner::Placement(34));
+        let held = w.ambient_engage_release_held(false);
+        assert_eq!(held.into_iter().collect::<Vec<_>>(), vec![9, 30, 31, 40]);
     }
 
     #[test]

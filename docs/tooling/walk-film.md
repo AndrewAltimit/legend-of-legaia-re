@@ -659,6 +659,10 @@ the frame took longer than the `0x2D0` limit, and its cost is set to that limit
 (`map01_tree_revival_cutscene` stays at `4`). `LEGAIA_RC_NO_FRAME_RING=1` keeps the state's step for
 the whole film.
 
+A film seated on retail's steps waits out the saved frame with the state's own wait byte, and opens
+no frame on the vsync on which a longer step first shows: the pacer stores the step at the end of the
+frame's work, then waits for at least one vblank (`0x80017120..0x800171C0`).
+
 The ring does not show a cost that changes after the save. `doman_field_card_boot` (`432..449`
 hblanks at the save) and `korout_field_door_hop` (`471..496`) start under the `0x1FE` limit and pass
 it during their films, and retail's step is then `3`. `field_walled_collision_pin` (`700..718`)
@@ -1391,8 +1395,9 @@ page through the talk. The recorder is
 [`autorun_field_talk_sweep.lua`](../../scripts/pcsx-redux/autorun_field_talk_sweep.lua); it loads
 the state again for every talk, tries each side of the placement in turn, and presses on the vsync
 after the game's frame pacer moves, so the press reaches the pad read at the same point of a frame
-each time. The recordings are kept in `captures/film-retail/npc-talks/`, `npc-talks-region/` and
-`npc-talks-casts/`.
+each time. The recordings are kept in `captures/film-retail/npc-talks/`, `npc-talks-region/`,
+`npc-talks-casts/` and `npc-talks-ring/`. The last holds talks filmed again with the
+[pacer columns](#pacer-columns).
 
 A line `<scene>@<story>` of the list is a [cast](npc-casts.md): the scene is entered with the story
 flags of another state. Those lines cover placements that no state in the library shows in their own
@@ -1538,6 +1543,13 @@ The set has up to three placements for each state, the ones that walk furthest i
 recordings. The recordings are in `captures/film-retail/npc-blocks/`. If the first frames of a film
 have another length than in retail, its random draws are on other frames, and every wanderer in it
 then takes another path. This has to be fixed in the [frame-cost model](#the-frame-cost-gates).
+
+The frame step does not give the length of every frame. A frame can run past its step by a vsync
+without a change of the step: `conc3_mist_night_free_displayed:67` has two such frames between
+vsyncs `171` and `201`, at a step of `2` and a cost of about `495`. On the step alone the engine
+then runs one frame more than retail. The [pacer columns](#pacer-columns) give the length of each
+frame. `captures/film-retail/npc-blocks-ring/` holds the films that need them, and
+`npc-blocks.py` uses these in place of the older ones.
 
 ## The frame-cost gates
 

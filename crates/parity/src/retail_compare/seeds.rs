@@ -2317,6 +2317,18 @@ pub fn retail_ambient_streams(ram: &[u8]) -> Vec<RetailAmbientStream> {
         .collect()
 }
 
+/// The placements' actor list (`_DAT_8007C354`) as flat MAN indices
+/// (`+0x50`), head to tail, those without a stream included.
+// REF: FUN_8002519C, FUN_80020454
+pub fn retail_actor_list(ram: &[u8]) -> Vec<u16> {
+    let player = game_anchors::player_ptr(ram);
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| Some(n) != player && game_anchors::u32_at(ram, n + 0x0C) == 0x8003_BC08)
+        .map(|n| game_anchors::u16_at(ram, n + 0x50))
+        .collect()
+}
+
 /// Every field-actor-ticked placement whose walk kernel runs a budgeted
 /// op-`0x38` turn at the save: the halt bit `+0x10 & 0x400` up and the op
 /// the acquire seated at `+0x94` (`sw s0,0x94(s5)`, the shared halt-acquire
