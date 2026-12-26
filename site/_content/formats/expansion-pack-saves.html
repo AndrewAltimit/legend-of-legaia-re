@@ -1,12 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; <a href="expansion-pack.html">expansion packs</a> &middot; saves</div>
   <h1>Expansion packs: saves</h1>
-  <p class="lede">A saved game remembers how far the player is in a pack: quests, flags, counters, challenge scores, beaten bosses, cards and pack items. It is one string of bytes, the <strong>expansion block</strong>, stored beside the game&rsquo;s own save data. This page is its layout and the rules for when it is written, kept and dropped.</p>
+  <p class="lede">A saved game records the player's progress in a pack: quests, flags, counters, challenge scores, beaten bosses, cards and pack items. The record is one block of bytes, the <strong>expansion block</strong>, stored with the game’s own save data. This page describes its layout and the rules for when it is written, kept and removed.</p>
 </header>
 
 <section class="doc-section" id="example">
   <h2>One saved quest</h2>
-  <p>The player has taken the <a href="expansion-pack-quests.html#example">Road Watch</a> quest and won two of its three battles. The save then carries these 57 bytes:</p>
+  <p>The player has taken the <a href="expansion-pack-quests.html#example">Road Watch</a> quest and won two of its three battles. The save then contains these 57 bytes:</p>
   <div class="table-wrap">
   <table class="data-table compact byte-layout">
     <thead><tr><th>Offset</th><th>Bytes</th><th>What they say</th></tr></thead>
@@ -25,8 +25,8 @@
     </tbody>
   </table>
   </div>
-  <p>The block names no quest text and no goals. It holds ids and numbers, and the pack supplies the rest when the save is loaded.</p>
-  <p>An armed challenge, queued notices and the line on screen are not saved. The layout is owned by <code>quest_save</code> (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-expansion/src/quest_save.rs" target="_blank" rel="noopener">quest_save.rs</a>).</p>
+  <p>The block contains ids and numbers. The quest text and goals come from the pack when the save is loaded.</p>
+  <p>An active challenge, queued notices and the line on screen are not saved. The layout is defined in <code>quest_save</code> (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-expansion/src/quest_save.rs" target="_blank" rel="noopener">quest_save.rs</a>).</p>
 </section>
 
 <section class="doc-section" id="block-body">
@@ -62,7 +62,7 @@
 
 <section class="doc-section" id="tail-records">
   <h2>Tail records</h2>
-  <p>Zero or more tagged records follow the challenges, each a <code>u8</code> tag and its body. Each is written only when it carries something, so a block with none of them is the layout an older writer made, and such a block loads with an empty list, no map and no cards.</p>
+  <p>Zero or more tagged records follow the challenges, each a <code>u8</code> tag and its body. Each is written only when it has content. A block with none of them has the layout of an older writer, and loads with an empty list, no map and no cards.</p>
   <table>
     <thead><tr><th>Tag</th><th>Record</th><th>Written when</th><th>Owner</th></tr></thead>
     <tbody>
@@ -75,7 +75,7 @@
   </table>
   <div class="callout callout-trap">
     <p class="callout-title">An unknown tag rejects the whole block</p>
-    <p>The reader takes records until the block ends; a tag it does not know, or a block with bytes left over, decodes to nothing (<code>ExpansionProgress::decode</code> answers <code>None</code>), so a new record kind needs a tag the reader learns at the same time.</p>
+    <p>The reader takes records until the block ends; a tag it does not know, or a block with bytes left over, decodes to nothing (<code>ExpansionProgress::decode</code> returns <code>None</code>). A new kind of record therefore needs a reader that knows its tag.</p>
   </div>
 
   <details class="disclosure">
@@ -109,7 +109,7 @@
   <table>
     <thead><tr><th>Card field</th><th>Holds</th></tr></thead>
     <tbody>
-      <tr><td>flags</td><td>bit 0 says the starter cards were handed over</td></tr>
+      <tr><td>flags</td><td>bit 0: the starter cards were given</td></tr>
       <tr><td>card stream</td><td>the card-stream state</td></tr>
       <tr><td>collection</td><td><code>str</code> id + <code>u32</code> copies each, in binder order</td></tr>
       <tr><td>boosters</td><td><code>str</code> id + <code>u32</code> unopened each</td></tr>
@@ -148,24 +148,24 @@
 
 <section class="doc-section" id="where-the-block-lives">
   <h2>Where the block is stored</h2>
-  <p><code>legaia_save</code> stores the block opaquely as <code>SaveExtV2::expansion</code>. Each of the two save containers has a place for it:</p>
+  <p><code>legaia_save</code> stores the block without interpreting it, as <code>SaveExtV2::expansion</code>. Each of the two save containers has a place for it:</p>
   <ul class="bullets">
-    <li>An <code>LGSF</code> file carries it as the optional <code>LGXD</code> block after <code>LGXC</code>.</li>
-    <li>A retail SC block carries it as a third <code>u16</code>-length segment of the <code>LGXE</code> engine-ext tail, written only when it fits whole after the <code>LGX2</code> and <code>LGX4</code> bodies (<a href="../subsystems/save-screen.html">save screen</a>).</li>
+    <li>An <code>LGSF</code> file has it as the optional <code>LGXD</code> block after <code>LGXC</code>.</li>
+    <li>A retail SC block has it as a third <code>u16</code>-length segment of the <code>LGXE</code> engine-ext tail, written only when all of it fits after the <code>LGX2</code> and <code>LGX4</code> bodies (<a href="../subsystems/save-screen.html">save screen</a>).</li>
   </ul>
-  <p>A save made with no pack writes neither, so its bytes are the bytes the engine wrote before the block existed.</p>
+  <p>A save made with no pack writes neither, so its bytes are the same as those the engine wrote before the block existed.</p>
 </section>
 
 <section class="doc-section" id="keeping-progress">
-  <h2>When progress is kept, adopted and dropped</h2>
-  <p>The rules a player notices are in the middle of this list: progress survives playing without the pack, and it survives an update of the pack.</p>
+  <h2>When progress is kept, restored and removed</h2>
+  <p>For a player, two rules matter most: progress is kept when the game is played without the pack, and it is kept when the pack is updated.</p>
   <ul class="bullets">
-    <li>Activation: <code>World::activate_expansion</code> compiles the battle tables and brings the quest runtime onto the pack, adopting a dormant block saved for it and handing its cleared bosses to the battle runtime.</li>
-    <li>Deactivation: <code>World::deactivate_expansion</code> folds the cleared bosses into the progress and parks it as the dormant block, so a re-activation picks it up.</li>
-    <li>Save and load: <code>WorldSaveState::save_full</code> writes the active pack's progress; <code>load_full</code> restores it when the block's pack id is the active pack's. A save without a block loads under a pack as fresh progress.</li>
-    <li>Another pack's block: a block for any other pack, or one loaded with no pack active, is kept <strong>dormant</strong> and written back verbatim on the next save, so playing a session without the pack does not erase its progress; activating that pack later adopts the dormant block.</li>
+    <li>Activation: <code>World::activate_expansion</code> compiles the battle tables and starts the quest runtime for the pack. If there is a dormant block (progress kept for a pack that is not active) for this pack, it is restored, and its cleared bosses go to the battle runtime.</li>
+    <li>Deactivation: <code>World::deactivate_expansion</code> adds the cleared bosses to the progress and keeps it as the dormant block, so that the next activation can restore it.</li>
+    <li>Save and load: <code>WorldSaveState::save_full</code> writes the active pack's progress; <code>load_full</code> restores it when the block's pack id is the active pack's. If a save without a block is loaded with a pack active, the pack's progress starts empty.</li>
+    <li>Another pack's block: a block for any other pack, or one loaded with no pack active, is kept <strong>dormant</strong> and written back unchanged on the next save, so a session without the pack does not erase its progress. When that pack is activated later, the dormant block is restored.</li>
     <li>A renamed pack: such a pack keeps its old saves: decoding maps a block's pack id through <code>quest_save::RENAMED_PACK_IDS</code> (the sample pack was <code>rebirth</code>), so the block matches the pack under its current id.</li>
-    <li>Another version of the pack: a block adopted under a different version of its pack - or one naming content the pack no longer defines - is reconciled as it is adopted (<code>legaia_engine_expansion::save_compat</code>): vanished quests, challenges, bosses, cards, boosters, items, arts and spells are dropped, kept quests' objective progress is resized, and one toast says what went (<a href="expansion-pack-bundle.html#save-compatibility">save compatibility</a>).</li>
+    <li>Another version of the pack: a block from a different version of its pack, or one that refers to content the pack no longer defines, is adjusted when it is restored (<code>legaia_engine_expansion::save_compat</code>): quests, challenges, bosses, cards, boosters, items, arts and spells that no longer exist are removed, the objective progress of the remaining quests is resized, and one message on screen lists what was removed (<a href="expansion-pack-bundle.html#save-compatibility">save compatibility</a>).</li>
   </ul>
 </section>
 

@@ -105,41 +105,41 @@ The play page's pack library runs that check on every installed pack against the
 
 ### One active pack
 
-The runtime activates **one pack**: `World::activate_expansion` replaces the active one, and every runtime seat (the compiled battle tables, the formation and item seats, the arts bank, the audio track table, the map seat, the save block) holds that one pack. Several packs play at once by being composed into one pack before activation: `stack::compose` takes the members' file trees, orders them, merges them into one tree, and the parser, validator and activation read that tree like any pack. One pack is passed through unchanged. Every host composes the same way: `play-window` with `--expansion` given more than once, the launcher's Mods page (which passes the set that way), and the play page's library (`LegaiaRuntime::expansion_set_check` / `expansion_set_bundle`).
+The runtime activates **one pack**: `World::activate_expansion` replaces the active one, and every part of the runtime (the compiled battle tables, the formation and item slots, the arts bank, the audio track table, the map slot, the save block) uses that pack. To play several packs at once, the engine combines them into one pack before activation: `stack::compose` takes the members' file trees, orders them, merges them into one tree, and the parser, validator and activation read that tree like any pack. One pack is passed through unchanged. Every host composes the same way: `play-window` with `--expansion` given more than once, the launcher's Mods page (which passes the set that way), and the play page's library (`LegaiaRuntime::expansion_set_check` / `expansion_set_bundle`).
 
-Load order is the `requires` graph's topological order, ties broken by the order the player lists the packs. A requirement missing from the set or at the wrong version, a cycle, or a `conflicts` entry naming another member refuses the set before anything activates, each reason named.
+Load order is the `requires` graph's topological order; where that leaves a choice, the player's order is used. A requirement missing from the set or at the wrong version, a cycle, or a `conflicts` entry naming another member refuses the set before anything activates, each reason named.
 
 | What two packs both carry | Result |
 |---|---|
-| A content id (a table under a section key: `[lines.x]`, `[sounds.x]`), an array entry with the same `id`, a map file, an asset with other bytes | A clash that refuses the set, naming both packs and the id, unless the later pack `requires` the earlier: then the later wins, with a warning |
-| A setting (a value, or a section table of values such as `[xp_curve]`) | The later pack in load order wins whole, with a warning naming the pack it overrides |
-| Arrays of tables (`[[cards]]`, `[[rewards]]`) | Kept side by side, in load order |
-| A party override (`party.toml`) | One per set: the last carrier in load order gives it, and each one dropped is named (*only one party applies: b's party.toml replaces a's*) |
+| A content id (a table under a section key: `[lines.x]`, `[sounds.x]`), an array entry with the same `id`, a map file, an asset with other bytes | The set is refused, with both packs and the id in the message, unless the later pack `requires` the earlier; then the later one is used, with a warning |
+| A setting (a value, or a section table of values such as `[xp_curve]`) | The setting of the later pack in load order is used in full, with a warning that names the pack it overrides |
+| Arrays of tables (`[[cards]]`, `[[rewards]]`) | All are kept, in load order |
+| A party override (`party.toml`) | One per set: the last pack in load order that has one supplies it, and each one not used is reported (*only one party applies: b's party.toml replaces a's*) |
 
-Merged, the members share one namespace, so a reference qualified with a member's id (`base:thing`, or a pack's own `sample:thing`) is rewritten to the bare id and resolves. The merged manifest is the first pack's in load order, with the members' names joined and their authors; its `requires` and `conflicts` are cleared, having been checked. A save made with a set therefore keeps its pack progress in the first pack's `LXP1` block.
+After the merge, the members share one namespace, so a reference qualified with a member's id (`base:thing`, or a pack's own `sample:thing`) is rewritten to the bare id and resolves. The merged manifest is the first pack's in load order, with the members' names joined and their authors; its `requires` and `conflicts` are cleared, having been checked. A save made with a set therefore keeps its pack progress in the first pack's `LXP1` block.
 
-The merged tree also carries `stack.toml`, the members in load order (`[[members]]`, `id` and `version`), and a block saved under any member's id is the set's: the packs can be reordered between saving and loading. `compose` drops a `stack.toml` a pack brings itself. A set's allocated id spaces (formations and tracks from `0xE000`, queue bytes from `0x33`) are numbered once, for the merged pack.
+The merged tree also contains `stack.toml`, the members in load order (`[[members]]`, `id` and `version`), and a block saved under any member's id is accepted for the set: the packs can be reordered between saving and loading. `compose` ignores a `stack.toml` that is part of a pack. A set's allocated id spaces (formations and tracks from `0xE000`, queue bytes from `0x33`) are numbered once, for the merged pack.
 
 ### Clashes by target
 
-Two packs can change the same game data under ids of their own, which the by-id merge keeps side by side. After merging, `compose` keys what each member changes by the thing itself, not the id (`stack::Clash`, in the report's `clashes` as well as its errors or warnings):
+Two packs can change the same game data under ids of their own, and the merge by id keeps both. After merging, `compose` therefore compares the members' changes by their target, not the id (`stack::Clash`, in the report's `clashes` as well as its errors or warnings):
 
 | Target | Key | When the later pack `requires` the earlier |
 |---|---|---|
 | `battle.toml` `[[encounters]]` | The `scene` (a retail scene or a pack table name) | The later override replaces the earlier one in the merged tree |
-| `arts.toml` art | The character and its arrows (`L R U` and `LRU` are one input) | Still refused: the arts bank matches one art per input |
+| `arts.toml` art | The character and its arrows (`L R U` and `LRU` are one input) | The set is refused: the arts bank matches one art per input |
 | A map's `[[entrances]]` | The retail scene, the rectangles overlapping | Both kept, with a warning: the engine takes the first map in id order on the shared tiles |
 
-An unrelated pair refuses the set, naming the target and both packs' entries (*a (battle.toml [[encounters]]) and b (battle.toml [[encounters]]) both change the encounters of scene "town01"*). Two arts with the same id are the by-id merge's, as are two copies of one map file. The launcher's Mods page and the play page's library show each clash on the packs it involves, and `legaia-mod validate --with <pack>` checks a project beside the packs it is meant to play with.
+If neither of the two packs requires the other, the set is refused, with the target and both packs' entries in the message (*a (battle.toml [[encounters]]) and b (battle.toml [[encounters]]) both change the encounters of scene "town01"*). Two arts with the same id are the by-id merge's, as are two copies of one map file. The launcher's Mods page and the play page's library show each clash on the packs it involves, and `legaia-mod validate --with <pack>` checks a project beside the packs it is meant to play with.
 
-What a pack adds beside retail data rather than over it stays side by side: quests given by the same retail NPC, card rewards on the same retail monster, spells built on the same base cast.
+Additions that do not replace retail data are all kept: quests given by the same retail NPC, card rewards on the same retail monster, spells built on the same base cast.
 
 ### Per-pack state (design, not built)
 
-A set saves as one pack: its progress is the first member's `LXP1` block, and its allocated ids are numbered over the merged tree. So a save made with `base + addon` loaded with `base` alone adopts the add-on's flags and quests as `base`'s, turning off the first member parks the whole block dormant, and adding a member can renumber another's formations. The rest of the layering design closes that in three steps, each usable alone:
+A set saves as one pack: its progress is the first member's `LXP1` block, and its allocated ids are numbered over the merged tree. So if a save made with `base + addon` is loaded with `base` alone, the add-on's flags and quests are treated as `base`'s, turning off the first member makes the whole block dormant, and adding a member can renumber another's formations. The rest of the layering design solves this in three steps, each useful without the others:
 
 1. Ownership: `compose` already knows which member set each merged path (its `owners` map). It writes that into `stack.toml`, beside the member list there now: per content kind, the owning member of each id. The xref model (`xref`) gives pack flags and counters, which have no definition, an owner too: the first member in load order that writes them.
-2. Per-pack progress: `quest_save` writes one `LXP1` block per member instead of one per set, each holding the quests, flags, counters, challenge records and tail records its member owns, under that member's id and version. The save layer's `LGXD` holds the list. On load each member adopts its own block by id whatever the order; a member not in the set keeps its block dormant exactly as a single pack's is today, and a new member starts fresh. A set save read by a build without per-member blocks sees the first block as today's single block.
+2. Per-pack progress: `quest_save` writes one `LXP1` block per member instead of one per set, each holding the quests, flags, counters, challenge records and tail records its member owns, under that member's id and version. The save layer's `LGXD` holds the list. On load each member restores its own block by id, in any order; the block of a member not in the set stays dormant, as a single pack's does today, and a new member starts fresh. A set save read by a build without per-member blocks sees the first block as today's single block.
 3. Per-pack id spaces: the numeric spaces (formations and pack tracks from `0xE000`, queue bytes from `0x33`) are allocated member by member in load order, each member's run starting where the previous one ended rounded up to a fixed stride, so adding a member at the end never renumbers the ones before it. Saves keep string keys, so the numbering is a runtime matter (logs, replays, netplay rooms that must agree), and both peers of a room compose the same set in the same order.
 
 The smallest useful slice is step 1 with the member list written into the save block as a tail record (`6 = set members`, `u16` count then `str` id and `str` version each), so a loaded save can name the set it was made with and say which member is missing, before any progress is split.
@@ -382,7 +382,7 @@ One custom map per file, with the file name (without `.toml`) as its id: a tile 
 
 ## The `.lxpack` bundle
 
-The shareable form of a pack is one file: `bundle::write_bundle` archives a `PackFiles` tree and `bundle::read_bundle` restores it. The bundle adds no metadata of its own - the manifest is `pack.toml`, one of the files - and no timestamps, so the same tree always gives the same bytes. All integers are little-endian.
+The shareable form of a pack is one file: `bundle::write_bundle` archives a `PackFiles` tree and `bundle::read_bundle` restores it. The bundle adds no metadata (the manifest is `pack.toml`, one of the files) and no timestamps, so the same tree always gives the same bytes. All integers are little-endian.
 
 | Offset | Size | Field |
 |---|---|---|
@@ -408,9 +408,9 @@ The data region follows the table: each entry's stored bytes back to back in tab
 
 The writer deflates an entry only when that makes it smaller. The reader checks the magic, the file size against `MAX_BUNDLE_LEN`, the version (before the checksum, so a bundle from a newer writer says so whatever else changed), the flags and the trailer before trusting the table, refuses unsorted or duplicate paths, unknown methods, a stored entry whose lengths differ and trailing bytes, inflates each entry to exactly its declared length, and checks each entry's digest.
 
-A path must be relative, `/`-separated, at most 255 bytes, with no empty, `.` or `..` component and none of `\`, `:` or NUL, which keeps an unpacked bundle inside its output directory on every host. Limits: 16384 entries, 64 MiB per entry and 512 MiB in total once decompressed.
+A path must be relative, `/`-separated, at most 255 bytes, with no empty, `.` or `..` component and none of `\`, `:` or NUL, so that an unpacked bundle stays inside its output directory on every host. Limits: 16384 entries, 64 MiB per entry and 512 MiB in total once decompressed.
 
-Every refusal carries a `bundle::BundleErrorKind` inside its error - `not_a_bundle`, `corrupt`, `unsupported_version`, `too_large` or `bad_path` - so a reader can word it for a person rather than print the parser's message. `asset expansion bundle` writes only the files of the [layout](#layout), which is everything the loader reads, so a bundle unpacks to exactly the editable tree and the workbench's import-and-export reproduces it byte for byte.
+Every error contains a `bundle::BundleErrorKind` - `not_a_bundle`, `corrupt`, `unsupported_version`, `too_large` or `bad_path` - so a reader can word it for a person rather than print the parser's message. `asset expansion bundle` writes only the files of the [layout](#layout), which is everything the loader reads, so a bundle unpacks to the editable tree, and an import and export in the workbench reproduces it byte for byte.
 
 ## Validation
 
@@ -472,40 +472,40 @@ The rule exists because packs are made to be shared, and sharing the game's data
 
 ## Sharing and trust
 
-A pack is downloaded from strangers and opened in a browser tab or beside a game, so its contents are **data only**. Nothing in a pack is ever executed or interpreted as code: the engine reads TOML into typed structures, decodes PNG, glTF, Ogg and WAV with its own decoders, and shows text as text. There is no scripting language in the format - a cutscene, a boss script or a quest is a fixed vocabulary of steps the engine's own kernels run, bounded by the validator - and no field holds a URL the engine fetches; `homepage` is shown, never followed.
+A pack is downloaded from strangers and opened in a browser tab or beside a game, so its contents are **data only**. Nothing in a pack is ever executed or interpreted as code: the engine reads TOML into typed structures, decodes PNG, glTF, Ogg and WAV with its own decoders, and shows text as text. There is no scripting language in the format - a cutscene, a boss script or a quest uses a fixed set of steps that the engine's own code runs, within limits set by the validator - and no field contains a URL that the engine fetches; `homepage` is only shown.
 
-`share::import_bundle` is the one gate a shared `.lxpack` passes through, on every reader (the workbench's Open and drop, the play page's library and its install, the launcher's check), in this order:
+`share::import_bundle` checks every shared `.lxpack`, in every reader (the workbench's Open and drop, the play page's library and its install, the launcher's check), in this order:
 
 | Gate | Refuses | Kind |
 |---|---|---|
 | Bundle | Not an `.lxpack`; a newer bundle format; a file, entry or tree over its size limit; a bad checksum, length or table; a path that could leave the pack directory | `not_a_bundle`, `unsupported_version`, `too_large`, `corrupt`, `bad_path` |
-| Trust (`validate::trust_issues`) | A disc file or disc format by name; a program, script or scriptable document (`.js`, `.html`, `.svg`, `.wasm`, `.exe`, `.sh`, `.py`, `.lua`, ...) anywhere in the tree; an asset outside the type allowlist, without its type's signature, carrying disc bytes, or over the asset budgets | `unsafe` |
+| Trust (`validate::trust_issues`) | A disc file or disc format by name; a program, script or scriptable document (`.js`, `.html`, `.svg`, `.wasm`, `.exe`, `.sh`, `.py`, `.lua`, ...) anywhere in the tree; an asset outside the type allowlist, without its type's signature, containing disc bytes, or over the asset size limits | `unsafe` |
 | Format | A newer pack format, or a newer engine than this one | `newer_format`, `older_format`, `newer_engine` |
 | Parse | `pack.toml` or a section that does not parse | `unparsable` |
 
-A pack that passes them is opened; ordinary validation errors (a dangling reference, a value out of range) are left for the workbench to show and keep the engine from activating the pack. The play page never trusts its own stored copy either: every activation re-reads the bytes through the gates and the validator.
+A pack that passes them is opened; ordinary validation errors (a reference to something undefined, a value out of range) are shown by the workbench and stop the engine from activating the pack. The play page also checks its own stored copy: every activation runs the checks and the validator on the bytes again.
 
 The checks catch accidents and obvious attempts to disguise a file. They do not detect data hidden in a valid PNG or Ogg file, and they cannot tell whether pasted text came from the game. The author is responsible for a pack's content. The engine ensures that opening a pack only adds content to the game. The browser pages store packs only in the viewer's own IndexedDB and upload nothing.
 
 ## Save compatibility
 
-The save's expansion block ([`expansion-pack-quests.md`](expansion-pack-quests.md)) records the pack version it was written under and names pack content by id. A save made with one version of a pack and loaded with another goes through `legaia_engine_expansion::save_compat::reconcile` whenever its progress is adopted for the active pack - on a load with the pack active, or when the pack activates after the load:
+The save's expansion block ([`expansion-pack-quests.md`](expansion-pack-quests.md)) records the pack version it was written under and names pack content by id. A save made with one version of a pack and loaded with another goes through `legaia_engine_expansion::save_compat::reconcile` whenever its progress is restored for the active pack: on a load with the pack active, or when the pack is activated after the load. Entries that the new version no longer has are treated like this:
 
 | Saved entry | When the pack no longer defines it |
 |---|---|
-| Quest, challenge, once-only boss | Dropped. A kept quest's objective progress is resized to its current objective count (new objectives start at zero). |
-| Pack-map location | Dropped; the resume lands in the map's base scene. |
-| Card, booster set | Dropped with all copies; the duel deck and seen marks keep the cards that remain. |
-| Pack item held or worn, art, spell | Dropped; a worn slot falls empty (the retail record's byte under pack gear is already `0`). |
+| Quest, challenge, once-only boss | Removed. A kept quest's objective progress is resized to its current objective count (new objectives start at zero). |
+| Pack-map location | Removed; the game resumes in the map's base scene. |
+| Card, booster set | Removed with all copies; the duel deck and seen marks keep the cards that remain. |
+| Pack item held or worn, art, spell | Removed; a worn slot becomes empty (the retail record's byte under pack gear is already `0`). |
 | Pack flags and counters | Kept: free-form names, not definitions. |
 
-The load always succeeds, and no progress is made up for missing entries. The report (`CompatReport`) is logged line by line and shown as one toast on both hosts (`Saved with sample 0.1.0: 3 saved entries are gone from the pack and were dropped`), and the play page's expansion status repeats it (`World::expansion_compat_report`). The next save writes the reconciled progress under the new version.
+The load always succeeds, and missing entries get no substitute. The report (`CompatReport`) is logged line by line and shown as one message on both hosts (`Saved with sample 0.1.0: 3 saved entries are gone from the pack and were dropped`), and the play page's expansion status repeats it (`World::expansion_compat_report`). The next save writes the adjusted progress under the new version.
 
 ## Diff and changelog
 
-`diff::diff_packs(old, new)` compares two versions of a pack through each file's TOML value, so it ignores comments, key order and layout. Within a file every top-level key that holds a table of entries (`monsters`) or an array of tables with an `id` (`quests`, `cards`) is a collection, its entries matched by key or id and reported added, removed or changed; a change lists each differing field as a dotted path with its old and new value. Other top-level keys are entries of the file's `settings`; each map file is an entry of `maps`, each asset of `assets` (by content), and the manifest one entry of its own.
+`diff::diff_packs(old, new)` compares two versions of a pack through each file's TOML value, so it ignores comments, key order and layout. Within a file every top-level key that contains a table of entries (`monsters`) or an array of tables with an `id` (`quests`, `cards`) is a collection, its entries matched by key or id and reported added, removed or changed; a change lists each differing field as a dotted path with its old and new value. Other top-level keys are entries of the file's `settings`; each map file is an entry of `maps`, each asset of `assets` (by content), and the manifest one entry of its own.
 
-`PackDiff::bump` reads the change as semver: a removal is major (it can break saves and dependent packs; below `1.0.0` it bumps the minor), an addition minor, a change alone a patch, and the manifest's own fields do not count. `suggested_version` applies it to the old version, and `changelog` drafts a Markdown section (`## 0.2.0`, then Added / Changed / Removed lines naming each entry and its file) for the top of `CHANGELOG.md`. The workbench's Share panel and `asset expansion diff` both run it.
+`PackDiff::bump` gives the version step for the change according to semver: a removal is major (it can break saves and dependent packs; below `1.0.0` it bumps the minor), an addition minor, a change alone a patch, and the manifest's own fields do not count. `suggested_version` applies it to the old version, and `changelog` drafts a Markdown section (`## 0.2.0`, then Added / Changed / Removed lines naming each entry and its file) for the top of `CHANGELOG.md`. The workbench's Share panel and `asset expansion diff` both run it.
 
 ## Tooling
 
