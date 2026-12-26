@@ -161,7 +161,7 @@
       <div class="viewer-host" id="viewer-host">
         <div class="viewer-prompt">
           <h3>Load your disc</h3>
-          <p>The site contains no data from the game. Choose a <code>.bin</code> Mode2/2352 image of <em>Legend of Legaia</em>. The viewer is built for the USA release (SCUS-94254); the French, German, Italian and Spanish discs also work, because they carry the same archive. A single <code>.tim</code> file opens as an image preview.</p>
+          <p>The site contains no data from the game. Choose a <code>.bin</code> Mode2/2352 image of <em>Legend of Legaia</em>. The viewer is built for the USA release (SCUS-94254); the French, German, Italian and Spanish discs also work, because they contain the same archive. A single <code>.tim</code> file opens as an image preview.</p>
           <p style="margin-top: 0.75rem; color: var(--text-dim); font-size: 0.85rem;">
             The file is read in your browser and nothing is uploaded. The browser keeps a copy of the disc for the other pages on this site. <em>Forget</em> on the disc chip removes it.
           </p>
@@ -174,7 +174,7 @@
       <button id="next-btn">Next &rarr;</button>
       <button id="autorotate-btn" title="Toggle auto-rotate (space)">⏸ stop spin</button>
       <button id="reset-btn" title="Reset camera (R or double-click)">⟲ reset</button>
-      <button id="fullscene-btn" style="display: none;" title="Assemble the whole scene: every environment mesh placed at its authored world position, plus the ground">⛰ full map</button>
+      <button id="fullscene-btn" style="display: none;" title="Show the whole scene: every building and object in its place, and the ground">⛰ full map</button>
       <button id="export-glb-btn" class="btn-accent" style="display: none;" title="Download the current 3D view (single mesh or assembled full map) as a binary glTF .glb with textures baked from VRAM. Opens in Blender, three.js, or any glTF viewer.">Download .glb</button>
       <span class="viewer-info" id="viewer-info"></span>
     </div>
@@ -321,8 +321,8 @@
       </table>
       </div>
       <h3 id="battle-stages">Battle stages</h3>
-      <p>A battle stage's entry holds half of its backdrop. The game draws that mesh twice, with the
-      second copy either turned half way round or mirrored, over a tiled floor. The viewer does the same, and the
+      <p>A battle stage's entry contains half of its backdrop. The game draws that mesh twice over a
+      tiled floor, with the second copy either turned by 180 degrees or mirrored. The viewer does the same, and the
       status line says which of the two the stage uses. The choice comes from a table in the
       game, so two stages with identical meshes can be placed differently
       (<a href="subsystems/battle.html#battle-background">battle backgrounds</a>).</p>
@@ -341,7 +341,7 @@
     </p>
     <p>
       For the compressed textures, the page checks the decoded bytes: they must parse as a texture and
-      decode to pixels. Decompression without an error is not enough, because the decompressor turns most
+      decode to pixels. A clean decompression does not prove that the data was compressed, because the decompressor turns most
       random input into bytes that look plausible (<a href="formats/lzs.html">Legaia LZS</a>).
     </p>
 

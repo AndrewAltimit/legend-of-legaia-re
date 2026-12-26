@@ -119,9 +119,9 @@ kbd.gm-key {
   <p>
     An expansion pack sets each game's numbers and layouts in its <code>modes.toml</code> and
     <code>cards.toml</code>: the poker table's blinds, the golf holes, the race track and
-    the cards in the duel deck. The rules themselves are in the port. Two machines given the same
-    button presses stay in step, because the game state uses no floating point and one seeded random
-    generator per session, and the netplay code compares a digest of it.
+    the cards in the duel deck. The rules themselves are in the port. Two machines that receive the same button presses stay in step, because the game state uses no
+    floating-point numbers and only one seeded random generator per session. The netplay code
+    compares a digest of the state to check this.
     <a href="subsystems/expansion-modes.html">Expansion game modes</a> has the details.
   </p>
   <p>
