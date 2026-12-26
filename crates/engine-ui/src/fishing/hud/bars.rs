@@ -35,10 +35,10 @@ impl BarFrame {
     /// `POLY_GT4` (code `0x3C`) sampling `(0..2, 0xF0..0xF2)` of texpage
     /// `0x1F` through CLUT `0x7F84` (`0x801D198C..0x801D19D0`,
     /// `0x801D1B50..0x801D1BAC`): the resident system patch of grey `14` the
-    /// Baka VITAL bars sample too. The pond VRAM does not carry that page, so
-    /// the fill draws flat in the modulated colour.
+    /// Baka VITAL bars sample too. This is the modulated colour without the
+    /// dither, for a surface that draws no screen primitives.
     pub fn fill_drawn_rgb(&self) -> Option<(u8, u8, u8)> {
-        let m = crate::baka_strips::baka_bar_channel;
+        let m = legaia_render_kernels::system_patch::drawn_channel;
         self.fill_rgb.map(|(r, g, b)| (m(r), m(g), m(b)))
     }
 

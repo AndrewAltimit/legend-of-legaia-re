@@ -100,30 +100,9 @@ fn same(retail: &[Gt4], port: &[ScreenPrim], what: &str) -> u32 {
                     tpage: q.tpage,
                 };
                 assert_eq!(*r, port, "{what} #{i}");
+                fills += u32::from(q.clut == legaia_render_kernels::system_patch::CLUT);
             }
-            ScreenPrim::Flat(f) => {
-                fills += 1;
-                assert_eq!(f.ot_index, 3, "{what} #{i}");
-                assert_eq!(r.xy, f.xy, "{what} #{i}: fill geometry");
-                for c in r.rgb {
-                    // The port's fill carries the strip's grey texel already.
-                    assert_eq!(
-                        c.map(legaia_engine_ui::baka_strips::baka_bar_channel),
-                        [f.color[0], f.color[1], f.color[2]],
-                        "{what} #{i}"
-                    );
-                }
-                assert_eq!(
-                    (r.code, r.clut, r.tpage, r.uv),
-                    (
-                        0x3C,
-                        0x7F84,
-                        0x1F,
-                        [(0, 0xF0), (2, 0xF0), (0, 0xF2), (2, 0xF2)]
-                    ),
-                    "{what} #{i}: the fill's system strip"
-                );
-            }
+            ScreenPrim::Flat(_) => panic!("{what} #{i}: an untextured quad"),
         }
     }
     fills

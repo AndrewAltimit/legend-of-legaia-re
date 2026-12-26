@@ -180,48 +180,14 @@ pub struct BakaBarView {
     pub rgb_right: [u8; 3],
 }
 
-/// The 5-bit grey every channel of the bars' texel holds: the bar packet is
-/// a `POLY_GT4` sampling texpage `0x1F` `uv (0, 0xF0)..(2, 0xF2)` through
-/// CLUT `0x7F84`, the resident system patch whose texel is BGR555 grey `14`
-/// (`112` in 8-bit; `legaia_ui_formats::title_pak::OVERLAY_SAVE_UI_PROGRESS_TEXEL_GREY`).
-/// The duel VRAM does not carry that page, so the bar draws untextured with
-/// each vertex colour pre-modulated the way the GPU modulates the texel:
-/// `(14 * c) >> 7` in 5 bits. Retail's full bar end `0xBC` comes out `160`,
-/// the red a retail duel capture measures.
-pub const BAKA_BAR_TEXEL_5BIT: u32 = 14;
-
-/// Modulate an 8-bit vertex channel by the bars' grey texel, as the GPU does.
-pub fn baka_bar_channel(c: u8) -> u8 {
-    (((BAKA_BAR_TEXEL_5BIT * u32::from(c)) >> 7).min(31) << 3) as u8
-}
-
-/// The VITAL bar as a screen primitive: an untextured gouraud quad carrying
-/// the texel-modulated colours ([`BAKA_BAR_TEXEL_5BIT`]), at `ot_index`.
+/// The VITAL bar as a screen primitive: the `POLY_GT4` retail builds over the
+/// resident grey patch (`legaia_render_kernels::system_patch`), at `ot_index`.
 pub fn baka_bar_prim(
     bar: &BakaBarView,
     ot_index: u32,
 ) -> legaia_render_kernels::screen_prim::ScreenPrim {
-    let (x0, y0, x1, y1) = bar.rect;
-    let m = |c: [u8; 3]| {
-        [
-            baka_bar_channel(c[0]),
-            baka_bar_channel(c[1]),
-            baka_bar_channel(c[2]),
-            0xFF,
-        ]
-    };
-    let (l, r) = (m(bar.rgb_left), m(bar.rgb_right));
-    legaia_render_kernels::screen_prim::ScreenPrim::Flat(
-        legaia_render_kernels::screen_prim::FlatQuad {
-            xy: [(x0, y0), (x1, y0), (x0, y1), (x1, y1)],
-            color: l,
-            gouraud: Some([l, r, l, r]),
-            semi_transparent: false,
-            abr_mode: 0,
-            ot_index,
-            depth: None,
-        },
-    )
+    let (l, r) = (bar.rgb_left, bar.rgb_right);
+    legaia_render_kernels::system_patch::fill_prim(bar.rect, [l, r, l, r], ot_index)
 }
 
 /// The shade behind the Baka pause menu on a page without the menu window
@@ -339,12 +305,9 @@ mod tests {
         assert_eq!(dim[0].color[3], 0.5);
     }
 
-    /// The full bar end `0xBC` modulates to the `160` a retail duel capture
-    /// measures, and the bar is a gouraud quad with its two edge colours.
+    /// The bar is a Gouraud quad over the grey patch with its two edge colours.
     #[test]
-    fn the_vital_bar_modulates_by_the_grey_texel() {
-        assert_eq!(baka_bar_channel(0xBC), 160);
-        assert_eq!(baka_bar_channel(0), 0);
+    fn the_vital_bar_is_a_gouraud_quad_over_the_patch() {
         let p = baka_bar_prim(
             &BakaBarView {
                 rect: (0x25, 0x26, 0x89, 0x2B),
@@ -353,12 +316,10 @@ mod tests {
             },
             5,
         );
-        let legaia_render_kernels::screen_prim::ScreenPrim::Flat(q) = p else {
-            panic!("untextured");
+        let legaia_render_kernels::screen_prim::ScreenPrim::Textured(q) = p else {
+            panic!("textured");
         };
-        let g = q.gouraud.expect("gouraud");
-        assert_eq!(g[0], g[2]);
-        assert_eq!(g[1], [160, 0, 0, 0xFF]);
+        assert_eq!(q.gouraud, Some([0xBC6400, 0xBC0000, 0xBC6400, 0xBC0000]));
         assert_eq!(q.ot_index, 5);
     }
 
