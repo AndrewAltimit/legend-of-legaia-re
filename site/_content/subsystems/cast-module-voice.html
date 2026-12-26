@@ -52,7 +52,7 @@
   <p>The seek and poll arms are read from each image. The summon images <code>0903..0934</code> carry the pair and no capture module does. Measured against mednafen's audio output (<a href="audio-internals.html#real-pcm">real-PCM cast channel</a>), every summon's voice lands within a quarter second of retail's, at retail's level. Without that order the voices start up to a second early. Gilium's cast, whose state is inside that freeze, scores <code>0.85</code> with the order and <code>0.23</code> without.</p>
   <h3 id="which-line-a-module-speaks">Voice line selection in the port</h3>
   <p>The port finds a module's voice by scanning its tick for the first head-cue call in the code.</p>
-  <p>Two single-body modules fork their arm 0 on the caster's latch ahead of that call, so the first call is not always the one that runs: PROT 0946 has Big Wave's line first, while Call Wave calls <code>0x150</code> (<code>XA11</code> channel <code>0</code>), and PROT 0953 has Terio Punch's punch first, while the charge calls <code>0x159</code>. The port resolves both forks.</p>
+  <p>Two single-body modules fork their arm 0 on the caster's latch before that call, so the first call is not always the one that runs: PROT 0946 has Big Wave's line first, while Call Wave calls <code>0x150</code> (<code>XA11</code> channel <code>0</code>), and PROT 0953 has Terio Punch's punch first, while the charge calls <code>0x159</code>. The port resolves both forks.</p>
 </section>
 
 <section class="doc-section" id="the-head-cue">
@@ -83,7 +83,7 @@
     <li>the Rogue strikes fork on their element.</li>
   </ul>
   <p>PROT 0944&rsquo;s fork on the victim&rsquo;s HP (<code>0x801F6B20..0x801F6B38</code>) is not carried.</p>
-  <p>Glare also sounds when it lands, which is a sound effect and not a voice. Arm 2 of PROT 0940's <code>0x3C</code> body counts out at <code>0x801F6F30</code>, tests Stone, and on a landing calls <code>FUN_8004FE5C(0xF4, ctx[+0x13])</code> (<code>0x15B</code> for Zora, <code>0x801F7018</code>, ring id <code>0x290</code>) ahead of the guard tests. It then steps to arm 3.</p>
+  <p>Glare also sounds when it lands, which is a sound effect and not a voice. Arm 2 of PROT 0940's <code>0x3C</code> body counts out at <code>0x801F6F30</code>, tests Stone, and on a landing calls <code>FUN_8004FE5C(0xF4, ctx[+0x13])</code> (<code>0x15B</code> for Zora, <code>0x801F7018</code>, ring id <code>0x290</code>) before the guard tests. It then steps to arm 3.</p>
   <p>The port applies the status-only cast on that pass (<code>World::fold_glare_on_its_arm</code>), right after the module tick that counted arm 2 out.</p>
   <p>The roll is that tick&rsquo;s draw (<code>jal 0x80056798</code> at <code>0x801F6F9C</code>), the second of the pass after the frame driver&rsquo;s: <code>battle_korb2_medusa_glare_mid_cast</code>'s recording steps the seed twice across it.</p>
   <p>Applied at the head of the next pass, the roll would take that pass's random number and miss, and the landing cue would never play (cue <code>0.000</code>). With <code>--retail-steps --rand-track</code> it lands as in retail: cue <code>1.000</code>, film <code>.903</code>, arm 3 <code>.973</code>.</p>
@@ -152,7 +152,7 @@
   <p>The applier runs behind the action SM, so the stage it drops is down from the next pass on. That pass finds it down in a module's seek arm and blocks inside <code>CdlSetloc</code>, having made the frame driver's <code>rand()</code> once.</p>
   <p>Recordings of <code>0x9A</code>, <code>0x9C</code>, <code>0x9D</code> and <code>0xA0</code> show the same. On the battle frame cadence the port walks a summon's seed on passes and drops the stage at a pass's end (<code>World::close_sideband_summon_pass</code>). Run on a recording's own passes, this gives the recorded pass on all <code>29</code> Seru films.</p>
   <p>A pass lasts as long as its own work but drains by the step measured on the frame before. A pass whose work runs over <code>263</code> hblanks on a step of <code>1</code> takes two vsyncs, and the read's clock counts the extra one (<code>BattleState::late_vsyncs</code>).</p>
-  <p>Mule&rsquo;s arm 1 pushes its anchor ahead of the stage test, and arm 0&rsquo;s one-frame cut lands over the first pass&rsquo;s push. The pass that leaves pushes for its whole step.</p>
+  <p>Mule&rsquo;s arm 1 pushes its anchor before the stage test, and arm 0&rsquo;s one-frame cut lands over the first pass&rsquo;s push. The pass that leaves pushes for its whole step.</p>
   <p>Off that cadence the engine&rsquo;s side-band is resident, so it keeps the byte up for that CD time alone (<code>SIDEBAND_SLOT_READ_VSYNCS</code> a slot, <code>World::tick_sideband_token</code>) and then drops it.</p>
   <p>While it is up, a module arm that polls it holds (Horn&rsquo;s arm 2, Mule&rsquo;s arm 1; <code>cast_module_camera::sideband_wait_arm</code>), the <code>0x35</code> band word is clamped at <code>1</code>, and the Done band&rsquo;s <code>0x51</code> exit waits.</p>
   <p>A capture replay stopped on a poll arm holds it there as well (<code>PhaseGate::sideband_wait</code>).</p>
@@ -164,7 +164,7 @@
   <p>This table lists each image's <strong>head</strong> cue: the first dispatcher call inside the image's own <code>content_bytes</code>, excluding its inherited tail.</p>
   <p>Several modules raise further cues later (<code>0955</code> has six sites, <code>0962</code> four, <code>0941</code> seven counting the funnel); those are per-phase beds.</p>
   <p><code>0925</code> and <code>0926</code> share a cue because <code>0926</code> is the null-stager sibling of <code>0925</code>.</p>
-  <p>Two single-body modules fork their arm 0 on the caster&rsquo;s latch ahead of the call, and the scan reads the branch laid out first: PROT 0946&rsquo;s is Big Wave&rsquo;s, while Call Wave calls <code>0x150</code> (<code>XA11.XA</code> channel <code>0</code>, <code>0x801F6CF4</code>), and PROT 0953&rsquo;s is the punch, while the charge calls <code>0x159</code> (<code>0x801F6E5C</code>).</p>
+  <p>Two single-body modules fork their arm 0 on the caster&rsquo;s latch before the call, and the scan reads the branch laid out first: PROT 0946&rsquo;s is Big Wave&rsquo;s, while Call Wave calls <code>0x150</code> (<code>XA11.XA</code> channel <code>0</code>, <code>0x801F6CF4</code>), and PROT 0953&rsquo;s is the punch, while the charge calls <code>0x159</code> (<code>0x801F6E5C</code>).</p>
   <p>The port resolves both branches (<code>forked_head_cue</code>, <code>latch_forked_head_cue</code>).</p>
   <div class="table-wrap">
   <table class="compact">

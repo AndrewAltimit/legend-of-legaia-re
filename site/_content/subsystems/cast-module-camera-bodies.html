@@ -49,7 +49,7 @@
     <div class="knob-body">
   <span id="0938-0xb7-mystic-circle-0x801f69ec"></span>
   <dl class="kv">
-    <dt>Shots and drifts</dt><dd><ul><li>Arm 0's cut behind the caster (pitch <code>-0x40</code>, TR <code>(0, 0x600, 0x600)</code>), arm 2's cut to the front (pitch <code>0x180</code>, TR <code>(0, 0x600, 0xC00)</code>)</li><li>Drifts on arms 1 / 2 (TR z <code>+4</code>, TR y <code>-1</code> a vsync) and 3 (<code>+96</code>, <code>-29</code>)</li><li>The caster's rate <code>+0x21D = 4</code> beside the clip <code>7</code> arm 1 stages (<code>0x801F6CD8</code>) and on every arm-2 pass (<code>0x801F6D9C</code>)</li></ul></dd>
+    <dt>Shots and drifts</dt><dd><ul><li>Arm 0's cut behind the caster (pitch <code>-0x40</code>, TR <code>(0, 0x600, 0x600)</code>), arm 2's cut to the front (pitch <code>0x180</code>, TR <code>(0, 0x600, 0xC00)</code>)</li><li>Drifts on arms 1 / 2 (TR z <code>+4</code>, TR y <code>-1</code> per vsync) and 3 (<code>+96</code>, <code>-29</code>)</li><li>The caster's rate <code>+0x21D = 4</code> beside the clip <code>7</code> arm 1 stages (<code>0x801F6CD8</code>) and on every arm-2 pass (<code>0x801F6D9C</code>)</li></ul></dd>
     <dt>Countdown</dt><dd><code>0x801F8040</code>, <strong>absolute</strong>, not scalar-scaled: <code>0x800</code>, drained <code>8 * delta</code></dd>
     <dt>Arms that seat</dt><dd><ul><li>Arm 0 the circle <code>0x801F7D5C</code> and the ray caller <code>0x801F7DC4</code></li><li>Arm 1 <code>0x801F7FE8</code> on the countdown's expiry</li><li>Arms 2 and 3 on the caster, each pass flushing the part pool first (<code>jal 0x80050E74</code>)</li></ul></dd>
     <dt>Stager (op <code>0x20</code>)</dt><dd><code>FUN_801F7AB8</code>: arm 2 seats a ray <code>0x801F7DF4</code> on the caller, which <code>0x801F7DC4</code> calls every eleven frames</dd>
@@ -94,7 +94,7 @@
   <span id="0942-0xaa-dark-typhoon-0x801f69f4"></span>
   <dl class="kv">
     <dt>Shots and drifts</dt><dd><ul><li>Arm 0's <code>0xC</code>-frame shot on the caster (TR <code>(0, 0x500, 0x600)</code>), arm 1's cut (pitch <code>0x40</code>, yaw <code>0x900 - facing</code>, TR <code>(-0xC0, 0x900, 0x200)</code>), arm 2's cut (pitch <code>0xC0</code>, TR <code>(0, 0x600, 0x400)</code>)</li><li>Drifts on every arm past 0 and the vortex records (<a href="cast-module-camera-notes.html#0942-dark-typhoon-0xaa">notes</a>)</li></ul></dd>
-    <dt>Countdown</dt><dd><ul><li><code>0x801F88B4</code>, seeded <code>scalar * 0x180</code></li><li>The chain is ported (<code>POWER_UP_AA_CHAIN</code>), so the director keeps the countdown</li></ul></dd>
+    <dt>Countdown</dt><dd><ul><li><code>0x801F88B4</code>, seeded <code>scalar * 0x180</code></li><li>The chain is ported (<code>POWER_UP_AA_CHAIN</code>), so the director implements the countdown</li></ul></dd>
   </dl>
   <p>In detail: <a href="cast-module-camera-notes.html#0942-dark-typhoon-0xaa">Dark Typhoon (0xAA)</a>.</p>
     </div>
@@ -127,7 +127,7 @@
     <div class="knob-body">
   <span id="0945-0xba-jugger-power-0x801f69f8"></span>
   <dl class="kv">
-    <dt>Shots and drifts</dt><dd><ul><li>Arm 0's cut far down the stage (pitch <code>0x80</code>, yaw <code>-0x80</code>, TR <code>(0, 0x1800, 0x4000)</code>, focus <code>(0, 0, -0x1D00)</code>), three records at <code>(0, 0, 0x1D00)</code>, every party seat and the caster hidden</li><li>Yaw <code>+2</code> and TR z <code>+16</code> a vsync through arm 1, <code>+8</code> through arm 2</li><li>Arm 1's cut on the caster (TR <code>(0, 0x400, 0x800)</code>), which it shows with three records and the message bar</li></ul></dd>
+    <dt>Shots and drifts</dt><dd><ul><li>Arm 0's cut far down the stage (pitch <code>0x80</code>, yaw <code>-0x80</code>, TR <code>(0, 0x1800, 0x4000)</code>, focus <code>(0, 0, -0x1D00)</code>), three records at <code>(0, 0, 0x1D00)</code>, every party seat and the caster hidden</li><li>Yaw <code>+2</code> and TR z <code>+16</code> per vsync through arm 1, <code>+8</code> through arm 2</li><li>Arm 1's cut on the caster (TR <code>(0, 0x400, 0x800)</code>), which it shows with three records and the message bar</li></ul></dd>
     <dt>Countdown</dt><dd><code>0x801F7E5C</code> (Water Column's word), stored <code>scalar &lt;&lt; 7</code>, <code>&lt;&lt; 7</code>, <code>&lt;&lt; 6</code>, not added</dd>
   </dl>
   <p>In detail: <a href="cast-module-camera-notes.html#0945-jugger-power-0xba">Jugger Power (0xBA)</a>.</p>
@@ -147,11 +147,11 @@
     </div>
   </details>
   <details class="knob">
-    <summary><h4 id="framings-by-body-0950-0xab-shadow-break-0x801f6a24">Shadow Break</h4><p class="knob-what">A shot, a cut and three one-frame cuts on the caster, with drifts ahead of every gate.</p><ul class="knob-facts"><li><b>PROT</b><code>0950</code></li><li><b>Action</b><code>0xAB</code></li><li><b>Body</b><code>0x801F6A24</code></li></ul></summary>
+    <summary><h4 id="framings-by-body-0950-0xab-shadow-break-0x801f6a24">Shadow Break</h4><p class="knob-what">A shot, a cut and three one-frame cuts on the caster, with drifts before every gate.</p><ul class="knob-facts"><li><b>PROT</b><code>0950</code></li><li><b>Action</b><code>0xAB</code></li><li><b>Body</b><code>0x801F6A24</code></li></ul></summary>
     <div class="knob-body">
   <span id="0950-0xab-shadow-break-0x801f6a24"></span>
   <dl class="kv">
-    <dt>Shots and drifts</dt><dd><ul><li>Arm 0's <code>0xC</code>-frame shot, the party hidden through arms 1 and 2 and shown on 2's pass, <code>0x20</code>-frame cut (pitch <code>0x180</code>, TR <code>(0, -0x200, 0x600)</code>) and three one-frame cuts on the caster (arms 4, 6, 7)</li><li>Each arm's TR z, TR y, pitch and yaw drift ahead of its gate</li><li>Arm 2's blades, arm 8's rise, arm 9's fall with its blade halt, arm 10's burst and a thirteen-point ring of three records</li><li>Arm 11 sets the fade of the whole part pool</li></ul></dd>
+    <dt>Shots and drifts</dt><dd><ul><li>Arm 0's <code>0xC</code>-frame shot, the party hidden through arms 1 and 2 and shown on 2's pass, <code>0x20</code>-frame cut (pitch <code>0x180</code>, TR <code>(0, -0x200, 0x600)</code>) and three one-frame cuts on the caster (arms 4, 6, 7)</li><li>Each arm's TR z, TR y, pitch and yaw drift before its gate</li><li>Arm 2's blades, arm 8's rise, arm 9's fall with its blade halt, arm 10's burst and a thirteen-point ring of three records</li><li>Arm 11 sets the fade of the whole part pool</li></ul></dd>
     <dt>Countdown</dt><dd><code>ROLLING_FLARE_SWEEP</code> table</dd>
   </dl>
     </div>
@@ -169,7 +169,7 @@
   <span id="0955-0x60-white-shield-0x801f8f0c"></span>
   <dl class="kv">
     <dt>Shots and drifts</dt><dd><ul><li>Three shots behind the caster on its live pair, TR y <code>0x400</code>: arm 0's <code>0xC</code>-frame shot (pitch <code>-0x20</code>, TR z <code>ctx[+0x6D0] / 2</code>), arm 1's <code>0x100</code>-frame pull (pitch <code>0x80</code>, TR z <code>ctx[+0x6D0]</code>), arm 2's <code>0x40</code>-frame level-off (pitch <code>0</code>)</li><li>Arm 3 is the buff</li></ul></dd>
-    <dt>Countdown</dt><dd><ul><li><code>0x801F9D28</code>, seeded <code>scalar * 12</code>, re-armed <code>&lt;&lt; 8</code> / <code>* 0x60</code></li><li>The chain is ported (<code>white_shield_tick</code>), so the director keeps the countdown and its hold. <code>battle_bubu2_spoon_white_shield_mid_cast</code> holds arm 0's table with <code>96</code> left</li></ul></dd>
+    <dt>Countdown</dt><dd><ul><li><code>0x801F9D28</code>, seeded <code>scalar * 12</code>, re-armed <code>&lt;&lt; 8</code> / <code>* 0x60</code></li><li>The chain is ported (<code>white_shield_tick</code>), so the director implements the countdown and its hold. <code>battle_bubu2_spoon_white_shield_mid_cast</code> holds arm 0's table with <code>96</code> left</li></ul></dd>
   </dl>
     </div>
   </details>
@@ -179,7 +179,7 @@
   <span id="0955-0x6e-kiss-of-death-0x801f86a4"></span>
   <dl class="kv">
     <dt>Shots and drifts</dt><dd><ul><li>Arm 0's <code>0xC</code>-frame shot on the caster (pitch <code>-0x20</code>, TR <code>(0, 0x400, ctx[+0x6D0] / 3)</code>), arm 1's <code>0xA0</code>-frame pull-in (pitch <code>0x80</code>, TR z <code>ctx[+0x6D0] / 2</code>), arm 3's cut on the victim after turning it to the caster (TR <code>(0, 0x500, 0x600)</code>)</li><li>TR z drift <code>scalar * delta</code> on arms 4 and 5</li></ul></dd>
-    <dt>Countdown</dt><dd><ul><li><code>0x801F9D28</code>, seeded <code>scalar * 12</code>, re-armed <code>&lt;&lt; 7</code> / <code>&lt;&lt; 5</code> / <code>&lt;&lt; 7</code> / <code>&lt;&lt; 7</code></li><li>The body's chain is ported (<code>kiss_of_death_tick</code>), so the director keeps the countdown, the records and the tints (<a href="cast-module-enemy-casts-later.html#prot-0955-kiss-of-death">PROT 0955 (Kiss of Death)</a>)</li></ul></dd>
+    <dt>Countdown</dt><dd><ul><li><code>0x801F9D28</code>, seeded <code>scalar * 12</code>, re-armed <code>&lt;&lt; 7</code> / <code>&lt;&lt; 5</code> / <code>&lt;&lt; 7</code> / <code>&lt;&lt; 7</code></li><li>The body's chain is ported (<code>kiss_of_death_tick</code>), so the director implements the countdown, the records and the tints (<a href="cast-module-enemy-casts-later.html#prot-0955-kiss-of-death">PROT 0955 (Kiss of Death)</a>)</li></ul></dd>
   </dl>
     </div>
   </details>
@@ -220,7 +220,7 @@
   <span id="0958-0x79-blazing-slash-0x801f6dd8"></span>
   <dl class="kv">
     
-    <dt>Countdown</dt><dd><ul><li><code>0x801F93B8</code>, seeded <code>scalar * 12</code> and re-armed by adding</li><li>Arm 24 holds on the victim's knockdown clip instead. The phase port (<code>blazing_slash_tick</code>) keeps the phase, so the director keeps only the countdown</li></ul></dd>
+    <dt>Countdown</dt><dd><ul><li><code>0x801F93B8</code>, seeded <code>scalar * 12</code> and re-armed by adding</li><li>Arm 24 holds on the victim's knockdown clip instead. The phase port (<code>blazing_slash_tick</code>) keeps the phase, so the director implements the countdown</li></ul></dd>
   </dl>
   <p>In detail: <a href="cast-module-camera-notes-delilas.html#0958-blazing-slash">Blazing Slash</a>.</p>
     </div>
@@ -244,7 +244,7 @@
   <span id="0960-0xa6-neo-star-slash-0x801f69d8"></span>
   <dl class="kv">
     
-    <dt>Countdown</dt><dd><ul><li><code>0x801F8E50</code>, seeded <code>scalar &lt;&lt; 5</code></li><li>The chain (<code>NEO_STAR_SLASH_CHAIN</code>) keeps the phase, and the director keeps the countdown</li></ul></dd>
+    <dt>Countdown</dt><dd><ul><li><code>0x801F8E50</code>, seeded <code>scalar &lt;&lt; 5</code></li><li>The chain (<code>NEO_STAR_SLASH_CHAIN</code>) carries the phase, so the director implements the countdown</li></ul></dd>
   </dl>
   <p>In detail: <a href="cast-module-camera-notes-bosses.html#0960-neo-star-slash">Neo Star Slash</a>.</p>
     </div>
@@ -327,7 +327,7 @@
   <p>The casts above that list <em>Arms that seat</em> instead make their spawn calls inside <code>0x70</code>, on the same passes as their arms in retail (<code>cast_module_camera::capture_arm_spawns</code>, keyed on the module and the body the trampoline picks, <code>capture_spawns_per_arm</code>), which also keeps the records of a cell's other bodies off the screen.</p>
 
 <p>The ported stagers run off the parts' own calls (<code>chaos_breath_cell_stager_spawns</code>, <code>guilty_cross_cell_stager_spawns</code>, <code>call_wave_stager_spawns</code>, <code>blade_breath_cell_stager_spawns</code>, <code>dead_end_crisis_stager_spawns</code>, via <code>World::run_part_stager_calls</code>) and only for the bodies above; the cells' other bodies (Chaos Breath, Glare, Curse All and the rest of their cells) keep the whole-set placement.</p>
-<p>Big Wave's arm 6 also ORs <code>0x20</code> into <code>+0x52</code> of the first two records it seats (<code>0x801F7204..0x801F723C</code>), which lifts the model draw's origin near reject (<code>0x8001B1A8..0x8001B1DC</code>); a recording holds those two at view depths from <code>328</code>, so the reject never fires on them and the engine does not model it. The sheet whose table holds fewer packets than its mesh is drawn with a <a href="renderer-internals.html#mesh-leaf">raised <code>+0x42</code></a>.</p>
+<p>Big Wave's arm 6 also ORs <code>0x20</code> into <code>+0x52</code> of the first two records it seats (<code>0x801F7204..0x801F723C</code>), which lifts the model draw's origin near reject (<code>0x8001B1A8..0x8001B1DC</code>); a recording shows those two at view depths from <code>328</code>, so the reject never fires on them and the engine does not model it. The sheet whose table holds fewer packets than its mesh is drawn with a <a href="renderer-internals.html#mesh-leaf">raised <code>+0x42</code></a>.</p>
   <p>The Call Wave rays grow their length channel <code>+0xC8</code> off the rate op <code>0x1C</code> stores at <code>+0xCA</code> (<a href="script-vm-opcodes.html#opcode-reference">move vm</a>).</p>
 </section>
 
@@ -347,7 +347,7 @@
     </tbody>
   </table>
   </div>
-  <p>Curse All shows the effect of leaving the pool alone. The purple rings that arm 1's record <code>0x801F7FD0</code> keeps emitting continue through arm 3 and into arm 4 beside arm 3's record: a <code>--retail-parts</code> recording of <code>battle_kor_dead_bone_curse_all_mid_cast</code> holds the ring children cycling level <code>0x1000</code> to <code>0x400</code> through both arms. The film reads arm 3 <code>1.000</code> and arm 4 <code>.994</code>, against <code>.843</code> and <code>.868</code> with the rings flushed. For Chaos Breath, <code>dohaty_dohati_chaos_breath</code> arm 3 reads <code>.920</code> against <code>.898</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <p>Curse All shows the effect. The purple rings that arm 1's record <code>0x801F7FD0</code> keeps emitting run on through arm 3 and into arm 4 beside arm 3's record: a <code>--retail-parts</code> recording of <code>battle_kor_dead_bone_curse_all_mid_cast</code> holds the ring children cycling level <code>0x1000</code> to <code>0x400</code> through both arms. The film reads arm 3 <code>1.000</code> and arm 4 <code>.994</code>, against <code>.843</code> and <code>.868</code> with the rings flushed. For Chaos Breath, <code>dohaty_dohati_chaos_breath</code> arm 3 scores <code>.920</code> against <code>.898</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
 </section>
 
 <section class="doc-section" id="struck-seats-facing">

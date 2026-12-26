@@ -14,7 +14,7 @@
   <table class="compact stack">
     <thead><tr><th>PROT</th><th>word</th><th>drain</th><th>gate shapes beyond the plain countdown</th></tr></thead>
     <tbody>
-      <tr><td>0918</td><td><code>0x801F92E4</code></td><td><code>scalar * step</code></td><td>arm 6 counts the creature record's <code>+0x72</code> up <code>4 * scalar</code> a frame to <code>0x1000</code>; arm 17 has no gate</td></tr>
+      <tr><td>0918</td><td><code>0x801F92E4</code></td><td><code>scalar * step</code></td><td>arm 6 counts the creature record's <code>+0x72</code> up <code>4 * scalar</code> per frame to <code>0x1000</code>; arm 17 has no gate</td></tr>
       <tr><td>0919</td><td><code>0x801F8E5C</code></td><td><code>scalar * step</code></td><td>arm 1 drains with no gate</td></tr>
       <tr><td>0922</td><td><code>0x801FA0B8</code></td><td><code>scalar * step</code>, positive words only</td><td>arm 8 walks the creature's clip frame <code>+0x68</code> back from <code>0x1D0</code> while it drains; arm 24 waits for every monster seat to settle</td></tr>
       <tr><td>0924</td><td><code>0x801F7C48</code></td><td><code>step</code></td><td>arm 1 drains with no gate</td></tr>
@@ -32,8 +32,8 @@
 <section class="doc-section" id="prot-0918-0922-and-0927-directors">
   <h2>What Kemaro, Puera and Juggernaut share</h2>
   <span id="what-the-directors-carry"></span><span id="the-seat-writes-beside-the-directors"></span>
-  <p>Kemaro (<code>0x90</code>), Puera (<code>0x94</code>) and Juggernaut (<code>0x99</code>) run a director over their hold tables that carries every camera write of the body, read off each image's own disassembly: the <code>FUN_801D829C</code> cuts on the arms' passes, and the drifts the arms add to the camera globals (pitch / yaw <code>0x8007B790</code> / <code>0x8007B792</code>, TR <code>0x800840B8..C0</code>). Ports: <code>cast_module_camera::kemaro_direct</code>, <code>puera_direct</code>, <code>juggernaut_direct</code>.</p>
-  <p><strong>Drifts.</strong> They run on every pass, held or not, with two exceptions. Puera's run only while its countdown is still positive, since they sit past the <code>blez</code>. Kemaro's arm 4 drifts only while its drained countdown stays above <code>scalar &lt;&lt; 5</code>, tested once a pass on the whole pass's drain, so the pass that crosses drifts none of its frames.</p>
+  <p>Kemaro (<code>0x90</code>), Puera (<code>0x94</code>) and Juggernaut (<code>0x99</code>) run a director over their hold tables that carries every camera write of the body, taken from each image's own disassembly: the <code>FUN_801D829C</code> cuts on the arms' passes, and the drifts the arms add to the camera globals (pitch / yaw <code>0x8007B790</code> / <code>0x8007B792</code>, TR <code>0x800840B8..C0</code>). Ports: <code>cast_module_camera::kemaro_direct</code>, <code>puera_direct</code>, <code>juggernaut_direct</code>.</p>
+  <p><strong>Drifts.</strong> They run on every pass, held or not, with two exceptions. Puera's run only while its countdown is still positive, since they sit past the <code>blez</code>. Kemaro's arm 4 drifts only while its drained countdown stays above <code>scalar &lt;&lt; 5</code>, tested once per pass on the whole pass's drain, so the pass that crosses drifts none of its frames.</p>
   <p>A per-tick test would drift three of four (pitch <code>3970</code>, TR z <code>4316</code> against retail's <code>3976</code>, <code>4348</code>). Juggernaut's cuts and drifts are PROT 0966's one for one; the Evil Seru Magic body is the same choreography, numbered differently.</p>
   <p><strong>Spawns.</strong> Each director reports its spawn calls, so the records are seated on the arm that makes the call. Every anchor is a literal stack trio or a seat: Puera's arm 13 seats two rings and its arm 18 a standing ring of 23, each point off the trig table the arm indexes.</p>
   <p>The fades are the presentation hook's, decoded off the image (<a href="cast-module-port.html">Presentation calls</a>). The captions are the arms' own (<code>ModuleCaption::ModuleString</code> prints the string at the head of 0927's image, its attack name).</p>
@@ -51,7 +51,7 @@
 
   <h3 id="tr-y-shakes">TR y shakes</h3>
   <span id="the-tr-y-shakes-are-a-frames"></span>
-  <p>Kemaro's arm 4 and Puera's arms 14 and 15 shake the camera by storing TR y on every pass, off a word they bump once a pass:</p>
+  <p>Kemaro's arm 4 and Puera's arms 14 and 15 shake the camera by storing TR y on every pass, off a word they bump once per pass:</p>
   <div class="table-wrap">
   <table class="compact stack">
     <thead><tr><th>Arm</th><th>Word</th><th>Values</th></tr></thead>
@@ -61,8 +61,8 @@
     </tbody>
   </table>
   </div>
-  <p>Puera's store is ahead of the arm's gate. Kemaro's arm 4 also takes <code>product / 4</code> off the pitch halfword <code>0x8007B790</code>, not the yaw (<code>lhu v0,-0x4870(a0)</code> at <code>0x801F710C</code>). PROT 0927's epilogue shake also steps once a frame: the tick body steps its word <code>0x801F9C90</code> once a call, and the battle frame driver calls it once a frame.</p>
-  <p>The directors (<code>kemaro_arm4_shake</code>, <code>puera_shake</code>) and <code>World::juggernaut_shake</code> take each word once a pass, on the pass's last tick or the tick that leaves the arm. Stepped on every vsync of a step-<code>4</code> pass, Juggernaut's twenty-frame swing on arm 12 would run out in five frames as a flat <code>-16</code> a frame.</p>
+  <p>Puera's store is before the arm's gate. Kemaro's arm 4 also takes <code>product / 4</code> off the pitch halfword <code>0x8007B790</code>, not the yaw (<code>lhu v0,-0x4870(a0)</code> at <code>0x801F710C</code>). PROT 0927's epilogue shake also steps once per frame: the tick body steps its word <code>0x801F9C90</code> once a call, and the battle frame driver calls it once per frame.</p>
+  <p>The directors (<code>kemaro_arm4_shake</code>, <code>puera_shake</code>) and <code>World::juggernaut_shake</code> take each word once per pass, on the pass's last tick or the tick that leaves the arm. Stepped on every vsync of a step-<code>4</code> pass, Juggernaut's twenty-frame swing on arm 12 would run out in five frames as a flat <code>-16</code> per frame.</p>
   <p>On the Gobu Gobu films the engine's camera holds retail's pitch and TR y pass for pass through these arms (<code>camera.csv</code>), and the films read <code>0x90</code> <code>.976</code> (arm 5 <code>.967</code>), <code>0x94</code> <code>.937</code> (arms 14 and 15 <code>1.000</code> / <code>.998</code>), <code>0x99</code> <code>.899</code> (arm 12 <code>.889</code>). Grade <code>disassembly</code> + <code>capture</code>.</p>
 
 </section>
@@ -91,7 +91,7 @@
   <p>On the boot row the spear would be clipped away. Arm 13 also seats the bite's ring and cross (<a href="cast-module-summon-directors.html#ported-stagers">ported stagers</a>). Arm <code>0x13</code>'s pass halts the seven parts it holds handles on, the cliff slab among them (<code>World::apply_kemaro_writes</code>).</p>
   <p>The streak that crosses the screen is the spear arm 9 places on the creature (<code>0x801F8ED8</code>, <code>0x801F8F48</code>, <code>0x801F8FB8</code>, handles at <code>0x801F92CC..0x801F92D4</code>). Arms 13 to 17 move it by handle (<code>World::kemaro_spear_writes</code>):</p>
   <ul>
-    <li>Arm 13 lowers its <code>z</code> by <code>(scalar * step) &lt;&lt; 5</code> a pass while the word, read ahead of the pass's drain (<code>0x801F7C2C</code>, the drain at <code>0x801F7D98..0x801F7DA8</code>), is at or under <code>scalar &lt;&lt; 5</code> and the first record is at or past <code>-0x7FF</code>. Its pass sets <code>z = 0x1400</code>.</li>
+    <li>Arm 13 lowers its <code>z</code> by <code>(scalar * step) &lt;&lt; 5</code> per pass while the word, read before the pass's drain (<code>0x801F7C2C</code>, the drain at <code>0x801F7D98..0x801F7DA8</code>), is at or under <code>scalar &lt;&lt; 5</code> and the first record is at or past <code>-0x7FF</code>. Its pass sets <code>z = 0x1400</code>.</li>
     <li>Arm <code>0xE</code> sets <code>z = word * 32 - 0xA00</code> each pass, and on its pass <code>z = ctx[+0x6D0] / 8 + 0x800</code> at four thirds of the victim's height.</li>
     <li>Arms 15 and 16 lower it again. Arm 16's pass sets <code>z = -0xB00</code> and arm 7's record at <code>y = 0x200</code>.</li>
     <li>Arm 17 sets its height off the victim's <code>+0x3E</code> by monster id (<code>5 h / 4</code>, or <code>7 h / 8</code>, <code>h</code>, <code>9 h / 4</code>, <code>3 h / 4</code> for the ids the jump table at the slot-B base names, <code>0x801F8408..0x801F8524</code>).</li>
@@ -101,11 +101,11 @@
   <h3 id="kemaro-victim">Victim and focus</h3>
   <p><strong>Victim tint.</strong> Arm 16 darkens the victim and does not hide it (<code>+0x04 = 0x401004</code>, <code>+0x21C = 0xC8</code>, <code>0x801F81E0..0x801F825C</code>). The reaction arm 15 staged has to tick, and its cue is heard on arm 17. The flag is the tint pass's cursor-dim arm (colour <code>0x010101</code> at weight <code>0x1000</code>, <a href="battle-actor-rendering.html">battle actor rendering</a>), so the victim draws as a dark silhouette through arms 16 to 19.</p>
   <p><strong>Focus height.</strong> Arms 16 and 17 focus on the first arm-9 part's height, which arm <code>0xE</code>'s pass sets to <code>trunc(victim[+0x3E] * 4 / 3)</code> (<code>0x801F7F5C..0x801F7F7C</code>, read back at <code>0x801F8280</code> / <code>0x801F83A8</code>): <code>228</code> above the floor on Gobu Gobu (a retail RAM image of arm <code>0x12</code> holds the focus word).</p>
-  <p>With the tint and the focus, arm <code>0x12</code> reads <code>.820</code> and arm <code>0x13</code> <code>.736</code> on the Gobu Gobu film, against <code>.638</code> and <code>.570</code> without. Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <p>With the tint and the focus, arm <code>0x12</code> scores <code>.820</code> and arm <code>0x13</code> <code>.736</code> on the Gobu Gobu film, against <code>.638</code> and <code>.570</code> without. Grade <code>disassembly</code> + <code>capture</code>.</p>
 
   <h3 id="kemaro-hidden-discs">Hidden discs</h3>
   <p><strong>Discs.</strong> Arm 17's first two records, <code>0x801F911C</code> and <code>0x801F9160</code>, are static discs (<code>ROT_ADD</code> roll <code>-0x400</code>, op <code>0x13</code> radius <code>0</code> to <code>0x1800</code> / <code>0x2800</code>, both heights <code>-0x8000</code>) that do not change the picture.</p>
-  <p>They are placed on the victim's position but on the stack's angle trio, not the victim's (<code>a0 = victim + 0x34</code>, <code>a1 = sp+0x20</code> at <code>0x801F85CC..0x801F8630</code>, the shot's yaw <code>0xC00</code> with its pitch zeroed); a <code>--retail-parts</code> recording holds them at rotation <code>(0, 0xC00, -0x400)</code> (<code>SpawnAnchor::VictimRot</code>).</p>
+  <p>They are placed on the victim's position but on the stack's angle trio, not the victim's (<code>a0 = victim + 0x34</code>, <code>a1 = sp+0x20</code> at <code>0x801F85CC..0x801F8630</code>, the shot's yaw <code>0xC00</code> with its pitch zeroed); a <code>--retail-parts</code> recording shows them at rotation <code>(0, 0xC00, -0x400)</code> (<code>SpawnAnchor::VictimRot</code>).</p>
   <p>Turned that way each disc is <code>0x8000</code> units out along the view axis, four times that in the battle's eye space, so every corner saturates <code>SZ</code> and <code>AVSZ4</code> links the <code>GT4</code>s in the table's last word. The band wash that the dispatchers' tail linked there first is drawn after them and covers the screen.</p>
   <p>A retail table of arm <code>0x12</code> holds the <code>32</code> packets in bucket <code>4095</code> between the fill and the wash's two <code>G4</code>s, and its raster with or without them is the same picture (<a href="renderer-port.html#the-far-bucket-under-the-cast-wash">the far bucket under the wash</a>). Grade <code>disassembly</code> + <code>capture</code>.</p>
   <p id="prot-0918-not-carried"><strong>Not carried.</strong> Kemaro's arm-<code>0x12</code> quiver (<code>0x801F86E4..0x801F8758</code>), its arm-12 absolute pose store, and the heights its arms 13..17 walk the arm-9 parts through.</p>
@@ -119,7 +119,7 @@
   <p>The twenty parts of arm 4 follow the creature's decoded pose objects <code>ctx+0x6F4</code>, which no director can read, so the band places them on arms 5..7 (<code>seat_spoon_eye_parts</code>) from the same pool the creature's own draw reads.</p>
   <p><strong>Heal.</strong> Arm 7's pass raises the roster panels as Orb's arm 9 does (<code>0x801F83E4..0x801F8450</code>). Both arms pass the healed group's extent as their records' scale with <code>lh a3,0x2C(sp)</code>, which reads the stack TR z after the tween builder <code>FUN_801D829C</code> rewrote it in place (<code>(z &lt;&lt; 8) / 0xA0</code>), so an extent of <code>0x400</code> places Spoon's column and fans at <code>0x666</code>.</p>
   <p>Arm 7 turns those records to the arm's shot yaw, <code>0x800 - creature[+0x46]</code> (<code>0x801F7DF8..0x801F7E14</code>), and adds <code>0x400</code> after the second (<code>0x801F7E78..0x801F7E88</code>). The creature's facing is subtracted, where Orb's arm 9 adds it (<code>0x801F7984..0x801F7998</code>). The two share the shot-point anchor but not its turn (<code>SpawnAnchor::ShotPointAgainstFacing</code> for Spoon).</p>
-  <p>Turned the Orb way, every fan and column of the heal, and every part they spawn, would be twice the facing off retail's yaw (<code>68</code> units on the Gobu Gobu cast, a constant offset part for part in a <code>--retail-parts</code> recording). The spinning heal of arm 8 reads <code>.737</code> that way and <code>.980</code> the Spoon way. Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <p>Turned the Orb way, every fan and column of the heal, and every part they spawn, would be twice the facing off retail's yaw (<code>68</code> units on the Gobu Gobu cast, a constant offset part for part in a <code>--retail-parts</code> recording). The spinning heal of arm 8 scores <code>.737</code> that way and <code>.980</code> the Spoon way. Grade <code>disassembly</code> + <code>capture</code>.</p>
   <p>Spoon and Mushura raise their creature's <code>+0x42 = 2</code> over object-effect row 1, as Juggernaut does, so the creature is clipped by a moving plane. Spoon's top starts at <code>-0x280</code> and climbs a frame product a pass on arm 3, so the creature rises through it. Mushura's is tilted <code>-0x400</code> and cut at the victim's plane less <code>0x800</code>.</p>
 </section>
 
@@ -130,7 +130,7 @@
 
   <h3 id="arms">Arms</h3>
   <span id="the-tick-countdown-gates-and-the-rains-words"></span><span id="arm-8-the-closing-shot-frames-the-row"></span><span id="arm-9-the-hit"></span>
-  <p>The tick's arms are countdown gates on <code>0x801F8440</code> (drained <code>rate * speed</code> a pass) with camera writes.</p>
+  <p>The tick's arms are countdown gates on <code>0x801F8440</code> (drained <code>rate * speed</code> per pass) with camera writes.</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Arm</th><th>What it does</th></tr></thead>
@@ -139,9 +139,9 @@
       <tr><td>Seat arm</td><td>Stores only a height (<code>+0x36 = -(scalar &lt;&lt; 8)</code>, <code>0x801F6D18..0x801F6D28</code>) and a clip bump, so the creature hangs over the caster where <code>FUN_801F19EC</code> leaves it</td></tr>
       <tr><td><code>3</code>, exit</td><td>Prints the spell name at the label's place (<code>0x801F6E08..0x801F6E94</code>)</td></tr>
       <tr><td><code>5</code>, exit</td><td>Prints the attack name over it (<code>0x801F6F70..0x801F6FC0</code>) and seeds the budget <code>_DAT_8007BDC0 = 0x204</code></td></tr>
-      <tr><td><code>6</code></td><td>Drains the budget by <code>2 * rate</code> a pass (<code>0x801F70CC</code>), pins it at <code>4</code> on its exit, and builds the <a href="#clouds">clouds</a></td></tr>
+      <tr><td><code>6</code></td><td>Drains the budget by <code>2 * rate</code> per pass (<code>0x801F70CC</code>), pins it at <code>4</code> on its exit, and builds the <a href="#clouds">clouds</a></td></tr>
       <tr><td><code>8</code>, exit</td><td>Frames the cast's target</td></tr>
-      <tr><td><code>9</code></td><td>Steps the colour towards red once a vsync and pins <code>0xFF4040</code> on its exit, where the damage lands on every living monster</td></tr>
+      <tr><td><code>9</code></td><td>Steps the colour towards red once per vsync and pins <code>0xFF4040</code> on its exit, where the damage lands on every living monster</td></tr>
       <tr><td><code>10</code></td><td>Holds, its countdown spent, until every monster is idle or faded (<code>0x801F7A90..0x801F7B1C</code>, <code>slippery_direct</code>)</td></tr>
       <tr><td><code>0xFF</code></td><td>Clears the budget</td></tr>
     </tbody>
@@ -149,7 +149,7 @@
   </div>
   <p><strong>Arm 8's frame.</strong> The target comes off the creature's target byte <code>+0x1DD</code> (the caster's, copied by the installer at <code>0x801F1D98..0x801F1DB8</code>). Slippery's own group code frames the monster row's centre through <code>FUN_801DCEAC</code> with its extent doubled into TR z (<code>0x801F7564..0x801F7590</code>).</p>
   <p><strong>Arm 9's exit.</strong> Past the hit it tints every struck monster magenta (<code>+0x04 = 0x3FF003FF</code>, <code>+0x0C = 0x1000</code>) and seats the two purple rings <code>0x801F8344</code> / <code>0x801F8398</code> and the burst <code>0x801F83EC</code> on the camera focus, on the creature's angle trio (<code>0x801F7910..0x801F79E8</code>, <code>World::slippery_hit_exit</code>).</p>
-  <p>The purple flash is the presentation decoder's. Arm 10 reads <code>.900</code> frame by frame with the rings and <code>.830</code> without. The hit loop also turns each struck seat to the camera's focus point (<a href="cast-module-rules.html#struck-seats-facing">struck seats' facing</a>).</p>
+  <p>The purple flash is the presentation decoder's. Arm 10 scores <code>.900</code> frame by frame with the rings and <code>.830</code> without. The hit loop also turns each struck seat to the camera's focus point (<a href="cast-module-rules.html#struck-seats-facing">struck seats' facing</a>).</p>
   <p>The breath parts and fades are not carried.</p>
 
   <h3 id="rain-routine">Rain routine</h3>
@@ -166,10 +166,10 @@
 
   <h3 id="one-call-a-frame">One call a frame</h3>
   <span id="the-calls-rate-is-the-frame-step"></span>
-  <p>The call comes from the draw tick, latched once a frame by <code>ctx[+0x272]</code> (<code>0x80048104..0x800481B0</code>), and its rate is the frame step. The draw tick runs after the module's whole pass, so the routine reads the budget the pass left, and the pass that seeds the budget already rains.</p>
+  <p>The call comes from the draw tick, latched once per frame by <code>ctx[+0x272]</code> (<code>0x80048104..0x800481B0</code>), and its rate is the frame step. The draw tick runs after the module's whole pass, so the routine reads the budget the pass left, and the pass that seeds the budget already rains.</p>
   <p>The port therefore makes the call on the last of a pass's ticks, at that frame's step. One call per vsync at rate <code>1</code> would drop each streak a quarter as far and roll its spawns four times as often, for a storm about four times as dense as retail's.</p>
-  <p>A <code>0x92</code> recording draws <code>1033</code> words on the frame that leaves arm 5 and <code>1031</code>, <code>1025</code>, <code>1024</code> on the next three: one roll a free record and four words a seeded drop. A call on every tick would draw about <code>4100</code>. With the one call the plain film holds retail's words through arm 9. Grade <code>capture</code>.</p>
-  <p>The call also follows everything the module's pass does, the hit's roll included (<code>World::run_due_module_rain</code>). With the rain's draws ahead of the roll the <code>0x92</code> film would hit for <code>792</code> where retail hits for <code>717</code>.</p>
+  <p>A <code>0x92</code> recording draws <code>1033</code> words on the frame that leaves arm 5 and <code>1031</code>, <code>1025</code>, <code>1024</code> on the next three: one roll a free record and four words a seeded drop. A call on every tick would draw about <code>4100</code>. With the one call the plain film matches retail's words through arm 9. Grade <code>capture</code>.</p>
+  <p>The call also follows everything the module's pass does, the hit's roll included (<code>World::run_due_module_rain</code>). With the rain's draws before the roll the <code>0x92</code> film would hit for <code>792</code> where retail hits for <code>717</code>.</p>
 
   <h3 id="clouds">Clouds</h3>
   <span id="arm-6-the-storm-clouds"></span>
@@ -186,7 +186,7 @@
   <p>PCSX-Redux's software <code>drawSoftwareLineShade</code> overwrites one end's colour with the other's when <code>dx &lt; 0</code>, so such a line takes the tail's black at both ends and adds nothing. The module's routine has no such test, so the port keeps those streaks. Grade <code>capture</code>, with the emulator's source for the cause.</p>
 
   <h3 id="slippery-rise">Rising out of the floor</h3>
-  <p>Slippery's creature rises out of the floor. Arm 2's exit places it at <code>y = -(scalar &lt;&lt; 8)</code> and stages clip 1 bare, arm 3 lifts it <code>4 p</code> a pass and puts it on the floor (<code>0x801F6D18..0x801F6DE0</code>, <code>World::apply_slippery_writes</code>), and arm 7's exit bumps clip 2.</p>
+  <p>Slippery's creature rises out of the floor. Arm 2's exit places it at <code>y = -(scalar &lt;&lt; 8)</code> and stages clip 1 bare, arm 3 lifts it <code>4 p</code> per pass and puts it on the floor (<code>0x801F6D18..0x801F6DE0</code>, <code>World::apply_slippery_writes</code>), and arm 7's exit bumps clip 2.</p>
 </section>
 
 <section class="doc-section" id="slippery-and-iota">
@@ -202,7 +202,7 @@
   <p>Puera's yellow edge glow is a ring locked to the camera. It is so close to the eye that only the GTE's divide cap brings it onto the screen, and the port's PSX mode applies that cap in battle as well as on the field.</p>
   <p>Its ring of twenty-three spikes is seated again as crystals that rain down round the monster. The crystals draw front faces only, as does every battle effect mesh whose colour word lacks the double-sided bit. Drawn on both sides, their additive walls would add up to white instead of pink.</p>
   <p><strong>Puera's ring.</strong> Puera's arm <code>0x12</code> stands twenty-three records in a ring before the creature, part <code>i</code> on the spoke <code>h = i * 0xB2</code>.</p>
-  <p>Arm <code>0x13</code> widens it: every pass, ahead of the gate, part <code>i</code> goes out by <code>(sin h / 64, cos h / 64)</code>, a step the frame delta does not scale, and down and nearer by <code>2 * scalar * delta</code> each (<code>0x801F80EC..0x801F8190</code>). Port: <code>World::widen_puera_ring</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <p>Arm <code>0x13</code> widens it: every pass, before the gate, part <code>i</code> goes out by <code>(sin h / 64, cos h / 64)</code>, a step the frame delta does not scale, and down and nearer by <code>2 * scalar * delta</code> each (<code>0x801F80EC..0x801F8190</code>). Port: <code>World::widen_puera_ring</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
   <span id="puera-the-creatures-clips"></span><span id="puera-crystals"></span>
   <p><strong>Clips</strong> (<code>cast_module_camera::puera_direct</code>):</p>
   <div class="table-wrap">
@@ -225,7 +225,7 @@
     <li>puts it on a floor ring of radius <code>0x2000 / 7</code> at <code>y = -0x2000 - (k &lt;&lt; 10)</code>;</li>
     <li>turns it by three more draws (pitch and roll <code>rand() % 0x101 - 0x80</code>, yaw <code>rand() &amp; 0xFFF</code>; two further draws per part are overwritten).</li>
   </ul>
-  <p>Arm 20 drops them <code>(step * scalar) &lt;&lt; 7</code> a pass, held or not, until each lands on <code>y = -0x100</code>, and each landing raises the pad's rumble. Ports: <code>cast_module_camera::puera_crystal_seats</code> / <code>puera_crystal_fall</code>, applied by <code>World::apply_puera_writes</code>. Arm 20's half-step drift lands on the pitch <code>0x8007B790</code> (<code>0x801F8704..0x801F871C</code>), not the yaw.</p>
+  <p>Arm 20 drops them <code>(step * scalar) &lt;&lt; 7</code> per pass, held or not, until each lands on <code>y = -0x100</code>, and each landing raises the pad's rumble. Ports: <code>cast_module_camera::puera_crystal_seats</code> / <code>puera_crystal_fall</code>, applied by <code>World::apply_puera_writes</code>. Arm 20's half-step drift lands on the pitch <code>0x8007B790</code> (<code>0x801F8704..0x801F871C</code>), not the yaw.</p>
   <p><strong>Breaking up the structure.</strong> Arm 23 (<code>0x801F8A98..0x801F8D10</code>) drains its word by the whole pass and then steps the parts arm 13 seated:</p>
   <ul>
     <li>Under <code>scalar &lt;&lt; 6</code> the body's four (handles <code>1..=4</code>) gain <code>2 * step</code> of shatter word <code>+0x7A</code>.</li>
@@ -247,7 +247,7 @@
     <thead><tr><th>Arm</th><th>Position</th><th>Colour and scale</th></tr></thead>
     <tbody>
       <tr><td>3, leaving</td><td><code>(0, -0x100, -0x800)</code></td><td>Colour word zeroed (<code>sw zero,0x4(s6)</code> at <code>0x801F6DD8</code>), which the tint pass's decay arm eases back up to neutral; node scale <code>+0x72</code> zeroed (<code>0x801F6DDC</code>)</td></tr>
-      <tr><td>4, every pass</td><td><code>24</code> a frame delta along <code>+0x38</code> and <code>2</code> down <code>+0x36</code> (<code>0x801F6E30..0x801F6E58</code>), the draining pass included, so it lands at height <code>0</code></td><td>Scale grows <code>32 * delta</code> a draining pass</td></tr>
+      <tr><td>4, every pass</td><td><code>24</code> per frame delta along <code>+0x38</code> and <code>2</code> down <code>+0x36</code> (<code>0x801F6E30..0x801F6E58</code>), the draining pass included, so it lands at height <code>0</code></td><td>Scale grows <code>32 * delta</code> a draining pass</td></tr>
       <tr><td>4, leaving</td><td><code>+0x38 = 0x400</code> (<code>0x801F718C</code>), the point a retail cast holds from arm 5 on</td><td><code>0x1000</code> (<code>0x801F71A4</code>)</td></tr>
       <tr><td><code>0xB</code>, leaving</td><td>Hidden for the rest of the cast (<code>0x801F7D38..0x801F7D40</code>)</td><td></td></tr>
     </tbody>
@@ -269,13 +269,13 @@
   </table>
   </div>
   <p><strong>When they appear.</strong> Neither the bowl (<code>FUN_80021B04(caller+0x14, caller+0x24, 0x801F9450, 0x1000)</code>) nor the ring exists before a part calls the stager, and the first arm-0 call comes from a part of arm 5. The port lists both as the stager's records (<code>creature_stager_records</code>), because its pager seats every record of a creature module that no arm names.</p>
-  <p>Seated by the pager, the bowl's orange dome would cover the sky from arm 1, where a <code>--retail-parts</code> recording first holds it on arm 5. Arm 2 of the <code>0x95</code> film reads <code>1.000</code> against <code>.872</code> on both the plain and the <code>--retail-steps --rand-track</code> seats. Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <p>Seated by the pager, the bowl's orange dome would cover the sky from arm 1, where a <code>--retail-parts</code> recording first holds it on arm 5. Arm 2 of the <code>0x95</code> film scores <code>1.000</code> against <code>.872</code> on both the plain and the <code>--retail-steps --rand-track</code> seats. Grade <code>disassembly</code> + <code>capture</code>.</p>
   <p><strong>When the bowl goes.</strong> Arm 0 parks its handle in slot 22 of the module's handle table <code>0x801FA478</code> (<code>0x801FA4D0</code>), which arm <code>0xB</code>'s halt loop walks with the tick body's own parked parts (<a href="cast-module-port.html">presentation calls</a>). The bowl goes with the ring and the arm-8 and arm-<code>0xA</code> parts, and the frame returns to the stage.</p>
   <p><strong>When the bowl first steps.</strong> The bowl is created inside its caller's step (<code>jal 0x80021B04</code> at <code>0x801F8BE8</code>). The caller <code>0x801F916C</code> has two nodes behind it on the part list, so the walk reaches the bowl on the same frame, and a recording first holds it at <code>+0x78 = 0xF00</code>, one step down its ramp, on the pass the caller retires.</p>
   <p>Seated on the module's next tick, it would run one pass behind through arms 5 and 6, a 5-bit step dark on the frame's lit pixels.</p>
-  <p><strong>Arm 21's rings.</strong> Arm 21's pass seats the emitter <code>0x801FA3FC</code>, a seventeen-pass loop of the op-<code>0x20</code> call and a wait of <code>0x0B</code>. The emitter's own seat run makes the first call from inside its move-VM step, so retail's first ring is seated ahead of that frame's part-list walk and takes its first <code>+0x100</code> level step on the pass arm 21 opens (a <code>--retail-parts</code> recording holds it at <code>256</code> on the arm's first vsync).</p>
+  <p><strong>Arm 21's rings.</strong> Arm 21's pass seats the emitter <code>0x801FA3FC</code>, a seventeen-pass loop of the op-<code>0x20</code> call and a wait of <code>0x0B</code>. The emitter's own seat run makes the first call from inside its move-VM step, so retail's first ring is seated before that frame's part-list walk and takes its first <code>+0x100</code> level step on the pass arm 21 opens (a <code>--retail-parts</code> recording shows it at <code>256</code> on the arm's first vsync).</p>
   <p>The port seats arm 2's ring and arm 0's bowl on the caller's frame, reached by the walk where the caller has a node behind it (<code>SummonScene::seat_walk</code>). Arm 0's stage byte and arm 1's fade stay on the module's tick.</p>
-  <p>Run on the module's next tick, every ring would be one step small and dim through the arm (<code>.789</code> on every film seat). Arm 21 of the <code>0x95</code> film reads <code>.996</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <p>Run on the module's next tick, every ring would be one step small and dim through the arm (<code>.789</code> on every film seat). Arm 21 of the <code>0x95</code> film scores <code>.996</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
   <p><strong>Arm 1's grey.</strong> The fade (kind <code>1</code>, a <code>0x80</code>-frame ramp from <code>0x808080</code> to black, <code>0x801F8C4C..0x801F8C84</code>) is what the beam's flash leaves over arm 11. A retail RAM read in that arm holds it as the one live fade beside arm 10's two still-delayed ones.</p>
   <p>It first steps, and first draws, on the pass after the call, one frame step down its ramp. The spawner <code>FUN_80024E80</code> links a fade onto actor list <code>0</code> (<code>lw a1,-0x3cb4(v0)</code> at <code>0x80024E9C</code>), the part that makes the call ticks on list <code>1</code> (<code>FUN_80021B04</code> links there, <code>0x80021B70</code>), and the frame walks list <code>0</code> first (<code>0x800165A0..0x8001661C</code>).</p>
   <p>A retail ordering table of that pass holds the additive quad at <code>0x7C</code> and the next at <code>0x78</code>.</p>
@@ -340,9 +340,9 @@
     <thead><tr><th>Arm</th><th>Writes</th></tr></thead>
     <tbody>
       <tr><td>0</td><td>Cut to pitch <code>0</code>, TR <code>(0, 0x500, 0x300)</code></td></tr>
-      <tr><td>3</td><td>Drift TR y <code>-2</code> and TR z <code>+8</code> a frame step</td></tr>
+      <tr><td>3</td><td>Drift TR y <code>-2</code> and TR z <code>+8</code> per frame step</td></tr>
       <tr><td>5</td><td>Drift TR y <code>+12</code>, TR z <code>+8</code>, yaw <code>+8</code> and pitch <code>-1</code> a step; cut to pitch <code>0x80</code>, TR <code>(0, 0x1400, 0x4000)</code> on its pass</td></tr>
-      <tr><td>6, 8</td><td>Re-arm a <code>0x40</code>- and a <code>0x20</code>-frame tween to TR <code>(0, 0x2400, 0x2400)</code> and <code>(0, 0x2400, 0x4E20)</code> on every pass ahead of their gates</td></tr>
+      <tr><td>6, 8</td><td>Re-arm a <code>0x40</code>- and a <code>0x20</code>-frame tween to TR <code>(0, 0x2400, 0x2400)</code> and <code>(0, 0x2400, 0x4E20)</code> on every pass before their gates</td></tr>
     </tbody>
   </table>
   </div>
@@ -352,7 +352,7 @@
   <p><strong>Records.</strong> Each is seated on its own arm. Arm 4's pass seats the ring emitter <code>0x801F7D3C</code> on the creature and arm 6's halts it (handle <code>0x801F801C</code>). Arm 6's seats the ray part <code>0x801F7F2C</code>, arm 7's the five shells <code>0x801F7DB0..0x801F7EE0</code>, and arm 8's flushes the pool.</p>
   <p>Seating the record set at the band's entry would draw every additive shell over the whole cast, which is a white frame. Every ring but the first is seated with an earlier one behind the emitter, so the part walk reaches it on that frame and it first shows one step along (level <code>0x1000 - 0x80 * step</code>).</p>
   <p><strong>Creature.</strong> Its stores are <code>World::apply_spikefish_writes</code>: the seat's colour word <code>0x3FFFFFFF</code> and node scale <code>0x300</code>, arm 5's <code>+0x72 += 10 * step</code>, and arm 6's freeze (<code>+0x21D = 0</code>) with the red tint state <code>+0x21C = 3</code>.</p>
-  <p>Arm 5's growth sits ahead of its countdown test (<code>0x801F7018..0x801F7030</code>, <code>bgtz</code> at <code>0x801F7044</code>), so the pass that leaves the arm grows by its whole step too. The port's tick that leaves the arm grows the pass's owed ticks with it (<code>module_cam.countdown.1</code>).</p>
+  <p>Arm 5's growth sits before its countdown test (<code>0x801F7018..0x801F7030</code>, <code>bgtz</code> at <code>0x801F7044</code>), so the pass that leaves the arm grows by its whole step too. The port's tick that leaves the arm grows the pass's owed ticks with it (<code>module_cam.countdown.1</code>).</p>
   <p>Otherwise the blowfish would be up to 30 units of scale short through arms 6 to 8 (the recording's leaving pass runs at step 4). <code>item_spikefish_flute</code> scores strict <code>exact</code> .9933 and its Gobu Gobu twin .9950.</p>
   <p><strong>Captions.</strong> The flutes (PROT 0924 and 0925) keep the Item category while they cast, because the seed arm swaps the queue head for the spell id (<a href="battle-action.html#summon-overlay">the summon override</a>). A HUD that reads module captions for category <code>2</code> alone would show none of theirs.</p>
 </section>
