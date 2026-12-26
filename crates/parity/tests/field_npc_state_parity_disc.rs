@@ -385,6 +385,20 @@ const KNOWN_DIVERGENCES: &[KnownDivergence] = &[
                mid-opening-timeline park cohort as rim_elm_zoom_intro",
     },
     KnownDivergence {
+        label: "name_entry_open_pcsx",
+        key: "vis:*",
+        class: "b",
+        note: "the naming screen of the same opening run (rim_elm_zoom_intro_pcsx run on with no \
+               input): the same villagers, still hidden",
+    },
+    KnownDivergence {
+        label: "name_entry_rising_pcsx",
+        key: "vis:*",
+        class: "b",
+        note: "the naming screen of the same opening run (rim_elm_zoom_intro_pcsx run on with no \
+               input): the same villagers, still hidden",
+    },
+    KnownDivergence {
         label: "vahn_walks_out",
         key: "vis:*",
         class: "b",
