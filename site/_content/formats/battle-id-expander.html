@@ -6,11 +6,11 @@
 
 <section class="doc-section" id="battle-id-path" data-doc-sub="scripted-battle-id-path-fun_8005567c">
   <h2>What it does</h2>
-  <p>The enemy list is the <a href="encounter.html#formation-cell">formation cell</a>, four monster numbers in memory. Every retail fight that has been traced fills it from an <a href="encounter.html#layout">encounter record</a>. The executable also has a second way, a global battle id at <code>DAT_8007B7FC</code>, consumed at battle init by <code>FUN_80055B6C</code>, which calls <code>FUN_8005567C</code> (<code>SCUS_942.54</code>) to expand it into a cell shape by id band:</p>
+  <p>The enemy list is the <a href="encounter.html#formation-cell">formation cell</a>, four monster numbers in memory. Every retail fight that has been traced fills it from an <a href="encounter.html#layout">encounter record</a>. The executable also has a second way, a global battle id at <code>DAT_8007B7FC</code>, read at battle init by <code>FUN_80055B6C</code>, which calls <code>FUN_8005567C</code> (<code>SCUS_942.54</code>) to expand it into a cell shape by id band:</p>
   <table>
     <thead><tr><th>Battle id</th><th>Resulting cell</th></tr></thead>
     <tbody>
-      <tr><td><code>0</code></td><td><code>[4, 4, 4, 4]</code> (four explicit <code>sb</code>s at <code>0x80055788..0x800557A4</code>), then the boss-transition arm <code>DAT_8007B64A</code> is cleared</td></tr>
+      <tr><td><code>0</code></td><td><code>[4, 4, 4, 4]</code> (four explicit <code>sb</code>s at <code>0x80055788..0x800557A4</code>), then the boss-transition flag <code>DAT_8007B64A</code> is cleared</td></tr>
       <tr><td>in a bespoke band (<code>0x07..0x09</code>, <code>0x49..0x4D</code>, <code>0x88..0x8B</code>, <code>0xA2..0xFF</code>)</td><td><code>[id, 0, 0, 0]</code>; only <code>0xA2</code> / <code>0xA3</code> / <code>0xA4</code> additionally seed <code>DAT_8007BD10..</code> (with <code>1</code> / <code>3</code> / <code>2</code>)</td></tr>
       <tr><td>any other non-zero</td><td><code>[id, id, id, 0]</code></td></tr>
     </tbody>
@@ -24,14 +24,14 @@
     <li>The writer is the debug menu (PROT 0971), which stores through a pointer. The <code>BATTLE</code> row of its table at <code>0x801CF9D8</code> holds the address of <code>DAT_8007B7FC</code>, and left and right change the value (<code>0x801CEDC8</code>, <code>0x801CEE20</code>).</li>
     <li>Every capture reads the global as <code>0</code>, and battle init takes its "<code>== 0</code> &rArr; preserve the record formation" branch.</li>
   </ul>
-  <p>So retail battles all resolve through the record path and the expander is dev-harness residue (<a href="../subsystems/battle.html">battle scene</a>).</p>
-  <p>Bosses whose ids sit in a bespoke band still use the record path, so a boss id in the bespoke band does not imply the battle-id path:</p>
+  <p>So all retail battles use the record path, and the expander is left over from development tools (<a href="../subsystems/battle.html">battle scene</a>).</p>
+  <p>Bosses whose ids are in a special band still use the record path, so such an id does not mean that the battle-id path was used:</p>
   <ul class="bullets">
     <li>Tetsu (<code>0x4F</code>, town01) - cell <code>[0x4F,0,0,0]</code>, MAN formation row 4 (see the <a href="encounter.html#worked-example">worked example</a>).</li>
-    <li>Zeto (id <code>0x4B</code>; PROT 867: HP 5000, gold 8000, exp 9000) fights in scene <code>garmel</code>. A live PCSX-Redux capture over three runs shows the entity tick <code>FUN_801DA51C</code> storing <code>[0x4B,0,0,0]</code> at the battle-launch tick, with a write-watch on <code>0x8007b7fc</code> silent across the whole fight. The engine enters through the beat record's <code>3E FF 09</code> (<code>3E FF &lt;row&gt;</code>; <code>World::trigger_scripted_battle</code>).</li>
-    <li>Caruban (id <code>0x49</code>, Mt. Rikuroa) is staged by the <code>rikuroa</code> P1[3] boss-stager placement, park-gated on first-visit flag <code>0x142</code>: <code>3E FF 11</code> &rarr; formation row 17. The engine runs it on approach (<code>World::run_boss_stager_record</code>).</li>
+    <li>Zeto (id <code>0x4B</code>; PROT 867: HP 5000, gold 8000, exp 9000) fights in scene <code>garmel</code>. A live PCSX-Redux capture over three runs shows the entity tick <code>FUN_801DA51C</code> storing <code>[0x4B,0,0,0]</code> at the battle-launch tick, with a write-watch on <code>0x8007b7fc</code> recording no write during the whole fight. The engine starts the fight through the scene record's <code>3E FF 09</code> (<code>3E FF &lt;row&gt;</code>; <code>World::trigger_scripted_battle</code>).</li>
+    <li>Caruban (id <code>0x49</code>, Mt. Rikuroa) is staged by the <code>rikuroa</code> P1[3] boss-stager placement, which waits on first-visit flag <code>0x142</code>: <code>3E FF 11</code> &rarr; formation row 17. The engine runs it on approach (<code>World::run_boss_stager_record</code>).</li>
   </ul>
-  <p>Mid-cast Zeto save states pin the id but not the scene: the fight is in <code>garmel</code>, not <code>jou</code>, as the live capture above shows (<a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>).</p>
+  <p>Save states taken while Zeto casts confirm the id but not the scene: the fight is in <code>garmel</code>, not <code>jou</code>, as the live capture above shows (<a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>).</p>
 
   <details class="disclosure">
     <summary>Store order in the expander</summary>

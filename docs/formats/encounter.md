@@ -246,7 +246,7 @@ A second way to fill the formation cell exists in the executable: a global battl
 
 | Battle id | Resulting cell |
 |---|---|
-| `0` | `[4, 4, 4, 4]` (four explicit `sb`s at `0x80055788..0x800557A4`), then clears the boss-transition arm `DAT_8007B64A` |
+| `0` | `[4, 4, 4, 4]` (four explicit `sb`s at `0x80055788..0x800557A4`), then clears the boss-transition flag `DAT_8007B64A` |
 | in a bespoke band (`0x07..0x09`, `0x49..0x4d`, `0x88..0x8b`, `0xa2..0xff`) | `[id, 0, 0, 0]` |
 | any other non-zero | `[id, id, id, 0]` |
 
@@ -256,10 +256,10 @@ Read the disassembly here, not the decompile: Ghidra's C ends with a synthesized
 
 No retail battle is known to use this path. Sweeps of all 47 loaded programs (SCUS + 46 overlays) in four forms - `lui`+`addiu` stores, `lui`+`ori`, gp-relative (`gp = 0x8007B318`), pointer tables - find only readers of `DAT_8007b7fc` (`FUN_8005567c` ×4, `FUN_80055b6c`, the post-battle mode gate `FUN_80046a20`, PROT 0969 at `0x801F6FC8`). The writer is the [debug menu](../subsystems/battle-round-loop.md#dat_8007b7fc-is-a-writer-less-debug-forced-battle-id), which stores through a pointer. Every capture reads the global as `0`, and battle init takes its "`== 0` ⇒ preserve the record formation" branch.
 
-Bosses whose ids sit in a bespoke band still use the **record path**, so "boss id in band ⇒ battle-id path" does not hold:
+Bosses whose ids are in a special band still use the **record path**, so such an id does not mean that the battle-id path was used:
 
 - Zeto (id `0x4B`; PROT 867: HP 5000, gold 8000, exp 9000) fights in scene `garmel`. A live PCSX-Redux capture shows `FUN_801DA51C` storing `[0x4B,0,0,0]` at battle launch, with a write-watch on `0x8007b7fc` silent across the whole fight. The engine enters through `3E FF 09` (`World::trigger_scripted_battle`).
-- Caruban (id `0x49`) is staged by the `rikuroa` P1[3] placement, park-gated on first-visit flag `0x142`: `3E FF 11` → formation row 17. The engine runs it on approach (`World::run_boss_stager_record`).
+- Caruban (id `0x49`) is staged by the `rikuroa` P1[3] placement, which waits on first-visit flag `0x142`: `3E FF 11` → formation row 17. The engine runs it on approach (`World::run_boss_stager_record`).
 
 The cell shape tells the two paths apart: the id path writes `[id, id, id, 0]` for a plain id, while a count-1 record leaves `[id, 0, 0, 0]`.
 
