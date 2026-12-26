@@ -19,8 +19,8 @@ one run of the game's per-frame logic, and its *step* is the number of vsyncs it
    lag](#display-lag).
 4. **Offset.** A retail frame `k` vsyncs into its segment, measured on the [game
    clock](clock-and-waits.md#the-game-clock), pairs with the engine frame `k` ticks into
-   the aligned segment. If the engine's arm ends early, its last frame is compared with
-   the rest of retail's arm, as a viewer would see it. The details are in [segment
+   the aligned segment. If the engine's arm ends early, its last frame is compared with the
+   rest of retail's arm. The details are in [segment
    offset](#segment-offset).
 5. **CD-seek waits.** A summon module's seek and poll arms are paired inside a tolerance
    window ([CD-seek waits](clock-and-waits.md#cd-seek-waits)).

@@ -36,7 +36,7 @@ Each stage is reused until something it depends on changes:
   `--reseed`.
 - The engine recording is kept while `engine-key.txt` matches a hash of the binary, the
   child's `LEGAIA_*` environment and arguments, the files those name, and the disc.
-  `--engine-only` with nothing changed therefore goes straight to the score. `--rerecord`
+  `--engine-only` with nothing changed therefore only computes the score. `--rerecord`
   forces a new recording.
 
 The score runs on several threads, and the report does not depend on how many.
@@ -74,7 +74,7 @@ Both sides unless the row says otherwise.
 | `--learned <level>` | Both sides: the spell sits on the caster's list at this level. Off the list `FUN_801DD864` reads list slot `0x20`, and level `0` wraps into a capped hit ([the summon roll](../../subsystems/battle-formulas.md#a-spell-the-caster-has-not-learned)), so use this for a damage measurement |
 | `--monster-hp <hp>` | Both sides: every living monster's HP from the cast begin, so a cast's whole damage shows in the HP columns. HP feeds the defender roll (`hp >> 8`) and a monster's own swing, so keep the value low. It is written after the monster's turn |
 | `--guard <seats>` | Engine: party seats in the Spirit stance when the cast starts (`LEGAIA_BATTLE_GUARD`; `-` = none). Defaults to the probe's `guard=` (the seats at `+0x1DE == 4` on cast begin), and for a recording without that field to the state's own stance unless the run is `--monster-pick` |
-| `--monster-pick` | Retail: with `--caster 3..7`, the cast is written where the monster AI's pick returns (a breakpoint on `0x801DAF50`, see [a monster cast from any battle state](other-films.md#a-monster-cast-from-any-battle-state)), so any battle state that reaches the monster's turn records any spell the monster owns a clip for. Runs on the breakpoint core, several times slower |
+| `--monster-pick` | Retail: with `--caster 3..7`, the cast replaces the monster's action just after its AI has chosen one (a breakpoint on `0x801DAF50`, see [a monster cast from any battle state](other-films.md#a-monster-cast-from-any-battle-state)), so any battle state that reaches the monster's turn can record any spell for which the monster has an animation clip. Runs on the breakpoint core, several times slower |
 | `--cast-queue <hex,..>` | Retail, with `--monster-pick`: the bytes behind the spell at `+0x1E0` (clip, shot, `ff`). A pick that was not a cast leaves no terminator there and `0x2A` parks on it; read the bytes off a capture of the same cast (`battle_korb2_aluru_cannon_mid_cast` holds `3F 09 0E FF`) |
 | `--formation <bytes>` | Retail only: overwrite the formation row `FUN_801DA600` returns. The engine cannot place the same monsters, so a forced formation compares different fights |
 | `--save-inject` | Retail: keep the whole emulator state one vsync past the inject (`retail/state_inject.rawsstate`), a pre-cast state that replays the cast on the fast core with a plain `--caster` |
@@ -133,11 +133,11 @@ These make the engine start from, or follow, a value of the recording, so that a
 
 | Flag | Effect |
 |---|---|
-| `--rand-track` | Engine: seat every module-band pass on the `rand()` word retail's frame before it ended on (`LEGAIA_CAST_RAND_TRACK`, [the rand stream](rand-stream.md)). A harness seat |
-| `--rand-force` | Engine: open every pass of the film on the `rand()` word retail's pass opened on ([the rand ledger](strict-score.md#the-rand-ledger)). A harness seat |
+| `--rand-track` | Engine: set the `rand()` word at the start of every module-band pass to the word at the end of retail's previous frame (`LEGAIA_CAST_RAND_TRACK`, [the rand stream](rand-stream.md)). A harness seat |
+| `--rand-force` | Engine: start every pass of the film on the same `rand()` word as retail's pass ([the rand ledger](strict-score.md#the-rand-ledger)). A harness seat |
 | `--retail-steps` | Engine: run on the recording's own frame steps (`LEGAIA_CAST_STEP_TRACK`, `RetailStepTrack`), frame by frame under each key. A harness seat: the differences that remain do not come from the frame's cost ([the camera against the step](camera.md#the-camera-against-the-step)). Each pass is still priced and the push undone (`BattleState::shadow_cost`), so the engine's `meta.csv` holds both pricings of each pass beside the recording's steps: `pushes`, `p_leaf`, `p_derived`, the derived terms in cycles (`d_units`, `d_parts`, `d_walker`, `d_extra`, `d_irqs`) and `p_pushed` |
-| `--rand-at <st7>:<phase>` | Engine: hold the world `rand()` stream on retail's seed word under this cast key (`LEGAIA_CAST_RAND_SEED`, [the rand stream](rand-stream.md)). `--rand-at 0x70:3` on Gigaton Press gives arm 3's pass retail's sixteen rock picks |
-| `--no-cast-rand` | Engine: a spell film enters the cast on the replay's own `rand()` stream instead of the default seat on retail's word under the cast's begin key ([the cast-begin seat](rand-stream.md#the-cast-begin-seat)) |
+| `--rand-at <st7>:<phase>` | Engine: set the world `rand()` stream to retail's seed word under this cast key (`LEGAIA_CAST_RAND_SEED`, [the rand stream](rand-stream.md)). `--rand-at 0x70:3` on Gigaton Press gives arm 3's pass retail's sixteen rock picks |
+| `--no-cast-rand` | Engine: a spell film starts the cast on the replay's own `rand()` stream. By default the stream is set to retail's word at the start of the cast ([the cast-begin seat](rand-stream.md#the-cast-begin-seat)) |
 | `--no-body-seat` | Engine: a spell film leaves the other bodies' clip cursors on the replay's own at the cast begin instead of retail's begin row ([what each side records](recordings.md)) |
 | `--no-end-rand` | With `--battle-end`, engine: keep the replay's own `rand()` stream at the end signal instead of standing retail's word on it |
 

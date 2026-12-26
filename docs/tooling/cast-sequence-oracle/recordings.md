@@ -9,7 +9,7 @@ On the caster seat's action state `0x0A` it injects the cast by writing
 `actor[+0x1DE] = 2`, `+0x1DF = spell` and `+0x1DD = target`, as
 [`autorun_w3a_cast_oracle.lua`](../../../scripts/pcsx-redux/autorun_w3a_cast_oracle.lua)
 does. This is past the command-flow validator and before `0x0C` reads the category. Retail
-then pages the module in and runs it on retail bytes.
+then loads the module and runs it as usual.
 
 From the caster's cast begin (`0x28`) the probe grabs `PCSX.GPU.takeScreenShot()` every
 `--every` vsyncs. From the inject it writes one `meta.csv` row per vsync:

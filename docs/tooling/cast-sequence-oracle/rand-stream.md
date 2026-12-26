@@ -7,8 +7,8 @@ sets one.
 
 Retail draws every `rand()` (BIOS `A(2Fh)`, `jal 0x80056798`) from one seed word, `0x80009010`:
 `seed = seed * 0x41C64E6D + 0x3039`, and the draw is `(seed >> 16) & 0x7FFF`. The engine's world
-stream uses the same generator, but it reaches a cast after another number of draws. An arm whose
-look depends on its draws then plays another pattern (PROT 0962 `0xA4` arm 3 picks each of its
+stream uses the same generator, but it reaches a cast after another number of draws. An arm
+that uses random numbers for its picture then shows a different pattern (PROT 0962 `0xA4` arm 3 picks each of its
 sixteen falling rocks by `rand() % 4`).
 
 | Option | What it sets | When |
@@ -43,8 +43,8 @@ the engine's own stream strips the accessory and plays the victim's knockdown. W
 A spell film (`--spell`, not `--physical`) sets the stream by default. The driver takes the key of
 retail's row at the cast's begin (`done.txt`'s `cast` vsync, the key that the engine recording
 opens on) and passes retail's word there as `--rand-at` would (`LEGAIA_CAST_RAND_SEED`). The
-replay reaches the cast through rounds of its own, so without this a module that draws its look
-(Earthquake's rocks, a ray fan) would play another pattern every time. `--no-cast-rand` keeps the
+replay plays its own rounds before the cast. Without this, a module that uses random numbers
+for its picture (Earthquake's rocks, a ray fan) would show a different pattern every time. `--no-cast-rand` keeps the
 replay's stream, and `--rand-at` / `--rand-track` replace the seat.
 
 A `--physical` film uses the state's own word at its gate (`LEGAIA_FILM_RAND`). So does a dealt

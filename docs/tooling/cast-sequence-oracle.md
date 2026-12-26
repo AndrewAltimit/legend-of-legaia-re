@@ -73,8 +73,8 @@ The sections after that are:
 
 - **Segments.** One row per key (an action state or module phase), with retail's length
   in vsyncs, the engine's in ticks, the number of pairs and their mean. If the lengths
-  differ, the port's timing is wrong there. A one-tick engine segment against a long
-  retail one is an arm that the engine runs through without its countdown.
+  differ, the port's timing is wrong there. If a segment is one tick long in the engine and
+  much longer on retail, the engine is running that arm without its countdown.
 - **Worst pairs.** The lowest-scoring scene pairs.
 - **Strip.** The rows of `strip.png`, each `retail | engine | |diff|`: the worst pair of
   each of the worst segments, plus evenly spaced pairs, in time order.

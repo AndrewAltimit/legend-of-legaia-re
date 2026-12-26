@@ -53,7 +53,7 @@ active_scene = "town01"
 Pad bits match
 [`legaia_engine_system::input::PadButton::mask`](../../crates/engine-system/src/input.rs):
 Cross = `0x4000`, Circle = `0x2000`, Up = `0x0010`, Down = `0x0040`,
-Left = `0x0080`, Right = `0x0020`, etc. stored as a plain `u16` so that the file is easy to
+Left = `0x0080`, Right = `0x0020`, etc. The mask is stored as a plain `u16` so that the file is easy to
 read.
 
 ### Compact pad runs
@@ -451,7 +451,7 @@ fresh host; if it walks normally alone, the ladder is measuring its own
 residue. Fix the leak - do not add a per-rung reset that hides it, because the
 same residue is what a real regression would look like.
 
-the movement step needs the control run with no button pressed, because otherwise a script
+The movement step needs the control run with no button pressed, because otherwise a script
 that moves the player would count as the player walking. Each scene's
 driven probe is scored against a released-pad run of the same length from the
 same state, and when the driven run fails to beat its control the scene is

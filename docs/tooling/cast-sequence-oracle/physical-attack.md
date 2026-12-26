@@ -2,7 +2,7 @@
 
 Part of [the cast-sequence oracle](../cast-sequence-oracle.md): the `--physical` film and a party strike's damage.
 
-`--physical` records the strike that a save state already holds, instead of injecting a cast.
+`--physical` records the strike that is already in progress in a save state, instead of injecting a cast.
 The `battle_*_strike` states each hold a monster eight vsyncs into its strike loop `0x1E`:
 
 ```bash
@@ -169,8 +169,8 @@ monster cast from the state on the fast core, where the `--monster-pick` run is 
 
 ## Comparing the two sides
 
-After the gate, the block roll, the monster's next queue byte and any later pick use each side's
-own random stream. The score therefore mixes real differences with different random values.
+After the gate, the block roll, the next queue byte and later choices use each side's own random
+stream. The score therefore mixes real differences with different random values.
 `scripts/asset-investigation/cue_by_clip.py <dir>` separates them for sound: it lists each
 cue under the seat and clip it belongs to, with its offset from the clip's commit, on both sides,
 so a clip that both sides played can be compared cue by cue.

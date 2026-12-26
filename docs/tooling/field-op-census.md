@@ -1,8 +1,8 @@
 # The field-VM opcode census
 
-`asset field-op-census` walks every field-VM bytecode carrier on the disc,
-decodes it, and counts opcode occurrences - with the sub-dispatched opcodes
-(`0x4C`, `0x43`, `0x45`, `0x49`, `0x34`) broken out by sub-arm. For any opcode, it answers this question:
+`asset field-op-census` reads every field-VM bytecode carrier on the disc, decodes it, and
+counts each opcode. The opcodes with a second dispatch byte (`0x4C`, `0x43`, `0x45`, `0x49`,
+`0x34`) are counted separately for each sub-arm. For any opcode, it answers this question:
 
 > does any shipped scene carry op X at a decoded instruction boundary?
 
@@ -29,16 +29,15 @@ parse); `--context` prints the decoded neighbourhood of each of its clean hits.
 
 ## Limits of a byte scan
 
-A field-VM record embeds Shift-JIS message text, and every opcode byte value
-occurs in prose. Scanning `PROT.DAT` for the bytes `4C EA` finds the pair
+A field-VM record embeds Shift-JIS message text, and every opcode's byte value also occurs in
+text. Scanning `PROT.DAT` for the bytes `4C EA` finds the pair
 inside dialogue at whatever rate two bytes occur, and the scripted-encounter
-hunt already records what that costs. The census decodes instead: it walks each
-record from its **first-opcode offset** with the field-VM disassembler and keys
-the tally on an instruction boundary.
+hunt already records what that costs. The census decodes instead: it disassembles each record
+from its **first-opcode offset**, and counts an opcode only where an instruction starts.
 
 ## The three carrier kinds
 
-All three are walked, and each carries scripts the others do not:
+The census reads all three, and each contains scripts that the others do not:
 
 | carrier | what it is |
 |---|---|
@@ -77,10 +76,9 @@ belongs in the not-playthrough bucket rather than the no-ladder one. It is
 *not* a claim that the handler is dead - an arm can still be reached by a
 cross-context dispatch whose carrier the walk mis-sizes.
 
-**A clean hit is a lead until its record is read.** A linear walk can stay
-error-free through message text and re-sync on a byte that is no opcode, so a
-rare op's handful of hits get `--context` run over them and the decoded
-neighbourhood read. Every finding below was checked that way.
+**A clean hit is a lead until its record is read.** The disassembler can read through message
+text without an error and continue at a byte that is not an opcode. For a rare op with few
+hits, print them with `--context` and check each one. Every finding below was checked that way.
 
 ## Cross-validation
 
@@ -160,7 +158,6 @@ quoting a figure:
 
 - the **scene** column counts CDNAME blocks, resolved through
   `block_for_extraction_index`, so it is in extraction-index space;
-- the header line carries the walk's own health - carriers, MAN payloads,
-  records, desynced records, decode errors, script bytes - because a per-op
-  count is only as good as the walk that produced it, and roughly half of all
-  records desync somewhere (most of them are text-heavy).
+- the header line shows how well the decoding went: carriers, MAN payloads, records, desynced records, decode
+  errors, script bytes. Roughly half of all records have a decode error somewhere, most of them
+  records with a lot of text, so the per-op counts are not complete.

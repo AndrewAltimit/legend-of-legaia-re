@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; browser frame hash</div>
   <h1>Browser frame hash</h1>
-  <p class="lede">Some changes to the browser build should only affect speed. <code>scripts/ci/frame-hash-web.mjs</code> checks such a change: it tests whether the new bundle (the built WebAssembly engine and its page) draws exactly what the old one drew.</p>
+  <p class="lede">Some changes to the browser build should only affect speed. <code>scripts/ci/frame-hash-web.mjs</code> checks that such a change did not alter the picture: it tests whether the new bundle (the built WebAssembly engine and its page) draws the same frames as the old one.</p>
   <p class="lede">It steps the play page one simulation tick at a time on a scripted controller, reads every frame back, hashes it and compares two bundles line for line. Hashes are never committed: they differ between graphics drivers.</p>
 </header>
 
@@ -22,7 +22,7 @@
       </ul></li>
       <li class="is-ok"><b>Compare</b><span>line for line; the first frame that differs is named by column</span></li>
     </ol>
-    <figcaption>A line has three hashes: the GL canvas, the overlay canvas and the engine state. Each scene runs in each mode on a fresh page, so no scene inherits another&rsquo;s state. The hash run is never the timing run, since every frame reads back.</figcaption>
+    <figcaption>A line has three hashes: the GL canvas, the overlay canvas and the engine state. Each scene runs in each mode on a fresh page, so no state carries over between scenes. Do not use a hash run to measure speed, because it reads back every frame.</figcaption>
   </figure>
   <p>Four ways to run it:</p>
   <div class="cli"><code># hash one site
@@ -37,18 +37,18 @@ scripts/ci/frame-hash-web.mjs --gl egl --no-msaa --out new.txt</code></div>
 
 <section class="doc-section" id="what-a-run-does" data-doc="what-a-run-does">
   <h2>What a run does</h2>
-  <p>A run plays a fixed set of scenes. Four run by default; the rest are asked for by name with <code>--scene</code>:</p>
+  <p>A run plays a fixed set of scenes. Four run by default; the rest run only when named with <code>--scene</code>:</p>
   <div class="table-wrap">
   <table>
-    <thead><tr><th>Scene</th><th>Drives</th></tr></thead>
+    <thead><tr><th>Scene</th><th>What it plays</th></tr></thead>
     <tbody>
       <tr><td><code>town01</code></td><td>A dense town, walked down, up and left by the pad script</td></tr>
-      <tr><td><code>world_map</code></td><td><code>map01</code>, walked up off Rim Elm&rsquo;s door, then left and right across the field</td></tr>
-      <tr><td><code>battle</code></td><td><code>map01</code>, a forced fight, the confirm held on a rhythm until a round plays out</td></tr>
+      <tr><td><code>world_map</code></td><td><code>map01</code>, walked up from Rim Elm&rsquo;s door, then left and right across the field</td></tr>
+      <tr><td><code>battle</code></td><td><code>map01</code>, a forced fight, with the confirm button pressed at regular intervals until a round has played</td></tr>
       <tr><td><code>cast</code></td><td><code>map01</code>, a forced fight with a big summon seeded in flight</td></tr>
       <tr><td><code>world_mist</code></td><td><code>map01</code>, walked north to the river, whose mist is 32 field-effect parts drawn through their own GTE registers in the PlayStation look. By name only</td></tr>
-      <tr><td><code>bio_castle</code></td><td><code>jouina</code>, the same walk, every env morph live. By name only (<code>--scene</code>), for a change to them</td></tr>
-      <tr><td><code>dance</code></td><td><code>town01</code>, warped into the dance hall at frame 20 (as host-pair&rsquo;s <code>dance</code>), presses on a rhythm: the hall&rsquo;s record runs, corner stream and ambient VRAM. By name only</td></tr>
+      <tr><td><code>bio_castle</code></td><td><code>jouina</code>, the same walk, with every env morph active. By name only (<code>--scene</code>), for a change to them</td></tr>
+      <tr><td><code>dance</code></td><td><code>town01</code>, warped into the dance hall at frame 20 (as host-pair&rsquo;s <code>dance</code>), with presses at regular intervals: the hall&rsquo;s record runs, corner stream and ambient VRAM. By name only</td></tr>
       <tr><td><code>menu</code>, <code>dialog</code>, <code>shop</code></td><td>The pause menu&rsquo;s rows; a talk through its pages; a first shop. By name only, and each fails if its screen never came up or its overlay hardly changes</td></tr>
       <tr><td><code>results</code>, <code>levelup</code></td><td>A fight to its result windows; eleven fights with the first level-ups on the way, hashed from the ninth fight&rsquo;s end. By name only, with the same check</td></tr>
     </tbody>
@@ -60,7 +60,7 @@ scripts/ci/frame-hash-web.mjs --gl egl --no-msaa --out new.txt</code></div>
     <li><code>retail</code> ticks the page&rsquo;s own No enhancements and PlayStation pixel look boxes (a 320x240 canvas);</li>
     <li><code>enhanced</code> is a fresh browser profile&rsquo;s defaults.</li>
   </ul>
-  <p>The scene is entered and the page&rsquo;s animation loop stopped in one task, so no frame runs on the wall clock. Each frame is then the page&rsquo;s own single step: <code>PlayView.step()</code>, then <code>_frame()</code>, which runs one sim tick and resyncs the sim clock.</p>
+  <p>The driver enters the scene and stops the page&rsquo;s animation loop in one task, so that no frame depends on the wall clock. It then produces each frame with the page&rsquo;s own functions: <code>PlayView.step()</code>, then <code>_frame()</code>, which runs one sim tick and resyncs the sim clock.</p>
   <h3 id="line">How to read a line</h3>
   <p>Each line holds three hashes:</p>
   <dl class="kv terms">
@@ -68,14 +68,14 @@ scripts/ci/frame-hash-web.mjs --gl egl --no-msaa --out new.txt</code></div>
     <dt><code>ov</code></dt><dd>The 2D overlay canvas the menus, dialogue and HUD text draw on.</dd>
     <dt><code>st</code></dt><dd>The engine&rsquo;s <code>state_json</code>: the simulation's state.</dd>
   </dl>
-  <p>A difference in <code>st</code> is the simulation; one in <code>gl</code> alone is the renderer.</p>
-  <p>Two further fields, <code>lit</code> and <code>col</code>, are the share of non-black pixels and the count of colours off a sample of the frame, which the vacuity check below reads.</p>
+  <p>A difference in <code>st</code> comes from the simulation. A difference in <code>gl</code> alone comes from the renderer.</p>
+  <p>Two further fields, <code>lit</code> and <code>col</code>, are the share of non-black pixels and the number of colours in a sample of the frame. The check for empty runs below uses them.</p>
   <aside class="callout callout-limit">
     <p class="callout-title">What the hash does not cover</p>
     <ul>
       <li>DOM text on the page and a movie&rsquo;s own canvas are not in it. (The Muscle Dome&rsquo;s hub screens are: they draw in the GL frame, through the screen-primitive pass.)</li>
-      <li>A movie is paced by the mixer&rsquo;s XA cursor, the page&rsquo;s audio position or the wall clock, so a movie is outside this oracle.</li>
-      <li>A live frame&rsquo;s ticks come from the wall clock, which the step replaces.</li>
+      <li>A movie is paced by the mixer&rsquo;s XA cursor, the page&rsquo;s audio position or the wall clock, so this tool does not cover movies.</li>
+      <li>In normal play the number of ticks per frame comes from the wall clock. The stepping replaces this, so it is not tested.</li>
       <li>The ocean&rsquo;s wall-clock CLUT animation belongs to the world-overview page.</li>
     </ul>
   </aside>
@@ -83,15 +83,15 @@ scripts/ci/frame-hash-web.mjs --gl egl --no-msaa --out new.txt</code></div>
 
 <section class="doc-section" id="what-makes-agreeing-mean-something" data-doc="control-runs">
   <h2>Control runs</h2>
-  <p>Two builds that agree prove nothing if neither drew anything. So a run fails if a scene is <em>vacuous</em>:</p>
+  <p>Two builds also agree when neither drew anything. A run therefore fails if a scene shows one of these signs that it did not play:</p>
   <ul class="bullets">
-    <li>under a tenth of its frames distinct;</li>
-    <li>over half blank;</li>
-    <li>a pad script that did not move the player;</li>
-    <li>a battle that never came up.</li>
+    <li>fewer than a tenth of its frames are distinct;</li>
+    <li>more than half of its frames are blank;</li>
+    <li>the pad script did not move the player;</li>
+    <li>the battle never started.</li>
   </ul>
-  <p>A counting run, which reads no pixels, still fails on the last two and on an overlay screen that never opened, so the cost ratchet never prices a frame its scene did not reach.</p>
-  <p>The instrument itself was then checked six ways. These were all run:</p>
+  <p>A counting run, which reads no pixels, still fails on the last two and on an overlay screen that never opened, so that the cost ratchet does not measure a scene that never started.</p>
+  <p>The tool was checked in six ways:</p>
   <div class="table-wrap">
   <table class="stack">
     <thead><tr><th>Check</th><th>How</th><th>Result</th></tr></thead>
@@ -100,7 +100,7 @@ scripts/ci/frame-hash-web.mjs --gl egl --no-msaa --out new.txt</code></div>
       <tr><td>The play bundle against the tool bundle, which links the same play host</td><td>One tree, a site with each on the play page</td><td>Agree</td></tr>
       <tr><td>Two builds of one tree</td><td><code>build-wasm.sh --fast</code> twice, the second into a fresh target directory</td><td>The same bytes, and agree</td></tr>
       <tr><td>The shipped build against the iteration build</td><td><code>build-wasm.sh</code> against <code>--fast</code>: different bytes</td><td>Agree</td></tr>
-      <tr><td>A pixel moved, by the driver</td><td><code>--poke scene/mode:frame</code> changes one pixel before the read</td><td>Exactly that frame differs</td></tr>
+      <tr><td>A pixel moved, by the driver</td><td><code>--poke scene/mode:frame</code> changes one pixel before the read</td><td>Only that frame differs</td></tr>
       <tr><td>A pixel moved, in the page</td><td>A scratch site whose frame clears one pixel</td><td>Every frame of every scene and mode differs, in the <code>gl</code> column only</td></tr>
     </tbody>
   </table>
@@ -109,18 +109,18 @@ scripts/ci/frame-hash-web.mjs --gl egl --no-msaa --out new.txt</code></div>
 
 <section class="doc-section" id="what-was-not-repeatable-and-what-was" data-doc="sources-of-variation">
   <h2>Sources of variation</h2>
-  <p>Two things did not repeat from run to run, and each has a fix built into the driver. Nothing else moved a frame.</p>
-  <h3 id="msaa">Not repeatable: a hardware GPU&rsquo;s MSAA resolve</h3>
-  <p>MSAA is the GPU's edge smoothing. On the real driver, the same frame on the same bundle comes back now and then with a few pixels off by a little, a different frame each run, in both modes and with every enhancement off.</p>
-  <p>Ask for a context without MSAA and it stops. SwiftShader, a software renderer which keeps the page&rsquo;s context as it stands, never does it. So the default is SwiftShader and <code>--gl egl --no-msaa</code> is the fast form. No tolerance is applied to either.</p>
+  <p>Two things changed the frames from run to run, and the driver works around both. Nothing else changed a frame.</p>
+  <h3 id="msaa">MSAA on a hardware GPU</h3>
+  <p>MSAA is the GPU's edge smoothing. With a real GPU driver, a frame sometimes has a few slightly different pixels. It is a different frame in each run, and it happens in both modes and with every enhancement off.</p>
+  <p>It does not happen in a context without MSAA, or with SwiftShader, a software renderer that uses the page&rsquo;s context unchanged. The default is therefore SwiftShader, and <code>--gl egl --no-msaa</code> is the fast option. Neither allows any difference.</p>
   <p><a href="../reference/glossary.html#t-psx-mode">PSX mode</a> draws into a single-sample framebuffer of its own on either form, so its frames do not depend on the context&rsquo;s MSAA (<a href="../subsystems/renderer-port.html#psx">PSX mode</a>): a retail run with <code>--no-msaa</code> and one without agree.</p>
-  <h3 id="canvas-raster">Not repeatable: a 2D canvas&rsquo;s raster</h3>
-  <p>Read back every frame, the browser moves the overlay from GPU to software raster at a point that depends on how much was drawn between reads, and the two differ by a few pixels on a scaled quad. So the driver asks every 2D context for <code>willReadFrequently</code>, and the hash reads the software raster on both sides.</p>
-  <h3 id="nothing-else">Repeatable: everything else</h3>
-  <p>Each of these changes when things happen against the ticks, and hashes stayed line for line:</p>
+  <h3 id="canvas-raster">Drawing of a 2D canvas</h3>
+  <p>When every frame is read back, the browser at some point switches the overlay from GPU to software drawing, and when it does so depends on how much was drawn between reads. The two differ by a few pixels on a scaled quad. The driver therefore sets <code>willReadFrequently</code> on every 2D context, so that both sides use software drawing.</p>
+  <h3 id="nothing-else">Changes that do not affect the hashes</h3>
+  <p>Each of these changes the timing of events relative to the ticks, and the hashes stayed the same:</p>
   <div class="table-wrap">
   <table class="stack">
-    <thead><tr><th>Moved</th><th>How</th><th>Reads as</th></tr></thead>
+    <thead><tr><th>Changed</th><th>How</th><th>Result</th></tr></thead>
     <tbody>
       <tr><td>The wall clock</td><td><code>--real-clock</code></td><td>The stepped path reads no clock that reaches a frame</td></tr>
       <tr><td>The audio pump and disc reads</td><td><code>--jitter seed</code></td><td>The sim is not paced by audio</td></tr>
@@ -133,7 +133,7 @@ scripts/ci/frame-hash-web.mjs --gl egl --no-msaa --out new.txt</code></div>
 
 <section class="doc-section" id="when-two-runs-differ" data-doc="when-two-runs-differ">
   <h2>When two runs differ</h2>
-  <p><code>--compare</code> names the column first, which splits simulation from renderer. Four options narrow it down from there:</p>
+  <p><code>--compare</code> first names the column that differs, which shows whether the cause is in the simulation or the renderer. Four options help to find it:</p>
   <dl class="kv">
     <dt><code>--shots dir --shot-every n</code></dt><dd>Writes PNGs and waits between frames, which can hide a difference.</dd>
     <dt><code>--raw dir</code></dt><dd>Writes every frame&rsquo;s raw RGBA after the run.</dd>
