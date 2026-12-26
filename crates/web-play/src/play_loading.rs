@@ -161,19 +161,6 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
-    /// Whether the title's Continue screen is in a beat that reads no input
-    /// (the card check, the load): where the page can start work a frame
-    /// would notice.
-    pub fn boot_continue_is_busy(&self) -> bool {
-        use legaia_engine_menus::save_select::SelectPhase;
-        self.boot_continue.as_ref().is_some_and(|s| {
-            matches!(
-                s.session().phase(),
-                SelectPhase::NowChecking { .. } | SelectPhase::Committing { .. }
-            )
-        })
-    }
-
     /// Whether the page will show the loading window over the Continue
     /// screen's landing (`ContinueScreen::carry_music`).
     pub fn boot_continue_carry_music(&mut self, on: bool) {
@@ -184,7 +171,7 @@ impl LegaiaRuntime {
 
     /// Keep at least `ms` of mixed sound queued on the output, ahead of a
     /// step that holds the main thread; `0` lets the queue play back down to
-    /// the page's own depth. No-op with audio down.
+    /// the page's own depth ([`Self::play_load_cut_audio`] drops it instead). No-op with audio down.
     pub fn play_load_hold_audio(&self, ms: u32) {
         #[cfg(target_arch = "wasm32")]
         if let Some(out) = self.audio_out.as_ref() {
@@ -194,13 +181,21 @@ impl LegaiaRuntime {
         let _ = ms;
     }
 
-    /// Milliseconds of sound queued past the page's own depth: how late a
-    /// change to the music would be heard. `0` with audio down.
-    pub fn play_load_audio_lag_ms(&self) -> f64 {
+    /// End a hold: the first `fade_ms` of what is queued fade out and the
+    /// rest is dropped, however much a load held. With `cross` what is mixed
+    /// from now on comes in under the fade (the music plays on, from where
+    /// the engine has it); without, it is heard from the end of the fade.
+    pub fn play_load_cut_audio(&self, fade_ms: u32, cross: bool) {
         #[cfg(target_arch = "wasm32")]
         if let Some(out) = self.audio_out.as_ref() {
-            return out.queue_past_target_ms();
+            out.cut_queue(fade_ms, cross);
         }
-        0.0
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = (fade_ms, cross);
+    }
+
+    /// The load is `done` of `total` through, for the window's bar.
+    pub fn play_load_progress(&mut self, done: u32, total: u32) {
+        self.load_window.set_progress(done as usize, total as usize);
     }
 }

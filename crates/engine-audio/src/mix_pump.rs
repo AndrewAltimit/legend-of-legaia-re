@@ -82,7 +82,9 @@ impl MixPump {
     /// since the last report. Dry frames say how far past empty a stall ran,
     /// which the low point, stopped at zero, cannot.
     pub fn report(&mut self, played: u64, dry_frames: u64, low: u64) {
-        self.played = played.min(self.sent);
+        // Never back: a report on its way behind [`Self::dropped`] counts from
+        // before it.
+        self.played = played.min(self.sent).max(self.played);
         let dry = dry_frames.saturating_sub(self.dry_frames);
         self.dry_frames = self.dry_frames.max(dry_frames);
         let low_water = u64::from(frames(self.rate, LOW_WATER_MS));
@@ -147,6 +149,16 @@ impl MixPump {
     pub fn release(&mut self) {
         self.bracing = false;
         self.floor = 0;
+    }
+
+    /// The output has dropped everything it was handed: the queue is empty and
+    /// fills to the target, and no brace is left.
+    pub fn dropped(&mut self) {
+        self.played = self.sent;
+        self.braced = false;
+        self.release();
+        self.window_from = self.played;
+        self.low_point = u64::MAX;
     }
 
     /// Frames handed over and not yet played, as of the last report.

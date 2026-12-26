@@ -65,6 +65,10 @@ pub struct StagedRun {
 pub struct RulesSetupSeat {
     pub setup: legaia_engine_run_rules::setup::RulesSetup,
     pub sources: Vec<legaia_save::SaveFile>,
+    /// What stands in the key hint's place while the host keeps confirms off
+    /// the screen (`legaia_engine_session::screen_gate`); `None` once it
+    /// takes them.
+    pub hint_held: Option<&'static str>,
 }
 
 /// The run-rule state a world carries.

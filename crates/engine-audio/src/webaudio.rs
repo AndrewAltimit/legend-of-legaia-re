@@ -75,10 +75,32 @@ class LegaiaMixSink extends AudioWorkletProcessor {
     this.quanta = 0;
     this.gain = 1;
     this.tail = [0, 0];
+    this.fade = null;
     this.port.onmessage = (e) => {
+      if (e.data.cut !== undefined) {
+        this.cut(e.data.cut, e.data.cross);
+        return;
+      }
       this.blocks.push(e.data);
       this.queued += e.data.length / 2;
     };
+  }
+  cut(frames, cross) {
+    const n = Math.min(frames, this.queued);
+    const f = new Float32Array(n * 2);
+    let at = 0;
+    for (const b of this.blocks) {
+      const from = at === 0 ? this.at : 0;
+      const part = b.subarray(from, from + f.length - at);
+      f.set(part, at);
+      at += part.length;
+      if (at >= f.length) break;
+    }
+    this.fade = n > 0 ? { f, n, k: 0, cross } : null;
+    this.played += this.queued;
+    this.blocks = [];
+    this.at = 0;
+    this.queued = 0;
   }
   process(_inputs, outputs) {
     const out = outputs[0];
@@ -114,8 +136,20 @@ class LegaiaMixSink extends AudioWorkletProcessor {
     } else if (i > 0) {
       if (this.gain === 1) this.tail = [l[i - 1], r[i - 1]];
     }
+    const fading = this.fade;
+    if (fading) {
+      for (let k = 0; k < l.length; k++) {
+        const g = fading.k < fading.n ? 1 - fading.k / fading.n : 0;
+        const under = g === 0 ? 1 : fading.cross ? 1 - g : 0;
+        const at = Math.min(fading.k, fading.n - 1) * 2;
+        l[k] = l[k] * under + fading.f[at] * g;
+        r[k] = r[k] * under + fading.f[at + 1] * g;
+        fading.k++;
+      }
+      if (fading.k >= fading.n) this.fade = null;
+    }
     this.queued -= i;
-    if (this.played > 0 || i > 0) {
+    if (!fading && (this.played > 0 || i > 0)) {
       this.low = Math.min(this.low, this.queued);
       this.dry += l.length - i;
     }
@@ -451,12 +485,21 @@ impl WebAudioOut {
         }
     }
 
-    /// How much is queued past the pump's own target, in milliseconds: what a
-    /// change to the mix would be late by, over the page's usual latency.
-    pub fn queue_past_target_ms(&self) -> f64 {
-        let pump = self.inner.pump.borrow();
-        pump.depth().saturating_sub(u64::from(pump.target())) as f64 * 1e3
-            / f64::from(self.device_rate().max(1))
+    /// Drop what is queued, its first `fade_ms` fading out: what a
+    /// [`Self::brace_for`] built up is not waited out. `cross` brings what is
+    /// mixed next in under the fade; without it that is heard from the
+    /// fade's end. The script-processor path has no queue and ignores it.
+    pub fn cut_queue(&self, fade_ms: u32, cross: bool) {
+        let Driver::Worklet { port, .. } = &*self.inner.driver.borrow() else {
+            return;
+        };
+        let frames = self.device_rate() / 1000 * fade_ms;
+        let message = js_sys::Object::new();
+        let _ = js_sys::Reflect::set(&message, &"cut".into(), &JsValue::from(frames));
+        let _ = js_sys::Reflect::set(&message, &"cross".into(), &JsValue::from(cross));
+        let _ = port.post_message(&message);
+        self.inner.pump.borrow_mut().dropped();
+        pump(&self.inner, port);
     }
 
     /// Set the post-mixer gain. `1.0` matches the native cpal path, and the

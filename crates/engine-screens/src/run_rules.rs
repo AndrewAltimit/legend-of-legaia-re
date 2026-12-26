@@ -433,7 +433,11 @@ pub fn screen_may_be_up(world: &World) -> bool {
 pub fn active_screen(world: &World, keys: &PromptKeys) -> Option<RulesMenu> {
     if let Some(seat) = world.run_rules.setup.as_deref() {
         let note = stacking_tweaks_note(world);
-        return Some(setup_menu(&seat.setup, keys, note.as_deref()));
+        let mut menu = setup_menu(&seat.setup, keys, note.as_deref());
+        if let Some(held) = seat.hint_held {
+            menu.hint = held.to_string();
+        }
+        return Some(menu);
     }
     boss_rush_screen(world, keys)
 }

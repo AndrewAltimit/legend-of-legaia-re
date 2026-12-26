@@ -1294,10 +1294,10 @@ div.play-vis-head { cursor: default; }
               <details class="play-vis-more"><summary>More about this setting</summary><p>A PAL game switches the console to 50 Hz when it starts but keeps the USA game's steps per frame, so it plays at five sixths of the USA speed; its music is timed at 50 Hz and keeps the same tempo. On, the engine's clock and music run at 50 Hz. It is off by default. On the desktop the option is <code>--pal-50hz</code>.</p></details>
             </li>
             <li class="play-vis-row">
-              <label class="play-vis-head"><input type="checkbox" id="play-prewarm-title"> <span class="play-vis-name">Prepare graphics on the title</span>
+              <label class="play-vis-head"><input type="checkbox" id="play-prewarm-title" checked> <span class="play-vis-name">Prepare graphics before the title</span>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
-              <p class="play-vis-desc">While the title screen is up, builds the 3D renderer and its shaders, so the first step into the game starts sooner. Off by default.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>The work runs in the browser&rsquo;s idle time between title frames, once per visit; a page started from a link already does it while it waits. On a slow device it can make the title&rsquo;s animation hitch once, which is why it is off by default. Remembered for your next visit. The desktop game always prepares its graphics ahead.</p></details>
+              <p class="play-vis-desc">Builds the 3D renderer and its shaders while the disc loads, before the logos, so nothing holds up the title or the first step into the game.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>On a first visit this can take ten seconds or more; after that the browser keeps the result. Off, the title comes up sooner and the loading screen after New Game or Continue does the work instead. The box is remembered for your next visit. The desktop game always prepares its graphics ahead.</p></details>
             </li>
           </ul>
         </details>
@@ -2048,26 +2048,33 @@ div.play-vis-head { cursor: default; }
     if (!runtime) return;
     supersedeStarts();
     if (view) { try { view.stop(); } catch (e) {} }
-    /* *Prepare graphics on the title* (off by default): the first entry's
-     * renderer and menu assets, built in the title's idle time. Its WebGL
-     * context and programs are started here, ahead of the boot's first frame:
-     * the GPU process holds the page's frames while it creates a context,
-     * which over the moving title was a visible hitch. */
-    const prewarm = !view && prewarmTitleEl.checked;
-    if (prewarm && window.TmdRenderer && window.TmdRenderer.startPrewarm) {
-      try { startRenderer(); } catch (e) { /* the entry reports it */ }
+    /* *Prepare graphics before the title* (on by default): the first entry's
+     * renderer, begun with the disc read (`loadDisc`) and finished here ahead
+     * of the logos, while the status line says so. Never over a screen that
+     * takes presses or a loading window: the browser's GPU process can stand
+     * still for seconds on the big program's link, and every picture of the
+     * page with it. A browser that has it in its cache is through at once. */
+    if (!view && !prewarmedRenderer && prewarmTitleEl.checked) {
+      const gen = startGen, rt = runtime;
+      const alive = () => gen === startGen && rt === runtime;
+      statusEl.textContent = 'Preparing graphics… The first visit can take half a minute.';
+      prepareRenderer(alive).catch((e) => console.warn(e)).then(() => {
+        if (alive()) runBootTitle(onTitleOutcome, how);
+      });
+      return;
     }
     runBootTitle(onTitleOutcome, how);
-    if (prewarm) prewarmFirstEntry(runtime, true);
   }
   /* The box is the page's own, remembered in this browser. */
   const PREWARM_TITLE_KEY = 'legaia-play-prewarm-title';
   const prewarmTitleEl = document.getElementById('play-prewarm-title');
-  try { prewarmTitleEl.checked = localStorage.getItem(PREWARM_TITLE_KEY) === '1'; } catch (_) {}
+  /* An automated browser's title starts on its own clock, as it always did. */
+  try {
+    const kept = localStorage.getItem(PREWARM_TITLE_KEY);
+    prewarmTitleEl.checked = kept === null ? !navigator.webdriver : kept === '1';
+  } catch (_) {}
   prewarmTitleEl.addEventListener('change', () => {
     try { localStorage.setItem(PREWARM_TITLE_KEY, prewarmTitleEl.checked ? '1' : '0'); } catch (_) {}
-    /* Turned on with the title already up: start now. */
-    if (prewarmTitleEl.checked && runtime && !view && cancelBootTitle) prewarmFirstEntry(runtime, true);
   });
   /* For the web benches (frame-bench-web, movie-timeline-web): a fresh title. */
   window.__playBootNewGame = bootNewGameTitle;
@@ -2159,6 +2166,7 @@ div.play-vis-head { cursor: default; }
   function buildRenderer() {
     if (view || prewarmedRenderer) return;
     prewarmedRenderer = new window.TmdRenderer(canvas);
+    if (typeof prewarmedRenderer.readStarted === 'function') prewarmedRenderer.readStarted();
     /* The context is opaque: keep the picker's empty frame its CSS colour. */
     const gl = prewarmedRenderer.gl;
     gl.clearColor(5 / 255, 7 / 255, 12 / 255, 1);
@@ -2171,13 +2179,17 @@ div.play-vis-head { cursor: default; }
     return window.TmdRenderer.startPrewarm(canvas, passes);
   }
   /* The renderer's context and programs, compiled off the main thread:
-   * resolves once `buildRenderer` would wait on nothing, or after ten
-   * seconds, when it waits for the rest itself. */
-  function rendererReady(alive) {
+   * resolves once `buildRenderer` would wait on nothing. `onProgress(done,
+   * total)` counts the programs. */
+  function rendererReady(alive, onProgress) {
     if (view || prewarmedRenderer || !window.TmdRenderer || !window.TmdRenderer.startPrewarm) return null;
     const linked = startRenderer();
     if (!linked) return null;
-    return pollFor(() => !alive() || view || prewarmedRenderer || linked());
+    return pollFor(() => {
+      const [done, total] = linked();
+      if (onProgress) onProgress(done, total);
+      return !alive() || view || prewarmedRenderer || done >= total;
+    });
   }
   /* The scene program's first draw, waited for the same way
    * (`TmdRenderer.startFirstDraw`). */
@@ -2187,48 +2199,42 @@ div.play-vis-head { cursor: default; }
     const drawn = r.startFirstDraw();
     return pollFor(() => !alive() || drawn());
   }
+  /* What the view's last frame asked of the GPU process is done: a driver
+   * that compiles at a program's first draw is through it. */
+  function pictureReady(alive) {
+    const r = view && view.renderer;
+    if (!r || typeof r.startSettle !== 'function') return null;
+    const settled = r.startSettle();
+    return pollFor(() => !alive() || settled());
+  }
+  /* A minute is longer than any compile measured; past it the next step
+   * waits for the rest itself. */
   function pollFor(done) {
     const t0 = performance.now();
     return new Promise((resolve) => {
       const poll = () => {
-        if (done() || performance.now() - t0 > 10000) resolve();
+        if (done() || performance.now() - t0 > 60000) resolve();
         else setTimeout(poll, 16);
       };
       /* Asked first after a beat: the context itself is still being made. */
       setTimeout(poll, 50);
     });
   }
-  function prewarmFirstEntry(rt, overTitle) {
+  /* The whole of it, for a page with nothing up that takes presses. */
+  async function prepareRenderer(alive) {
+    await rendererReady(alive);
+    if (!alive()) return;
+    buildRenderer();
+    await firstDrawReady(alive);
+  }
+  function prewarmFirstEntry(rt) {
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 100));
     idle(() => {
       if (view || runtime !== rt) return;
       try { if (typeof rt.play_prewarm === 'function') rt.play_prewarm(); } catch (e) { console.warn(e); }
-      const build = () => idle(() => {
-        if (view || prewarmedRenderer) return;
-        try { buildRenderer(); } catch (e) { /* the entry reports it */ }
-      });
-      /* Over the title (`overTitle`), the renderer is built once the context
-       * and the big programs are linked, compiled off the main thread
-       * (TmdRenderer.startPrewarm, which `bootNewGameTitle` called ahead of
-       * the boot's first frame): built in one go, its first status read
-       * waited out the context's creation and every compile, one long hitch
-       * on the animated title. A linked start's page stands still, so it
-       * builds at once. */
-      if (!overTitle) { build(); return; }
       idle(() => {
         if (view || prewarmedRenderer) return;
-        let linked = null;
-        try { linked = window.TmdRenderer.startPrewarm ? startRenderer() : null; }
-        catch (e) { linked = null; }
-        if (!linked) { build(); return; }
-        const t0 = performance.now();
-        const poll = () => {
-          if (view || prewarmedRenderer) return;
-          let done = true;
-          try { done = linked() || performance.now() - t0 > 10000; } catch (e) { done = true; }
-          if (done) build(); else setTimeout(poll, 16);
-        };
-        poll();
+        try { buildRenderer(); } catch (e) { /* the entry reports it */ }
       });
     });
   }
@@ -2287,6 +2293,10 @@ div.play-vis-head { cursor: default; }
 
   async function loadDisc(file) {
     statusEl.textContent = 'Loading the engine…';
+    /* Beside the read, for the start that follows it (`bootNewGameTitle`). */
+    if (!view && !prewarmedRenderer && prewarmTitleEl.checked) {
+      try { startRenderer(); } catch (e) { /* the entry reports it */ }
+    }
     const prog = LoadProgress.create(statusEl);
     try {
       /* The engine's module compiles while the image is read. */
@@ -2995,7 +3005,7 @@ div.play-vis-head { cursor: default; }
     loadSeq++;
     if (!loading) return;
     loading = false;
-    try { runtime.play_load_hold_audio(0); runtime.play_load_dismiss(); } catch (e) { /* a trapped engine */ }
+    try { runtime.play_load_cut_audio(300, true); runtime.play_load_dismiss(); } catch (e) { /* a trapped engine */ }
     /* The next start may open no window, and so never hand the pad back. */
     if (view) view.holdPad(false);
   }
@@ -3186,8 +3196,9 @@ div.play-vis-head { cursor: default; }
     /* The steps of a view that does not exist yet are read once it does. */
     const entry = [];
     const steps = [];
-    if (!view && !prewarmedRenderer) steps.push(() => rendererReady(alive), buildRenderer);
-    if (!view) steps.push(() => firstDrawReady(alive));
+    const cold = !view;
+    if (cold && !prewarmedRenderer) steps.push((progress) => rendererReady(alive, progress), buildRenderer);
+    if (cold) steps.push(() => firstDrawReady(alive));
     steps.push(() => {
       ensureView();
       view.holdPad(true);
@@ -3195,8 +3206,9 @@ div.play-vis-head { cursor: default; }
     });
     const count = how.steps ? 4 : 2;
     for (let i = 0; i < count; i++) steps.push(() => { entry[i](); });
+    steps.push(() => pictureReady(alive));
     const result = await window.LegaiaPlayLoading.run(rt, {
-      over: menuCanvas, steps, alive, reason: how.reason,
+      over: menuCanvas, steps, alive, cold, reason: how.reason,
       onStep: (ms) => { worked += ms; },
       onLeave: () => {
         try { st = JSON.parse(rt.state_json()); } catch (e) { st = null; }
@@ -3596,22 +3608,11 @@ div.play-vis-head { cursor: default; }
       && (!navigator.webdriver || new URLSearchParams(location.search).has('input-gate'));
     const closeGate = (rule) => { if (gated) runtime.play_screen_gate_close(rule); };
     closeGate(afterWipe ? 'seen' : 'loaded');
-    /* The first scene entry also builds the renderer. Its context and programs
-     * are started while a screen of the title stands still - the rules
-     * screen once it has been painted, the card check, the card load - so
-     * the entry finds them ready: a hitch there moves nothing the player
-     * steers. */
+    /* The first scene entry also builds the renderer, and all of that is the
+     * loading window's (`enterBehindWindow`). Nothing here starts it: over
+     * the rules screen or the card list the browser's GPU process stood still
+     * for seconds, and every press with it. */
     const loadWindowOn = !!window.LegaiaPlayLoading && window.LegaiaPlayLoading.allowed(runtime);
-    let warmed = false;
-    const warmFirstLoad = (busy) => {
-      if (warmed || view || !loadWindowOn) return;
-      if (typeof busy === 'function' && !busy.call(runtime)) return;
-      warmed = true;
-      if (!prewarmedRenderer && window.TmdRenderer && window.TmdRenderer.startPrewarm) {
-        try { startRenderer(); } catch (e) { /* the entry reports it */ }
-      }
-      if (!prewarmedRenderer) prewarmFirstEntry(runtime, true);
-    };
     /* The atlases the screens behind the title's rows draw off, ahead of the
      * first of them: built with it, they came between the press and the
      * picture. */
@@ -3813,7 +3814,6 @@ div.play-vis-head { cursor: default; }
          * native window's too). One step per tick - the card-read dialog
          * counts down a frame timer. The step reports 'loaded' (the save
          * is parked for `play_resume_save`) or 'back'. */
-        warmFirstLoad(runtime.boot_continue_is_busy);
         if (loadWindowOn && typeof runtime.boot_continue_carry_music === 'function') {
           runtime.boot_continue_carry_music(!view || lastEntryMs >= 500);
         }
@@ -3928,11 +3928,6 @@ div.play-vis-head { cursor: default; }
           screenChanged = true;
           rulesTaps.length = 0;
           closeGate('decision');
-          /* Once the screen has been painted: the warm-up's first steps can
-           * hold the page for longer than a player waits. */
-          requestAnimationFrame(() => requestAnimationFrame(() => {
-            if (!torn && handoff === 'rules') warmFirstLoad();
-          }));
           statusEl.textContent = 'New Game rules. Q/E switch tabs, Up/Down picks a row, Left/Right changes it, Z confirms, V resets the tab, Enter begins, X returns to the title. Z on the seed opens its editor, where the keyboard types. On a touch screen, tap a tab or a row, tap left or right of a value to change it, and use Begin and Back.';
           return;
         }

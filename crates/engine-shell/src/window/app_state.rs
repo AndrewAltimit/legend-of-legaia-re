@@ -436,6 +436,8 @@ pub(super) struct PlayWindowApp {
     /// The font without its shadow, for the chrome's light plate; uploaded
     /// only while the chrome draws light.
     pub(super) chrome_atlas: Option<UploadedFontAtlas>,
+    /// `LEGAIA_DIAG_STALL_TRACE` (`stall_trace`).
+    pub(super) stall_trace: Option<super::stall_trace::StallTrace>,
     /// The renderer's pipelines are all built: until then a redraw shows the
     /// loading screen and runs no tick ([`Self::draw_pipeline_loading`]).
     pub(super) pipelines_ready: bool,

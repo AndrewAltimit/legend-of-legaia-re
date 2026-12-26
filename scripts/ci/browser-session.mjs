@@ -49,7 +49,7 @@ export async function serveSite(site) {
   return { port, stop };
 }
 
-/* `gl`: 'egl' asks for the real GPU, 'swiftshader' for the software rasteriser.
+/* `gl`: 'egl' asks for the real GPU ('vulkan' through its Vulkan driver), 'swiftshader' for the software rasteriser.
  * `vsync`: leave the browser's frame pacing on, which is what a display does to the
  * page; off lets requestAnimationFrame run as fast as the page gets through it. */
 export async function launchChromium({ gl = 'egl', vsync = false } = {}) {
@@ -64,7 +64,7 @@ export async function launchChromium({ gl = 'egl', vsync = false } = {}) {
     exe = [path.join(dir, 'chrome-linux/chrome'), path.join(dir, 'chrome-linux64/chrome')].find((p) => fs.existsSync(p));
   }
   // 'egl' is the real GPU: on Windows that is ANGLE's Direct3D backend, as Chrome uses.
-  const realGpu = process.platform === 'win32' ? 'd3d11' : 'gl-egl';
+  const realGpu = process.platform === 'win32' ? 'd3d11' : gl === 'vulkan' ? 'vulkan' : 'gl-egl';
   const glArgs = gl === 'swiftshader'
     ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
     : ['--use-gl=angle', `--use-angle=${realGpu}`, '--ignore-gpu-blocklist'];

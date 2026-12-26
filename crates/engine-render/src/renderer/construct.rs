@@ -337,6 +337,7 @@ impl Renderer {
             adapter_line,
             surface,
             wait: std::cell::Cell::new(std::time::Duration::ZERO),
+            unseen: std::cell::Cell::new(false),
             window_overlay: std::cell::RefCell::new(None),
             device,
             queue,

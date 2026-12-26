@@ -593,9 +593,12 @@ void main() {
   }
 
   class ScreenPrimPass {
-    /* Begin the pass's program without waiting for it
-     * (`TmdRenderer.startPrewarm`). */
-    static start(gl) { return [startProgram(gl, VS_SCREEN_PRIM, FS_SCREEN_PRIM)]; }
+    /* Begin the pass's programs without waiting for them
+     * (`TmdRenderer.startPrewarm`): its own and the 2D layers' under it. */
+    static start(gl) {
+      return [startProgram(gl, VS_SCREEN_PRIM, FS_SCREEN_PRIM),
+        ...[FS_LAYER, FS_DIALOG_FILL, FS_HALF_BLACK].map((fs) => startProgram(gl, VS_LAYER, fs))];
+    }
 
     /* `renderer` is the live TmdRenderer: this pass borrows its GL context,
      * its uploaded VRAM texture and its ABR blend table rather than keeping

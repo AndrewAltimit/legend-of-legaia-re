@@ -33,6 +33,32 @@ impl Renderer {
             self.flush_mesh_rewrites();
             return Ok(());
         };
+        if self.unseen.get() {
+            let (width, height) = (self.config.width.max(1), self.config.height.max(1));
+            let target_view = match &self.native {
+                Some(native) => native.view.clone(),
+                None => self
+                    .device
+                    .create_texture(&wgpu::TextureDescriptor {
+                        label: Some("legaia unseen frame"),
+                        size: wgpu::Extent3d {
+                            width,
+                            height,
+                            depth_or_array_layers: 1,
+                        },
+                        mip_level_count: 1,
+                        sample_count: 1,
+                        dimension: wgpu::TextureDimension::D2,
+                        format: self.view_format,
+                        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                            | wgpu::TextureUsages::TEXTURE_BINDING
+                            | wgpu::TextureUsages::COPY_SRC,
+                        view_formats: &[],
+                    })
+                    .create_view(&wgpu::TextureViewDescriptor::default()),
+            };
+            return self.encode_frame(target, &target_view);
+        }
         let frame = match self.waiting(|| {
             let _driver = super::pipes::frame_lock();
             surface.get_current_texture()

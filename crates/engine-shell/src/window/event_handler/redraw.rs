@@ -590,6 +590,20 @@ impl PlayWindowApp {
             .collect()
     }
 
+    /// The redraw's steps after its ticks, drawn as they stand: for a frame
+    /// that is not the game's own (`load_screen`).
+    pub(in crate::window) fn draw_frame_unticked(&mut self) {
+        self.apply_floor_wave();
+        let view_cells = self.sync_field_view();
+        self.sync_battle_frame();
+        let cutscene_cam = self.resolve_cutscene_camera();
+        self.note_frame_field_view(cutscene_cam);
+        let mut prep = self.take_frame_prep();
+        let mut battle_intro = prep.battle_intro.take();
+        self.render_scene_frame(prep, &mut battle_intro, view_cells, cutscene_cam);
+        self.battle_intro = battle_intro;
+    }
+
     /// While the renderer builds its pipelines ahead ([`Renderer::new`]), a
     /// loading screen in place of any frame whose pipelines are not all
     /// built yet: "Loading", stepping dots and the count built, drawn with
@@ -663,8 +677,15 @@ impl PlayWindowApp {
             UI_READY
                 .call_once(|| legaia_engine_render::profile::startup("game: 2D pipelines ready"));
             log_loading_picture();
+            // Beside the logos the warm-up goes on, where a slow driver shows
+            // itself; a screen that takes presses, and the game, are kept
+            // clear of it from then on.
+            let logos =
+                matches!(&self.boot_ui, BootUiState::FrontEnd(f) if f.title_session().is_none());
+            legaia_engine_render::hold_warmup(self.load.slow_driver && !logos);
             return false;
         }
+        legaia_engine_render::hold_warmup(false);
         // The time spent here is not play time.
         let _ = self.win.advance_tick(100);
         self.score_runs_alone();
@@ -1345,6 +1366,13 @@ pub(in crate::window) fn loading_tier(
         _ if battle => PipelineTier::Battle,
         _ => PipelineTier::Scene,
     }
+    // The start after one that died in its warm-up: every frame waits for the
+    // driver, so none but the loading picture is shown until that is done.
+    .max(if legaia_engine_render::frames_wait_for_warmup() {
+        PipelineTier::Battle
+    } else {
+        PipelineTier::Ui
+    })
 }
 
 /// The atlas and palette the loading screen draws in: the chrome's (*Menu

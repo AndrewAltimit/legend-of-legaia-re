@@ -486,14 +486,30 @@ class TmdRenderer {
     if (gl.__parallelCompile === undefined) {
       gl.__parallelCompile = gl.getExtension('KHR_parallel_shader_compile') || null;
     }
+    /* Asked for ahead of the programs: the first ask is answered by the GPU
+     * process, and behind a compile that answer takes as long as it does. */
+    gl.getExtension('EXT_color_buffer_float');
     const progs = [
       startProgram(gl, VS_SRC, FS_SRC),
       startProgram(gl, GLOW_VS_SRC, GLOW_FS_SRC),
       startProgram(gl, OCEAN_VS_SRC, OCEAN_FS_SRC),
       ...(passes || []).flatMap((p) => p.start(gl)),
     ];
-    return () => progs.every((p) => programLinked(gl, p));
+    /* A context that cannot be asked about a link is asked whether the GPU
+     * process is through everything above. */
+    if (!gl.__parallelCompile) {
+      const settled = gpuSettled(gl);
+      return () => [settled() ? progs.length : 0, progs.length];
+    }
+    return () => [progs.filter((p) => programLinked(gl, p)).length, progs.length];
   }
+
+  /* A function that says whether the GPU process is through what this context
+   * has asked of it so far. */
+  startSettle() { return gpuSettled(this.gl); }
+
+  /* The passes' started programs, their links read ahead of the first draw. */
+  readStarted() { readStartedPrograms(this.gl); }
 
   /* Queue the scene program's first draw, a triangle of no size, and answer a
    * function that says whether the GPU process is through it. Some drivers
@@ -518,10 +534,27 @@ class TmdRenderer {
       else gl.vertexAttribI4ui(loc, 0, 0, 0, 0);
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    /* And into the ambient-occlusion pre-pass's kind of target
+     * (webgl-ssao.js), which a driver compiles for on its own. */
+    if (gl.getExtension('EXT_color_buffer_float')) {
+      const tex = gl.createTexture(), depth = gl.createRenderbuffer(), fbo = gl.createFramebuffer();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, 1, 1);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, 1, 1);
+      gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.deleteFramebuffer(fbo);
+      gl.deleteRenderbuffer(depth);
+      gl.deleteTexture(tex);
+    }
     for (const [loc, was] of were) gl.vertexAttrib4fv(loc, was);
-    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-    gl.flush();
-    return () => !sync || gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED;
+    return gpuSettled(gl);
   }
 
   constructor(canvas) {

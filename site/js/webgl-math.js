@@ -61,8 +61,33 @@ function programLinked(gl, prog) {
   return !ext || !!gl.getProgramParameter(prog, ext.COMPLETION_STATUS_KHR);
 }
 
+/* A function that says, without waiting, whether the GPU process is through
+ * everything asked of `gl` before this call. */
+function gpuSettled(gl) {
+  const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush();
+  return () => !sync || gl.isContextLost() || gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED;
+}
+
+/* Read the statuses of the programs started and linked now, while the GPU
+ * process has nothing else to do: a pass that takes its program behind the
+ * scene's first draw would wait for that draw's compile to be told them. One
+ * that failed keeps its statuses for the pass to report. */
+function readStartedPrograms(gl) {
+  for (const p of (gl.__pendingPrograms || new Map()).values()) {
+    if (p.read || !gl.getProgramParameter(p.prog, gl.LINK_STATUS)) continue;
+    gl.deleteShader(p.vs);
+    gl.deleteShader(p.fs);
+    p.read = true;
+  }
+}
+
 function compileProgram(gl, vsSrc, fsSrc) {
   const started = gl.__pendingPrograms && gl.__pendingPrograms.get(vsSrc + '\u0000' + fsSrc);
+  if (started && started.read) {
+    gl.__pendingPrograms.delete(vsSrc + '\u0000' + fsSrc);
+    return started.prog;
+  }
   if (started) {
     /* The same program, its statuses read now: the checks and their errors
      * are the ones below. */

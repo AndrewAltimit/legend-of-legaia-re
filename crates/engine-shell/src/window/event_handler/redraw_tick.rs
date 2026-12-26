@@ -46,7 +46,13 @@ impl PlayWindowApp {
         if self.screenshot.is_none()
             && let Some(out) = self.session.audio.as_ref()
         {
-            out.follow_game(ticks, true);
+            // A frame that blocks stops the sound of a game that stands still;
+            // the title's music plays on through one.
+            let in_game = !matches!(
+                self.boot_ui,
+                BootUiState::FrontEnd(_) | BootUiState::Continue(_) | BootUiState::RunRules
+            );
+            out.follow_game(ticks, in_game);
         }
         if let Some(line) = self.pacing.frame(ticks, self.sim_stepper.locked_quantum()) {
             log::debug!("{line}");
@@ -325,6 +331,10 @@ impl PlayWindowApp {
                 (first_tick_pad, held_pad)
             } else {
                 let takes = self.screen_gate.step(first_tick_pad, run_ticks);
+                legaia_engine_session::run_rules::show_gate_on_run_rules(
+                    &mut self.session.host.world,
+                    &self.screen_gate,
+                );
                 (takes, held_pad & takes)
             };
         // A display faster than the 60 Hz sim redraws between two ticks, and

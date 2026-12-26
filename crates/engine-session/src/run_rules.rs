@@ -111,7 +111,11 @@ pub fn open_run_rules_screen(
     let mut setup = RulesSetup::new(found, entropy);
     setup.boss_rush_stages = boss_rush_preview(world);
     setup.boss_rush_record = record;
-    world.run_rules.setup = Some(Box::new(RulesSetupSeat { setup, sources }));
+    world.run_rules.setup = Some(Box::new(RulesSetupSeat {
+        setup,
+        sources,
+        hint_held: None,
+    }));
 }
 
 /// One save as the rules screen lists it: where it is and who leads it,
@@ -174,6 +178,22 @@ fn boss_rush_preview(world: &legaia_engine_core::world::World) -> Vec<(String, u
         .map(|s| (s.name.to_string(), s.level))
         .chain(boss_rush_pack_stages(world))
         .collect()
+}
+
+/// Tell the open rules screen whether `gate` lets a confirm through: the key
+/// hint shows once it does, and someone mashing is told what it waits for. A
+/// host calls it every frame the screen is up.
+pub fn show_gate_on_run_rules(
+    world: &mut legaia_engine_core::world::World,
+    gate: &crate::screen_gate::ScreenGate,
+) {
+    if let Some(seat) = world.run_rules.setup.as_mut() {
+        seat.hint_held = match (gate.is_open(), gate.is_mashed()) {
+            (true, _) => None,
+            (false, false) => Some(""),
+            (false, true) => Some("Let go of the buttons to go on"),
+        };
+    }
 }
 
 /// Whether the New Game rules screen is up.

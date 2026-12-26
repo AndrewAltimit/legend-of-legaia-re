@@ -405,7 +405,10 @@ impl ApplicationHandler for PlayWindowApp {
             WindowEvent::RedrawRequested => {
                 self.name_prompt_buttons();
                 let began = std::time::Instant::now();
+                let trace = self.stall_trace_begin();
                 self.handle_redraw();
+                self.stall_trace_end(trace);
+                self.note_slow_frame(began);
                 self.sample_quality(began);
             }
             _ => {}

@@ -108,6 +108,12 @@ impl ScreenGate {
         self.closed.is_none()
     }
 
+    /// Whether presses keep coming on a screen that does not take them: it
+    /// waits for a pause ([`MASHING_QUIET_TICKS`]).
+    pub fn is_mashed(&self) -> bool {
+        self.closed.as_ref().is_some_and(|c| c.dropped > 1)
+    }
+
     /// One frame: `word` is every button down or tapped since the last, and
     /// `ticks` the ticks the frame runs. Returns the part of `word` the
     /// screen may read.

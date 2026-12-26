@@ -35,6 +35,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "bench-alloc builds: the allocation-site sampler keeps only allocations of N bytes or more; draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_STALL_TRACE",
+        "additive": False,
+        "note": "scripts/ci/start-stall.py: the window writes one JSON line per redraw (when, how long, which screen); draws nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_FIELD_RIPPLE",
         "additive": False,
         "note": "field ripple: logs each scene write of its three words; draws nothing",

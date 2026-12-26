@@ -175,6 +175,24 @@ pub(crate) fn frame_lock() -> Option<DriverGuard> {
     CAREFUL.load(Ordering::Relaxed).then(driver_lock).flatten()
 }
 
+/// Whether the warm-up takes no further pipeline ([`hold_warmup`]).
+static WARMUP_HELD: AtomicBool = AtomicBool::new(false);
+
+/// Keep the warm-up threads from starting another pipeline of the scene's
+/// and later tiers, or let them go on. For a driver whose frames stand still
+/// beside a compile: a host holds it while a screen that takes presses is up
+/// and lets go behind its loading window. The 2D tier is never held, and a
+/// pipeline a draw needs is built all the same.
+pub fn hold_warmup(held: bool) {
+    WARMUP_HELD.store(held, Ordering::Relaxed);
+}
+
+/// Whether this start keeps every frame out of the driver beside a compile
+/// ([`frame_lock`]): its pictures stand still for as long as each takes.
+pub fn frames_wait_for_warmup() -> bool {
+    CAREFUL.load(Ordering::Relaxed)
+}
+
 /// The file beside the cache that stands for as long as a window's warm-up
 /// runs. A start that finds one follows a start that never got to the end of
 /// its own: most often a graphics driver that took the game down with it,
@@ -856,6 +874,12 @@ impl Pipes {
                         loop {
                             if stop.load(Ordering::Relaxed) {
                                 return;
+                            }
+                            if WARMUP_HELD.load(Ordering::Relaxed)
+                                && ui_left.load(Ordering::Acquire) == 0
+                            {
+                                std::thread::sleep(std::time::Duration::from_millis(5));
+                                continue;
                             }
                             let Some((tier, p)) = queue.next() else {
                                 return;

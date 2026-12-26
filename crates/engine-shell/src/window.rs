@@ -92,6 +92,8 @@ mod screens;
 #[path = "window/session_steps.rs"]
 mod session_steps;
 mod settings_panel;
+#[path = "window/stall_trace.rs"]
+mod stall_trace;
 #[path = "window/str_player.rs"]
 mod str_player;
 #[path = "window/title_save_draws.rs"]

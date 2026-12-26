@@ -40,7 +40,7 @@ function engine() {
     play_load_done() { e.calls.push('done'); e.done = true; },
     play_load_fail() { e.calls.push('fail'); e.state = 'failed'; },
     play_load_dismiss() { e.state = 'idle'; },
-    play_load_hold_audio() {}, play_load_audio_lag_ms: () => 0,
+    play_load_hold_audio() {}, play_load_cut_audio() {}, play_load_progress() {},
     play_load_draws_json: () => '{"open":false}',
     play_menu_font_dims: () => [1, 1], play_menu_font_rgba: () => [], play_menu_has_chrome: () => false,
   };

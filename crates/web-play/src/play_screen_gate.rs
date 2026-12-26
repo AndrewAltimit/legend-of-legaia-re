@@ -25,7 +25,14 @@ impl LegaiaRuntime {
     /// `ticks` the ticks it runs. Returns the buttons the
     /// screen may read.
     pub fn play_screen_gate_step(&mut self, word: u16, pressed: u16, ticks: u32) -> u16 {
-        self.screen_gate.step_pressed(word, pressed, ticks)
+        let takes = self.screen_gate.step_pressed(word, pressed, ticks);
+        if let Some(host) = self.scene_host.host_mut() {
+            legaia_engine_session::run_rules::show_gate_on_run_rules(
+                &mut host.world,
+                &self.screen_gate,
+            );
+        }
+        takes
     }
 
     /// Whether the screen takes a tap or click made on it now; a refused one

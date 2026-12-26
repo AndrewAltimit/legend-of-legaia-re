@@ -109,6 +109,8 @@ pub struct Renderer {
     /// Time spent waiting on the display and the graphics card since
     /// [`Renderer::take_wait`].
     pub(super) wait: std::cell::Cell<std::time::Duration>,
+    /// [`Self::set_unseen`].
+    pub(super) unseen: std::cell::Cell<bool>,
     /// What [`Renderer::set_window_overlay`] draws over the finished frame.
     pub(super) window_overlay: std::cell::RefCell<Option<window_overlay::WindowOverlayPass>>,
     pub(super) device: wgpu::Device,
@@ -1559,6 +1561,14 @@ impl Renderer {
     /// [`Self::surface_size`].
     pub fn overlay_size(&self) -> (u32, u32) {
         self.surface_size()
+    }
+
+    /// Draw the frames from here on into a target nobody sees, leaving the
+    /// window's picture as it is; `false` goes back to the window. A driver
+    /// that compiles at a pipeline's first draw does that work in one, behind
+    /// a host's loading picture.
+    pub fn set_unseen(&self, unseen: bool) {
+        self.unseen.set(unseen);
     }
 
     /// How long [`Self::render`] has waited on the display and the graphics

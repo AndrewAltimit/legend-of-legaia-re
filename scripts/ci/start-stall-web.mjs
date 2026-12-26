@@ -1,0 +1,267 @@
+#!/usr/bin/env node
+// How long the browser play page stands still between the title and the game, and what the
+// player hears meanwhile: the page's half of start-stall.py.
+//
+//   scripts/ci/start-stall-web.mjs [--site site] [--gl swiftshader|egl] [--cpu-throttle n]
+//       [--title-wait ms] [--rules-wait ms] [--path new-game|continue] [--card file.mcr]
+//       [--gpu-delay ms] [--json out.json] [--check]
+//
+// Drives the page as a player's browser runs it (`navigator.webdriver` reads false, so the
+// loading window and the screen gate are on) from a disc on, with LEGAIA_DISC_BIN, on a new
+// profile with no shader cache: past the logos, New Game, the rules screen with a direction
+// pressed on it every 400 ms, Begin, and six seconds of the opening.
+//
+// It records every animation frame and the screen it drew, every task that held the main
+// thread past 50 ms with the calls inside it that took long, how long each press on the rules
+// screen took to change the picture, and the level of the page's sound as the audio thread
+// plays it, in 10 ms steps. `--gpu-delay` makes the WebGL context's creation and each of the
+// scene programs take that much longer inside the GPU process's reply, which is what a slow
+// shader compiler does to the page; headless Linux has a fast one.
+//
+// `--check` fails (exit 1) when a screen that looks interactive stands still for more than
+// MAX_GAP_MS or the title's music has a hole of more than MAX_HOLE_MS before it fades.
+// Without LEGAIA_DISC_BIN or a built bundle it says so and passes.
+
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { launchChromium, playBundle, rendererString, serveSite } from './browser-session.mjs';
+
+const arg = (name, dflt) => {
+  const i = process.argv.indexOf('--' + name);
+  return i < 0 ? dflt : (process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : true);
+};
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const site = path.resolve(arg('site', path.join(REPO, 'site')));
+const TITLE_WAIT = +arg('title-wait', 1500);
+const RULES_WAIT = +arg('rules-wait', 6000);
+const GPU_DELAY = +arg('gpu-delay', 0);
+const HOW = arg('path', 'new-game');
+
+/* The longest a screen that takes presses may stand still, and the longest hole in the music. */
+const MAX_GAP_MS = 150;
+const MAX_HOLE_MS = 60;
+
+/* Runs in the page ahead of its scripts. */
+function instrument(gpuDelay) {
+  Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false });
+  const S = window.__stall = { frames: [], calls: [], tasks: [], keys: [], pictures: [], sound: [], marks: [] };
+  const now = () => performance.now();
+  const spin = (ms) => { const t = now(); while (now() - t < ms) { /* the GPU process's reply */ } };
+  new PerformanceObserver((l) => { for (const e of l.getEntries()) S.tasks.push([e.startTime, e.duration]); })
+    .observe({ entryTypes: ['longtask'] });
+  const time = (o, k, name, after) => {
+    const was = o[k];
+    o[k] = function (...a) {
+      const t = now();
+      try { return was.apply(this, a); } finally {
+        if (after) after(a);
+        const d = now() - t;
+        if (d > 15) S.calls.push([t, d, name + (d > 100 ? ' ' + (new Error().stack.split('\n').slice(2, 5).map((l) => (/at (\S+)/.exec(l) || [])[1]).join('<')) : '')]);
+      }
+    };
+  };
+  const GL = WebGL2RenderingContext.prototype;
+  for (const k of Object.getOwnPropertyNames(GL)) {
+    const d = Object.getOwnPropertyDescriptor(GL, k);
+    if (d && typeof d.value === 'function') time(GL, k, 'gl.' + k);
+  }
+  let contexts = 0;
+  time(HTMLCanvasElement.prototype, 'getContext', 'getContext', (a) => {
+    if (gpuDelay && /webgl/.test(a[0]) && contexts++ === 0) spin(gpuDelay);
+  });
+  const raf = window.requestAnimationFrame.bind(window);
+  const tick = (t) => { S.frames.push([now(), window.__stallScreen ? window.__stallScreen() : '']); raf(tick); };
+  raf(tick);
+  window.addEventListener('keydown', (e) => S.keys.push([e.timeStamp, now(), e.code]), true);
+  /* The page's output as the audio thread plays it. */
+  const src = `class T extends AudioWorkletProcessor { constructor() { super(); this.s = 0; this.n = 0; this.b = []; }
+    process(i) { const c = i[0]; let s = 0; if (c.length) for (const ch of c) for (const v of ch) s = Math.max(s, Math.abs(v));
+      this.s = Math.max(this.s, s); this.n += 128;
+      if (this.n >= sampleRate / 100) { this.b.push([currentTime, this.s]); this.s = 0; this.n = 0; }
+      if (this.b.length >= 10) { this.port.postMessage(this.b); this.b = []; } return true; } }
+    registerProcessor('stall-tap', T);`;
+  const connect = AudioNode.prototype.connect;
+  const taps = new WeakMap();
+  AudioNode.prototype.connect = function (to, ...r) {
+    const out = connect.call(this, to, ...r);
+    if (to instanceof AudioDestinationNode) {
+      const ctx = to.context;
+      if (!taps.has(ctx)) {
+        taps.set(ctx, ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))).then(() => {
+          const n = new AudioWorkletNode(ctx, 'stall-tap', { numberOfOutputs: 1 });
+          connect.call(n, ctx.destination);
+          n.port.onmessage = (e) => {
+            if (S.epoch === undefined) { const s = ctx.getOutputTimestamp ? ctx.getOutputTimestamp() : null; S.epoch = s && s.performanceTime ? s.performanceTime - s.contextTime * 1e3 : now() - ctx.currentTime * 1e3; }
+            for (const [t, v] of e.data) S.sound.push([S.epoch + t * 1e3, v]);
+          };
+          return n;
+        }));
+      }
+      taps.get(ctx).then((n) => connect.call(this, n)).catch(() => {});
+    }
+    return out;
+  };
+}
+
+/* Once the runtime is up: name the screen, and time the engine's own calls. */
+function wrapRuntime() {
+  const S = window.__stall, rt = window.__playRuntime;
+  if (!rt || rt.__stalled) return !!rt;
+  rt.__stalled = true;
+  let screen = '', handed = '';
+  window.__stallScreen = () => screen;
+  const proto = Object.getPrototypeOf(rt);
+  for (const k of Object.getOwnPropertyNames(proto)) {
+    if (k === 'constructor' || typeof proto[k] !== 'function' || k.startsWith('__')) continue;
+    const was = proto[k];
+    rt[k] = function (...a) {
+      const t = performance.now();
+      const r = was.apply(this, a);
+      const d = performance.now() - t;
+      if (d > 15) S.calls.push([t, d, 'rt.' + k]);
+      if (k === 'boot_title_step') screen = 'title';
+      else if (k === 'boot_logos_step') screen = 'logos';
+      else if (k === 'boot_continue_step') screen = 'continue';
+      else if (k === 'play_run_rules_draws_json') {
+        screen = 'rules';
+        if (r !== handed) { handed = r; S.pictures.push(t); }
+      } else if (k === 'play_load_frame') { if (r !== 'idle') screen = 'loading'; else if (screen === 'loading') screen = 'game'; }
+      else if (k === 'play_new_game' || k === 'play_resume_save') S.marks.push([t, k]);
+      return r;
+    };
+  }
+  return true;
+}
+
+const say = (s) => console.log(`[start-stall-web] ${s}`);
+
+export async function run() {
+  const disc = process.env.LEGAIA_DISC_BIN;
+  if (!disc || !fs.existsSync(disc)) { say('skipped: LEGAIA_DISC_BIN is not set'); return null; }
+  if (!playBundle(site)) { say('skipped: no play bundle (scripts/ci/build-wasm.sh --only play)'); return null; }
+  /* The driver's shader cache is a file per user: a new one makes the start a first one. */
+  const cache = fs.mkdtempSync(path.join(os.tmpdir(), 'legaia-stall-'));
+  process.env.__GL_SHADER_DISK_CACHE_PATH = cache;
+  process.env.MESA_SHADER_CACHE_DIR = cache;
+  const srv = await serveSite(site);
+  const browser = await launchChromium({ gl: arg('gl', 'egl'), vsync: true });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+    page.on('pageerror', (e) => say(`page error: ${e.message}`));
+    await page.addInitScript(instrument, GPU_DELAY);
+    await page.goto(`http://127.0.0.1:${srv.port}/play.html`);
+    if (arg('cpu-throttle', 0)) {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: +arg('cpu-throttle') });
+    }
+    await page.evaluate(() => { window.__stall.disc = performance.now(); });
+    await page.locator('input[type=file]').first().setInputFiles(disc);
+    await page.waitForFunction(wrapRuntime, null, { timeout: 180000, polling: 20 });
+    const press = async (key, ms = 60) => { await page.keyboard.down(key); await page.waitForTimeout(ms); await page.keyboard.up(key); };
+    const at = (s) => page.waitForFunction((x) => window.__stallScreen && window.__stallScreen() === x, s, { timeout: 60000 });
+    const toLogos = await page.evaluate(() => new Promise((done) => {
+      const look = () => (window.__stallScreen() !== '' ? done(Math.round(performance.now() - window.__stall.disc)) : requestAnimationFrame(look));
+      look();
+    }));
+    await page.waitForTimeout(1800);
+    await press('Enter');
+    await at('title');
+    await page.waitForTimeout(TITLE_WAIT);
+    const picked = await page.evaluate(() => performance.now());
+    await press('Enter');
+    await at('rules');
+    const shot = arg('shots', '');
+    for (let t = 0, n = 0; t < RULES_WAIT; t += 400, n++) {
+      await page.waitForTimeout(340);
+      await press(n % 2 ? 'ArrowUp' : 'ArrowDown');
+      if (shot && n === 1) await page.screenshot({ path: path.join(shot, 'rules.png') });
+    }
+    await page.waitForTimeout(600);
+    const begun = await page.evaluate(() => performance.now());
+    await press('Enter');
+    await page.waitForTimeout(500);
+    if (shot) await page.screenshot({ path: path.join(shot, 'loading.png') });
+    await at('game');
+    await page.waitForTimeout(6000);
+    if (shot) await page.screenshot({ path: path.join(shot, 'game.png') });
+    const raw = await page.evaluate(() => window.__stall);
+    return { gl: await rendererString(page), toLogos, picked, begun, ...raw };
+  } finally {
+    await browser.close();
+    srv.stop();
+    fs.rmSync(cache, { recursive: true, force: true });
+  }
+}
+
+/* The stretches of `sound` quieter than `floor`, inside [from, to]. */
+export function holes(sound, from, to, floor = 1e-4) {
+  const out = [];
+  let since = null;
+  for (const [t, v] of sound) {
+    if (t < from || t > to) continue;
+    if (v <= floor) { if (since === null) since = t; } else if (since !== null) { out.push([since, t - since]); since = null; }
+  }
+  if (since !== null) out.push([since, to - since]);
+  return out;
+}
+
+export function judge(r) {
+  const gaps = {};
+  for (let i = 1; i < r.frames.length; i++) {
+    const [t, screen] = r.frames[i];
+    if (!screen) continue;
+    const held = t - r.frames[i - 1][0];
+    const g = gaps[screen] = gaps[screen] || { frames: 0, longest: 0, over100: 0, stood: 0 };
+    g.frames++;
+    if (held > g.longest) { g.longest = held; g.at = t - held - r.picked; }
+    if (held > 100) { g.over100++; g.stood += held; }
+  }
+  /* A press is answered by the first picture that differs after it, counted from the press itself
+   * and not from when the page got round to it. */
+  const rules = r.keys.filter(([t, , code]) => /^Arrow/.test(code) && t > r.picked && t < r.begun);
+  const answers = rules.map(([t], i) => {
+    const until = i + 1 < rules.length ? rules[i + 1][0] : r.begun;
+    const p = r.pictures.find((x) => x > t && x < until + 50);
+    return p === undefined ? null : p - t;
+  });
+  const firstGame = r.frames.find(([t, s]) => t > r.begun && s === 'game');
+  const hole = holes(r.sound, r.picked, r.begun).reduce((a, h) => (h[1] > a[1] ? h : a), [0, 0]);
+  const after = holes(r.sound, r.begun, firstGame ? firstGame[0] : r.begun).reduce((a, h) => (h[1] > a[1] ? h : a), [0, 0]);
+  return {
+    gl: r.gl, gaps, answers: answers.map((a) => (a === null ? null : Math.round(a))),
+    worstAnswer: Math.max(0, ...answers.map((a) => (a === null ? Infinity : a))),
+    musicHole: { ms: hole[1], at: hole[0] - r.picked }, loadHole: { ms: after[1], at: after[0] - r.begun },
+    beginToGame: firstGame ? firstGame[0] - r.begun : null,
+    toLogos: r.toLogos,
+    longestTask: r.tasks.filter(([t]) => t > r.picked).reduce((a, x) => (x[1] > a[1] ? x : a), [r.picked, 0]).map((v, i) => (i ? v : v - r.picked)),
+    blockers: r.calls.filter(([t, d]) => t > r.picked - 3000 && d > 30).map(([t, d, n]) => `${Math.round(t - r.picked)}ms ${n} ${Math.round(d)}ms`),
+  };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const r = await run();
+  if (r) {
+    const v = judge(r);
+    if (arg('json', '')) fs.writeFileSync(arg('json'), JSON.stringify({ verdict: v, raw: r }));
+    say(`GL: ${v.gl}`);
+    for (const [s, g] of Object.entries(v.gaps)) {
+      say(`${s.padEnd(8)} ${String(g.frames).padStart(5)} frames, longest gap ${Math.round(g.longest)} ms (at ${Math.round(g.at)} ms from New Game), ${g.over100} over 100 ms, ${Math.round(g.stood)} ms of them`);
+    }
+    say(`disc picked to the logos: ${v.toLogos} ms`);
+      say(`rules: presses answered after ${v.answers.join(', ')} ms`);
+    say(`music: longest hole ${Math.round(v.musicHole.ms)} ms (at ${Math.round(v.musicHole.at)}) from New Game to Begin, ${Math.round(v.loadHole.ms)} ms from Begin to the game's first frame`);
+    say(`Begin to the game's first frame: ${v.beginToGame === null ? 'never' : Math.round(v.beginToGame) + ' ms'}`);
+    say(`longest main-thread task ${Math.round(v.longestTask[1])} ms (at ${Math.round(v.longestTask[0])})`);
+    say(`calls over 30 ms: ${v.blockers.join('; ') || 'none'}`);
+    if (arg('check', false)) {
+      const bad = ['title', 'rules', 'continue'].filter((s) => v.gaps[s] && v.gaps[s].longest > MAX_GAP_MS)
+        .map((s) => `the ${s} screen stood still for ${Math.round(v.gaps[s].longest)} ms`);
+      if (v.musicHole.ms > MAX_HOLE_MS) bad.push(`the music stopped for ${Math.round(v.musicHole.ms)} ms on the rules screen`);
+      for (const b of bad) say(`FAIL ${b}`);
+      if (bad.length) process.exit(1);
+      say('ok');
+    }
+  }
+}
