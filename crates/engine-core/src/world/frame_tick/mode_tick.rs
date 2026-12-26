@@ -300,9 +300,15 @@ impl World {
         // headless `World::tick` consumers (the replay / determinism / mode
         // trace drivers, and any future owner of `ModeDriver`).
         // REF: FUN_80025f74, FUN_80017978, FUN_80016444
-        let runs_master_driver = legaia_engine_mode::mode::GameMode::for_scene_mode(self.mode)
-            .map(legaia_engine_mode::mode::runs_master_frame_driver)
-            .unwrap_or(true);
+        // A minigame's exit latches MAIN INIT, so the tick it left on is no
+        // field frame: the first one follows the load, on the step the
+        // minigame left ([`Self::open_on_battle_step`]).
+        // REF: FUN_80026018
+        let returning = self.minigames.entry_rerun_pending;
+        let runs_master_driver = !returning
+            && legaia_engine_mode::mode::GameMode::for_scene_mode(self.mode)
+                .map(legaia_engine_mode::mode::runs_master_frame_driver)
+                .unwrap_or(true);
         // Bridge the vsync-rate pad to the game-tick-rate actor pool for the
         // op-0x49 submode screens: the hosts publish a pad word every tick and
         // the dispatcher runs every `frame_step` ticks, so without this the
@@ -608,7 +614,7 @@ impl World {
         // (`FrameClock::script_frame_delta`).
         self.clock.game_tick_live = self.clock.display_frame_step == 1 && runs_master_driver;
         self.clock.count_credited_frame();
-        if field {
+        if field && !returning {
             self.step_screen_fades(self.field_fade_vsyncs());
             self.step_menu_return_lift();
         }

@@ -1018,6 +1018,42 @@ fn the_departed_script_takes_no_slice_once_the_return_warp_has_run() {
     assert!(!world.system_flag_test(0x509));
 }
 
+/// The tick a minigame leaves on is no field frame: the first one follows the
+/// load, on the step the minigame's last frame left (`2` in the contest hub),
+/// so the entry fade and the parts take nothing ahead of it.
+#[test]
+fn the_field_opens_behind_the_return_on_the_minigames_step() {
+    let mut world = World::new();
+    world.toggles.smooth_actors = false;
+    world.active_scene_label = "koin1".to_string();
+    world.mode = SceneMode::Field;
+    world.clock.frame_cost = Some(100);
+    world.clock.frame_step = 3;
+    world.arm_minigame_warp();
+    world.mode = SceneMode::MuscleDome;
+    world.tick();
+    world.minigame_return_warp();
+    world.tick();
+    assert!(
+        !world.clock.game_tick_fired,
+        "the exit's tick walks nothing"
+    );
+    assert_eq!(
+        world.clock.carried_frame_step,
+        Some(2),
+        "nor spends the step"
+    );
+    assert_eq!(world.presentation.module_fades[0].rgb(), [0xFF; 3]);
+    // The host has re-run the entry and the load is over.
+    world.minigames.entry_rerun_pending = false;
+    world.open_game_frame_after_field_init();
+    world.clock.frame_cost = Some(100);
+    world.tick();
+    assert!(world.clock.game_tick_fired);
+    assert_eq!(world.clock.frame_step, 2);
+    assert_eq!(world.clock.carried_frame_step, None);
+}
+
 /// The exit stores the field-entry word `2` and raises the party-survived bit
 /// (`FUN_80026018`, `0x80026094` / `0x800260AC`), so the field init's warp
 /// arm runs a won fight's flag stores: the Rogue's Tower water flags 29 / 30
@@ -1097,6 +1133,8 @@ fn minigame_return_warp_drops_the_door_scripts_fade_out() {
     world.mode = SceneMode::Fishing;
     world.minigame_return_warp();
     assert!(world.held_scene_grade().is_none());
+    // The host has re-run the entry.
+    world.minigames.entry_rerun_pending = false;
     for _ in 0..2 {
         world.tick();
     }
