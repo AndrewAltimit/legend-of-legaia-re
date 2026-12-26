@@ -1634,6 +1634,10 @@ div.play-vis-head { cursor: default; }
               Coins <input type="number" id="play-cheat-coins" min="0" max="9999999" size="8">
             </label>
             <button id="play-cheat-coins-apply" type="button">Set coins</button>
+            <label title="The points the fishing prize counters take. 999,999 is the most the game holds.">
+              Fishing points <input type="number" id="play-cheat-fishing" min="0" max="999999" size="7" value="999999">
+            </label>
+            <button id="play-cheat-fishing-apply" type="button">Set points</button>
           </div>
           <div class="play-btn-row">
             <label title="Item name (or its id). Items stack to 99 and are added to the bag like an item you pick up.">
@@ -6621,7 +6625,7 @@ div.play-vis-head { cursor: default; }
     const who = (st.party || []).map((m) =>
       `${m.name} Lv ${m.level} - HP ${m.hp}/${m.hp_max}, MP ${m.mp}/${m.mp_max}, AP ${m.ap}`);
     cheatPartyEl.textContent = (who.length ? who.join(' · ') : 'No party.')
-      + ` · Gold ${st.gold} · Coins ${st.coins}`;
+      + ` · Gold ${st.gold} · Coins ${st.coins} · Fishing points ${st.fishing}`;
     if (!cheatItemsFilled && st.items && st.items.length) {
       const frag = document.createDocumentFragment();
       for (const [, name] of st.items) {
@@ -6695,6 +6699,11 @@ div.play-vis-head { cursor: default; }
     const v = parseInt(document.getElementById('play-cheat-coins').value, 10);
     if (!(v >= 0)) return;
     runCheat((rt) => cheat(rt, 'coins', v));
+  });
+  document.getElementById('play-cheat-fishing-apply').addEventListener('click', () => {
+    const v = parseInt(document.getElementById('play-cheat-fishing').value, 10);
+    if (!(v >= 0)) return;
+    runCheat((rt) => cheat(rt, 'fishing', v));
   });
   document.getElementById('play-cheat-item-apply').addEventListener('click', () => {
     const q = document.getElementById('play-cheat-item').value.trim();

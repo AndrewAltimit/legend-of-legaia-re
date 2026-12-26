@@ -1,5 +1,5 @@
 //! The site's save editor: load a memory card or save file, list the Legend
-//! of Legaia saves in it, edit coins, gold, party stats and item counts with
+//! of Legaia saves in it, edit coins, gold, points, party stats and item counts with
 //! the game's own ranges, and write the result back in the same format or
 //! another one. Everything runs in the visitor's tab; nothing is uploaded.
 //!

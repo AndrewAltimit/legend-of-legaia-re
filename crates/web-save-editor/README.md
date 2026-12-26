@@ -11,7 +11,7 @@ player's guide is [installing mods](../../docs/guides/installing-mods.md#the-sav
 | Module | What it does |
 |---|---|
 | `names` | The inventory's item names, decoded from the boot executable the page reads out of the player's own disc image (`legaia_game_tables::item_names`), with the heroes' renamable weapons marked so the page can put the save's names in. The site carries no game text. |
-| `editor` | The model: the fields of a retail SC block the editor shows (coins, gold, each party member's level, EXP, HP, MP and base stats, item counts), the game's range for each, the warnings an out-of-range value raises with the value its fix writes, targeted edits that restamp the block checksum, the diff between two copies, and export to another container format. |
+| `editor` | The model: the fields of a retail SC block the editor shows (coins, gold, fishing points, Point Card points, each party member's level, EXP, HP, MP and base stats, item counts), the game's range for each, the warnings an out-of-range value raises with the value its fix writes, targeted edits that restamp the block checksum, the diff between two copies, and export to another container format. |
 
 The exports are `save_editor_open` (list saves, fields, warnings and export
 targets as JSON), `save_editor_apply` (edits in, edited container out),

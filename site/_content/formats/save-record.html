@@ -222,7 +222,7 @@
   </table>
   <p>The insert routine <code>FUN_800432BC</code> moves the entries of all three up by one and then writes index 0 of each (<code>sb t3,0x13d(t0)</code> at <code>0x80043378</code>, <code>sb t1,0x161(t0)</code> at <code>0x8004337C</code>, <code>sw t2,0x8(t0)</code> at <code>0x80043380</code>). <code>FUN_80042DBC</code> removes an entry from all three.</p>
   <p>Summons are ordinary entries of this list (ids <code>0x99..0xA0</code>). The All Summons Level 9 cheat writes <code>0x09</code> to <code>+0x161..</code> and so raises every spell in the list. There is no separate level array for summons (<a href="../subsystems/battle-internals.html#character-record">battle internals &sect; the character record</a>).
-  The <code>legaia_save</code> accessor <code>summon_levels()</code> reads the first 16 bytes of this array.</p>
+  <code>CharacterRecord::spell_list</code> in <code>legaia_save</code> reads the ids and all 36 levels.</p>
 
   <h3 id="summon-stash"><code>+0x2B0</code>: summon stash</h3>
   <p>Five summons are available only while a Talisman is worn, and leave the spell list when it is taken off. The stash stores such a summon's level and counter in the meantime, so that equipping the item again restores the summon at the level it had.</p>

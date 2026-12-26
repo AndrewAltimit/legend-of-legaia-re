@@ -556,6 +556,7 @@ it from a terminal](playing-from-a-terminal.md#starting-a-battle).
 | Walk through walls | Walls, people and props no longer stop you; a door you walk into still opens |
 | Unlock all Travel maps | With an expansion pack, the Journal's *Travel* page lists every map of the pack |
 | Gold, Coins | Sets the party's gold or casino coins, up to 9,999,999 |
+| Fishing points | Sets the points you spend at the fishing prize counters. It starts on 999,999, the most the game holds |
 | Item | Adds an item, up to 99 of each. Does nothing if the bag is full |
 | Codes | Takes GameShark lines or a Mednafen `.cht` file. On the play page, paste them into **Codes** |
 

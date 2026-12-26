@@ -126,11 +126,6 @@ pub const RECORD_CAP_CONSTANT: u16 = 100;
 /// Mirrored at `+0x122..+0x12D` as the record-side copy.
 pub const LIVE_STAT_COUNT: usize = 6;
 
-/// Number of bytes [`CharacterRecord::summon_levels`] reads from the
-/// spell-level array at `+0x161` (its first 16 list positions). The
-/// GameShark "All Summons Level 9" cheat sets the first 31 to `0x09`.
-pub const SUMMON_SLOT_COUNT: usize = 16;
-
 /// Number of magic-slot groups at `+0x13D..+0x160`. Each group is
 /// 12 bytes (one byte per spell within the group). Pinned by the
 /// "Magic Modifier N" cheat family which has three repeating
@@ -1041,20 +1036,6 @@ impl CharacterRecord {
         }
     }
 
-    /// The first 16 bytes of the spell-level array at `+0x161`, which
-    /// is parallel to the spell ids at `+0x13D`. Summons are ordinary
-    /// entries of that list; there is no separate array for them.
-    pub fn summon_levels(&self) -> [u8; SUMMON_SLOT_COUNT] {
-        let mut out = [0u8; SUMMON_SLOT_COUNT];
-        out.copy_from_slice(&self.raw[0x161..0x161 + SUMMON_SLOT_COUNT]);
-        out
-    }
-
-    /// Replace the per-summon-level array.
-    pub fn set_summon_levels(&mut self, levels: [u8; SUMMON_SLOT_COUNT]) {
-        self.raw[0x161..0x161 + SUMMON_SLOT_COUNT].copy_from_slice(&levels);
-    }
-
     /// Per-magic-group spell IDs at `+0x13D..+0x160` - three
     /// 12-byte groups in source order. The byte at `+0x13C` is the
     /// "Magic Slot Activator" gate (pinned by the cheat of the same
@@ -1109,7 +1090,6 @@ impl CharacterRecord {
             record_stats: self.record_stats(),
             magic_rank: self.magic_rank(),
             magic_slot_activator: self.magic_slot_activator(),
-            summon_levels: self.summon_levels().to_vec(),
             spell_count: spells.count,
             spell_ids: spells.ids.to_vec(),
             spell_levels: spells.levels.to_vec(),
@@ -1140,8 +1120,6 @@ pub struct Snapshot {
     pub magic_rank: u8,
     /// Magic-slot-activator byte at `+0x13C`.
     pub magic_slot_activator: u8,
-    /// Per-summon-level bytes at `+0x161..+0x178`.
-    pub summon_levels: Vec<u8>,
     /// Spell-list count at `+0x13C`.
     pub spell_count: u8,
     /// Spell IDs at `+0x13D` (length [`MAX_SPELLS`]).

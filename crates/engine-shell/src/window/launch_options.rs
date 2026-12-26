@@ -1455,6 +1455,7 @@ pub struct PlayCheats {
     pub level: Option<u8>,
     pub gold: Option<u32>,
     pub coins: Option<u32>,
+    pub fishing: Option<u32>,
     /// `ITEM[:QTY]` specs, resolved against the disc's item names.
     pub items: Vec<String>,
     /// `--cheat-restore`: HP / MP refilled and the fallen revived at scene
@@ -1499,6 +1500,10 @@ impl PlayCheats {
         }
         out.extend(self.gold.map(|g| PlayerCheat::Gold(i64::from(g))));
         out.extend(self.coins.map(|c| PlayerCheat::Coins(u64::from(c))));
+        out.extend(
+            self.fishing
+                .map(|p| PlayerCheat::FishingPoints(u64::from(p))),
+        );
         out.extend(self.items.iter().map(|s| PlayerCheat::give_item_spec(s)));
         out
     }

@@ -171,6 +171,7 @@ describes what each one does.
 | `--cheat-travel` | Unlock all Travel maps |
 | `--cheat-gold N` | Gold, up to 9,999,999 |
 | `--cheat-coins N` | Casino coins, up to 9,999,999 |
+| `--cheat-fishing N` | Fishing points, up to 999,999 |
 | `--cheat-item ITEM[:QTY]` | Item. `ITEM` is an id or a name (`healing-leaf:5`). Repeatable |
 | `--cheat-file PATH` | Codes: GameShark lines or a Mednafen `.cht` file |
 

@@ -373,8 +373,8 @@ index 0 (`sb t3,0x13d(t0)` at `0x80043378`, `sb t1,0x161(t0)` at `0x8004337C`, `
 `0x80043380`) after shifting all three up by one, and `FUN_80042DBC` removes an entry from all three.
 Summons are ordinary entries of this list (ids `0x99..0xA0`), so the GameShark `All Summons Level 9` code, which writes `0x09` to `+0x161..`, raises them: it raises every listed
 spell. There is no separate per-summon-id level array
-([battle.md](../subsystems/battle.md#the-three-parallel-spell-arrays)). The `legaia_save`
-accessor `summon_levels()` reads the first 16 bytes of this array.
+([battle.md](../subsystems/battle.md#the-three-parallel-spell-arrays)). `CharacterRecord::spell_list`
+in `legaia_save` reads the ids and all 36 levels.
 
 <a id="why-a-u16-xp-field-appeared-to-sit-at-0x004"></a>
 

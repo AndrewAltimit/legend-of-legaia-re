@@ -9,6 +9,7 @@ use legaia_save::card::{
 };
 use legaia_save::coin_repair::DELILAS_COIN_OVERFLOW;
 use legaia_save::emu::{self, Format, VMP_HEADER_SIZE, VMP_MAGIC};
+use legaia_save::minigame_save::{RETAIL_FISHING_POINTS_OFFSET, RETAIL_POINT_CARD_OFFSET};
 use serde_json::Value;
 
 use crate::editor::{Edit, apply, diff, export, open};
@@ -21,7 +22,8 @@ fn record(n: usize) -> usize {
 }
 
 /// A pattern-filled Legaia block: Vahn and Noa named and in the party, the
-/// summary composed from them, two item stacks, `coins` in the bank, and a
+/// summary composed from them, two item stacks, `coins` in the bank, points in
+/// both point stores, and a
 /// valid checksum.
 fn legaia_block(coins: u32) -> Vec<u8> {
     let mut sc: Vec<u8> = (0..BLOCK_SIZE)
@@ -50,6 +52,12 @@ fn legaia_block(coins: u32) -> Vec<u8> {
     sc[RETAIL_PARTY_MEMBERS_OFFSET + 1] = 1;
     sc[RETAIL_GOLD_OFFSET..RETAIL_GOLD_OFFSET + 4].copy_from_slice(&1234i32.to_le_bytes());
     sc[RETAIL_COINS_OFFSET..RETAIL_COINS_OFFSET + 4].copy_from_slice(&coins.to_le_bytes());
+    for (at, v) in [
+        (RETAIL_FISHING_POINTS_OFFSET, 640i32),
+        (RETAIL_POINT_CARD_OFFSET, 88),
+    ] {
+        sc[at..at + 4].copy_from_slice(&v.to_le_bytes());
+    }
     let inv = &mut sc[RETAIL_INVENTORY_OFFSET..RETAIL_INVENTORY_OFFSET + 0x200];
     inv.fill(0);
     inv[..4].copy_from_slice(&[0x77, 5, 0x78, 2]);
@@ -127,6 +135,8 @@ fn a_card_lists_its_legaia_save_and_skips_the_other() {
     assert_eq!(s["checksum_valid"], true);
     assert_eq!(field(s, "coins"), 777);
     assert_eq!(field(s, "gold"), 1234);
+    assert_eq!(field(s, "fishing_points"), 640);
+    assert_eq!(field(s, "point_card"), 88);
     assert_eq!(field(s, "char0.level"), 10);
     assert_eq!(field(s, "char1.hp"), 250);
     assert_eq!(field(s, "item.0"), 5);
@@ -145,7 +155,15 @@ fn a_card_lists_its_legaia_save_and_skips_the_other() {
 
 #[test]
 fn every_format_round_trips_untouched_and_edits_only_two_words() {
-    for (format, bytes, block) in every_format(777) {
+    let words = [
+        ("coins", RETAIL_COINS_OFFSET, 777, 4321),
+        ("fishing_points", RETAIL_FISHING_POINTS_OFFSET, 640, 999_999),
+        ("point_card", RETAIL_POINT_CARD_OFFSET, 88, 9_999_999),
+    ];
+    for ((format, bytes, block), (id, off, was, now)) in every_format(777)
+        .into_iter()
+        .flat_map(|f| words.map(|w| (f.clone(), w)))
+    {
         // Load, no edit, export in the same format: byte-identical.
         assert_eq!(
             export(&apply(&bytes, &[]).unwrap(), format.label(), block).unwrap(),
@@ -154,25 +172,32 @@ fn every_format_round_trips_untouched_and_edits_only_two_words() {
         );
         let l = open(&bytes).unwrap();
         assert_eq!(l["format"], format.label());
-        assert_eq!(field(save_of(&l, block), "coins"), 777, "{format:?}");
+        assert_eq!(field(save_of(&l, block), id), was, "{format:?}");
 
-        let edited = apply(&bytes, &[edit(block, "coins", 4321)]).unwrap();
+        let edited = apply(&bytes, &[edit(block, id, now)]).unwrap();
         let out = export(&edited, format.label(), block).unwrap();
         let view = emu::detect(&out).unwrap();
         let base = view.sc_block_offset(out.len(), block).unwrap();
         let sc = view.sc_block(&out, block).unwrap();
         assert!(sc_block_checksum_valid(sc), "{format:?}");
-        let coin = base + RETAIL_COINS_OFFSET;
+        let word = base + off;
         let ck = base + RETAIL_BLOCK_CHECKSUM_OFFSET;
         let diffs = changed(&bytes, &out);
         assert!(!diffs.is_empty());
         assert!(
             diffs
                 .iter()
-                .all(|&i| (coin..coin + 4).contains(&i) || (ck..ck + 4).contains(&i)),
-            "{format:?}: only the coin and checksum words move: {diffs:?}"
+                .all(|&i| (word..word + 4).contains(&i) || (ck..ck + 4).contains(&i)),
+            "{format:?}: only the {id} and checksum words move: {diffs:?}"
         );
-        assert_eq!(field(save_of(&open(&out).unwrap(), block), "coins"), 4321);
+        let s2 = open(&out).unwrap();
+        assert_eq!(field(save_of(&s2, block), id), now);
+        assert!(
+            save_of(&s2, block)["warnings"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
     }
 }
 
@@ -237,6 +262,20 @@ fn an_unexplained_bank_clamps_to_the_cap() {
 }
 
 #[test]
+fn points_past_the_games_most_warn_and_the_fix_clamps_them() {
+    let mut c = card(0);
+    let base = BLOCK as usize * BLOCK_SIZE;
+    let at = base + RETAIL_FISHING_POINTS_OFFSET;
+    c[at..at + 4].copy_from_slice(&5_000_000i32.to_le_bytes());
+    restamp_sc_block_checksum(&mut c[base..base + BLOCK_SIZE]);
+    let l = open(&c).unwrap();
+    let w = save_of(&l, BLOCK)["warnings"].as_array().unwrap();
+    assert_eq!(w.len(), 1);
+    assert_eq!(w[0]["field"], "fishing_points");
+    assert_eq!(w[0]["fix"], 999_999);
+}
+
+#[test]
 fn a_level_edit_updates_the_load_screen_preview_too() {
     let c = card(0);
     let out = apply(&c, &[edit(BLOCK, "char1.level", 42)]).unwrap();
@@ -258,6 +297,9 @@ fn a_level_edit_updates_the_load_screen_preview_too() {
 fn edits_outside_the_rules_are_refused() {
     let c = card(0);
     assert!(apply(&c, &[edit(BLOCK, "coins", 10_000_000)]).is_err());
+    assert!(apply(&c, &[edit(BLOCK, "fishing_points", 1_000_000)]).is_err());
+    assert!(apply(&c, &[edit(BLOCK, "fishing_points", -1)]).is_err());
+    assert!(apply(&c, &[edit(BLOCK, "point_card", 10_000_000)]).is_err());
     assert!(apply(&c, &[edit(BLOCK, "char0.level", 100)]).is_err());
     assert!(apply(&c, &[edit(BLOCK, "char0.level", 0)]).is_err());
     assert!(apply(&c, &[edit(BLOCK, "item.0", 100)]).is_err());

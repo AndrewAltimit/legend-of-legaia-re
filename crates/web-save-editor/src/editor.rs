@@ -30,6 +30,9 @@ use legaia_save::card::{
 use legaia_save::character::{NAME_LEN, NAME_OFFSET};
 use legaia_save::coin_repair::{CoinFixKind, RETAIL_COIN_CAP, plan_coin_fix};
 use legaia_save::emu::{self, CardView, Format, convert};
+use legaia_save::minigame_save::{
+    FISHING_POINTS_MAX, POINT_CARD_MAX, RETAIL_FISHING_POINTS_OFFSET, RETAIL_POINT_CARD_OFFSET,
+};
 use legaia_save::retail_inventory::{ITEM_SLOTS_TOTAL, STACK_CAP};
 use serde_json::{Value, json};
 
@@ -185,6 +188,26 @@ fn fields(sc: &[u8]) -> Vec<Field> {
         RETAIL_GOLD_OFFSET,
         Kind::I32,
         (0, GOLD_CAP),
+        true,
+        Mirror::None,
+    );
+    push(
+        "fishing_points".into(),
+        "points",
+        "Fishing points".into(),
+        RETAIL_FISHING_POINTS_OFFSET,
+        Kind::I32,
+        (0, i64::from(FISHING_POINTS_MAX)),
+        true,
+        Mirror::None,
+    );
+    push(
+        "point_card".into(),
+        "points",
+        "Point Card points".into(),
+        RETAIL_POINT_CARD_OFFSET,
+        Kind::I32,
+        (0, i64::from(POINT_CARD_MAX)),
         true,
         Mirror::None,
     );
@@ -513,7 +536,10 @@ pub fn open(bytes: &[u8]) -> Result<Value> {
         });
         if let (true, Some(sc)) = (legaia, view.sc_block(bytes, save.block)) {
             let fields = fields(sc);
-            let mut groups = vec![json!({"id": "money", "label": "Money"})];
+            let mut groups = vec![
+                json!({"id": "money", "label": "Money"}),
+                json!({"id": "points", "label": "Points"}),
+            ];
             for n in 0..EDITABLE_RECORDS {
                 let name = record_name(sc, n);
                 if !name.is_empty() {

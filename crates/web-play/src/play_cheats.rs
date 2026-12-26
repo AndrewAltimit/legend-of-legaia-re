@@ -101,7 +101,7 @@ impl LegaiaRuntime {
     }
 
     /// Snapshot for the panel: `{party:[{name,level,hp,hp_max,mp,mp_max,ap}],
-    /// gold, coins, items:[[id,name],...]}`.
+    /// gold, coins, fishing, items:[[id,name],...]}`.
     pub fn cheat_state_json(&self) -> String {
         let Some(h) = self.scene_host.host() else {
             return "null".to_string();
@@ -130,6 +130,7 @@ impl LegaiaRuntime {
             "party": party,
             "gold": w.party.money,
             "coins": w.minigames.casino_coins,
+            "fishing": w.minigames.fishing_points,
             "items": items,
         })
         .to_string()

@@ -1524,6 +1524,10 @@ pub(crate) enum Cmd {
         /// Cheat: set the casino coin bank (clamped to 9,999,999).
         #[arg(long, value_name = "COINS")]
         cheat_coins: Option<u32>,
+        /// Cheat: set the fishing points the prize counters take (clamped to
+        /// 999,999, the most the game holds).
+        #[arg(long, value_name = "POINTS")]
+        cheat_fishing: Option<u32>,
         /// Cheat: add an item to the bag, `ITEM[:QTY]` (QTY defaults to 1,
         /// stacks cap at 99). ITEM is a decimal / `0x` id or an item name
         /// (`healing-leaf:5`, `0x77:5`). Repeatable.
