@@ -802,8 +802,8 @@ follows the slot through parks, latches, commits and replays, so neither rule ab
 
 `LEGAIA_RC_NO_SCORE_HANDOVER=1` keeps the state's score to the film's end. With the second-lowest
 sample as anchor, counting the notes improves or keeps the result of every film on the `rand()`
-ratchet: `doman_field_card_boot` has `139` of `139` (`118` without it), `korout_field_door_hop`
-`142` of `142` (`83`), and `kor4` stays at `97`.
+ratchet: `korout_field_door_hop` has `142` of `142` (`83` without it), and `kor4_field_route_walk`
+(`98` of `98`) and `doman_field_card_boot` (`118` of `139`) stay where they are.
 
 ### Party HUD countdown
 
@@ -1929,8 +1929,8 @@ follows three rules. Grade `disassembly`.
 - The seeder runs at the round start. The plain arm stores `0x14` and seeds a pass later
   (`0x801D0ED8`).
 - A back attack seeds on the pass on which its timer expires. State `0x0B`'s `ctx[+0x290] == 1` arm
-  runs the sweep and the seeder there (`0x801D0E78..0x801D0E8C`). This is the pass that the engine
-  ran over.
+  runs the sweep and the seeder there (`0x801D0E78..0x801D0E8C`). The engine seeds the round on
+  the same pass.
 
 How many discards come before the loader depends on the first pass's step, which comes from the cost
 of the intro's last frame. The engine calculates that cost (the battle track's attach and the intro

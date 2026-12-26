@@ -37,8 +37,8 @@ The two halves of a note-on land in different vblanks. The calc keys the note in
 A frame whose time takes the keying vblank but leaves the next in the pacer's wait pays the first half only: the nine-note frame measures `505` hblanks against `488` around it, where the whole `4935` a note priced it `511`, past the `0x1FE` rung, and held step `3` for sixteen frames. The model charges each vblank its own keys at `3977` and the films' excess, and the vblank before's at `1014` (`field_frame_units::score_vblank_x100`).
 `WorldToggles::field_cost_score_notes` (on; `LEGAIA_FIELD_COST_SCORE_NOTES=0` off) charges a frame the note-ons of each vblank its time spans (`World::note_score_vsync`, `World::charge_score_vblank`), at the interpreter's price and the films' excess.
 The play hosts' count comes from no audio device: the session's frame, which both hosts run, steps a sequencer that renders nothing (`engine-session`'s `ScoreShadow`) one vsync a tick over the world's own score record - the op-`0x35` track word (`AudioState::current_bgm`), the swap poller that installs it and the script's pause bit - and hands its note-ons to the world (`World::note_score_vsync`); a session with and without audio counts the same notes on the same ticks (`score_shadow_parity_disc`). The walk film plays the state's own score from its libsnd position ([walk film](../../tooling/walk-film.md#the-game-frames-phase)), and its bursts land on retail's vsyncs.
-The term adds the bursts on the same frames as retail: on the walk-film ratchet ([walk film](../../tooling/walk-film.md#the-game-frames-phase)) it takes `doman_field_card_boot` to `139` of `139` (`118` off) and `korout_field_door_hop` to `142` of `142` (`83`), both crossing `0x1FE` on retail's burst.
-On the walk film, the price of the frames around a burst depends on the anchor, a base value taken from the state's ring. With the term on, the anchor is the ring’s second lowest recent sample and not its median, because the median already includes bursts that the term would count again ([walk film](../../tooling/walk-film.md#the-game-frames-phase)): `kor4_field_route_walk`'s six-note vblank at vsync `167` (retail `503`, under the rung) stays under it and the film reads `97` of `98`, where the median anchor crossed and read `57`. Every film of the ratchet holds or gains.
+The term adds the bursts on the same frames as retail: on the walk-film ratchet ([walk film](../../tooling/walk-film.md#the-game-frames-phase)) it takes `korout_field_door_hop` to `142` of `142` (`83` off), crossing `0x1FE` on retail's burst. `doman_field_card_boot` agrees on `118` of `139` with the term on or off.
+On the walk film, the price of the frames around a burst depends on the anchor, a base value taken from the state's ring. With the term on, the anchor is the ring’s second lowest recent sample and not its median, because the median already includes bursts that the term would count again ([walk film](../../tooling/walk-film.md#the-game-frames-phase)): `kor4_field_route_walk`'s six-note vblank at vsync `167` (retail `503`, under the rung) stays under it and the film reads `98` of `98`, where the median anchor crossed and read `57`. Every film of the ratchet holds or gains.
 Play runs unanchored, where `doman_field_card_boot`'s and `map03_field_door_hop`'s base prices once sat high enough for a burst to cross a rung retail's does not; with the sprite parts' ticks priced by their passes both hold every unanchored step (`299` of `299`), and the term is on.
 
 The shadow falls silent when the slot's occupant is stopped - a timed release's expiry, whose arm is the slot stop `FUN_800266E0`'s body, or a sub-op `0xA` commit releasing a held score (`AudioState::bgm_slot_stops`) - until the next track is installed: `korb3` `P2[2]`'s release stops its score at vsync `792`, and retail's slot plays no notes until the commit's install at `1130`.
@@ -108,27 +108,29 @@ Against the fitted model on the frame-cost gates (`scripts/ci/field-cost-films.p
 
 | Gate | Fitted | Derived (default) |
 |---|---:|---:|
-| films, fit set: rung | `11372` / `11923` | `11900` / `11923` |
-| films, held out: rung | `1602` / `1602` | `1602` / `1602` |
-| unanchored step | `28470` / `30188` | `30071` / `30188` |
-| state rings | `122` / `125` | `122` / `125` |
-| state price rms (bias) | `60.7` (`+5.7`) hblanks | `42.9` (`-0.6`) hblanks |
-| film frame price error, rms (mean) | `86.7` (`-24.2`) hblanks | `18.3` (`-7.7`) hblanks |
-| film frames priced within `10` hblanks | `14.4%` | `48.1%` |
-| walk-film `rand()` | `8303` / `8914` | `8282` / `8914` |
-| `son_field_door_hop` (film median `613`, step `3`) | `524`, `3` | `612`, `3` |
-| `doman_field_card_boot` film rung | `88` / `139` | `138` / `139` |
-| `kor5_post_43a_checkpoint` (ring `220`) | `286` | `232` |
+| films, fit set: rung | `11293` / `11930` | `11865` / `11930` |
+| films, held out: rung | `1603` / `1603` | `1603` / `1603` |
+| unanchored step | `28200` / `30188` | `30065` / `30188` |
+| state rings | `121` / `125` | `122` / `125` |
+| state price rms (bias) | `64.9` (`+8.0`) hblanks | `38.5` (`+4.7`) hblanks |
+| film frame price error, rms (mean) | `85.6` (`-23.2`) hblanks | `7.9` (`-2.2`) hblanks |
+| film frames priced within `10` hblanks | `17.2%` | `86.5%` |
+| walk-film `rand()` | `8663` / `8923` | `8847` / `8923` |
+| `son_field_door_hop` (film median `613`, step `3`) | `526`, `3` | `604`, `3` |
+| `doman_field_card_boot` film rung | `102` / `139` | `130` / `139` |
+| `kor5_post_43a_checkpoint` (ring `220`) | `286` | `219` |
 
-The film frame price error is each retail film frame's measured time against the engine's price at that vsync, with the price limited to the ring’s `0x2BC` clamp, as the pacer stores it. The walk-film `rand()` row is the one gate the fitted model holds better: the derived model's step over `doman_field_card_boot` crosses the `0x1FE` rung before retail's (`118` of its `139` entries agree on the ring-median anchor, as the fitted model's do), and `field_walled_collision_pin` goes past `0x2D0` on other frames than retail (`41` of `96`, the fitted model's `46`); both cross on a score's note burst on retail ([a frame's interrupts](#a-frames-interrupts)).
+The film frame price error is each retail film frame's measured time against the engine's price at that vsync, with the price limited to the ring’s `0x2BC` clamp, as the pacer stores it. On the walk-film `rand()` gate two films stay low under both models, `doman_field_card_boot` (`118` of `139`) and `field_walled_collision_pin` (`43` of `96`): the first crosses the `0x1FE` rung and the second goes past `0x2D0` on other frames than retail, whose crossings come on a score's note burst ([a frame's interrupts](#a-frames-interrupts)).
 
 The films the derived model still loses frames on:
-- **`field_walled_collision_pin`** (`16` frames): retail spills past `0x2D0` on `15` of its `94` frames, each on a note burst; the price sits at `716` against a median `711`, and spills on others.
-- **`garmel_zeto_appears_rising`** (`6`): the price sits at `342` against retail's `312`, the excess in the actor pass. Per entry on retail's draw walk (`retail-exec actor-draws` on the library state), the pass costs `284` hblanks on the first frame: the placements `72`, Zeto under the clip arm `57`, eight one-packet default-arm arcs `77`, seven rings `42` and `26` drawn sparks `34`.
+- **`kor5_post_436_organic`** (`27` frames): retail's median is `530` against a price of `526`.
+- **`doman_field_card_boot`** (`9`): the price crosses the `0x1FE` rung nine frames after retail does.
+- **`field_walled_collision_pin`** (`17` frames): retail spills past `0x2D0` on `15` of its `94` frames, each on a note burst; the price sits at `714` against a median `711`, and spills on others.
+- **`garmel_zeto_appears_rising`** (`12`): the median price is `313` against retail's `312`, and the frames that miss differ in the actor pass. Per entry on retail's draw walk (`retail-exec actor-draws` on the library state), the pass costs `284` hblanks on the first frame: the placements `72`, Zeto under the clip arm `57`, eight one-packet default-arm arcs `77`, seven rings `42` and `26` drawn sparks `34`.
   The arcs cost their columns, not their packets: `FUN_80028158`'s vertex loop runs over every column of the ring an arc is cut from (`0x800285E8..0x8002886C`), while its packet loop writes only the arc's (`0x800282E4..0x800282F4`), so arcs of `65..95` columns cost `17799..24793` cycles while a price by packets gives `3059` for each. `2260` a part, `233` a column and `381` a packet land every arc and ring of this film and every plain ring of `rugi` `P2[72]` within a few cycles.
   The model uses these figures ([the terms together](#the-field-cost-terms-together)). The engine’s parts still differ from the state’s. All its arcs have `83..84` columns where retail’s have `64..95`, and its spark emitter has more drawn sparks than retail’s through the film (`33` against `17` at vsync `700` of the Zeto line), which keeps this state's price over retail's.
 
-Three rings miss under both: `ending_vignette_fullscreen`, `garmel_zeto_appears_rising` and `rim_elm_zoom_intro`, whose library state was saved at a lighter moment of the shot than the PCSX-Redux state (`774` hblanks of work, which the model prices at `771`).
+Three rings miss under both, and the fitted model also misses `koin1_field_route_walk`'s: `ending_vignette_fullscreen`, `garmel_zeto_appears_rising` and `rim_elm_zoom_intro`, whose library state was saved at a lighter moment of the shot than the PCSX-Redux state (`774` hblanks of work, which the model prices at `806`).
 The state set leaves out states captured on a patched disc (`resident_patch`), whose executable is not retail's (their resident `SCUS` code words differ from the disc's where a retail state's all match), and the scorer rejects them.
 When a ring is sampled soon after scene entry, the engine may not have reached retail’s steady state yet: `uru2_field_door_hop`'s mist emitter has `33` sprite parts on the engine’s ring frame against retail’s `68`, and reaches `62..68` within `130` frames.
 `jouinc_field_door_hop` prices `471` against its ring’s `424`, although it draws the same objects as retail: the four kind-`5` statics retail's walk draws (`3024` primitives, `499581` cycles) are the four the engine counts, all on the depth-cued bank, which prices them `190..210` cycles a primitive against the `165` they cost there.

@@ -963,7 +963,7 @@ pub struct WorldToggles {
     /// On by default, with [`Self::field_cost_sprite_vm`]: the bursts land
     /// on retail's vsyncs, and with the sprite parts' ticks priced by their
     /// passes the frames around them price at retail's, so a burst crosses
-    /// the rungs retail's do (`doman_field_card_boot` `139` of `139`). A
+    /// the rungs retail's do (`korout_field_door_hop` `142` of `142`). A
     /// timing model like
     /// [`Self::field_cost_placed_walk`], so [`Self::pin_retail`] leaves it
     /// alone; the native session takes `LEGAIA_FIELD_COST_SCORE_NOTES=1` /
