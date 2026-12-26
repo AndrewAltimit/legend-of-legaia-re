@@ -166,7 +166,7 @@
   </table>
   </div>
   <ul class="bullets">
-    <li><strong>Diagonals.</strong> The walk code moves each held axis by 2 units, with a separate collision probe for each, so a diagonal slides along a wall. It reduces a diagonal by a quarter only under camera mode 4. Every kingdom camera uses mode 1, so an overworld diagonal moves the full step on each axis: in a retail film, holding Up+Right moves 10 units on both axes every three vsyncs.</li>
+    <li><strong>Diagonals.</strong> The walk code moves each held axis by 2 units, with a separate collision probe for each, so a diagonal slides along a wall. It reduces a diagonal by a quarter only under camera mode 4. Every kingdom camera uses mode 1, so an overworld diagonal moves the full step on each axis: in a retail film, holding Up+Right moves 10 units on both axes every three vsyncs. A frame that fits two vsyncs moves 6.</li>
     <li><strong>Facing.</strong> The facing angle is the ring index plus four, so retail's heading 0 is world <code>Z&minus;</code>. The port's heading 0 is <code>Z+</code>, which is corrected where the animation sector is looked up.</li>
     <li><strong>Player scale.</strong> The overworld figure is three quarters of its town size. Each kingdom's entry script sets the player's scale word to <code>0xC00</code>, where a town holds <code>0x1000</code>. The same word multiplies the walking speed.</li>
   </ul>

@@ -76,9 +76,11 @@ from the **scene** bank: body `leader` of the kingdom's own ANM bundle
 ([`world-map-overlay.md`](../../formats/world-map-overlay.md#per-kingdom-clip-inventory)).
 Standing stores the idle base `2`, the party-bank idle.
 
-The step is `(5 * 0xC00) >> 12 = 3` units per `dt`. Retail runs the overworld at `dt = 3`, and the
-2-unit stepper rounds the `9` up to `10`. Captured tile crossings on `map01` are `130` units every
-`39` vsyncs, against a town's `128` every `16`.
+The step is `(5 * 0xC00) >> 12 = 3` units times the frame's own step `DAT_1F800393`
+(`0x801D0564..0x801D05C4`). At step `3` the 2-unit stepper rounds the `9` up to `10`: captured tile
+crossings on `map01` are `130` units every `39` vsyncs, against a town's `128` every `16`. On an
+open stretch where the frame fits two vsyncs the player walks `6` units a frame, a tenth slower
+(`map01` north of the izumi spring on Mednafen: `30` units every `10` vsyncs).
 
 ### Port of the walk
 
@@ -97,7 +99,8 @@ walk clip needs no correction, because `FUN_800204F8` multiplies its cursor step
 `DAT_1F800393`.
 
 The port spreads the step by default (`WorldToggles::smooth_walk`). The retail-faithful
-mode commits the whole `10` on the first of the three ticks, as retail does, so the
+mode commits the whole step on the first tick of the frame, for the vsyncs that frame runs (`6`
+units at two, `10` at three), as retail does, so the
 player has taken the frame's full step when he stops on a trigger tile or rolls an
 encounter (`map01` walk films: the vozz crossing at `z 11654`, a fight rolled at
 `z 3328`, both on retail's vsync). In that mode the press that starts a walk also
