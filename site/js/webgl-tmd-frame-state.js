@@ -668,8 +668,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
   }
 
   /* Point input `loc` of the bound vertex array at its default. The divisor is
-   * past any instance count, so every vertex of every instance reads the one
-   * element. */
+   * past any instance count drawn here, so every vertex of every instance
+   * reads the one element, and within the 65535 that Vulkan drivers take
+   * as they are. */
   _defaultAttrib(loc) {
     const at = this.attribDefaults.at.get(loc);
     if (at === undefined) return;
@@ -677,7 +678,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.attribDefaults.buf);
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 4, gl.FLOAT, false, 0, at);
-    gl.vertexAttribDivisor(loc, 0x7FFFFFFF);
+    gl.vertexAttribDivisor(loc, 0xFFFF);
   }
 
   /* Point input `loc` of the bound vertex array at a per-vertex stream in the
