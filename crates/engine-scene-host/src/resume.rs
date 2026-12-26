@@ -184,8 +184,8 @@ pub trait CardLoadHost {
 }
 
 /// A card load, the order both hosts run it in: the saved **story flags**
-/// first, then the landing ([`land_save`]), then the **whole save** over the
-/// landing.
+/// first, then the landing ([`land_save`]), then the **rest of the save** over
+/// the landing, whose scripts' own flag writes stand.
 ///
 /// Retail's card load copies the save block over the live game-state window
 /// before the field init runs, so the landing scene's entry scripts and
@@ -226,9 +226,17 @@ pub fn resume_card_load(
     // that back.
     // REF: FUN_8001DCF8 (`0x8001E17C`)
     let scratch = host.card_load_world().flags.story_flags;
+    // The flag bank was restored ahead of the landing, so what the scene's
+    // scripts wrote on their load slices stands too: `tunnelc` `P1[4]` lowers
+    // its own beat's bits (`63 25 63 24 63 23`) before it tests them, and with
+    // the save's bank put back over that it entered the beat at its end.
+    // REF: FUN_8001DCF8, FUN_8003A1E4
+    let bank = host.card_load_world().flags.system_flags.clone();
     host.card_load_world().load_full(save);
     if landing.entered_scene() {
-        host.card_load_world().flags.story_flags = scratch;
+        let flags = &mut host.card_load_world().flags;
+        flags.story_flags = scratch;
+        flags.system_flags = bank;
     }
     // Retail restores the save's flag bank first and runs the MAN loader
     // over it, so the loader's flags stand whatever the save carried: `7`
@@ -311,6 +319,8 @@ mod tests {
                 self.world.party.roster.members.len(),
                 self.world.party.money,
             ));
+            // A placement's load slice lowers its own beat's bit.
+            self.world.system_flag_clear(0x323);
             self.enterable
                 .contains(&scene)
                 .then_some(())
@@ -328,6 +338,7 @@ mod tests {
     fn card_load_seeds_flags_before_the_entry_and_the_save_after_it() {
         let mut src = legaia_engine_core::world::World::default();
         src.system_flag_set(0x142);
+        src.system_flag_set(0x323);
         src.party.money = 4321;
         let mut save = src.save_full();
         save.party = legaia_save::Party::zeroed(4);
@@ -368,6 +379,11 @@ mod tests {
                 host.world
                     .system_flag_test(legaia_engine_core::world::MAN_LOAD_FLAG),
                 "the loader's flag 7 survives the save applied over the landing"
+            );
+            assert!(host.world.system_flag_test(0x142));
+            assert!(
+                !host.world.system_flag_test(0x323),
+                "a flag the landing's scripts lowered stays down under the save"
             );
             assert!(host.hydrated);
         }
