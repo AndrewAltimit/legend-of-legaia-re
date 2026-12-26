@@ -228,7 +228,7 @@ pub struct ProgramActor {
     pub saved_speed: u16,
     /// `+0x16` - the player's height at lift start, kept as the arrival test
     /// of the wind-down leg.
-    pub angle: i16,
+    pub height: i16,
     /// `+0x10` - flag word (the retire bit lands here).
     pub flags: u32,
 }
@@ -341,7 +341,7 @@ pub fn entry_successor(state: u16, program: u16) -> u16 {
 ///
 /// PORT: FUN_801D4A60 (`0x801d50dc..0x801d5108`)
 ///
-/// `step = (player.lift + actor.angle + 0x1F) >> 5`, clamped to
+/// `step = (player.lift + actor.height + 0x1F) >> 5`, clamped to
 /// [`LIFT_STEP_MAX`]. The clamp test is spelled `< 0x11`
 /// ([`LIFT_STEP_CLAMP_TEST`]) rather than `<= 0x10` - the same predicate, but
 /// only one of the two is what the bytes say. The shift is arithmetic, so a
@@ -349,8 +349,8 @@ pub fn entry_successor(state: u16, program: u16) -> u16 {
 /// because the leg only runs after the lift was seeded positive.
 ///
 /// Live through [`step_scene_program`]'s lift leg (state `0x18`).
-pub fn lift_step(lift: i16, angle: i16) -> i16 {
-    let raw = (i32::from(lift) + i32::from(angle) + i32::from(LIFT_STEP_BIAS)) >> LIFT_STEP_SHIFT;
+pub fn lift_step(lift: i16, height: i16) -> i16 {
+    let raw = (i32::from(lift) + i32::from(height) + i32::from(LIFT_STEP_BIAS)) >> LIFT_STEP_SHIFT;
     let raw = raw as i16;
     if raw < LIFT_STEP_CLAMP_TEST {
         raw
@@ -601,9 +601,9 @@ pub fn step_scene_program(
                 } else {
                     story_flags |= STORY_FLAG_BIT;
                     p.flags |= PLAYER_LIFTING;
-                    // Latch the player's angle, seed the lift, and hand the
+                    // Latch the player's height, seed the lift, and hand the
                     // player back the speed this program parked.
-                    a.angle = p.pos.1;
+                    a.height = p.pos.1;
                     p.lift = LIFT_TARGET_BASE.wrapping_sub(p.pos.1);
                     p.speed = a.saved_speed;
                     stage_once!(RECORD_PAIR_D.0);
@@ -620,9 +620,9 @@ pub fn step_scene_program(
             }
             0x18 => {
                 // Wind the lift down, one clamped step per vsync, mirroring
-                // its negation into the player's angle - the player rises.
+                // its negation into the player's height - the player rises.
                 for _ in 0..env.frame_delta {
-                    let s = lift_step(p.lift, a.angle);
+                    let s = lift_step(p.lift, a.height);
                     p.lift = p.lift.wrapping_sub(s);
                 }
                 p.pos.1 = p.lift.wrapping_neg();
@@ -633,7 +633,7 @@ pub fn step_scene_program(
                 pos = s.0;
                 rot = s.1;
                 stage_per_vsync!(RECORD_TICK);
-                if a.angle != p.pos.1 {
+                if a.height != p.pos.1 {
                     Flow::Done
                 } else {
                     fx.push(ProgramEffect::ClearFlag(FLAG_PLAYER_BUSY));
@@ -1054,13 +1054,13 @@ mod tests {
     }
 
     #[test]
-    fn the_lift_leg_ends_when_the_player_angle_returns_to_the_latched_one() {
-        // State 0x18's exit test is `actor.angle == player.pos.1`, and the
-        // player's angle is `-lift` - so the leg ends when the lift reaches
-        // `-actor.angle`. With the latched angle 0 that is lift 0.
+    fn the_lift_leg_ends_when_the_player_height_returns_to_the_latched_one() {
+        // State 0x18's exit test is `actor.height == player.pos.1`, and the
+        // player's height is `-lift` - so the leg ends when the lift reaches
+        // `-actor.height`. With the latched height 0 that is lift 0.
         let mut a = actor(2);
         a.state = 0x18;
-        a.angle = 0;
+        a.height = 0;
         let mut p = player();
         p.pos.1 = 0;
         p.lift = 0x200;
@@ -1186,7 +1186,7 @@ mod tests {
         // POST-step height, not its pre-step one.
         let mut a = actor(2);
         a.state = 0x18;
-        a.angle = -0x100;
+        a.height = -0x100;
         let mut p = player();
         p.pos.1 = 0;
         p.lift = 0x200;

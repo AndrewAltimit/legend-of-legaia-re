@@ -125,7 +125,7 @@ fn the_scene_program_matches_retail() {
                 _ => (near - 5 + rng.below(8) as i16) as u16,
             },
             saved_speed: rng.next() as u16,
-            angle: rng.below(0x600) as i16 - 0x300,
+            height: rng.below(0x600) as i16 - 0x300,
             flags: rng.next() & !8,
         };
         let mut player = ProgramPlayer {
@@ -138,9 +138,9 @@ fn the_scene_program_matches_retail() {
         if rng.below(3) != 0 {
             // A lift within reach of its arrival, so the wind-down lands.
             player.lift = match rng.below(3) {
-                0 => -actor.angle,
-                1 => -actor.angle + rng.below(0x60) as i16,
-                _ => -actor.angle + rng.below(0x400) as i16 - 0x80,
+                0 => -actor.height,
+                1 => -actor.height + rng.below(0x60) as i16,
+                _ => -actor.height + rng.below(0x400) as i16 - 0x80,
             };
         }
         let request = match rng.below(4) {
@@ -166,7 +166,7 @@ fn the_scene_program_matches_retail() {
         cpu.mem.wr16(ACTOR + 0x54, actor.state);
         cpu.mem.wr16(ACTOR + 0x9E, actor.accum);
         cpu.mem.wr16(ACTOR + 0x72, actor.saved_speed);
-        cpu.mem.wr16(ACTOR + 0x16, actor.angle as u16);
+        cpu.mem.wr16(ACTOR + 0x16, actor.height as u16);
         cpu.mem.wr32(ACTOR + 0x10, actor.flags);
         for (i, v) in [player.pos.0, player.pos.1, player.pos.2, 0x7777]
             .into_iter()
@@ -215,7 +215,7 @@ fn the_scene_program_matches_retail() {
             state: cpu.mem.rd16(ACTOR + 0x54),
             accum: cpu.mem.rd16(ACTOR + 0x9E),
             saved_speed: cpu.mem.rd16(ACTOR + 0x72),
-            angle: cpu.mem.rd16(ACTOR + 0x16) as i16,
+            height: cpu.mem.rd16(ACTOR + 0x16) as i16,
             flags: cpu.mem.rd32(ACTOR + 0x10),
         };
         assert_eq!(got_actor, step.actor, "actor: {ctx}");
