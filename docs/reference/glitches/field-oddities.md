@@ -1,12 +1,12 @@
 # WORK ERR, missing encounters and script slips
 
-Community-reported oddities in the field and battle code that do not belong to one attack or item: a
-debug counter that reaches the screen on Mt. Rikuroa, the random battles that stop in Jette's
-Absolute Fortress, the freeze after a Spikefish Flute escape, the camera orbit that ends the Gaza
-rematch, and three small slips in the English script. One section is a mechanic rather than a fault:
-the two springs in Rogue's Tower that change the encounter rate. One is a freeze that needs an
-emulator to trigger it: the heap running out in Conkram's mirror scene when the emulated CPU is too
-fast. A closing section records the identity of the two summon flutes, as support for the flute
+This page covers community-reported oddities in the field and battle code that are not tied to one
+attack or item: a debug counter that reaches the screen on Mt. Rikuroa, the random battles that stop
+in Jette's Absolute Fortress, the freeze after a Spikefish Flute escape, the camera orbit that ends
+the Gaza rematch, and three small slips in the English script. Two sections differ from the rest:
+the two springs in Rogue's Tower that change the encounter rate are a normal game mechanic, and the
+freeze in Conkram's mirror scene happens only on an emulator whose CPU is too fast, because the heap
+runs out. The last section lists which actions and modules the two summon flutes use, for the flute
 pages.
 
 Every section starts from static analysis of the USA disc: disassembly of `SCUS_942.54` and its
@@ -44,13 +44,13 @@ DuckStation as well as in the emulator of the recording, so it is not one emulat
 console and DuckStation reports are relayed, not recorded.
 
 Everything that moves in a scene is an *actor*: the player, each townsperson, each door and prop,
-each rock and dust puff of a visual effect, each open dialogue box - is an *actor*, and all of them
-come out of one fixed pool of 143 slots. When something asks for a slot and the pool is empty, the
-request fails, an error counter goes up by one, and from then on the frame loop prints `WORK ERR`
-followed by that counter every frame.
+each rock and dust puff of a visual effect, each open dialogue box. All of them come from one fixed
+pool of 143 slots. When a slot is requested and the pool is empty, the request fails, an error
+counter goes up by one, and from then on the frame loop prints `WORK ERR` followed by that counter
+every frame.
 
-The 2 in "WORK ERR2" is a count. It says that two actor requests have failed since the current stage
-was set up. There is no separate "WORK ERR1" message: the digit is a `%d`.
+The 2 in "WORK ERR2" is a count: two actor requests have failed since the current stage was set up.
+There is no separate "WORK ERR1" message: the digit is a `%d`.
 
 Mt. Rikuroa uses 97 of the 143 slots before anything happens. When the Golem is beaten the game does
 not rebuild the scene: it restores the mountain as it was before the fight, every actor included,
@@ -61,11 +61,11 @@ report and stays on screen until the next battle or scene load. The only other e
 two parts of the collapse never appear.
 
 What the message means is proven from the instructions, and the event that fills the pool is
-captured. The failed request itself is not: the replay reaches exactly 143 of 143 and never asks for
-a 144th. In a recorded playthrough the text appears at the moment when the replay's pool is fullest,
+captured. The failed request itself is not: the replay reaches 143 of 143 but does not request a
+144th. In a recorded playthrough the text appears at the moment when the replay's pool is fullest,
 but with the dialogue box already closed. With the box closed the replay still has three or four
 slots free. A played run therefore has several more actors than the replay, and it is not known
-which ones. That is why the entry stays partial.
+which ones. For that reason the status is "partially explained".
 
 ### Mechanism
 
@@ -80,11 +80,11 @@ which ones. That is why the entry stays partial.
    800164c8  _addiu a0,a0,0xf4         ; "WORK ERR%d"
    ```
 
-   The two prints above it in the same routine sit behind `gp+0x3B8`, the development counter.
-   This one does not: it runs whenever the counter is non-zero. The formatter has no gate of its
-   own either: `FUN_8001A068` reads no flag before its format loop, and its glyph emitter
-   `FUN_8001A374` tests only the primitive cursor `_DAT_1F8003A0` (`0x8001A380..0x8001A388`) and
-   a blank character, so the text draws on any machine that runs this code. Grade `disassembly`.
+   The two prints above it in the same routine need `gp+0x3B8`, the development counter. This one
+   does not: it runs whenever the counter is non-zero. The formatter does not test a development
+   flag either: `FUN_8001A068` reads no flag before its format loop, and its glyph emitter
+   `FUN_8001A374` tests only the primitive cursor `_DAT_1F8003A0` (`0x8001A380..0x8001A388`) and a
+   blank character, so the text draws on any machine that runs this code. Grade `disassembly`.
 2. The counter `0x8007B8A0` has three other references. Stage init `FUN_8001E1B4` clears it
    (`sh zero` at `0x8001E304`). The other two are a load and a store in the actor spawn
    `FUN_80020DE0`:
@@ -100,15 +100,15 @@ which ones. That is why the entry stays partial.
    80020e2c  j     0x80020f74          ; return 0
    ```
 
-3. The pop `FUN_80020454` reads the free-stack top index at `0x8007C348` and returns null when it
-   is negative (`bltz`). The seed `FUN_800203EC` stores `0x8E` as the top and fills the stack at
+3. The pop `FUN_80020454` reads the free-stack top index at `0x8007C348` and returns null when it is
+   negative (`bltz`). The pool setup `FUN_800203EC` stores `0x8E` as the top and fills the stack at
    `0x8007C370` with `0x8007C5AC + i * 0xD8` for `i = 0..0x8E`: 143 slots of `0xD8` bytes. Stage
    init then pops seven of them as list sentinels (seven `jal 0x80020424` at
    `0x8001E32C..0x8001E35C`), so 136 are available to a scene. The number of free slots is the top
    index plus one.
 4. A failed spawn returns null. Some callers test the result; `FUN_8003AB2C` writes through it
-   unchecked. The effect-part stager that matters here, `FUN_80021B04`, tests it (`bnez s0` at
-   `0x80021B84`), so a failed part is a part that is not drawn.
+   without a check. The effect-part stager that matters here, `FUN_80021B04`, tests it (`bnez s0` at
+   `0x80021B84`), so a part whose request fails is not drawn.
 
 The pool, its free path and the control block in front of it are documented in
 [`field-ambient-fx.md`](../../subsystems/field-ambient-fx.md#the-part-pool-and-the-halted-part-free).
@@ -116,7 +116,8 @@ The pool, its free path and the control block in front of it are documented in
 #### The pool survives the battle
 
 The counter is cleared at every stage set-up, including the one that follows a battle. The pool is
-not. Stage init skips the reseed and the seven sentinel pops when the field resumes from a battle:
+not. Stage init skips the pool setup and the seven sentinel pops when the field resumes from a
+battle:
 
 ```
 8001e304  sh    zero,-0x4760(at)      ; 0x8007B8A0 = 0, always
@@ -126,20 +127,21 @@ not. Stage init skips the reseed and the seven sentinel pops when the field resu
 8001e324  jal   0x800203ec
 ```
 
-On the way into the battle the mode-entry prologue `FUN_80016230` parks the whole pool block
-(`0x8007C348` onwards) in VRAM, and the field overlay copies `0x7B0C` bytes back on return - the
-exact span `0x8007C348..0x80083E54`. Scene entry `FUN_8003AEB0` then takes its resume arm: no
-placements, no map binds, but a fresh system-script actor from `FUN_8003AB2C`. The stage-init
-branch is read from the instructions; the park and the copy-back call sites are read from the
-decompiled C and not re-read as instructions. The consequence is captured: every actor alive when
-the fight started is alive again when the cutscene starts.
+On the way into the battle the mode-entry prologue `FUN_80016230` stores the whole pool block
+(`0x8007C348` onwards) in VRAM, and the field overlay copies `0x7B0C` bytes back on return, the span
+`0x8007C348..0x80083E54`. Scene entry `FUN_8003AEB0` then takes its resume branch: no placements, no
+map binds, but a fresh system-script actor from `FUN_8003AB2C`. The stage-init branch is read from
+the instructions; the call sites that store it and copy it back are read from the decompiled C and
+not re-read as instructions. The consequence is captured: every actor alive when the fight started
+is alive again when the cutscene starts.
 
-A real scene change does not carry the resume word and does reseed, so nothing survives an area
-transition. The "transition to the next area" in the reports is not one. `P2[47]` runs on after
-the collapse without leaving the scene: it fades the screen (`34 01 FF FF FF 3C 00` at `+0x131`,
-then `4A 3C 00`), moves the player and Terra to tile `(0x5D,0x5D)` (`A3 F8 5D 5D` at `+0x13D`,
-`A3 12 5E 5D` at `+0x145`) and plays the mountainside dialogue from the same record. No stage init
-runs across that fade, so the counter and the text carry over to the mountainside.
+A real scene change does not set the resume word and does set the pool up again, so no actor stays
+across an area transition. The "transition to the next area" in the reports is not a scene change.
+`P2[47]` continues after the collapse without leaving the scene: it fades the screen
+(`34 01 FF FF FF 3C 00` at `+0x131`, then `4A 3C 00`), moves the player and Terra to tile
+`(0x5D,0x5D)` (`A3 F8 5D 5D` at `+0x13D`, `A3 12 5E 5D` at `+0x145`) and plays the mountainside
+dialogue from the same record. No stage init runs during that fade, so the counter and the text
+carry over to the mountainside.
 
 #### The Golem fight and the collapse are one record
 
@@ -147,11 +149,11 @@ The scene is `rikuroa` (PROT block 153..162): its field map is PROT entry 153, i
 sidecar PROT entry 154, and its story-state script container the variant MAN in PROT entry 157,
 with partition counts 13 / 29 / 64.
 
-`P2[47]` is the Golem record. Its walk-on tiles are `(69,97)`, `(69,98)` and `(69,99)`. It tests
-and sets flag `0x285` (`72 85`, `52 85`), waits (`4A 08 00`) and starts a scripted battle against
+`P2[47]` is the Golem record. Its walk-on tiles are `(69,97)`, `(69,98)` and `(69,99)`. It tests and
+sets flag `0x285` (`72 85`, `52 85`), waits (`4A 08 00`) and starts a scripted battle against
 formation row 16 (`3E FF 10`; monster id `0x80`, the Golem). When the field returns, the system
 script `P1[0]` finds `0x285` set (`72 85 A4 06` at `+0x136`), respawns the same record (`44 59` at
-`+0x7E0`; `0x59` is `P2[47]` in the global record numbering), and the record's post-battle arm at
+`+0x7E0`; `0x59` is `P2[47]` in the global record numbering), and the record's post-battle branch at
 `+0x23` installs two effect trees, `34 30 0D` and `34 30 07`, before the dialogue. Those two trees
 are the rockfall.
 
@@ -159,11 +161,12 @@ are the rockfall.
 
 The capture is a retail disc cold-booted in PCSX-Redux and a memory-card save loaded through the
 title screen: Vahn alone on `rikuroa`, just after the Golem. It is **captured on a poked state**,
-because no save from before the Golem was available. To put the climb back before the fight, story
-flags `0x281..0x286`, `0x300` and `0x366` were cleared; the player actor's position was written to
-stand on each walk-on trigger tile in route order; and during the battle the Golem's HP was set to
-1 so one hit ends it. Everything else is the game's own code: the triggers fired by themselves,
-the battle was fought and won, and the return and the collapse ran unassisted.
+because no save from before the Golem was available. To return the climb to the state before the
+fight, story flags `0x281..0x286`, `0x300` and `0x366` were cleared; the player actor's position was
+written to stand on each walk-on trigger tile in route order; and during the battle the Golem's HP
+was set to 1 so one hit ends it. Everything else is the game's own code: the triggers fired by
+themselves, the battle was fought and won, and the return and the collapse ran without further
+pokes.
 
 Scene entry, counted from the loaded scene:
 
@@ -190,10 +193,10 @@ From there to the collapse, one replay in full (vsyncs counted from the field's 
 | at rest afterwards | 42 | 43 |
 
 Two of the slots lost on the climb are persistent effect parts left by `P2[44]` and `P2[45]`; they
-are still held at the peak.
+still occupy their slots at the peak.
 
-Thirty-two replays of the same battle that differ only in when Cross is pressed after the fight
-bottom out as follows:
+Thirty-two replays of the same battle that differ only in when Cross is pressed after the fight have
+these minimums of free slots:
 
 | Fewest free slots | 4 | 3 | 2 | 1 | 0 |
 |---|---|---|---|---|---|
@@ -201,17 +204,17 @@ bottom out as follows:
 
 At zero free the pool holds 82 props and NPCs, 40 effect parts (tick `0x80021DF4`), 7 sentinels, 3
 dialogue-box actors, 4 list-8 actors and 7 others: 143 of 143. The replays differ in whether the
-three-actor "!" text box is open on the burst's peak frame. In none of the 32 did a spawn arrive
+three-actor "!" text box is open on the burst's peak frame. In none of the 32 was a spawn requested
 while the stack was empty: the counter `0x8007B8A0` stayed zero.
 
 #### Who spawns the burst
 
-With breakpoints on `FUN_80020DE0` and its failure arm, 81 of the 96 spawns between the field's
+With breakpoints on `FUN_80020DE0` and its failure branch, 81 of the 96 spawns between the field's
 return and the peak come from return address `0x80021B80`: the `jal 0x80020de0` at `0x80021B78` in
 the effect-tree stager `FUN_80021B04`, template `0x8007062C`, list `0x8007C350`. It issues five
-parts on the first field frame, one about every 15 vsyncs, then 21 in 18 vsyncs and 41 in 42
-vsyncs - two to seven per frame at the peak. The rest are the dialogue box (3), the system-script
-actor (1), a record runner (1) and two other spawn sites, `0x80024CA8` and `0x80024EB0` (9).
+parts on the first field frame, one about every 15 vsyncs, then 21 in 18 vsyncs and 41 in 42 vsyncs -
+two to seven per frame at the peak. The rest are the dialogue box (3), the system-script actor
+(1), a record runner (1) and two other spawn sites, `0x80024CA8` and `0x80024EB0` (9).
 
 #### The recorded run
 
@@ -231,32 +234,32 @@ with no access to its RAM.
 | 6:52.3 | a random battle starts; the text is gone from the first battle frame |
 | 9:12 | the field returns after that battle; the text does not come back |
 
-What it settles:
+What the recording shows:
 
 - **When.** The text arrives about four seconds, some 240 vsyncs, after the field returns. That is
   the replay's second burst (+237 vsyncs, the 41-part run), the moment the replay measures the pool
   at its fullest. The fade to the mountainside, which starts about 0.6 seconds later.
 - **The digit.** It reads 2 from the first frame it is drawn and never changes: both requests fail
-  within one frame of the recording (30 per second). No frame reads 1.
+  within one frame of the recording (30 per second).
 - **How long.** About 82 seconds, across the fade to the mountainside and one walk through a cave
-  mouth, until the next battle. That matches the counter's one clear, in stage init: the fade is a
-  move inside the scene, and the battle entry and the battle return each run stage init. The save
-  menu later in the recording names the cave "Mt. Rikuroa", the same scene. Whether the cave mouth
-  at 6:48 is a move inside the scene is inferred from the text surviving it.
+  mouth, until the next battle. That matches stage init, the only place that clears the counter: the
+  fade is a move inside the scene, and the battle entry and the battle return each run stage init.
+  The save menu later in the recording names the cave "Mt. Rikuroa", the same scene. Whether the
+  cave mouth at 6:48 is a move inside the scene is inferred from the text surviving it.
 - **The run.** Noa alone with Terra following, in Noa's opening chapter, after ordinary random
   battles and a menu visit on the climb. The player does nothing unusual: both boxes are dismissed
-  promptly and the cutscene plays by itself. Two commenters on the recording report the same text
-  at the same place, so in a played run this is the common outcome, not a rare one.
+  promptly and the cutscene plays by itself. Two commenters on the recording report the same text at
+  the same place, so in a played run this seems to be the common outcome.
 - **The platform.** The recording is an emulator at a raised internal resolution, with filtered
   textures and a mouse pointer in some frames; the uploader names none. This is inference from the
   picture.
 
-What it contradicts in the replay: the dialogue box. In the replay the pool only fills when the
-three-actor box is open on the peak frame, and with the box closed three or four slots stay free.
-In the recording the box has been closed for about a second when two requests fail. A played run
-therefore holds at least five more actors at the peak than the replay does. The replay is a
-different party on a poked state (Vahn alone, teleported between trigger tiles); the reported runs
-are Noa with Terra, walked. Which of those differences supplies the actors is not measured.
+The recording and the replay differ on the dialogue box. In the replay the pool only fills when the
+three-actor box is open on the peak frame, and with the box closed three or four slots stay free. In
+the recording the box has been closed for about a second when two requests fail. A played run
+therefore has at least five more actors at the peak than the replay does. The replay is a different
+party on a poked state (Vahn alone, teleported between trigger tiles); the reported runs are Noa
+with Terra, walked. Which of those differences adds the actors is not measured.
 
 #### The number on screen
 
@@ -265,17 +268,17 @@ next stage init. At the peak the stager asks for two to seven slots a frame, and
 themselves two list walks after halting. A run that reaches the peak with the pool already full
 therefore fails the requests of one frame and then recovers, and the count is left on screen until
 the next stage init. Every report, the recording included, reads 2; nothing in the instructions
-fixes that number, so its constancy says the played run is the same few actors each time. This is
-inference from the measured spawn rate and the recording. The caller whose request fails is most
-likely `FUN_80021B04` creating a part of the collapse: the dialogue box, the other candidate, is
-closed when the text appears in the recording.
+fixes that number, so the constant value suggests that a played run is over the limit by the same
+few actors each time. This is inference from the measured spawn rate and the recording. The caller
+whose request fails is most likely `FUN_80021B04` creating a part of the collapse: the dialogue box,
+the other candidate, is closed when the text appears in the recording.
 
-Three other sources of the last slots are tested on the same set-up and ruled out. Finished
-cutscene records do not accumulate: seven trigger records run in a row return the pool to the same
-level each time, with one parked runner at most. Ordinary random battles do not leak: after each
-of two forced encounters the pool rests where it started. And nothing survives a scene change.
+Three other possible sources were tested on the same set-up and ruled out. Finished cutscene records
+do not accumulate: seven trigger records run in a row return the pool to the same level each time,
+with at most one runner waiting. Ordinary random battles do not leak: after each of two forced
+encounters the pool returns to its starting level. And no actor stays across a scene change.
 
-#### The sibling messages
+#### The other messages
 
 `FUN_80016444` prints four more diagnostics the same way:
 
@@ -290,8 +293,8 @@ of two forced encounters the pool rests where it started. And nothing survives a
 
 This cannot happen in the port. It has no single 143-slot pool and no failed-spawn counter, so
 nothing prints `WORK ERR`, and the parts of the collapse do not share slots with the props and the
-dialogue box. The effect parts that a stager record seats (op `0x34`'s install,
-`World::spawn_ambient_record_at`) have a cap of their own, `MAX_AMBIENT_PARTS` (143), and a part
+dialogue box. The effect parts that a stager record creates (op `0x34`'s install,
+`World::spawn_ambient_record_at`) have a separate limit, `MAX_AMBIENT_PARTS` (143), and a part
 refused there is logged and not counted on screen. `World::actor_pool_top` only estimates the retail
 free-stack top for the move VM's headroom tests.
 
@@ -325,35 +328,33 @@ free-stack top for the move VM's headroom tests.
 ### Scope
 
 Every field scene, minigame and battle stage spawns through `FUN_80020DE0`, so the message can
-appear anywhere the pool runs dry. The counter is cleared only by stage init, so once it shows it
+appear anywhere the pool runs out. The counter is cleared only by stage init, so once it shows it
 stays until the next stage is set up.
 
-Mt. Rikuroa is singled out by the burst, not by its standing load. By object binds alone the
-heaviest field maps are PROT entries 653 (100), 670 (75), 360 (60), 559 and 1226 (58 each), 481
-(55) and 153, Mt. Rikuroa (54). Read from the RAM of catalogued save states at rest, `rikuroa` has
-44 to 46 slots free, and `ropeway` (15), `garmel` (20 to 27), `koin3` (21) and `dolk` (25) are
-tighter.
+Mt. Rikuroa shows the message because of the burst, not because it has many actors to begin with. By
+object binds alone the heaviest field maps are PROT entries 653 (100), 670 (75), 360 (60), 559 and
+1226 (58 each), 481 (55) and 153, Mt. Rikuroa (54). Read from the RAM of catalogued save states at
+rest, `rikuroa` has 44 to 46 slots free, and `ropeway` (15), `garmel` (20 to 27), `koin3` (21) and
+`dolk` (25) are tighter.
 
 ### Verifying it
 
-Put an execute breakpoint on `0x80020E0C` and play the climb from the mountain entrance through
-the Golem. A hit is a failed spawn: the caller's return address is at `sp+0x38` and `s1` is the
-template of the actor that did not get a slot. Logging the word at `0x8007C348` every frame shows
-the load directly: `0x8E` is an empty pool, `-1` is exhaustion. It needs a save from before the
-Golem tile (flag `0x284` clear) in Noa's opening chapter, with Terra following: that is the run
-the reports and the recording describe, and the one the poked replay does not reproduce.
+Put an execute breakpoint on `0x80020E0C` and play the climb from the mountain entrance through the
+Golem. A hit is a failed spawn: the caller's return address is at `sp+0x38` and `s1` is the template
+of the actor that did not get a slot. Logging the word at `0x8007C348` every frame shows how full
+the pool is: `0x8E` is an empty pool, `-1` is a full pool. It needs a save from before the Golem
+tile (flag `0x284` clear) in Noa's opening chapter, with Terra following: the reports and the
+recording describe that run, and the poked replay does not reproduce it.
 
-Without a debugger, the recording gives the check: beat the Golem, dismiss both of Terra's boxes,
-and the text appears about a second later, before the screen fades. It is gone after the next
-battle.
+To check without a debugger, beat the Golem, dismiss both of Terra's boxes, and the text appears
+about a second later, before the screen fades. It is gone after the next battle.
 
 ### Open questions
 
-- The failed spawn is not captured. The replay ties the limit and does not cross it, so the caller
-  is inferred. The recording shows that two requests fail and when, not which.
-- What makes a played run at least five actors heavier than the replay at the peak. The replay is
-  Vahn alone on a teleported route with an assisted kill; the reported runs are Noa with Terra on
-  a walked climb with random battles and a fought Golem. Terra's own actors, parts left by trigger
+- The failed spawn is not captured. The replay reaches the limit but does not go over it, so the caller is inferred. The recording shows that two requests fail and when, but not which ones.
+- Why a played run has at least five more actors than the replay at the peak. The replay is Vahn
+  alone on a teleported route with an assisted kill; the reported runs are Noa with Terra on a
+  walked climb with random battles and a fought Golem. Terra's own actors, parts left by trigger
   records the replay skips, and actors the walked route leaves behind are all untested.
 - Why the count is 2 in every report and never 1 or 3.
 
@@ -367,9 +368,9 @@ accessories make no difference (community reports, one first-hand with the route
 Reddit, r/LegendofLegaia, "Jette's fortress no random encounter").
 
 The cause is in Zora's Floating Castle, hours earlier. When the castle is falling the game gives six
-minutes to get out, and it switches random battles off for the last minute by raising a story flag.
-The record that ends a successful escape stops the clock but never lowers the flag, so a file that
-reached the exit with less than a minute left keeps it for good.
+minutes to get out, and it switches random battles off for the last minute by setting a story flag.
+The record that ends a successful escape stops the clock but does not clear the flag, so a file that
+reached the exit with less than a minute left keeps it permanently.
 
 The flag has no further effect in the castle. The Fortress's two encounter tables were built from
 the castle's, however, and still begin with the same "this flag means no battles" group. In that
@@ -377,29 +378,30 @@ file the whole Fortress has no random battles, and the Door of Light is greyed o
 item, accessory or reset changes it, because the flag is saved with the file. A file that escaped
 with more than a minute left is unaffected.
 
-The flag is one bit in the save and can be cleared; the check and the save-side fix are in a table
-below. On the disc side the patcher's `--fortress-encounter-fix` makes the Fortress ignore the flag,
-which also repairs a file that already has it. The port does the same at runtime with its Fortress
-battles fix, on unless retail-faithful mode turns it off ([gameplay
+The flag is one bit in the save and can be cleared; a table below shows how to check and clear it.
+On the disc side the patcher's `--fortress-encounter-fix` makes the Fortress ignore the flag, which
+also repairs a file that already has it. The port does the same at runtime with its Fortress battles
+fix, on unless retail-faithful mode turns it off ([gameplay
 tweaks](../../subsystems/gameplay-tweaks.md#fortress-battles-fix)).
 
-Two other quiet states exist and are intended. The boss room, the room before it, the council and
-Mist Generator rooms, the elevators and the bridge never roll. And a second flag, `0x521`,
-switches both scenes off - but not when Jette is beaten. It is set in the Mist Generator room
-after the Cort fight, as the Fortress starts to collapse, and from there the party is shut in that
-room until a cutscene carries it outside. Beating Jette changes nothing about encounters: the walk
-from his room to the Mist Generator rolls exactly as the walk in did.
+Battles are also off in two other cases, and both are intended. The boss room, the room before it,
+the council and Mist Generator rooms, the elevators and the bridge never have battles. A second
+flag, `0x521`, also switches battles off in both scenes, but not at the moment Jette is beaten. It
+is set in the Mist Generator room after the Cort fight, as the Fortress starts to collapse, and from
+there the party is shut in that room until a cutscene carries it outside. Beating Jette changes
+nothing about encounters: the walk from his room to the Mist Generator has the same battle rates as
+the walk in.
 
-The clock code, the castle's script and the Fortress tables are read from the disc. The flag being
-raised by the clock and the Fortress going silent as a result are captured, on an edited save.
-One step is inferred here: nobody played the castle escape to its last minute and then read the
-flag. A player's own test supplies the observation from the other end - leaving the castle with
-under a minute left gives a Fortress with no encounters and no Door of Light (community report,
-first-hand) - without the flag byte being read.
+The clock code, the castle's script and the Fortress tables are read from the disc. That the clock
+sets the flag and that the Fortress then has no battles is captured, on an edited save. One step is
+inferred here: nobody played the castle escape to its last minute and then read the flag. A player's
+own test confirms the result: leaving the castle with under a minute left gives a Fortress with no
+encounters and no Door of Light (community report, first-hand). The flag byte was not read in that
+test.
 
 ### Mechanism
 
-#### How a step is rolled
+#### How a step decides on a battle
 
 The roll is `FUN_801D9E1C` in PROT entry 0897 (the field overlay); the full reader is documented
 in [`encounter.md`](../../formats/encounter.md#random-encounter-trigger-path). The map is divided
@@ -407,26 +409,26 @@ into rectangles, each with its own rate, grouped by story state. The parts that 
 
 1. A step is a change of the player's 128-unit tile by at most one on each axis
    (`0x801D9ED4..0x801D9F0C`).
-2. The condition list is walked in order (`0x801D9F30..0x801D9FD8`). Each record is a flag id and
-   a region count. The first record whose flag is `0xFFFF` or is set wins, and only its regions
-   are searched.
-3. Within the winning group, the first region whose box contains the tile is used (`0x801D9FE8..0x801DA054`).
-4. The step does nothing at all while the player's engaged bit is set, while `0x8007B6B4` is
-   non-zero, while the warp timer `0x8007B6B0` is positive, or while the Incense window `0x8007B600`
-   is non-zero (`0x801DA130..0x801DA180`). The roll is not reached at all while a menu or scripted
-   submode is open (bit `0x8000` of `0x1F800394`, raised at `0x801F1360` and dropped at
-   `0x801F1684`), and it does not drain on the one frame the party's battle files finish streaming
-   (second argument zero, `0x801DA16C`).
+2. The condition list is checked in order (`0x801D9F30..0x801D9FD8`). Each record is a flag id and a
+   region count. The first record whose flag is `0xFFFF` or is set is used, and only its regions are
+   searched.
+3. Within that group, the first region whose box contains the tile is used (`0x801D9FE8..0x801DA054`).
+4. The step does nothing while the player's engaged bit is set, while `0x8007B6B4` is non-zero,
+   while the warp timer `0x8007B6B0` is positive, or while the Incense window `0x8007B600` is
+   non-zero (`0x801DA130..0x801DA180`). The roll is not reached while a menu or scripted submode is
+   open (bit `0x8000` of `0x1F800394`, raised at `0x801F1360` and dropped at `0x801F1684`), and the
+   counter does not go down on the one frame the party's battle files finish streaming (second
+   argument zero, `0x801DA16C`).
 5. The region's rate is scaled by the setting byte `0x8007B5F8`, by the High and Low Encounter
    accessory passives, and by system flags `0x1D` (doubled) and `0x1E` (halved)
    (`0x801DA198..0x801DA204`).
-6. The scaled rate is subtracted from the counter `0x8007B5FC`; a battle starts when it reaches
-   zero or below (`bgtz` at `0x801DA218`), and the counter is reset to a value between 488 and
-   1460 (`0x801DA2D4..0x801DA35C`). The counter is not saved: after power-on it holds the
-   `SCUS_942.54` file value 974, so the first battle after a cold load in a rate-18 room is rolled
-   on step 55. A counter already at zero starts a battle on the next step even at rate 0.
+6. The scaled rate is subtracted from the counter `0x8007B5FC`; a battle starts when it reaches zero
+   or below (`bgtz` at `0x801DA218`), and the counter is reset to a value between 488 and 1460
+   (`0x801DA2D4..0x801DA35C`). The counter is not saved: after power-on it has the `SCUS_942.54`
+   file value 974, so the first battle after a cold load in a rate-18 room is rolled on step 55. A
+   counter already at zero starts a battle on the next step even at rate 0.
 
-A rate of zero therefore never moves the counter, whatever scales it.
+A rate of zero therefore never moves the counter, whatever modifiers apply.
 
 The Fortress is two scenes, the entrance (`deroa`) and the transport-system interior (`chitei2`).
 Their tables, decoded from MAN section 0 of each scene:
@@ -441,14 +443,14 @@ Their tables, decoded from MAN section 0 of each scene:
 | | 1 | `0x0521` | two, both rate 0 | no encounters |
 | | 2 | default | sixteen: seven rate-0 boxes (six of them listed first), eight rate-18 boxes, rate-0 catch-all | mixed |
 
-Row 0 of both scenes is the Floating Castle's row carried over: whole map, rate 0, both Doors
-blocked, return tile `(0, 0)`. Every other Fortress row allows the Door of Light and returns to
-tile `(66, 113)`. Neither scene has a second MAN variant, and both carry 14 formations.
+Row 0 of both scenes is copied from the Floating Castle: whole map, rate 0, both Doors blocked,
+return tile `(0, 0)`. Every other Fortress row allows the Door of Light and returns to tile
+`(66, 113)`. Neither scene has a second MAN variant, and both have 14 formations.
 
 #### Flag `0x15`: the Floating Castle's last minute
 
 1. **The countdown.** Field-VM op `4C D3`
-   ([`script-vm-menuctrl.md`](../../subsystems/script-vm-menuctrl.md)) arms a countdown kept in
+   ([`script-vm-menuctrl.md`](../../subsystems/script-vm-menuctrl.md)) starts a countdown stored in
    the saved window. Its handler is at `0x801E2BDC..0x801E2C38` in PROT entry 0897:
 
    ```
@@ -462,8 +464,7 @@ tile `(66, 113)`. Neither scene has a second MAN variant, and both carry 14 form
    801e2c2c  jal 0x801d596c                      ; spawn the clock actor
    ```
 
-2. **The clock actor** `0x801D2EBC` takes the play-clock delta off the remaining time each tick
-   and raises two system flags by computed id:
+2. **The clock actor** `0x801D2EBC` subtracts the play-clock delta from the remaining time each tick and sets two system flags by computed id:
 
    ```
    801d2f44  lw   v0,0x460(s1) ; subu v0,v0,v1 ; sw v0,0x460(s1)
@@ -477,42 +478,44 @@ tile `(66, 113)`. Neither scene has a second MAN variant, and both carry 14 form
    ```
 
    The flag id is an operand loaded from RAM, not a constant in the code. A search for flag `0x15`
-   that covers script ops and constant-id native calls finds only script writers and concludes
-   the flag cannot leak; this call is the writer that search misses.
-3. **The castle's arming op.** `taiku` (Zora's Floating Castle, variant MAN in PROT entry 373)
+   that covers script ops and constant-id native calls finds only script writers and concludes the
+   flag cannot leak; that search misses this call.
+3. **The castle starts the clock.** `taiku` (Zora's Floating Castle, variant MAN in PROT entry 373)
    `P2[29]` is the Mist Generator scene that starts the escape. It clears `0x15` (`60 15` at
-   `+0x1508`) and then arms the clock at `+0x1533`: `4C D3 96 03 15 00 60 54 00 00 10 0E 00 00` -
+   `+0x1508`) and then starts the clock at `+0x1533`: `4C D3 96 03 15 00 60 54 00 00 10 0E 00 00` -
    expiry flag `0x396`, warning flag `0x15`, duration 21600 ticks (6:00), threshold 3600 ticks
    (1:00). The castle's encounter table, in both `taiku` and `taiku2`, opens with a flag-`0x15`
-   group of one whole-map rate-0 row. The design is that the last minute of the escape has no random
-   battles. The script-side `50 15` in `P2[12]` reuses the same switch for the walk from Zora's
-   throne to the Mist Generator.
+   group of one whole-map rate-0 row. So the last minute of the escape is meant to have no random
+   battles. The script op `50 15` in `P2[12]` uses the same flag for the walk from Zora's throne to
+   the Mist Generator.
 4. **Nothing clears it on the way out.** The success record `taiku` `P2[16]` opens `53 80`, then
    issues `4C D3` with expiry flag `0x396`, warning flag `0x382` and duration 0, which stops the
    clock, then `53 82`. It never issues `60 15`. The disc-wide script census has exactly one clear
-   of flag `0x15`, the one in `P2[29]` that runs before the clock is armed, and no native call
-   clears it by constant id. The seven calls of the clear helper `FUN_8003CE34` in PROT 0897 whose
-   id is not an immediate read it from shipped bytes, and none of those holds `0x15`: two take
-   `0x10` (`0x801D2B04`, `0x801D2E64`), one is the script op's own arm (`0x801E35B8`, covered by the
-   census), the move-VM extension's sub-op `0x1D` (`0x801D3E04`, `[2F][1D][id]`) is followed by `0x15` in
-   none of the 68 `[2F][1D]` halfword pairs across every PROT entry, every decompressed
-   scene-bundle descriptor and `SCUS_942.54`, and the three op-`0x49` arms read the parked operand: the flag-window picker
-   behind `49 04` clears `base .. base + count` (`0x801EF120`, base at `+4`, count at `+1`), whose
-   only sites (`kor`, `kor3`, `kor4`) name `0x138..0x13F`; the coin counter behind `49 06` clears
-   the id at `+2` (`0x801F0B8C`), `0x504` at its three sites; the tile board behind `49 05` clears
-   `A .. A + 3` (`0x801EF60C`), and no scene installs a board. A file that had less than a minute
-   left at any moment of a successful escape leaves the castle with `0x15` set.
-5. **Where it bites.** Flag `0x15` heads the condition list of three scenes: `taiku2`, which is gone
-   with the castle, and `deroa` and `chitei2`. The flag does nothing anywhere else, which is why the
-   fault stays hidden from the end of the castle until the Fortress.
+   of flag `0x15`, the one in `P2[29]` that runs before the clock starts, and no native call clears
+   it by constant id. The seven calls of the clear helper `FUN_8003CE34` in PROT 0897 whose id is
+   not an immediate read it from shipped bytes, and none of those is `0x15`: two take `0x10`
+   (`0x801D2B04`, `0x801D2E64`), one is the script op's own handler (`0x801E35B8`, covered by the
+   census), the move-VM extension's sub-op `0x1D` (`0x801D3E04`, `[2F][1D][id]`) is followed by
+   `0x15` in none of the 68 `[2F][1D]` halfword pairs across every PROT entry, every decompressed
+   scene-bundle descriptor and `SCUS_942.54`, and the three op-`0x49` handlers read the stored
+   operand: the flag-window picker behind `49 04` clears `base .. base + count` (`0x801EF120`, base
+   at `+4`, count at `+1`), whose only sites (`kor`, `kor3`, `kor4`) name `0x138..0x13F`; the coin
+   counter behind `49 06` clears the id at `+2` (`0x801F0B8C`), `0x504` at its three sites; the tile
+   board behind `49 05` clears `A .. A + 3` (`0x801EF60C`), and no scene installs a board. A file
+   that had less than a minute left at any moment of a successful escape leaves the castle with
+   `0x15` set.
+5. **Where the flag has an effect.** Flag `0x15` is first in the condition list of three scenes:
+   `taiku2`, which is gone with the castle, and `deroa` and `chitei2`. The flag does nothing
+   anywhere else, so the fault is not visible between the end of the castle and the Fortress.
 
-The clock is not gentle. MAIN INIT `FUN_8003AEB0` takes 1200 ticks (20 seconds) off a running
-clock on every return to the field from a battle (`0x8003B62C..0x8003B648`: `lw a0,0x478(a1)` /
-`beqz` / `addiu v0,v0,-0x4b0` / `sw v0,0x460(a1)`). The block sits in the arm the field-entry word
-`_DAT_8007B8B8 == 2` selects (`bne v1,2` at `0x8003B510` skips to `0x8003B658` past it), the warp
-entry a battle, a minigame or an FMV resume returns through; a door or a scene change enters cold
-and pays nothing. Every fight on the way out costs 20 seconds on top of its own length. Loading a
-save while a clock is running restores it to its full duration (`0x8003B96C..0x8003B98C`).
+The clock also loses time after every battle. MAIN INIT `FUN_8003AEB0` takes 1200 ticks (20 seconds)
+off a running clock on every return to the field from a battle (`0x8003B62C..0x8003B648`:
+`lw a0,0x478(a1)` / `beqz` / `addiu v0,v0,-0x4b0` / `sw v0,0x460(a1)`). The block is in the branch
+that the field-entry word `_DAT_8007B8B8 == 2` selects (`bne v1,2` at `0x8003B510` skips to
+`0x8003B658` past it), the warp entry a battle, a minigame or an FMV resume returns through; a door
+or a scene change is a new entry and costs nothing. Every fight on the way out costs 20 seconds in
+addition to its own length. Loading a save while a clock is running restores it to its full duration
+(`0x8003B96C..0x8003B98C`).
 
 #### What the report describes
 
@@ -525,12 +528,12 @@ save while a clock is running restores it to its full duration (`0x8003B96C..0x8
 | The locked Fortress was visited before Conkram | coincidence: that visit writes nothing that matters; the flag was set in the castle |
 | "Sometimes", across the community | it depends on how much time was left on the castle clock |
 
-The early visit, read from the scripts: the overworld entrance `map03` `P2[8]` has no header gate
-and changes scene to `deroa`. `deroa`'s entry script `P1[0]` sets its arrival latch `0x49B`,
-clears two transient flag bands, sets `0x1F` and clears `0x60E`; its one-shot arms sit behind
-flags set after the Cort fight. The gate record `P2[4]` needs flag `0x3E1`, which the Conkram scenes write, so
-an early visit does not consume it. The three condition flags (`0x15`, `0x521`, `0x46D`) leave the
-visit as they entered it. This is a reading of the scripts; the route was not walked.
+The early visit, read from the scripts: the overworld entrance `map03` `P2[8]` has no header
+condition and changes scene to `deroa`. `deroa`'s entry script `P1[0]` sets its arrival flag
+`0x49B`, clears two transient flag bands, sets `0x1F` and clears `0x60E`; its one-shot branches need
+flags set after the Cort fight. The gate record `P2[4]` needs flag `0x3E1`, which the Conkram scenes
+write, so an early visit does not consume it. The three condition flags (`0x15`, `0x521`, `0x46D`)
+are not changed by the visit. This is read from the scripts; the route was not walked.
 
 #### Check and fix
 
@@ -546,18 +549,18 @@ visit as they entered it. This is a reading of the scripts; the route was not wa
 #### The fix
 
 The patcher's `--fortress-encounter-fix`
-([`randomizer/added-mechanics.md`](../../tooling/randomizer/added-mechanics.md#fortress-encounter-fix)) closes it on the disc, and
-it heals a save that already carries the flag. In both Fortress scenes it rewrites the leading
-condition group - 14 bytes of each scene's MAN, same size - into a duplicate of the scene's own
-collapse group: condition 0 tests flag `0x521` instead of `0x15`, and its row becomes a copy of
-that group's whole-map row. The Fortress then never reads flag `0x15`. With `0x521` clear the walk
-falls through to the same rooms and rates as on a healthy file; with it set it selects a row that
-reads the same as the one retail reaches one record later.
+([`randomizer/added-mechanics.md`](../../tooling/randomizer/added-mechanics.md#fortress-encounter-fix))
+fixes it on the disc, and it also repairs a save that already has the flag. In both Fortress scenes
+it rewrites the leading condition group - 14 bytes of each scene's MAN, same size - into a duplicate
+of the scene's own collapse group: condition 0 tests flag `0x521` instead of `0x15`, and its row
+becomes a copy of that group's whole-map row. The Fortress then does not read flag `0x15`. With
+`0x521` clear the search continues to the same rooms and rates as on an unaffected file; with it set
+it selects a row with the same contents as the one retail reaches one record later.
 
-The castle is not touched: its last minute stays quiet, the flag is still raised there, and it
-still stays set afterwards - with nothing left to read it. The missing op itself, a `60 15` in
-`taiku` `P2[16]`, is not added: the castle's MAN ships as a raw chunk of a streamed file, where a
-two-byte insertion cannot be made in place.
+The castle is not changed: its last minute still has no battles, the flag is still set there and
+stays set afterwards, but nothing reads it any more. The missing op, a `60 15` in `taiku` `P2[16]`,
+is not added: the castle's MAN is a raw chunk of a streamed file, where a two-byte insertion cannot
+be made in place.
 
 #### What was captured
 
@@ -573,26 +576,25 @@ the hall with breakpoints on the roll and on the flag setter `0x8003CE08`.
 | RAM poke | byte `0x800857FC` bit `0x40` set (flag `0x521`) | the `0x521` row, rate 0 | the same; the Door of Light stays allowed |
 | RAM poke | flag `0x15` set and the counter written to 0 | row 0, rate 0 | battle on the first step |
 
-The second run is the important one, and it is **captured on a poked state**: the countdown is put
-into a Fortress save by editing four words, because the castle escape was not played to its end.
-What it shows is the game's own code acting on those words - the scene loader spawns the clock
-actor, it ticks, it makes the flag-set call from the address the disassembly names - and the
-Fortress going silent as a direct result.
+The second run tests the cause, and it is **captured on a poked state**: the countdown is put into a
+Fortress save by editing four words, because the castle escape was not played to its end. From there
+the game's own code runs: the scene loader spawns the clock actor, it counts down, it makes the
+flag-set call from the address found in the disassembly, and the Fortress then has no battles.
 
-Played saves support the reading without any poke. The saves of one full playthrough between the
-castle and the Fortress's collapse hold `0x03960382` at save-block `+0x480`, the operand pair of the
-castle's stop op exactly as the handler stores it; later ones hold the pair of the Fortress's own
-stop op. All of that playthrough's post-castle saves have `0x15` clear, and it has normal Fortress
-battles (the first run): a file that left the castle with more than a minute left.
+Played saves support this without any poke. The saves of one full playthrough between the castle and
+the Fortress's collapse have `0x03960382` at save-block `+0x480`, the operand pair of the castle's
+stop op as the handler stores it; later ones have the pair of the Fortress's own stop op. All of
+that playthrough's post-castle saves have `0x15` clear, and it has normal Fortress battles (the
+first run): a file that left the castle with more than a minute left.
 
-The last run settles a tempting theory, that the fault is a counter resting at zero: at zero the
-`bgtz` at `0x801DA218` falls through and a battle starts, in a zero-rate group as well.
+The last run rules out another possible cause, a counter that stays at zero: at zero the `bgtz` at
+`0x801DA218` falls through and a battle starts, in a zero-rate group as well.
 
 #### Flag `0x521`: the Fortress is collapsing
 
-Flag `0x521` is not a "Jette is beaten" flag. Jette's record sets `0x470` and nothing the roll
-reads, so the Fortress rolls the same before and after him. The interior's story runs in this
-order, each step a `chitei2` record:
+Beating Jette does not set flag `0x521`. Jette's record sets `0x470`, which the roll does not read,
+so the battle rates are the same before and after him. The interior's story runs in this order, each
+step a `chitei2` record:
 
 | Step | Record | What happens | Flags it sets |
 |---|---|---|---|
@@ -606,34 +608,33 @@ order, each step a `chitei2` record:
 | 8 | `P2[16]` | about 25 seconds in, Cara arrives and the scene changes to the entrance | `0x1B` |
 
 The only field-script writers of flag `0x521` on the disc are step 5's two records, each opening
-with `55 21`; the scene-entry script picks between them on flag `0x510`, and `P2[15]` hands over
-to a movie where `P2[19]` plays the collapse lines itself. No record clears the flag.
+with `55 21`; the scene-entry script picks between them on flag `0x510`, and `P2[15]` starts a movie
+where `P2[19]` plays the collapse lines. No record clears the flag.
 
 From step 5 to step 8 the player has control in the Mist Generator room, which is rate 0 in every
 group, with the boulder trigger between the party and the way out. The clock at step 6 is the same
 op as the castle's, `4C D3` with flag `0x4C7` in both slots, duration 2400 ticks and threshold 910;
-the scene-entry script runs `P2[16]` when the flag comes up. So inside the interior flag `0x521` has
-about 25 seconds to matter and a sealed zero-rate room to matter in: a player does not get to stand
-in a room that has no battles anyway. A player never stands in a room where the flag makes a
-difference. That the boulder cannot be walked around is read from its wall paint over tiles
-`(15..19, 92)`, not tested.
+the scene-entry script runs `P2[16]` when the flag is set. So in the interior flag `0x521` applies
+for about 25 seconds, in a closed room that has no battles anyway, and it makes no difference there.
+That the boulder cannot be walked around is read from its wall data over tiles `(15..19, 92)`, not
+tested.
 
-Where it does apply is the entrance scene, `deroa`. Its group for flag `0x521` is one whole-map
-rate-0 row, where its normal groups have five rate-18 rooms. `P2[16]` ends there, in a long cutscene
-with Cara outside the Fortress. `deroa`'s entry script has a branch for the collapsed state (flag
-`0x4C8`): it paints a solid wall over tiles `(55..59, 41..42)`, shows two props that are otherwise
-kept off the map, and changes the music. The overworld entrance record has no condition, so a later
-visit seems possible, with one passage sealed and no random battles. This is read from the scripts;
-nobody walked there after the collapse.
+It does make a difference in the entrance scene, `deroa`. Its group for flag `0x521` is one
+whole-map rate-0 row, where its normal groups have five rate-18 rooms. `P2[16]` ends there, in a
+long cutscene with Cara outside the Fortress. `deroa`'s entry script has a branch for the collapsed
+state (flag `0x4C8`): it paints a solid wall over tiles `(55..59, 41..42)`, shows two props that are
+otherwise kept off the map, and changes the music. The overworld entrance record has no condition,
+so a later visit seems possible, with one passage sealed and no random battles. This is read from
+the scripts; nobody walked there after the collapse.
 
-This is the designers switching the dungeon off, not a defect, and it is not what the report
-describes: there Jette is still present.
+This is an intended way of switching the dungeon's battles off, and it is not the case in the
+report, where Jette is still present.
 
 #### Zero-rate rooms
 
 Laid over the interior's wall grid (the scene `.MAP` at `+0x4000`, PROT entry 703), each zero-rate
-box of the default group outlines one room; the "box inside a box" cases are a centre room cut out
-of a ring room. Listing them ahead of the boxes that roll is how the table carves them out.
+box of the default group covers one room; a box inside another box is a centre room within a ring
+room. They are listed before the boxes with battles, so they take priority.
 
 | Region row | Box (x, z) | Rate | Room |
 |---|---|---|---|
@@ -645,16 +646,16 @@ of a ring room. Listing them ahead of the boxes that roll is how the table carve
 | 6 | `86..104, 100..106` | 0 | the three-part bridge to that shaft |
 | 9, 11..17 | - | 18 | the main hall (save point at `(48, 38)`), the north room with the second save point, the long west corridor, the twin-tower block, the south-east rooms, the east complex |
 
-The boss room, the room before it, the two cutscene rooms and the moving transport pieces are
-zero; every ordinary room and corridor is 18. Measured over the enclosed, non-solid tiles of the
-wall grid, 1287 of 3304 interior tiles (39%) are rate 0 in the default state. For the entrance
-(PROT entry 603) it is 274 of 3341 (8%), and its one pocket `(48..70, 78..112)` is the transport
-boarding room. In the `0x46D` group the extra pocket `(90..112, 47..50)` is a strip of cutscene
+The boss room, the room before it, the two cutscene rooms and the moving transport pieces are zero;
+every ordinary room and corridor is 18. Measured over the enclosed, non-solid tiles of the wall
+grid, 1287 of 3304 interior tiles (39%) are rate 0 in the default state. For the entrance (PROT
+entry 603) it is 274 of 3341 (8%), and its one zero-rate area `(48..70, 78..112)` is the transport
+boarding room. In the `0x46D` group the extra area `(90..112, 47..50)` is a strip of cutscene
 triggers.
 
-#### Things that thin battles without stopping them
+#### Things that reduce battles without stopping them
 
-None of these produces a silent Fortress; they change how long the counter lasts.
+None of these removes all battles from the Fortress; they change how long the counter lasts.
 
 - **Stacked rate modifiers.** Rate 18 is 9 with a Low Encounter accessory, and 4 if system flag
   `0x1E` is also set; at rate 4 the counter lasts between 122 and 365 steps. Flags `0x1D` and
@@ -664,11 +665,11 @@ None of these produces a silent Fortress; they change how long the counter lasts
 - **A top-up on every scene entry.** `FUN_8003AB2C` at `0x8003AC7C..0x8003AC90` adds half of a
   fresh counter roll whenever the counter is below 487 as a scene loads, a return from a battle or a
   minigame included.
-- **Incense** suspends the roll outright while its window is open, for at most `0x100` ticks.
+- **Incense** stops the roll while it is active, for at most `0x100` ticks.
 
-The roll's remaining early exits cannot stick either. The formation-count exit (`0x801D9E68`) does
-not apply to scenes with 14 formations. The setting byte `0x8007B5F8` is zeroed only by the
-developer menu's `ENCOUNT` row (`0x801EAA5C`) and reads 1 in the capture. The menu bit is up only
+The roll's other early exits cannot become permanent either. The formation-count exit (`0x801D9E68`)
+does not apply to scenes with 14 formations. The setting byte `0x8007B5F8` is zeroed only by the
+developer menu's `ENCOUNT` row (`0x801EAA5C`) and reads 1 in the capture. The menu bit is set only
 while a menu or submode is open.
 
 ### Addresses
@@ -713,16 +714,16 @@ while a menu or submode is open.
 
 ### Scope
 
-A story-gated group that is a single zero-rate row is the game's ordinary way of switching a
-dungeon off, and it is used across the disc. Flag `0x15` gates only the three scenes named above,
-so the leak shows in the Fortress and nowhere else. The clock actor is a general mechanism: the
-Fortress's own collapse timer uses it with flag `0x4C7`. The two water flags are a
-separate mechanism with [their own section](#rogues-tower-water-changes-the-encounter-rate).
+Across the disc the game switches a dungeon's battles off with a group that depends on a story flag
+and has a single zero-rate row. Flag `0x15` is used only by the three scenes named above, so the
+leftover flag has an effect only in the Fortress. The clock actor is a general mechanism: the
+Fortress's own collapse timer uses it with flag `0x4C7`. The two water flags are a separate
+mechanism with [their own section](#rogues-tower-water-changes-the-encounter-rate).
 
 ### Verifying it
 
 On an affected file, read byte `0x8008575A` (or save-block `+0x161A`): bit `0x04` is set. In the
-Fortress, break at `0x801DA208`: register `s0` holds the final per-step rate and `s2` points at the
+Fortress, break at `0x801DA208`: register `s0` is the final per-step rate and `s2` points at the
 region record in use; the branch at `0x801D9FC8` shows which condition group was selected.
 
 To see the cause, play the Floating Castle escape, let the clock fall below 1:00 with a breakpoint
@@ -730,9 +731,9 @@ at `0x801D2F84`, reach the exit, and read byte `0x8008575A` on the overworld.
 
 ### Open questions
 
-- The end-to-end observation: a played castle escape that finishes under 1:00 and a save that then
-  shows the flag. A player's test confirms the outcome (no encounters, no Door of Light); the bit
-  itself, `0x04` at save-block `+0x161A` in such a file, has not been read.
+- A complete observation: a played castle escape that finishes under 1:00 and a save that then shows
+  the flag. A player's test confirms the outcome (no encounters, no Door of Light); the bit itself,
+  `0x04` at save-block `+0x161A` in such a file, has not been read.
 - The locked early visit is read from the scripts, not walked.
 - Whether the entrance scene is walked again once the collapse flag is set: after the closing
   cutscene, or on a later visit from the overworld.
@@ -742,10 +743,9 @@ at `0x801D2F84`, reach the exit, and read byte `0x8008575A` on the overworld.
 **Status:** explained
 
 **Reported as:** not a glitch report. The roll traced for the Fortress reads two more flags, and
-the question came back from the community: which water does what, does it last, and why is no
-difference visible in an old save. ZetaPhoenix then observed that of the three bits the springs
-set, only the shared one survives a random battle (community report, first-hand), which the
-capture below confirms.
+community members asked which water does what, whether it lasts, and why no difference is visible in
+an old save. ZetaPhoenix then observed that of the three bits the springs set, only the shared one
+is still set after a random battle (community report, first-hand), which the capture below confirms.
 
 Rogue's Tower has two springs side by side. Examining one shows "It's strange green water!" or
 "It's strange blue water!" and asks whether to drink. Either one fully restores the party's HP and
@@ -764,13 +764,13 @@ battle: green brings the next fight closer, blue delays it, and after that fight
 normal. Drinking again sets it for one more battle, and the springs work on every visit. An old save
 shows no difference because the effect ended at its next battle.
 
-Both springs also set a third flag, `0x1C`, which nothing ever clears. It controls the clean-up: the
+Both springs also set a third flag, `0x1C`, which is never cleared. It controls the clean-up: the
 battle-return code clears the two water flags only when `0x1C` is set, and `0x1C` is only ever set
-together with one of them. A file that has drunk once keeps `0x1C` for good, and the bits read
-`0x08` after any later battle.
+together with one of them. Once the party has drunk, the file keeps `0x1C`, and the bits read `0x08`
+after any later battle.
 
 The effect is real but easy to miss even during that one interval. The step count between battles is
-re-rolled over a three-to-one range after every fight, so the bands for "normal" and "green"
+rolled again over a three-to-one range after every fight, so the ranges for "normal" and "green"
 overlap, and so do "normal" and "blue". A fair test is to drink, count steps to the next battle, and
 repeat many times, or to read the rate in a debugger.
 
@@ -796,7 +796,7 @@ The tail of the rate scaling in `FUN_801D9E1C` (PROT entry 0897), with the rate 
 801da218  bgtz v1,0x801da360                ; still positive: no battle
 ```
 
-The rate is what one step takes off the counter, so a larger rate means more battles. The counter
+Each step subtracts the rate from the counter, so a larger rate means more battles. The counter
 restarts between 488 and 1460 after each battle, 974 on average
 ([`script-vm-menuctrl.md`](../../subsystems/script-vm-menuctrl.md#encounter-step-counter-reroll-fun_801ddf48)),
 and a battle comes on step `ceil(counter / rate)`. Doubling the rate halves that step count and
@@ -804,24 +804,23 @@ halving it doubles it.
 
 The two tests are independent and run in that order. With both flags set the rate is shifted left
 and then right by one bit, which returns the same number for every rate, odd or even. There is no
-cap and no floor other than the integer shift: a rate of 1 halves to 0, and a rate of 0 stays 0
-whatever is set.
+upper or lower limit except the integer shift: a rate of 1 halves to 0, and a rate of 0 stays 0.
 
-The same block applies the accessories first: High Encounter (Bad Luck Bell, Nemesis Gem)
-multiplies by four at `0x801DA1C8` and Low Encounter (Good Luck Bell, Evil Talisman) halves at
-`0x801DA1DC`. Everything stacks by plain shifts. Blue water with a Low Encounter accessory is a
-quarter of the written rate; green water with one is the written rate; green water with a High
-Encounter accessory is eight times it.
+The same block applies the accessories first: High Encounter (Bad Luck Bell, Nemesis Gem) multiplies
+by four at `0x801DA1C8` and Low Encounter (Good Luck Bell, Evil Talisman) halves at `0x801DA1DC`.
+The modifiers combine as simple shifts. Blue water with a Low Encounter accessory is a quarter of
+the written rate; green water with one is the written rate; green water with a High Encounter
+accessory is eight times it.
 
 `FUN_801D9E1C` is the roll for every field scene and for the overworld
-([`world-map.md`](../../subsystems/world-map.md)), so while a flag is set the scaling is not local
-to the tower. It does nothing in rooms whose rate is 0, to scripted fights, or while Incense
-suspends the roll.
+([`world-map.md`](../../subsystems/world-map.md)), so while a flag is set the scaling applies
+outside the tower as well. It does nothing in rooms whose rate is 0, to scripted fights, or while
+Incense stops the roll.
 
 #### The clean-up after a battle
 
-The scene-entry map init `FUN_8003AEB0` in `SCUS_942.54` has an arm for a field re-entry that stays
-in the current scene (`_DAT_8007B8B8 == 2`, tested at `0x8003B504..0x8003B510`), and the field
+The scene-entry map init `FUN_8003AEB0` in `SCUS_942.54` has a branch for a field re-entry that
+stays in the current scene (`_DAT_8007B8B8 == 2`, tested at `0x8003B504..0x8003B510`), and the field
 resumes after a battle. With `a0 = 0x80084140`, the base of the flag bank at `+0x1618`:
 
 ```
@@ -835,23 +834,23 @@ resumes after a battle. With `a0 = 0x80084140`, the base of the flag bank at `+0
 8003b568  sb   v0,0x1618(a2)
 ```
 
-The same branch clears flag `0x0E` one byte earlier (`0x8003B540`) with no condition. The arm runs
-on every re-entry of that kind, not only after a random battle; a scene change through a door takes
-the other side of the `0x8003B510` branch and leaves the water flags alone (read from the branch,
-not captured).
+The same branch clears flag `0x0E` one byte earlier (`0x8003B540`) with no condition. The branch
+runs on every re-entry of that kind, not only after a random battle; a scene change through a door
+takes the other side at `0x8003B510` and does not change the water flags (read from the branch, not
+captured).
 
-Three code paths store `2` in the resume word, and so reach the clean-up on the next scene init:
-the battle frame driver `FUN_80046A20` when a battle ends (`0x80046E28`, taken only when the word
-is already non-zero), the minigame exit `FUN_80026018` that every mode-24 minigame tail-calls
+Three code paths store `2` in the resume word, and so reach the clean-up on the next scene init: the
+battle frame driver `FUN_80046A20` when a battle ends (`0x80046E28`, taken only when the word is
+already non-zero), the minigame exit `FUN_80026018` that every mode-24 minigame tail-calls
 (`0x80026094`, unconditional), and the STR movie overlay PROT 0970 returning to the field
-(`0x801CEF18`, the resume arm: the one post-play arm that copies no scene name). A battle cast
-module in PROT 0969 copies its own value in at `0x801F6FF4`. Every other store writes `0` or `1`.
-So a minigame left in place or a movie that resumes the scene clears the two water flags too; a
-scripted fight is a battle and takes the first path. Both non-battle paths also raise the
-party-survived bit `0x8007BD60 |= 0x80` before they hand back (`0x800260AC`, `0x801CEA94`), so the
-arm takes its won-fight branch: flag 1 set, flag 0 cleared, never the game over. Grade
-`disassembly`. The port runs the same stores on both returns (`World::apply_warp_return_flags`,
-called from `World::minigame_return_warp` and the FMV resume hand-off).
+(`0x801CEF18`, the resume branch, the only one after a movie that copies no scene name). A battle
+cast module in PROT 0969 copies its own value in at `0x801F6FF4`. Every other store writes `0` or
+`1`. So a minigame left in place or a movie that resumes the scene clears the two water flags too; a
+scripted fight is a battle and takes the first path. Both non-battle paths also set the
+party-survived bit `0x8007BD60 |= 0x80` before they return (`0x800260AC`, `0x801CEA94`), so the code
+treats them as a won fight (flag 1 set, flag 0 cleared) and not as a game over. Grade `disassembly`.
+The port runs the same stores on both returns (`World::apply_warp_return_flags`, called from
+`World::minigame_return_warp` and the FMV resume hand-off).
 
 #### The two springs
 
@@ -866,15 +865,16 @@ name in each record's header is Shift-JIS for "green water" (record 29) and "blu
 | Flag writes after "Yes" | `50 1C`, `50 1D` at `+0xF1` | `50 1C`, `50 1E` at `+0xF0` |
 | Other effect | `4C 82 00`, `4C 82 01`, `4C 82 02`: full HP and MP for party slots 0 to 2 | the same |
 
-The records are otherwise the same script: the prompt, a two-way picker, the drinking animation, the
-three restores, the two flag writes, a fade, "What an amazing taste!" and "HP and MP are completely
-restored!", then a jump back to the prompt's entry so the spring can be used again. Answering "No"
-writes nothing. Neither record tests a flag, so a spring works on every visit, any number of times.
+Otherwise the two records have the same script: the prompt, a two-way picker, the drinking
+animation, the three restores, the two flag writes, a fade, "What an amazing taste!" and "HP and MP
+are completely restored!", then a jump back to the prompt's entry so the spring can be used again.
+Answering "No" writes nothing. Neither record tests a flag, so a spring works on every visit, any
+number of times.
 
 Both springs are in the part of the tower with rate 20. The colour is taken from the script text and
 the record names; the water's texture was not examined.
 
-#### Who else touches the flags
+#### Other code that uses the flags
 
 | Search | Flag `0x1C` | Flag `0x1D` | Flag `0x1E` |
 |---|---|---|---|
@@ -883,7 +883,7 @@ the record names; the water's texture was not examined.
 | Native calls to the flag helpers with a constant id | none | one test, `0x801DA1E0` | one test, `0x801DA1F4` |
 | Inline byte access to the bank in code | the test at `0x8003B54C` | the clear at `0x8003B568` | the clear at `0x8003B568` |
 
-The clean-up is an inline `lbu` / `sb` on the bank through a base register pointed at byte 3, so
+The clean-up is an inline `lbu` / `sb` on the bank through a base register that points at byte 3, so
 a search for calls to the flag helpers, or for the absolute address of the byte, does not find it.
 
 The flag bank is inside the saved window:
@@ -893,17 +893,17 @@ The flag bank is inside the saved window:
 | RAM | byte `0x8008575B`, bit `0x08` | same byte, bit `0x04` | same byte, bit `0x02` |
 | Memory card | save-block `+0x161B`, bit `0x08` | same byte, bit `0x04` | same byte, bit `0x02` |
 
-The same byte holds flag `0x1F` (bit `0x01`), which scene scripts set and clear all the time, so
-test the bits and do not compare the whole byte. Every late-game save state in the project's library
-reads `0x08` in this byte, never `0x0C` or `0x0A`. That is the value in a file whose party drank and
-then finished a battle.
+The same byte contains flag `0x1F` (bit `0x01`), which scene scripts set and clear all the time, so
+test the single bits instead of comparing the whole byte. Every late-game save state in the
+project's library reads `0x08` in this byte, never `0x0C` or `0x0A`. A file has that value after the
+party drinks and then finishes a battle.
 
 ### What was captured
 
 Probe `scripts/pcsx-redux/autorun_water_flag_clear.lua` on the catalogued state
 `rugi_field_card_boot` (Rogue's Tower, rate-20 region, a card-loaded endgame file whose byte reads
-`0x08`). **Poked:** the byte raised to `0x0E` and the step counter set to 1 once the state runs.
-The walk, the battle entry, the fight and the return are the game's own code; the fight was won by
+`0x08`). **Poked:** the byte set to `0x0E` and the step counter set to 1 once the state runs. The
+walk, the battle entry, the fight and the return are the game's own code; the fight was won by
 holding the monsters at 1 HP while Cross was pressed.
 
 | Moment | Byte `0x8008575B` | Game mode |
@@ -914,7 +914,7 @@ holding the monsters at 1 HP while Cross was pressed.
 | after `sb` at `0x8003B568` (caller `0x801D6DB0`) | `0x08` | `0x02` |
 | field resumed, to the end of the run | `0x08` | `0x03` |
 
-No other write touched the byte during the run.
+The byte was not written at any other time during the run.
 
 ZetaPhoenix's in-game tests in Bio Castle agree with the `0x1C` condition and add the escape case
 (community report, first-hand; bits named here by mask). The tests used the blue-water bit; the
@@ -925,18 +925,17 @@ green bit is expected to behave the same but was not tested:
 | `0x08` and `0x02` set (`0x0A`) | `0x02` cleared | `0x02` cleared | the game freezes |
 | `0x02` alone | `0x02` stays | `0x02` stays | `0x02` stays |
 
-A plain escape returns through the same clean-up as a win, and so does a flute escape that gets
-that far. The freeze is real, but it is not caused by the flag byte: it is a separate glitch of the
-Spikefish Flute, traced in
-[its own section](#spikefish-flute-escape-can-freeze-the-game).
+A plain escape returns through the same clean-up as a win, and so does a flute escape that does not
+freeze. The flag byte does not cause the freeze, which is a separate glitch of the Spikefish Flute,
+traced in [its own section](#spikefish-flute-escape-can-freeze-the-game).
 
 ### What the port does
 
 The port reproduces this. Each roll scales the rate with the same four shifts in retail order
 (`EncounterRateModifiers::apply`), reading flags `0x1D` and `0x1E` through
-`World::encounter_rate_modifiers`. Every battle end the teardown passes through runs
-`apply_battle_return_flags` (`engine-battle` `battle_return_flags`), which clears both when `0x1C`
-is set. The springs' scripts run as the disc writes them, so a drink lasts one battle, as in retail.
+`World::encounter_rate_modifiers`. Every battle end runs `apply_battle_return_flags`
+(`engine-battle` `battle_return_flags`), which clears both when `0x1C` is set. The springs' scripts
+run as the disc writes them, so a drink lasts one battle, as in retail.
 
 ### Addresses
 
@@ -961,11 +960,11 @@ scaling code, and no other prop on the disc sets these two.
 
 ### Verifying it
 
-Read byte `0x8008575B` before and after drinking: green raises bit `0x04`, blue raises bit `0x02`,
-and either raises bit `0x08`. Break at `0x801DA208` while walking a room that rolls: `s0` is the
-per-step rate, 20 in the tower with neither or both, 40 with green only and 10 with blue only.
-Win the next battle and read the byte again: `0x04` and `0x02` are gone and `0x08` stays. A write
-watch on the byte catches the clear at `0x8003B568`.
+Read byte `0x8008575B` before and after drinking: green sets bit `0x04`, blue sets bit `0x02`, and
+either sets bit `0x08`. Break at `0x801DA208` while walking a room that rolls: `s0` is the per-step
+rate, 20 in the tower with neither or both, 40 with green only and 10 with blue only. Win the next
+battle and read the byte again: `0x04` and `0x02` are gone and `0x08` stays. A write watch on the
+byte catches the clear at `0x8003B568`.
 
 ### Open questions
 
@@ -982,16 +981,16 @@ three Gillium Lv3 with the flute always freezes, right after the escape sequence
 report, first-hand, ZetaPhoenix). The captured fight below is exactly that formation.
 
 The freeze is **captured on a poked state** (pokes listed below). It reproduces in Bio Castle with
-every value of the water byte tried, so the water flags play no part. The cause is the flute's own
+every value of the water byte tried, so the water flags are not involved. The cause is the flute's
 on-screen caption.
 
-The flute's attack shows a caption with the attack's name, "Blowfish". The flute's escape skips
-the end of its own attack, so the caption is never taken down. It stays on screen through the
-escape and keeps pointing at its text after the battle has freed that memory. When the game reads
-the field's data back into the freed memory, the caption's "text" becomes picture data. Drawing
-it as text can send the text routine into a copy that never ends, and the game locks up on the
-black screen after the escape. Whether a given fight hits that depends on where the caption's
-text landed and on what overwrites it, not on the water.
+The flute's attack shows a caption with the attack's name, "Blowfish". The flute's escape skips the
+end of its own attack, so the caption is not removed. It stays on screen through the escape and
+keeps pointing at its text after the battle has freed that memory. When the game reads the field's
+data back into the freed memory, the caption's "text" becomes picture data. Drawing it as text can
+start a copy in the text routine that never ends, and the game locks up on the black screen after
+the escape. Whether this happens in a given fight depends on where the caption's text is in memory
+and on what overwrites it.
 
 ### The runs
 
@@ -1027,20 +1026,20 @@ poke), to test the prediction below. The byte was `0x0A` in each:
 | Aluru (80) + Orb Lv2 (84) | 134 | freeze | freezes |
 
 The `rugi` row uses the catalogued `rugi_field_card_boot` state with the same pokes. It confirms
-that a flute escape which survives reaches the same clean-up as a plain one. Every Bio Castle
-flute run takes the same frames, so the flute's flee always lands at action state `0x65` on frame
-2732 or 2733.
+that a flute escape that does not freeze reaches the same clean-up as a plain one. Every Bio Castle
+flute run takes the same number of frames, so the flute's flee always reaches action state `0x65` on
+frame 2732 or 2733.
 
 The runs disagree with one row of the community table: the blue bit alone also freezes here. The
-table's runs were each a different fight, so a fight that lays out memory differently can survive.
+table's runs were each a different fight, and a fight with a different memory layout may not freeze.
 
 ### The mechanism
 
-1. **The caption outlives the attack** (capture). While the flute's attack runs, the retained
+1. **The caption stays after the attack** (capture). While the flute's attack runs, the retained
    widget list `FUN_80031D00` draws a text widget every frame: `jal 0x80036888` at `0x800321E0`,
    string pointer at widget `+0x18`. In this fight the string is `"Blowfish"` at heap address
-   `0x800B995C`. Arm 8 of `FUN_801F6A00` in PROT entry 0925 moves the action state machine to the
-   run wait `0x65` and never removes that widget. The caption is still drawn every frame through
+   `0x800B995C`. Case 8 of `FUN_801F6A00` in PROT entry 0925 moves the action state machine to the
+   run wait `0x65` and does not remove that widget. The caption is still drawn every frame through
    states `0x65`, `0x66` and `0x67`, beside the "successfully escaped" banner.
 2. **Its text is overwritten** (capture, disassembly). At state `0x67` the teardown in
    `FUN_8004E568` frees the enemy record buffers and the side-band stream buffer, and the loader-B
@@ -1049,20 +1048,20 @@ table's runs were each a different fight, so a fight that lays out memory differ
    covers the caption. From then on the widget's string at `0x800B995C` reads
    `f8 f2 f2 ff fa ef da ...`, which is `jouind`'s PROT entry 681 at offset `0xE4BC`, with no zero
    byte nearby.
-3. **The text routine never comes back** (capture, interpreter core). The renderer `FUN_80036888`
-   hands that "string" to the substitution expander `FUN_80036514`. The expander's first pass
+3. **The text routine never returns** (capture, interpreter core). The renderer `FUN_80036888`
+   passes that "string" to the substitution expander `FUN_80036514`. The expander's first pass
    rewrites each `0xFF` in the source to `0xCF` in place, so it also corrupts the freed memory it
-   reads. The copy loop at `0x800367E4` then follows a substitution code whose source pointer
-   `t0` lands in the expander's own output buffer (from `0x800740EC`). The read cursor trails the
-   write cursor by `0x1FE` bytes and never meets a zero. The copy runs on through `0x80074723`,
+   reads. The copy loop at `0x800367E4` then follows a substitution code whose source pointer `t0`
+   points into the expander's own output buffer (from `0x800740EC`). The read cursor stays `0x1FE`
+   bytes behind the write cursor and never reaches a zero. The copy continues through `0x80074723`,
    `0x80075E93` and `0x80079543` (logged every 2000 passes), overwriting everything after the
    buffer. Under the fast core the emulator stops with "Unrecoverable error while running
    recompiler" at pc `0x80036868`, the loop's tail. On hardware the game hangs.
 
-A plain escape never installs the caption, so it cannot hit this. The water flags are read only
-after the battle has ended, and by then the copy has already locked up the game.
+A plain escape does not show the caption, so it cannot freeze this way. The water flags are read
+only after the battle has ended, and by then the copy has already locked up the game.
 
-### Why one fight and not another
+### Why only some fights freeze
 
 The outcome depends only on the scene and the formation's distinct monster species, for three
 reasons.
@@ -1075,10 +1074,10 @@ bytes) is at `0x800B9900` in every captured fight, in both scenes.
 **How much the field-back read loads** (disassembly, capture). PROT 0978's routine `0x801F6B24`
 works in three steps:
 
-1. It takes the largest free heap block (`FUN_8002B790`, at `0x801F6F08`), counts whole sectors
-   in it, and caps the count at `0xC5`.
+1. It takes the largest free heap block (`FUN_8002B790`, at `0x801F6F08`), counts whole sectors in
+   it, and limits the count to `0xC5`.
 2. It allocates that many sectors less 4 bytes (`FUN_80017888`, at `0x801F6F74`). The best-fit
-   allocator `FUN_8002B468` cuts the allocation from the top of the block, so the buffer ends at
+   allocator `FUN_8002B468` takes the allocation from the top of the block, so the buffer ends at
    `0x800E7C9C`, where the freed stager buffer ended.
 3. It reads that many sectors from 32 sectors into the scene's first PROT entry (`0x801F726C..`
    `0x801F7298`), the scene's own field data.
@@ -1094,7 +1093,7 @@ caption reads scene_data[sectors * 0x800 - 0x2E344]   (reached only from 93 sect
 
 The `0xA8` is fitted: it is one more freed `0x9C` node, and without it Gizam Lv3 predicts 114
 sectors where the capture reads 115. The formula gives the measured count for all eight captured
-fights, in both scenes.
+fights.
 
 **What the text routine does with those bytes** (simulation). The script
 `scripts/asset-investigation/spikefish_caption_predict.py` places the scene's disc bytes at the
@@ -1133,13 +1132,14 @@ rows; every other row survives:
 
 The streamed MAN variants are evaluated the same way: `asset formation-census --random-rows` lists
 every rollable row of the bundle and streamed MANs alike, and the script's `--streamed-rows` run
-over the streamed ones (68 distinct formations in 11 carriers: `dolk2`, `rikuroa`, `rikuroa2`, `balden2`, `ropeway2`,
-`doman`, `taiku`, `taiku2`, `nilboa2`, `edbalden`, `eddoman`), each against its scene's own field
-data, predicts one more freeze, the `dolk2` row above. None of their edge rows flips to a freeze.
-Grade `inference` (the script's simulation, as for the bundle rows).
+over the streamed ones (68 distinct formations in 11 carriers: `dolk2`, `rikuroa`, `rikuroa2`,
+`balden2`, `ropeway2`, `doman`, `taiku`, `taiku2`, `nilboa2`, `edbalden`, `eddoman`), each against
+its scene's own field data, predicts one more freeze, the `dolk2` row above. None of their
+borderline rows changes to a freeze. Grade `inference` (the script's simulation, as for the bundle
+rows).
 
-Three rows are so close to a sector boundary that the error of the fit matters. For these the
-neighbouring sector count gives the other result:
+Three rows are so close to a sector boundary that the error of the fit could change the result. For
+these the neighbouring sector count gives the other result:
 
 - Fire Path two Nova (117; 116 would freeze);
 - Sol Tower `koin2` Spoon + Shade (141; 142 would freeze);
@@ -1149,9 +1149,9 @@ The same formation can differ between rooms, because the bytes come from each ro
 three Gillium Lv3 freezes in Bio Castle (D) but is predicted to survive in Bio Castle (E)
 (`jouine`).
 
-That fits both community reports. The three-Gillium-Lv3 freeze is first-hand. A Bio Castle flute
-escape that did not freeze is consistent with three Puera Lv3, the room's other formation, which
-survives here.
+This agrees with both community reports. The three-Gillium-Lv3 freeze is first-hand. A Bio Castle
+flute escape that did not freeze is consistent with three Puera Lv3, the room's other formation,
+which survives here.
 
 The first two rows of the community table are first-hand play. The freeze rows above are
 **captured on a poked state** (the byte, the bag slot and the step counter, plus the formation
@@ -1161,11 +1161,11 @@ the runaway loop.
 
 ### What the port does
 
-The port has the flute's flee (`spikefish_outcome` hands the action state machine the run band's
-wait, `ActionState::RunWait`), but the caption is not a pointer into battle memory.
-`battle_move_name` builds the line every frame as an owned string from the decoded attack-name table
-(`ModuleCaption::AttackName`, `summon_attack_names`), so nothing the field reload writes can turn it
-into picture data, and there is no substitution copy to run away.
+The port has the flute's flee (`spikefish_outcome` puts the action state machine in the run wait,
+`ActionState::RunWait`), but the caption is not a pointer into battle memory. `battle_move_name`
+builds the line every frame as an owned string from the decoded attack-name table
+(`ModuleCaption::AttackName`, `summon_attack_names`), so the field reload cannot overwrite it, and
+there is no substitution copy that could run without end.
 
 ### Addresses
 
@@ -1179,12 +1179,12 @@ into picture data, and there is no substitution copy to run away.
 
 ### Scope
 
-Any Spikefish Flute escape leaves the caption behind; whether it hangs is fixed by the scene and
-the fight's distinct species. The predicted freezes are the eleven scene-and-fight pairs in the
-table above (simulated; three of them also captured in `jouind`). Everything else on the random
-tables survives. A plain Run escape never shows the caption and is safe everywhere. The prediction
-was measured with one party (the endgame card's Vahn, Noa and Gala). It covers only the bundle MAN
-of each scene, not the streamed MAN variants a scene swaps in at later story points.
+Any Spikefish Flute escape leaves the caption on screen; the scene and the fight's distinct species
+decide whether it hangs. The predicted freezes are the eleven scene-and-fight pairs in the table
+above (simulated; three of them also captured in `jouind`). No other row of the random tables is
+predicted to freeze. A plain Run escape does not show the caption and is safe everywhere. The
+prediction was measured with one party (the endgame card's Vahn, Noa and Gala). It covers only the
+bundle MAN of each scene, not the streamed MAN variants that a scene uses at later story points.
 
 ### Verifying it
 
@@ -1199,64 +1199,63 @@ moves past `0x800740EC`. Escaping the same fight with Run returns to the field.
   one party.
 - The `0xA8` slack is fitted, not traced to the node it stands for.
 - The world-map rows (Drake Kingdom, Gobu Gobu). The read is the same code on the world map: the
-  battle teardown in `SCUS_942.54` stages PROT 0978 whatever the mode, and `0x801F726C..0x801F7298`
-  reads from the entry in `0x80084540` with no scene-kind test (the one gate, `0x8007B8C2` at
-  `0x801F724C`, is the retail-disc flag, always 1). What is untested is the heap: that the world
-  map's battle leaves the stager at `0x800B9900` with the monster blocks directly below it. One
-  world-map flute escape with `fbr_sec` logged settles it.
-- Whether other summon-flute or item captions survive an escape the same way.
+  battle teardown in `SCUS_942.54` loads PROT 0978 in every mode, and `0x801F726C..0x801F7298` reads
+  from the entry in `0x80084540` with no scene-kind test (the only condition, `0x8007B8C2` at
+  `0x801F724C`, is the retail-disc flag, always 1). The heap is untested: whether the world map's
+  battle leaves the stager at `0x800B9900` with the monster blocks directly below it. One world-map
+  flute escape with `fbr_sec` logged would answer it.
+- Whether other summon-flute or item captions stay after an escape in the same way.
 
 ## Gaza 2 softlock
 
 **Status:** explained
 
-**Evidence:** two parks caught in human play on Gaza 2 (`capture`, played); one park
-reproduced from scripted pad input with Gaza's HP and MP poked lower (`capture`, poked); the
-mechanism (`disassembly`).
+**Evidence:** two stalls caught in human play on Gaza 2 (`capture`, played); one stall reproduced
+from scripted pad input with Gaza's HP and MP poked lower (`capture`, poked); the mechanism
+(`disassembly`).
 
 **Reported as:** in the Gaza rematch the battle stops and the camera circles the party forever
 (community report).
 
-This one is traced in full on its own pages:
-[`battle-action-exit-gates.md`](../../subsystems/battle-action-exit-gates.md#the-0x19-attack-approach-park)
-is the source of record. What follows is a summary and an independent re-read of its key
-addresses.
+The full trace is in
+[`battle-action-exit-gates.md`](../../subsystems/battle-action-exit-gates.md#the-0x19-attack-approach-park).
+This section is a summary and an independent re-read of its key addresses.
 
 A monster that starts a melee attack out of reach has to walk to its target. Almost no monster has a
 dedicated approach animation, so the game plays the ordinary Move loop and waits in a state that
-only re-measures the distance. That state has no movement code and no timeout: only the animation's
-own forward motion moves the monster closer.
+only measures the distance again. That state has no movement code and no timeout: only the
+animation's own forward motion moves the monster closer.
 
 A hit sets a "go back to idle when this clip ends" flag on the monster it strikes. Normally the
-flinch plays out, the flag does its job and is gone before anyone else acts. The Seru spell Kemaro
-is the exception: it carries its target off, flinches it there, and when it puts the target back
-it starts the idle pose in a way that leaves the flag set. The flag then waits for the next clip
-on that monster to end. If that monster's next move is a melee attack from out of reach, the flag
-cuts the Move loop off after one cycle, the monster stops short of its target, and the wait never
-ends. The camera's idle sweep runs on its own, which is why the screen keeps orbiting.
+flinch ends and the flag is cleared before anyone else acts. The Seru spell Kemaro is the exception:
+it carries its target away, makes it flinch there, and when it puts the target back it starts the
+idle pose in a way that leaves the flag set. The flag then applies when the next clip on that
+monster ends. If that monster's next move is a melee attack from out of reach, the flag stops the
+Move loop after one cycle, the monster stops short of its target, and the wait never ends. The
+camera's idle movement is independent of this, so the screen keeps orbiting.
 
 ### Mechanism
 
-1. In the action state machine `FUN_801E295C` in PROT entry 0898, state `0x14` runs the range
-   check `FUN_8004E2F0`. Out of range, for a monster, it searches the monster's action table for
-   tag `0x20` (`FUN_80050E2C`). When the tag is missing it stages the tag-1 Move clip into
-   `actor+0x1DA` and enters state `0x19`.
-2. State `0x19` re-derives facing, repeats the range check and moves on to the strike only when
-   the check passes. Otherwise it falls to the stall label `0x801E35D0`, which only adds to a
+1. In the action state machine `FUN_801E295C` in PROT entry 0898, state `0x14` runs the range check
+   `FUN_8004E2F0`. Out of range, for a monster, it searches the monster's action table for tag
+   `0x20` (`FUN_80050E2C`). When the tag is missing it puts the tag-1 Move clip into `actor+0x1DA`
+   and enters state `0x19`.
+2. State `0x19` calculates facing again, repeats the range check and moves on to the strike only
+   when the check passes. Otherwise it goes to the stall label `0x801E35D0`, which only adds to a
    counter.
 3. The per-actor tick `FUN_80047430` applies the playing clip's root motion. At a clip's natural
    end it tests bit 2 of `actor+0x1DC`; when set it queues idle and clears bits 0..2. The mid-clip
    commit path clears bits 0..1 only and keeps bit 2.
-4. Bit 2 is raised by every hit-reaction stager. An ordinary reaction ends naturally before the
-   action is over, and that clears the bit. Kemaro (PROT 0918) stages its target's reaction with
+4. Every routine that starts a hit reaction sets bit 2. An ordinary reaction ends naturally before
+   the action is over, and that clears the bit. Kemaro (PROT 0918) stages its target's reaction with
    `+0x1DC |= 5` at `0x801F80BC` and holds that clip on frame 3 by zeroing the target's speed scale
-   `+0x21D` (`0x801F8370..0x801F8380`), so it cannot end while carried. It then puts the target back
-   by storing `0` to `+0x1DA` and adding 1 to `+0x1DC` (`0x801F897C..0x801F8984`): idle is installed
-   through the mid-clip path, bit 2 survives, and it lasts until the idle loop's first natural end.
-   A melee inside that window installs the Move clip through the mid-clip path with bit 2 still up;
-   the first natural end installs idle; the monster is parked.
+   `+0x21D` (`0x801F8370..0x801F8380`), so it cannot end while the target is carried. It then puts
+   the target back by storing `0` to `+0x1DA` and adding 1 to `+0x1DC` (`0x801F897C..0x801F8984`):
+   idle starts through the mid-clip path, and bit 2 stays set until the idle loop's first natural
+   end. A melee before then starts the Move clip through the mid-clip path with bit 2 still set; the
+   first natural end starts idle, and the monster stops moving.
 
-The four address claims the explanation rests on, re-read from the disassembly:
+The explanation depends on four address claims, re-read from the disassembly:
 
 | Claim | Instructions | Holds |
 |---|---|---|
@@ -1273,7 +1272,7 @@ fails: at the playing clip's root-motion speed, or at `FALLBACK_APPROACH`, the c
 drive, when the clip has none, idle included. An approach therefore always reaches its target. This
 is the engine side of `--approach-softlock-fix`, class (a) in [gameplay
 tweaks](../../subsystems/gameplay-tweaks.md#classification), so there is no toggle; only a
-retail-comparison seed (`BattleState::approach_hold`) holds a walk, to replay a captured stall.
+retail-comparison seed (`BattleState::approach_hold`) stops a walk, to replay a captured stall.
 
 ### Addresses
 
@@ -1291,21 +1290,20 @@ retail-comparison seed (`BattleState::approach_hold`) holds a walk, to replay a 
 
 ### Scope
 
-A flinched monster is not enough. 180 of the 186 monster records lack a tag-`0x20` action, but that
-is only the first of four conditions, and all of them have to be true:
+A flinch alone does not cause the stall. All four of these conditions have to be true:
 
-- the attacker has no tag-`0x20` action (180 records);
-- bit 2 is still set when its approach starts. In retail play only Kemaro's put-back keeps the bit; a hit alone always clears it before the action ends;
-- its melee comes inside one idle cycle of the put-back, which in practice means directly after
-  the Kemaro in the same round;
-- one Move cycle does not carry it into reach.
+- the attacker has no tag-`0x20` action (180 of the 186 monster records);
+- bit 2 is still set when its approach starts. In retail play only Kemaro's put-back keeps the bit; after an ordinary hit it is always cleared before the action ends;
+- its melee comes within one idle cycle of the put-back, in practice directly after the Kemaro in
+  the same round;
+- one Move cycle does not bring it into reach.
 
-Gaza 2 is at the extreme on both clip numbers: the shortest Move loop of the monsters without a walk
-clip (five frames) and the longest idle loop (360 vsyncs at the speed Kemaro leaves him), with 15000
-HP to survive Kemaro repeatedly. The next-closest candidates are Songi (179) and the Drake Ghost
-family (16-18), each needing a wide gap; the slimes have the short Move loop but die to Kemaro. The
-table and the measurements are on the linked page. It also describes a second, separate stall in
-state `0x51`.
+Gaza 2 has extreme values for both clips: the shortest Move loop of the monsters without a walk clip
+(five frames) and the longest idle loop (360 vsyncs at the speed Kemaro leaves him), with 15000 HP
+to survive Kemaro repeatedly. The next-closest candidates are Songi (179) and the Drake Ghost family
+(16-18), each needing a wide gap; the slimes have the short Move loop but die to Kemaro. The table
+and the measurements are on the linked page. It also describes a second, separate stall in state
+`0x51`.
 
 **Reproducing it on Gaza 2:** have the Kemaro caster act directly before Gaza in the round, with
 nobody else acting in between, and let Gaza survive. If his next action is a melee aimed at a party
@@ -1316,16 +1314,16 @@ intact he answered Kemaro with spells every time): the battle stalled on the fir
 poking the patcher's guard words into the stalled state made it continue.
 
 The fix is the patcher's `--approach-softlock-fix` ([`randomizer.md`](../../tooling/randomizer.md)):
-it replaces the nine words with a guard that sends a stopped approach back to state `0x14`, so the
-game's own staging runs again.
+it replaces the nine words with a check that sends a stopped approach back to state `0x14`, so the
+game starts the walk again.
 
 ### Verifying it
 
 In a stalled battle read the context state byte: `0x19`, with the attacker's `+0x1D9` and `+0x1DA`
-both zero and its position constant. To provoke it, set bit 2 of a monster's `+0x1DC` while it is
-in state `0x14`; the write of zero to `+0x1DA` then comes from `0x80047B44`. To see the natural
-trigger, watch the Kemaro target's `+0x1DC`: it still reads `0x04` after the put-back sets the
-pair to `0/0`, and it drops at the next clip end on that monster
+both zero and its position constant. To trigger it, set bit 2 of a monster's `+0x1DC` while it is in
+state `0x14`; the write of zero to `+0x1DA` then comes from `0x80047B44`. To see it happen without a
+poke, watch the Kemaro target's `+0x1DC`: it still reads `0x04` after the put-back sets the pair to
+`0/0`, and it drops at the next clip end on that monster
 (`scripts/pcsx-redux/autorun_approach_hazard.lua` records both). The capture evidence is on the
 linked page.
 
@@ -1337,9 +1335,9 @@ linked page.
 scene in Usha's Research Center, where Noa turns to Vahn and the answer on offer reads "I'm too
 shy" where it should be "He's too shy" (community report).
 
-All three are in the English text on the disc, located by exporting every string and decoding the
-scripts around them. The first two are one spelling against another, with the exact places. The
-third is a pronoun error in the translation, settled against the Japanese disc (`SCPS_100.59`).
+All three are in the English text on the disc, found by exporting every string and decoding the
+scripts around them. The first two are inconsistent spellings or words. The third is a pronoun error
+in the translation, confirmed against the Japanese disc (`SCPS_100.59`).
 
 In the bath scene a researcher refuses to share the bath with Noa. Noa turns to Vahn and, in the
 Japanese script, asks him whether "this person" dislikes her; the player picks Vahn's answer, either
@@ -1362,14 +1360,14 @@ time.
 | `Van` | the battle name of monster id 137, in the monster archive (PROT entry 867) |
 | `Bon` | the signature on a letter in Ratayu: scene `retock`, PROT entry 146, offset `0x380C` |
 
-Every other mention is the bare name, spread over `retockin`, `retock`, `jagaroom` and single
-lines in `balden`, `balden2` and `dohaty`. Neither spelling is the established one; they are two
-romanisations of one title that never met (the second half of that sentence is inference).
+Every other mention is the bare name, spread over `retockin`, `retock`, `jagaroom` and single lines
+in `balden`, `balden2` and `dohaty`. Neither spelling is the established one. They are probably two
+romanisations of one title that were not made consistent (inference).
 
 #### Moustache and Whiskers
 
-Both words occur in one exchange and nowhere else: the audience with King Drake in `dolk2` (the
-variant MAN in PROT entry 70).
+Both words occur only in one exchange, the audience with King Drake in `dolk2` (the variant MAN in
+PROT entry 70).
 
 | Offset | Speaker | Word |
 |---|---|---|
@@ -1377,7 +1375,7 @@ variant MAN in PROT entry 70).
 | `0x6DB6` | Noa | `Whiskers`, twice |
 | `0x6E39` | King Drake | `moustache` |
 
-Drake names the thing and Noa repeats it as a different word, echoing something he did not say.
+Drake uses one word, and Noa repeats it as the other.
 
 #### The bath scene
 
@@ -1405,17 +1403,17 @@ this table are relative to the record start.
 At the choice Vahn is the speaker and Noa the listener, as in every choice box. The two face-turn
 ops just before the question show who is addressed. The correct sense of option 1 is "He's too shy".
 The first-person "I" is wrong, and so is the "You" in the question above it. Reading the subjectless
-Japanese sentence as third person is inference, but it is forced by the question it answers and by
-Noa's reply.
+Japanese sentence as third person is inference, but the question before it and Noa's reply leave no
+other reading.
 
 From the English alone, the choice box appears to speak for the researcher. It
 does not: the picker is in the same place and belongs to the player on both discs. Only the
 pronouns are wrong.
 
-Three other things in the English scene look odd and are not errors, because the Japanese script
-has them too: the researcher's lines carry no name tag; Noa calls the place a hot spring where
-Gala and the researcher call it a bath; and Gala's "floating" place renders a Japanese phrase for
-a building up in the air.
+Three other things in the English scene look odd but are also in the Japanese script, so they are
+not errors: the researcher's lines carry no name tag; Noa calls the place a hot spring where Gala
+and the researcher call it a bath; and Gala's "floating" place renders a Japanese phrase for a
+building up in the air.
 
 ### What the port does
 
@@ -1443,7 +1441,7 @@ on the disc.
 ### Scope
 
 Text only. None of the three changes a flag, an item or a branch. The bath record's only branch is
-the picker, and both arms rejoin.
+the picker, and both choices lead to the same next line.
 
 ### Verifying it
 
@@ -1459,7 +1457,7 @@ scene, clear flag `0x3FB` and step onto the record's trigger tile.
 
 **Reported as:** the game freezes in present-day Conkram, in the Room of Mirrors scene that sends
 the party into the past, on many emulators; mashing Cross through the scene's text avoids it
-(community reports). The details differ by teller:
+(community reports). The details differ between reports:
 
 - a pSX 1.13 user logs `sound: underrun` and then repeated `r3000: executed illegal opcode` during
   the scene ([pSX forum thread](https://psxemulator.proboards.com/thread/2041/legend-legaia));
@@ -1473,19 +1471,19 @@ the party into the past, on many emulators; mashing Cross through the scene's te
   if you don't";
 - relayed by a player: older emulators freeze here, and an early PS3 with PS2 hardware may not.
 
-Nobody reports it on a PS1 or PS2. Players call it an "FMV"; the disc plays no movie here (the nine
-movie triggers are listed in
+There are no reports from a PS1 or PS2. Players call it an "FMV"; the disc plays no movie here (the
+nine movie triggers are listed in
 [`str-fmv-table.md`](../../formats/str-fmv-table.md#per-scene-trigger-assignment-disc-sourced), and
 none is in a Conkram scene). The scene is drawn by the field engine like any other cutscene.
 
 **The cause is a heap that runs out when the emulated CPU is faster than a console's.** The scene
-runs with almost no free heap. Its effect parts are allocated per frame, so an emulator that
-gives the game more frames per second keeps more of them alive. Past the edge, an allocation
-returns NULL, and the move VM writes animation data through the NULL pointer over the bottom of
-RAM. That wipes the CPU's exception vector, and the next interrupt jumps into data: a
+runs with almost no free heap. Its effect parts are allocated per frame, so an emulator that gives
+the game more frames per second keeps more of them alive. When the heap is full, an allocation
+returns NULL, and the move VM writes animation data through the NULL pointer over the bottom of RAM.
+That wipes the CPU's exception vector, and the next interrupt jumps into data: a
 reserved-instruction exception at the vector itself, raised again on every attempt. The picture
-stops; pSX logs exactly that loop as repeated illegal opcodes. Reproduced on two emulators by
-raising or lowering only the emulated CPU speed (capture, below).
+stops; pSX logs that loop as repeated illegal opcodes. The freeze was reproduced on two emulators by
+changing only the emulated CPU speed (capture, below).
 
 ### The scene
 
@@ -1493,11 +1491,11 @@ Two partition-2 records of `concnow` (extraction 0363, raw define 362), read wit
 `legaia-engine man-scripts --scene concnow --disasm-partition 2 --disasm-record N` (disc data):
 
 - **`P2[17]`** is the walk-on on tiles `(29..32, 103)` (inline records 38..41 of the `.PCH`,
-  extraction 0361). Its header gates are C1 `0x3E1` (blocks once set) and C2 `0x3CE` (King Nebular's
-  Seru Flame scene `P2[16]` has run). The party walks to the mirror at tile `(31, 106)`, places the
-  Seru Flame ("Over here! Put the Seru Flame here!"), and after a white flash one character says
-  "That mirror is the door to the past." At its end it fades the music out (`35 3C 00 05`), waits 60
-  frames and spawns global record `0x62` = 48 + 32 + 18, `P2[18]`.
+  extraction 0361). Its header conditions are C1 `0x3E1` (blocks once set) and C2 `0x3CE` (King
+  Nebular's Seru Flame scene `P2[16]` has run). The party walks to the mirror at tile `(31, 106)`,
+  places the Seru Flame ("Over here! Put the Seru Flame here!"), and after a white flash one
+  character says "That mirror is the door to the past." At its end it fades the music out
+  (`35 3C 00 05`), waits 60 frames and spawns global record `0x62` = 48 + 32 + 18, `P2[18]`.
 - **`P2[18]`** (C1 `0x423`) is the crossing. In order: `35 DE 07 09` (start track 2014, sound-test
   14, behind the load barrier); `CFlag` bit 3 on 54 actors; the three party members raised off the
   floor (`4C 42`, bit 29); system flags `0x0A` and `0x0B` set; `B4 F8 30 01`, which spawns
@@ -1516,38 +1514,39 @@ The room also has three reflection controllers installed at scene entry (`4C 86`
 
 1. **The heap is nearly full in this room** (capture). The game's allocator (`FUN_80017888` over
    `FUN_8002B468`, best-fit over one free list) has about 16.6 KB free in `concnow` before the
-   mirror, because the scene uses the rest of the arena from `0x80091800` being otherwise taken by
-   the scene. On PCSX-Redux at console speed the crossing takes the largest free block down to 3,708
-   bytes and the total to 5,152, the low point coming in the waits after the music commit.
-2. **After the music swap the game pre-stages battle data** (capture, disassembly). The per-frame
-   music poller `FUN_800243F0`, once a swap has committed and the game is in field mode (`*(u16
-   *)0x8007B83C == 3`), steps a small machine at `0x8007BA98` (`0x80024BB0..0x80024C64`): an
-   8-sector read through `FUN_8003E360`, a wait for the drive, then the party battle-file loader
-   `FUN_80052770` (`jal` at `0x80024C50`), which opens `PLAYER1..3` (raw TOC `0x361..0x363` =
-   extraction 863..865, [`battle-data-pack.md`](../../formats/battle-data-pack.md)) through the
-   stream-file API and reads about 316 KiB in twenty chunks into heap buffers. In PCSX-Redux this
-   runs for about 400 vsyncs from the commit, during the waits before the first page.
-3. **The effect's allocations scale with the frame rate** (capture; why is inference). While the
-   crossing runs, the scene's effect parts each take heap blocks: a `0x9C`-byte render node
-   (`FUN_80020F88`, `jal` at `0x80021184`) and a keyframe-pose block for the move VM's keyframe-pose
-   op (`0x3C`, jump-table entry `0x80023CA4`). Sampling the rendered frames: at console speed the
-   field draws 15 frames per 30 vsyncs before the scene and 10 during it; at double CPU speed it
-   draws 20 before it. With the faster CPU the free heap falls faster and further: at 100 % its low
-   point is about 6 KB, and at the faster settings below it runs out.
-4. **The keyframe-pose seat does not check its allocation** (disassembly). At
-   `0x80023CD0..0x80023CE0` in the move VM `FUN_80023070`, op `0x3C` calls
-   `FUN_80017888(0, count * 32 | 8)` and stores the result at `actor+0x4C` with no NULL test, then
-   copies each part's keyframe through it (`sh` at `0x80023D30`, `0x80023D3C`); its retarget op
-   `0x3D` writes through the same pointer untested (`sh` at `0x80023EF4`). The part tick's mode-6
-   pack does test it (`beqz` at `0x80022F14`). The malloc wrapper's failure arm (`0x800178B8`) only
-   adds `0x20000` to the `PRG ERR` counter `0x8007B828` and returns NULL. `FUN_80020F88` does test
-   its own `0x9C` allocation (`bne` at `0x8002118C`) but still stores the NULL at `actor+0x44`,
-   and the draw path writes through it later (`sw` at `0x8001B098` in `FUN_8001ADA4`).
-5. **The NULL write lands on the exception vector** (capture). With a 4-lane keyframe (`0x88` bytes)
-   the copy covers `0x80000028..0x8000008C`. `0x80000080` holds the general exception vector the
-   BIOS installs (`lui k0,0` / `addiu k0,k0,0xC80` / `jr k0`). The next interrupt executes the
-   copied halfwords: the CPU stops with Cause `0x428` (ExcCode `0x0A`, reserved instruction) and EPC
-   `0x80000084`, and every retry enters the same vector. If the copied data happens to decode as
+   mirror, because the scene uses the rest of the arena from `0x80091800`. On PCSX-Redux at console
+   speed the crossing takes the largest free block down to 3,708 bytes and the total to 5,152, and
+   the lowest values come in the waits after the music commit.
+2. **After the music swap the game loads battle data in advance** (capture, disassembly). The
+   per-frame music poller `FUN_800243F0`, once a swap has committed and the game is in field mode
+   (`*(u16 *)0x8007B83C == 3`), advances a small state machine at `0x8007BA98`
+   (`0x80024BB0..0x80024C64`): an 8-sector read through `FUN_8003E360`, a wait for the drive, then
+   the party battle-file loader `FUN_80052770` (`jal` at `0x80024C50`), which opens `PLAYER1..3`
+   (raw TOC `0x361..0x363` = extraction 863..865,
+   [`battle-data-pack.md`](../../formats/battle-data-pack.md)) through the stream-file API and reads
+   about 316 KiB in twenty chunks into heap buffers. In PCSX-Redux this runs for about 400 vsyncs
+   from the commit, during the waits before the first page.
+3. **The effect's allocations increase with the frame rate** (capture; the reason is inference).
+   While the crossing runs, the scene's effect parts each take heap blocks: a `0x9C`-byte render
+   node (`FUN_80020F88`, `jal` at `0x80021184`) and a keyframe-pose block for the move VM's
+   keyframe-pose op (`0x3C`, jump-table entry `0x80023CA4`). Sampling the rendered frames: at
+   console speed the field draws 15 frames per 30 vsyncs before the scene and 10 during it; at
+   double CPU speed it draws 20 before it. With the faster CPU the free heap falls faster and
+   further: at 100 % its low point is about 6 KB, and at the faster settings below it runs out.
+4. **The keyframe-pose op does not check its allocation** (disassembly). At `0x80023CD0..0x80023CE0`
+   in the move VM `FUN_80023070`, op `0x3C` calls `FUN_80017888(0, count * 32 | 8)` and stores the
+   result at `actor+0x4C` with no NULL test, then copies each part's keyframe through it (`sh` at
+   `0x80023D30`, `0x80023D3C`); its retarget op `0x3D` writes through the same pointer untested
+   (`sh` at `0x80023EF4`). The part tick's mode-6 pack does test it (`beqz` at `0x80022F14`). The
+   malloc wrapper's failure branch (`0x800178B8`) only adds `0x20000` to the `PRG ERR` counter
+   `0x8007B828` and returns NULL. `FUN_80020F88` does test its own `0x9C` allocation (`bne` at
+   `0x8002118C`) but still stores the NULL at `actor+0x44`, and the draw path writes through it
+   later (`sw` at `0x8001B098` in `FUN_8001ADA4`).
+5. **The NULL write overwrites the exception vector** (capture). With a 4-lane keyframe (`0x88`
+   bytes) the copy covers `0x80000028..0x8000008C`. `0x80000080` is the general exception vector
+   that the BIOS installs (`lui k0,0` / `addiu k0,k0,0xC80` / `jr k0`). The next interrupt executes
+   the copied halfwords: the CPU stops with Cause `0x428` (ExcCode `0x0A`, reserved instruction) and
+   EPC `0x80000084`, and every retry enters the same vector. If the copied data happens to decode as
    harmless instructions the game goes on for a while, as one capture shows (below).
 
 The scene's CD waits are not involved: at the stop the read state words are idle (`gp+0x988 = 0`,
@@ -1556,20 +1555,20 @@ loop.
 
 ### What was captured
 
-Two routes into the scene, both from the retail disc, staged in a fresh directory away from the
-`.ppf` that sits beside the retail image:
+There were two routes into the scene, both from the retail disc, placed in a new directory away from
+the `.ppf` that sits beside the retail image:
 
 - **a poked state** on PCSX-Redux: the catalogued late-game `map03` state, with flags `0x3E1`,
   `0x423`, `0x3F2` and `0x4C8` cleared, the player placed on the Conkram walk-on at map tile
   `(66, 101)` so the game's own warp loads `concnow`, then on tile `(30, 103)`;
-- **two edited memory-card saves**, booted cold on every emulator. One lifts its save body from
-  that poked state's RAM (a level-37 late-game party); the other is the **played** save from Zora's
+- **two edited memory-card saves**, booted cold on every emulator. One takes its save body from that
+  poked state's RAM (a level-37 late-game party); the other is the **played** save from Zora's
   Castle that precedes Conkram (`playthrough-ladder-pro00-14.mcr` PRO-14, a level-27 party), with
-  only the scene label, the position (the `P2[17]` tile) and the five `concnow` vision flags
-  edited. Loading either starts `P2[17]` by itself.
+  only the scene label, the position (the `P2[17]` tile) and the five `concnow` vision flags edited.
+  Loading either starts `P2[17]` by itself.
 
 Cross was pressed by the harness, every 100 vsyncs unless noted. The libretro cores ran under a
-small headless host that injects the card, presses the pad and reads RAM; ePSXe ran under box64
+small headless program that inserts the card, presses the pad and reads RAM; ePSXe ran under box64
 on a virtual X display.
 
 | Emulator | Setting | Card | Result |
@@ -1586,24 +1585,24 @@ on a virtual X display.
 
 PCSX-ReARMed freezes at its default because its database sets a faster CPU for this game (cycle
 multiplier 160 against its usual 175, commented "some attack moves lag"). The limit is close to a
-console's speed: SwanStation passes at 100 % and freezes at 125 % with the played party. The two
-parties put the edge in different places, since their field data leaves different headroom.
+console's speed: SwanStation passes at 100 % and freezes at 125 % with the played party. The limit
+differs between the two parties, since their field data leaves different amounts of free memory.
 
-**Pressing faster did not save the frozen settings.** At 200 % SwanStation the allocation fails
-about 70 vsyncs into `P2[18]`, before any page, so text speed makes no difference there; on
-PCSX-ReARMed's default it fails about 560 vsyncs in, around the first page. One PCSX-ReARMed run
-that pressed every 4 vsyncs reached `conc2` with the vector already overwritten (the limping case
-above); every other fast-pressing run on a freezing setting froze or stalled. That pressing helps on
-an emulator that is only marginally too fast, where the failure would fall while the pages are open,
-is inference.
+**Pressing faster did not prevent the freeze at these settings.** At 200 % SwanStation the
+allocation fails about 70 vsyncs into `P2[18]`, before any page, so text speed makes no difference
+there; on PCSX-ReARMed's default it fails about 560 vsyncs in, around the first page. One
+PCSX-ReARMed run that pressed every 4 vsyncs reached `conc2` with the vector already overwritten
+(the case above where the game goes on for a while); every other fast-pressing run on a freezing
+setting froze or stalled. That pressing helps on an emulator that is only marginally too fast, where
+the failure would fall while the pages are open, is inference.
 
 Two emulators named by the reports were not run: ePSXe 1.6.0 reaches its plugin start-up under
 box64's 32-bit mode with plugins written for the test, then crashes as soon as its CPU core runs
 (box64 cannot execute that build's generated code); ePSXe 1.9.0 needs a 32-bit GTK 2 stack that
 box64 cannot wrap. pSX and the PS3 were not available.
 
-The port does not freeze here: the full-game ladder's pad tier walks `taiku`, `map03`, `concnow`,
-`conc2` and `conc` and reaches the `conkram_past` milestone
+The port does not freeze here: the full-game ladder's pad tier plays through `taiku`, `map03`,
+`concnow`, `conc2` and `conc` and reaches the `conkram_past` milestone
 ([`full-game-ladder.md`](../../tooling/full-game-ladder.md)). The port allocates from its own
 memory, not the game's 16 KB arena: its op-`0x3C` keeps the pose in a Rust `Vec`, so there is no
 NULL block to write through, and an allocation failure would abort the process.
@@ -1615,25 +1614,25 @@ The patcher's `--conkram-freeze-fix`
 allocations safe, with four same-size edits of `SCUS_942.54`:
 
 - **Op `0x3C`.** Nine words of the handler are rearranged in place so the word after the `jal`
-  becomes `beq v0,zero` to op `0x08`'s HALT arm: a failed pose block ends the part the way a
-  script's own halt does, the list walk releases it and frees its render node, and `+0x4C` stays
-  NULL, which the release path skips. The effect loses one particle.
+  becomes `beq v0,zero` to op `0x08`'s HALT handler: when the pose block fails, the part ends as it
+  does on a script's own halt, the list walk releases it and frees its render node, and `+0x4C`
+  stays NULL, which the release path skips. The effect loses one particle.
 - **The render node.** `FUN_80020F88`'s failure block stores a shared stand-in node, kept in free
   RAM above the slot-B images, instead of leaving NULL at `actor+0x44`. Its `0x800` flag stays
-  clear, so nothing ever frees the stand-in.
-- **The readout.** Both calls go through a quiet copy of the malloc wrapper, placed over an
-  unreferenced thunk, that counts the allocation and calls the allocator but has no failure branch,
-  and the render-node block no longer ORs `0x4000` in. A failure the fix absorbs leaves `PRG ERR` at
-  0, so the readout never appears for it.
+  clear, so the stand-in is never freed.
+- **The readout.** Both calls go through a copy of the malloc wrapper, placed over an unreferenced
+  thunk, that counts the allocation and calls the allocator but has no failure branch, and the
+  render-node block no longer ORs `0x4000` in. A failure handled by the fix leaves `PRG ERR` at 0,
+  so the readout does not appear for it.
 
 Every allocation that succeeds runs the retail instructions.
 
 With the fix, the played and late-game saves both pass the scene on SwanStation at 200 % and on
 PCSX-ReARMed's default, the settings that froze above, with `PRG ERR` 0 at the end (capture, cold
 boots of a patched scratch disc). A write watch on the bottom 256 bytes of RAM in PCSX-ReARMed's
-interpreter records no store at all through the scene, where the retail disc records 72. At
-console speed nothing fails and the scene loads `conc2` on the same vsync as retail. The design,
-and why halting and a stand-in beat the alternatives, is under
+interpreter records no store during the scene, where the retail disc records 72. At console speed
+nothing fails and the scene loads `conc2` on the same vsync as retail. The design, and why halting
+and a stand-in were chosen over the alternatives, is under
 [`randomizer-internals.md`](../../tooling/randomizer-internals.md#conkram-freeze-fix).
 
 ### Addresses
@@ -1656,17 +1655,18 @@ and why halting and a stand-in beat the alternatives, is under
 
 ### Scope
 
-This scene on any emulator that runs the CPU fast enough; the speed that is enough depends on the
-party. Any other place where the free heap gets this low behaves the same way, and the unchecked
-keyframe-pose allocation serves every move-VM effect in the game, but no other report of this kind
-is known. On a console the allocation does not fail in either captured party. The [WORK
-ERR](#work-err-on-mt-rikuroa) section is the sibling limit: the fixed actor pool, not the heap.
+The freeze affects this scene on any emulator that runs the CPU fast enough; the speed needed
+depends on the party. Any other place where the free heap gets this low behaves the same way, and
+the unchecked keyframe-pose allocation serves every move-VM effect in the game, but no other report
+of this kind is known. On a console the allocation does not fail in either captured party. The [WORK
+ERR](#work-err-on-mt-rikuroa) section covers a similar limit, on the fixed actor pool instead of the
+heap.
 
 ### Verifying it
 
 On an emulator with a CPU-speed setting, load a save in this room and raise the speed: the freeze
-comes back on demand, and lowering the speed clears it. In a debugger, break at `0x800178B8` (the
-malloc failure arm) during the crossing, and watch `0x80000080`: the vector changes from
+happens, and it stops when the speed is lowered. In a debugger, break at `0x800178B8` (the malloc
+failure branch) during the crossing, and watch `0x80000080`: the vector changes from
 `00001A3C 800C5A27 08004003` to animation data, and the next interrupt ends at
 `0x80000080`/`0x80000084` with Cause `0x428`. `PRG ERR` (`0x8007B828`) reads `0x20000` or more.
 
@@ -1682,10 +1682,10 @@ malloc failure arm) during the crossing, and watch `0x80000080`: the vector chan
 
 ## Cursed Book in the Buma lift station
 
-Talking to the Cursed Book in `ropeway` (P1[44]) never gives the pad back. The record's
-`B7 0F 87 02` at PC `0x20D` is a turn aimed at object `0x0F`, which nothing in the scene spawns.
-`FUN_801DE840` exits an op aimed at a missing object with its PC unmoved (`0x801DE8B4..0x801DE8DC`),
-so the talk repeats that op every frame.
+After talking to the Cursed Book in `ropeway` (P1[44]) the player never gets control back. The
+record's `B7 0F 87 02` at PC `0x20D` is a turn for object `0x0F`, which nothing in the scene spawns.
+For an op on a missing object `FUN_801DE840` exits without advancing its PC
+(`0x801DE8B4..0x801DE8DC`), so the talk repeats that op every frame.
 
 The hang was measured in an emulator with the player placed beside the book by the probe. Whether a
 player can walk up to it on a normal run is not established. The port skips the op, and the talk
@@ -1693,8 +1693,8 @@ ends normally.
 
 ## The two summon flutes
 
-Support data for the flute pages: which item is which action, and which cast module it loads. The
-tables are read from `SCUS_942.54` and PROT entry 0898; the layout is in
+This section gives reference data for the flute pages: which action each flute item uses and which
+cast module it loads. The tables are read from `SCUS_942.54` and PROT entry 0898; the layout is in
 [`item-effect-table.md`](../../formats/item-effect-table.md) and
 [`cast-module.md`](../../subsystems/cast-module.md#the-three-tables-in-prot-0898).
 
@@ -1709,8 +1709,8 @@ tables are read from `SCUS_942.54` and PROT entry 0898; the layout is in
 | Stager table `0x801F6734` | row 21: `0x801F7820` | row 22: `0x801F7AE8` |
 | Cast module, slot-B base `0x801F69D8` | PROT entry 0924 | PROT entry 0925 |
 
-Item id `0x98` and action id `0x98` are different things. The Lippian Flute's cast is action
-`0x96`; action `0x98` is the null row whose tick slot is the dispatcher's shared epilogue
-`0x801F2128` and whose module, PROT entry 0926, is a stub. The step from effect class to action id
-is taken from [`cast-module.md`](../../subsystems/cast-module.md) and the spell names, not re-read
-from the enqueue code.
+Item id `0x98` and action id `0x98` are different things. The Lippian Flute's cast is action `0x96`;
+action `0x98` is an empty row: its tick slot is the dispatcher's shared epilogue `0x801F2128` and
+its module, PROT entry 0926, is a stub. The step from effect class to action id is taken from
+[`cast-module.md`](../../subsystems/cast-module.md) and the spell names, not re-read from the
+enqueue code.
