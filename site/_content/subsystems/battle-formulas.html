@@ -58,7 +58,7 @@
     <li><strong>Equipment</strong> counts for half, and only the piece the command uses: the item in the matching hand for an arm command, the footwear for High and Low.</li>
     <li><strong>The random part</strong> adds between nothing and an eighth. Each side draws its own.</li>
     <li><strong>The small bonuses</strong> come from the attacker&rsquo;s current HP, from <em>juggling</em> (hitting a target that still flinches from the last hit) and from the angle of the attack.</li>
-    <li><strong>Defense</strong> is one of two stats: UDF against high strikes, LDF against low ones. A defender in the Spirit stance triples it.</li>
+    <li><strong>Defense</strong> is one of two stats, UDF against high strikes or LDF against low ones. A defender in the Spirit stance triples it.</li>
   </ul>
   <p>An <strong>Art</strong>, a named move made of several commands, goes through the same steps with three differences. It adds half of all the gear instead of one piece, multiplies the result by 1.3 (1.4 with the War Soul accessory), and applies the element factor twice.</p>
   <p>When the defence takes away most of the attack, a <strong>minimum rule</strong> replaces the result with a smaller hit that still depends on the attacker. A result of zero from an ordinary swing therefore means that the hit was <strong>blocked</strong>, which is a separate roll. The most a single hit can do is 9999.</p>
@@ -138,7 +138,7 @@
   <h2>Random number generator</h2>
   <p>Every roll on this page uses the same generator. The result of a roll therefore depends on how many numbers were drawn before it.</p>
 <pre class="formula"><code>seed = seed &times; 1103515245 + 12345; return (seed &gt;&gt; 16) &amp; 0x7FFF</code></pre>
-  <p>The range is 0..32767. This is the BIOS <code>rand()</code>, and its one seed is the kernel word <code>0x80009010</code>; the engine's world stream steps the same recurrence.</p>
+  <p>The range is 0..32767. This is the BIOS <code>rand()</code>, and its one seed is the kernel word <code>0x80009010</code>. The engine's main random stream uses the same formula.</p>
   <p class="provenance"><code>FUN_80056798</code>, the PsyQ LCG.</p>
 
   <h3 id="discarded-draw">Per-frame draw</h3>
@@ -161,7 +161,7 @@
     <li>All arithmetic is on integers, and every division truncates.</li>
     <li><strong><code>rand()</code></strong> is the game's random number routine. It returns 0..32767 (<a href="#rng">the RNG</a>).</li>
     <li><strong><code>Rnd(1..1.125)</code></strong> is shorthand for <code>x + rand() % (x/8 + 1)</code>, which adds a random 0-12.5% to <code>x</code>.</li>
-    <li><strong>The stats</strong> are the game's own labels: ATK (attack), UDF and LDF (the two defence stats, read for high and low strikes), INT, SPD and AGL, plus HP and MP. Where each one sits in memory is in <a href="#stat-mapping">actor stats and the monster record</a>.</li>
+    <li><strong>The stats</strong> are the game's own labels: ATK (attack), UDF and LDF (the two defence stats, read for high and low strikes), INT, SPD and AGL, plus HP and MP. Their memory locations are in <a href="#stat-mapping">actor stats and the monster record</a>.</li>
     <li><strong>A direction command</strong> is one of the four basic strikes: Left arm, Right arm, High, Low. <strong>An Art</strong> is one of the <a href="../reference/glossary.html#t-tactical-arts">Tactical Arts</a>, a named move a chain of direction commands triggers.</li>
     <li><strong>A <a href="../reference/glossary.html#t-seru">Seru</a> spell</strong> summons a creature that does the attacking; a <strong>passive</strong> is an effect an equipped accessory grants (War Soul, Chicken Heart and so on).</li>
     <li><strong>A scripted fight</strong> is one started by a story script. In practice these are boss fights.</li>
@@ -218,7 +218,7 @@
       </ul>
       <p>The jump table has 132 entries but only 15 distinct targets. Every selector from <code>0x0F</code> to <code>0x83</code> except one, 116 in total, goes to the function's epilogue, as an out-of-range selector does. The exception is a single call that ramps screen brightness. The remaining cases, at or below <code>0x0E</code>, include status clear, an opposed-INT status roll, learning a Tactical Art, and discharging the Point Card counter as damage.</p>
       <p><strong>Spirit gauge fill.</strong> Overlay 0898 contains two inlined copies of this code, one in the magic finisher and one in the physical damage routine. A mod must change both.</p>
-      <p><strong>Guard passives.</strong> Once per battle frame, a check removes status bits from a party actor whose record has the matching guard passive (Poison, Rot, Curse, Stone, Master Guard and the guard-disable status), with no HP test. Most code that sets a status (the melee status rolls, an enemy special's Venom and Toxic, a cast's raw bits) does not test for guards, so the guards depend on this check. The port runs it at the start of each battle frame (<code>World::tick_battle_passive_sweep</code>).</p>
+      <p><strong>Guard passives.</strong> Once per battle frame, a check removes status bits from a party actor whose record has the matching guard passive (Poison, Rot, Curse, Stone, Master Guard and the guard-disable status), with no HP test. Most code that sets a status (the melee status rolls, an enemy special's Venom and Toxic, a cast's raw bits) does not test for guards, so the guards work only because of this check. The port runs it at the start of each battle frame (<code>World::tick_battle_passive_sweep</code>).</p>
       <p>No open questions are listed for this page on <a href="../reference/open-rev-eng-threads.html#battle-rendering">open RE threads</a>. The following were settled:</p>
       <ul class="bullets">
         <li>Two small deviations in the length of the juggle window. The four-slot read depends on where the monster block is placed in the heap (<a href="../formats/monster-animation.html#entry-head">monster animation</a>), and the extra one or two vsyncs come from rounding to whole frames, as described above.</li>
@@ -252,10 +252,10 @@
     <dt>In the port</dt><dd><code>engine-battle-vm::battle_formulas</code> - pure functions, drawing <code>rand()</code> in retail order</dd>
     <dt>Confidence</dt><dd>Confirmed against the disassembly, term by term (<a href="#how-we-know">how we know</a>)</dd>
   </dl>
-  <p>Each row names the routine or table a formula is read from, what that routine settles, and the dump file under <code>ghidra/scripts/funcs/</code> that holds its disassembly.</p>
+  <p>Each row names the routine or table a formula is read from, what that routine shows, and the dump file under <code>ghidra/scripts/funcs/</code> that contains its disassembly.</p>
   <div class="table-wrap">
   <table class="data-table">
-    <thead><tr><th>Function / data</th><th>Address</th><th>What it proves</th><th>Dump</th></tr></thead>
+    <thead><tr><th>Function / data</th><th>Address</th><th>What it shows</th><th>Dump</th></tr></thead>
     <tbody>
       <tr><td>Melee kernel</td><td><code>FUN_801EC3E4</code></td><td>The whole physical pipeline: roll pair, power tiers at <code>0x801F64EC</code>, juggle / angle terms, Art &times;13/10, element matrix at <code>0x801F53E8</code>, underdog rewrite, chip floor.</td><td><code>overlay_0898_801ec3e4.txt</code></td></tr>
       <tr><td>Equipment fold arms</td><td><code>PTR_801CF4B4</code> table, arms <code>0x801ECBC4..0x801ECDE4</code></td><td>Which slot each command reads, halved; the arms live in a listing gap and are read straight from overlay bytes.</td><td>overlay 0898 bytes</td></tr>

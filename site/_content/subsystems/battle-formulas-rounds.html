@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; battle formulas &middot; rounds and rewards</div>
   <h1>Turn order, escape, AP and rewards</h1>
-  <p class="lede">These are the smaller rolls of a battle, in the order a round meets them: who acts first, whether one side was surprised, whether the party gets away, what an action costs and gains, and what a victory pays.</p>
+  <p class="lede">This page covers the smaller rolls of a battle: who acts first, whether one side is surprised, whether the party gets away, what an action costs and gains, and what a victory pays.</p>
 </header>
 
 <section class="doc-section" id="small-formulas">
@@ -119,7 +119,7 @@ Spirit gauge        += 32          (every other action adds 8), cap 100</code></
   <h3 id="opposed-int-roll">Opposed INT roll</h3>
 <pre class="formula"><code>roll = rand() % (acc + eva)        lands when eva &lt; roll
 chance = acc / (acc + eva)</code></pre>
-  <p>Both inputs are INT: <code>acc</code> is the attacker's and <code>eva</code> the target's. <strong>Example.</strong> acc 120 vs eva 40: lands 75% of the time.</p>
+  <p>Both inputs are INT: <code>acc</code> is the attacker's and <code>eva</code> the target's. <strong>Example.</strong> acc 120 vs eva 40: succeeds 75% of the time.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">Use of this roll</p>
     <p>The port calls this function <code>accuracy_roll</code>, and older notes call it the "accuracy / evasion" roll. Physical attacks do not use it. It is selector 9 of the applicator, which petrifies the target (Stone) on success. A physical attack that does no damage was <a href="battle-formulas-physical.html#block-roll">blocked</a>.</p>

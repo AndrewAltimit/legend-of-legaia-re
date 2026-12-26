@@ -20,7 +20,7 @@
   </figure>
 
   <h3 id="three-machines">The code behind the stages</h3>
-  <p>Three state machines do most of the work, and they take turns:</p>
+  <p>Three state machines do most of the work, one after the other:</p>
   <ul class="bullets">
     <li>The <strong>scene loader</strong> reads the stage, effect and monster files off the disc.</li>
     <li>The <strong>menu state machine</strong> takes the player's input: the Begin / Run prompt, the command ring and the target cursor.</li>
@@ -211,11 +211,11 @@
     <li><b>Limit</b><span>scale down any axis wider than <code>0x800</code></span></li>
     <li><b>Shift</b><span>move every combatant so that the box is centred on the origin</span></li>
   </ol>
-  <p>This keeps a scattered formation in view. The far camera framing takes its focus from the result.</p>
+  <p>This keeps a scattered formation in view. The far camera framing uses the recentred position as its focus.</p>
   <p>A related routine runs at the start of each action and uses only the target of an Attack, so a melee attack begins with its target at the stage origin. The action state machine also moves bystanders out of the attacker&rsquo;s path (<a href="battle-action-helpers.html#fun_801efe44---the-action-seeds-formation-recentre">action helpers</a>).</p>
 
   <h3>Range check</h3>
-  <p><code>FUN_8004E2F0</code> compares the distance between two actors with the sum of their size bytes, clamped per actor. The action state machine calls it many times during an attack. Once the battle-end byte is set, the routine reports &ldquo;out of range&rdquo; without reading either slot.</p>
+  <p><code>FUN_8004E2F0</code> compares the distance between two actors with the sum of their size bytes, clamped per actor. The action state machine calls it many times during an attack. Once the battle-end byte is set, the routine returns &ldquo;out of range&rdquo; without reading either slot.</p>
 </section>
 
 <section class="doc-section" id="actor-table" data-doc="battle-context-struct,battle-actor-record,monster-init-fun_80054cb0,character-record-layout,stat-aggregator-fun_80042558">
@@ -328,7 +328,7 @@
     <li><b>Boss hooks</b><span>override camera, pose and scale for the first monster in four boss formations</span></li>
     <li><b>Palette recolour</b><span>tints an actor that has Stone (grey) or Rot (one limb blue)</span></li>
   </ol>
-  <p>The recolour changes the actor&rsquo;s 240-entry palette row and leaves the texture itself alone. It runs once when the status is applied, and curing the status restores the original palette. The details are under <a href="battle-internals.html#status-recolour">status recolour</a>, and the boss hooks are in the <a href="battle-internals.html#boss-hooks">case notes</a>.</p>
+  <p>The recolour changes the actor&rsquo;s 240-entry palette row and does not change the texture. It runs once when the status is applied, and curing the status restores the original palette. The details are under <a href="battle-internals.html#status-recolour">status recolour</a>, and the boss hooks are in the <a href="battle-internals.html#boss-hooks">case notes</a>.</p>
 </section>
 
 <section class="doc-section" id="battle-end" data-doc="-">
@@ -407,19 +407,19 @@
   </ul>
 
   <h3>Differences from retail</h3>
-  <p>Retail's render and animation systems clear two flags that the action state machine waits on: the advance-done flag at attack recovery and the caster's spell iterator at magic sustain. The port's simulation runs without a renderer, so it clears both itself.</p>
+  <p>The action state machine waits on two flags, the advance-done flag at attack recovery and the caster's spell iterator at magic sustain. In retail the render and animation systems clear them. The port's simulation runs without a renderer, so the simulation clears both.</p>
   <p>The following steps match retail:</p>
   <ul class="bullets">
     <li>HP and MP are loaded from each member's character record when the battle starts. They are not taken from the field actor, which a scene script may have cleared.</li>
     <li>After the battle, HP and MP are written to the character records before the field snapshot is restored.</li>
     <li>When a killing blow absorbs a Seru, the Seru id and catch chance come from the monster record.</li>
   </ul>
-  <p>Capture spells use a separate registry, <code>SeruRegistry::retail</code>, which teaches the retail spell ids. Its assignment of a Seru to each monster is an approximation made for the engine, graded Inferred and not Confirmed.</p>
+  <p>Capture spells use a separate registry, <code>SeruRegistry::retail</code>, which teaches the retail spell ids. Its assignment of a Seru to each monster is an approximation made for the engine and is graded Inferred.</p>
 
   <h3 id="slot-numbering">Slot numbering</h3>
-  <p>Retail puts the party at slots <code>0..2</code> and monster <code>k</code> at <code>3 + k</code>, whatever the party size, so a test of <code>slot &lt; 3</code> in the battle code means "a party member". The port places the monsters directly after the party. With a party of one or two, its slot numbers therefore differ from retail's.</p>
-  <p><code>battle_slot::SeatMap</code> converts between the two. Routines that perform a retail slot test take a <code>RetailSlot</code> value, and the type system rejects an engine slot that has not been converted.</p>
-  <p>Per-character tables use a third key: the character occupying the slot. The full list of conversions is in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle.md#slot-numbering-in-the-port" target="_blank" rel="noopener">the reference</a>, and the <a href="battle-internals.html#terra-companion">case notes</a> describe the battle where the difference shows in normal play.</p>
+  <p>Retail puts the party at slots <code>0..2</code> and monster <code>k</code> at <code>3 + k</code> for any party size, so a test of <code>slot &lt; 3</code> in the battle code means "a party member". The port places the monsters directly after the party. With a party of one or two, its slot numbers therefore differ from retail's.</p>
+  <p><code>battle_slot::SeatMap</code> converts between the two. Routines that perform a retail slot test take a <code>RetailSlot</code> value, so passing an unconverted engine slot is a compile error.</p>
+  <p>Per-character tables use a third key, the character occupying the slot. The full list of conversions is in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle.md#slot-numbering-in-the-port" target="_blank" rel="noopener">the reference</a>, and the <a href="battle-internals.html#terra-companion">case notes</a> describe the battle where the difference shows in normal play.</p>
 </section>
 
 <section class="doc-section" id="how-we-know" data-doc="-">
@@ -427,7 +427,7 @@
   <p>The flow on this page is read from the disassembly and checked against captures of the running game. The table lists the routine behind each claim.</p>
   <div class="table-wrap">
   <table class="data-table">
-    <thead><tr><th>Function</th><th>Address</th><th>What it proves</th><th>Dump / probe</th></tr></thead>
+    <thead><tr><th>Function</th><th>Address</th><th>What it shows</th><th>Dump / probe</th></tr></thead>
     <tbody>
       <tr><td>Battle scene loader</td><td><code>FUN_800520F0</code></td><td>The async ladder, one PROT entry per state; the stage-overlay dispatch on a non-zero stage id</td><td><code>ghidra/scripts/funcs/800520f0.txt</code></td></tr>
       <tr><td>Stage setup</td><td><code>FUN_800513F0</code></td><td>Seat tables, dome drawn as two actors, party mesh registration</td><td><code>800513f0.txt</code>; <code>autorun_battle_party_mesh_install.lua</code></td></tr>
