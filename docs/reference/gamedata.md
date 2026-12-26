@@ -57,7 +57,7 @@ data/gamedata/
   weapons.toml        - 27 weapons
   armor.toml          - 51 armor / helmet / shoes entries (body 20, head 15,
                         footwear 16)
-  accessories.toml    - 70+ accessories with structured effect classes
+  accessories.toml    - 77 accessories with structured effect classes
   enemies.toml        - 177 enemies with location + drop / steal (and
                         `steal_chance`, the steal % sourced byte-exact from
                         the SCUS_942.54 steal table DAT_80077828) + full

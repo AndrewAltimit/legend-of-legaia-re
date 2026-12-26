@@ -192,7 +192,7 @@ and it is bound to the art record's `+0x88`, not uploaded as a texture.
 `FUN_801F17F8` (PROT 0898 file `+0x22FE0`) opens the file with the raw CD functions, not with the streaming functions `FUN_8001FC00` / `FUN_8001E54C`, and seeks by slot index:
 
 ```text
-801F1928  addiu a0,a0,0x64cc      ; "\data\battle\readef.DAT"
+801F191C  addiu a0,a0,0x64cc      ; "\data\battle\readef.DAT"
 801F1928  jal   0x800558fc
 801F192C  _addiu a3,zero,0x380    ; raw TOC index (= extraction 894)
 801F1948  sll   a1,v0,5           ; slot = ctx[+0x26B] - 1

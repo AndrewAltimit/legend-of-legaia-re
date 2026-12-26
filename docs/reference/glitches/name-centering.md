@@ -543,9 +543,9 @@ centred on its own width, in retail-faithful mode as well
 
 ### Scope
 
-Nineteen staged names across the three characters: all fifteen Super Arts, the four Miracle finisher
-records (Tornado Flame, Jurassic Blow twice, Thunder Punch) and Noa's two Hurricane Kick clips that
-have no table row. Regular and Hyper Arts are unaffected. The largest errors are Love You (12 px
+Nineteen staged names across the three characters, in twenty-one records: all fifteen Super Arts, the
+three Miracle finisher names in four records (Tornado Flame, Jurassic Blow twice, Thunder Punch) and
+Hurricane Kick in two of Noa's clips that have no table row. Regular and Hyper Arts are unaffected. The largest errors are Love You (12 px
 left) and Neo Static Raising (14 px right). The US and PAL releases are affected; the Japanese
 release is not.
 

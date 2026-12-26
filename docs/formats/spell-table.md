@@ -355,7 +355,7 @@ This table has no per-spell power or multiplier field, and there is no separate 
 
 The table and the code that reads it show this:
 
-- Record bytes `+5..+8` are zero for every spell, and `+0` / `+1` are class selectors. The whole player block `0x81..=0x8b` has class `0x32`, so the table cannot distinguish Gimard from Nova.
+- Record bytes `+5..+7` are zero for every spell (`+8` is the name pointer), and `+0` / `+1` are class selectors. In the player block `0x81..=0x8b` nine spells have class `0x32`; the two healing ones differ (Vera `0x83` is `0x00`, Orb `0x89` is `0x01`). So the table cannot distinguish Gimard from Nova.
 - State `0x28` of the action SM (`overlay_0898_801e295c.txt` case `0x28`) reads only `+3` (MP), `+0` (the `'c'` capture test) and the name pointer.
 - State `0x29` selects the per-summon effect by `spell_id - 0x81`: it sets `_DAT_8007ba2c = (&PTR_s_re_check_801f6734)[spell_id - 0x81]` and calls `func_0x8003ec70(spell_id - 0x79, 0)`.
 - The attack-against-defence routine `FUN_801ec3e4` (`power = stat[+0x164] + (stat[+0x158]*4)/5 + buff`) is for melee / arts only: it returns early unless the first queued action is in `0xC..=0x1F`, and magic is `ActionConstant::Magic = 0x02`.

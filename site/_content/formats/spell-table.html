@@ -322,7 +322,7 @@
   <h2>Damage</h2>
   <p>This table has no per-spell power or multiplier field, and there is no separate per-spell array. A summon's damage or healing comes from the caster's and the summon body's battle stats. The table and the code that reads it show this:</p>
   <ul class="bullets">
-    <li>Record bytes <code>+5..+8</code> are zero for every spell, and <code>+0</code> / <code>+1</code> are class selectors. The whole player block <code>0x81..=0x8b</code> has class <code>0x32</code>, so the table cannot distinguish Gimard from Nova.</li>
+    <li>Record bytes <code>+5..+7</code> are zero for every spell (<code>+8</code> is the name pointer), and <code>+0</code> / <code>+1</code> are class selectors. In the player block <code>0x81..=0x8b</code> nine spells have class <code>0x32</code>; the two healing ones differ (Vera <code>0x83</code> is <code>0x00</code>, Orb <code>0x89</code> is <code>0x01</code>). So the table cannot distinguish Gimard from Nova.</li>
     <li>State <code>0x28</code> of the action SM (<code>overlay_0898_801e295c.txt</code> case <code>0x28</code>) reads only <code>+3</code> (MP), <code>+0</code> (the <code>'c'</code> capture test) and the name pointer.</li>
     <li>State <code>0x29</code> selects the per-summon effect by <code>spell_id - 0x81</code>: it sets <code>_DAT_8007ba2c = (&amp;PTR_s_re_check_801f6734)[spell_id - 0x81]</code> and calls <code>func_0x8003ec70(spell_id - 0x79, 0)</code>.</li>
     <li>The attack-against-defence routine <code>FUN_801ec3e4</code> (<code>power = stat[+0x164] + (stat[+0x158]*4)/5 + buff</code>) is for melee / arts only: it returns early unless the first queued action is in <code>0xC..=0x1F</code>, and magic is <code>ActionConstant::Magic = 0x02</code>.</li>

@@ -138,7 +138,7 @@ The retail USA build's 23 dispatch slots resolve as:
 | 10       | `\DATA\MOV15.STR;1`  | 1..0xad4        | dev slot; mode 0 |
 | 11..=22  | `\DATA\MOV.STR;1`    | 1..0x64         | dev multi-window test slots (varying `fb_x`/`fb_y`/width) |
 
-The four segments of `MV3.STR` follow each other without a gap (`0xe1+1 = 0xe2`, `0x1a4+1 = 0x1a5`, `0x27b+1 = 0x27c`). Slots 9/10 are the only slots with non-default `fb_x`/`fb_y`; slots 11..=22 tile three `MOV.STR` windows across three widths (`0x100`/`0x140`... `0x280`) - a dev display test. The `scene + spawn word` hand-offs write the next-scene name global `0x80084548` (from the label table at `0x801CE8AC`) + `0x80084540` and set game mode 2, so each mid-game FMV returns to a *specific* field scene rather than the trigger scene.
+The four segments of `MV3.STR` follow each other without a gap (`0xe1+1 = 0xe2`, `0x1a4+1 = 0x1a5`, `0x27b+1 = 0x27c`). Of slots 0..=10, only the dev slots 9 (`0x1C`, `0x20`) and 10 (`0x1C`, `0x1E`) leave the usual `fb_x`/`fb_y` of (`0`, `8`); slots 11..=22 tile three `MOV.STR` windows across three widths (`0x100`/`0x140`... `0x280`) - a dev display test. The `scene + spawn word` hand-offs write the next-scene name global `0x80084548` (from the label table at `0x801CE8AC`) + `0x80084540` and set game mode 2, so each mid-game FMV returns to a *specific* field scene rather than the trigger scene.
 
 ## Per-STR FMV trigger corpus
 

@@ -273,7 +273,7 @@ if (fade_flags != 0) {
   </table></div>
     </div>
   </details>
-  <p>Kind 18 (the extended quad) is the most frequent primitive in every kingdom (about 80% of Sebucus's primitives); kind 13 is frequent on Drake and nearly absent on Karisto. The counts depend on how much the scene draws, not on the size of slot 4: Sebucus has the highest total and a smaller slot 4 than Drake. The script has no PCs inside bank 0 or bank 2.</p>
+  <p>Kind 18 (<code>POLY_GT3</code>) is the most frequent primitive in every kingdom (about 80% of Sebucus's primitives); kind 13 is frequent on Drake and nearly absent on Karisto. The counts depend on how much the scene draws, not on the size of slot 4: Sebucus has the highest total and a smaller slot 4 than Drake. The script has no PCs inside bank 0 or bank 2.</p>
   <p>Cluster B is not a slot-4 reader. <code>0x80059DE4</code> lies inside <code>FUN_80059BD4</code>, a generic VRAM <code>LoadImage</code> DMA routine (the dump file <code>ghidra/scripts/funcs/80059de4.txt</code> is named for the hit PC, not the entry).</p>
   <details class="disclosure" id="reproducing-the-capture">
     <summary>Reproducing the capture</summary>

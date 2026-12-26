@@ -618,7 +618,7 @@ These are the numbers of exec-breakpoint hits at the cluster-A handler PCs and t
 | 18 (`0x800453BC`) | `0x800455E4`, `0x800455E8`, `0x8004561C`, `0x80045658` | 13,561 (x4 PCs) | 20,601 (x4 PCs) | 1,820 (x4 PCs) |
 | cluster B | `0x80059DE4` | 178 | 67 | 115 |
 
-Kind 18 (the extended quad) is the most frequent primitive in every kingdom. Hit count tracks scene render volume, not slot-4 size: Sebucus
+Kind 18 (`POLY_GT3`) is the most frequent primitive in every kingdom. Hit count tracks scene render volume, not slot-4 size: Sebucus
 has the highest total and a smaller slot 4 than Drake. The probe has no
 PCs inside bank 0 or bank 2.
 

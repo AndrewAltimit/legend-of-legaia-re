@@ -212,21 +212,21 @@
   <p>A cold boot of the Spanish disc in PCSX-Redux, driven by a pad script through New Game into Rim Elm, beside the engine on the same disc. The comparison is by eye, screen against screen; it is not a pixel score.</p>
   <div class="table-wrap">
   <table class="data-table">
-    <thead><tr><th>Screen</th><th>Retail</th><th>The engine, before</th><th>The engine, set beside retail by eye</th></tr></thead>
+    <thead><tr><th>Screen</th><th>Retail</th><th>The engine, set beside retail by eye</th></tr></thead>
     <tbody>
-      <tr><td>SCEE logo</td><td>One clean line</td><td>A seam down the middle</td><td>The same</td></tr>
-      <tr><td>Title</td><td>"Europe Inc." TM line, stacked rows in Spanish</td><td>The same</td><td>The same</td></tr>
-      <tr><td>Opening narration</td><td>Dialog face, every block shown</td><td>The first block missing; the rest in menu glyphs at dialog advances</td><td>The same: a line's ink spans the same columns</td></tr>
-      <tr><td>Title card</td><td>Three lines sharing a left edge, 15 lines apart</td><td>Each line centred, 16 apart, unpadded</td><td>The same, on the NTSC-U disc too</td></tr>
-      <tr><td>Pause menu, item list</td><td>Menu face, tight</td><td>Menu glyphs at the dialog face's advances</td><td>The same</td></tr>
-      <tr><td>New-game bag</td><td>Three of the first item</td><td>Empty</td><td>The disc's count</td></tr>
-      <tr><td>First dialog</td><td>Dialog face, <code>¡</code> and accents</td><td>The same</td><td>The same</td></tr>
-      <tr><td>Name entry</td><td>A 19-column grid with the language's letters</td><td>The NTSC-U 17-column grid, English labels</td><td>The same grid; a name typed with <code>ñ</code> draws in the menu and saves</td></tr>
-      <tr><td>AP gauge</td><td>A shorter bar</td><td>The NTSC-U pieces, one of them a wrong texel block</td><td>The same</td></tr>
+      <tr><td>SCEE logo</td><td>One clean line</td><td>The same</td></tr>
+      <tr><td>Title</td><td>"Europe Inc." TM line, stacked rows in Spanish</td><td>The same</td></tr>
+      <tr><td>Opening narration</td><td>Dialog face, every block shown</td><td>The same: a line's ink spans the same columns</td></tr>
+      <tr><td>Title card</td><td>Three lines sharing a left edge, 15 lines apart</td><td>The same, on the NTSC-U disc too</td></tr>
+      <tr><td>Pause menu, item list</td><td>Menu face, tight</td><td>The same</td></tr>
+      <tr><td>New-game bag</td><td>Three of the first item</td><td>The disc's count</td></tr>
+      <tr><td>First dialog</td><td>Dialog face, <code>¡</code> and accents</td><td>The same</td></tr>
+      <tr><td>Name entry</td><td>A 19-column grid with the language's letters</td><td>The same grid; a name typed with <code>ñ</code> draws in the menu and saves</td></tr>
+      <tr><td>AP gauge</td><td>A shorter bar</td><td>The same</td></tr>
     </tbody>
   </table>
   </div>
-  <p>The first block of the opening narration was dropped because its first page spells a word with an accented cell and the page reader took only ASCII; the German one, whose first crawl spells <code>ß</code> with a cell above the control bytes, dropped the same way. The title card is placed by the dialog pager: its lines are padded, left-aligned and a box row apart on both builds. The French, German and Italian openings were recorded too, and every full narration line the engine draws has the retail line's ink span; the Italian narration's spacer lines read <code>üº</code> in retail, and the engine draws them. Every row of a reading box on a PAL disc draws its glyphs one row above the pen, because the letters of the PAL dialog face are a row lower in the cell. Cold-boot recordings of the French, German, Italian and Spanish discs all put the card's ink on the NTSC-U disc's rows, and the engine's card matches the first three in rows and columns.</p>
+  <p>A narration page can spell a word with accented cells, and the German one spells <code>ß</code> with a cell above the control bytes, so the page reader keeps those cells. The title card is placed by the dialog pager: its lines are padded, left-aligned and a box row apart on both builds. The French, German and Italian openings were recorded too, and every full narration line the engine draws has the retail line's ink span; the Italian narration's spacer lines read <code>üº</code> in retail, and the engine draws them. Every row of a reading box on a PAL disc draws its glyphs one row above the pen, because the letters of the PAL dialog face are a row lower in the cell. Cold-boot recordings of the French, German, Italian and Spanish discs all put the card's ink on the NTSC-U disc's rows, and the engine's card matches the first three in rows and columns.</p>
   <p>Every PAL program reads a text escape <code>0xC1 n</code> with <code>n</code> of 8 or more (other than the leader's <code>0x63</code>) as a pen position, the line's left edge plus <code>n</code>; the USA program has no such rule. Of the five discs only the Italian one uses it, to line up the prices in the casino's prize list, and the engine moves the pen there too on a PAL disc.</p>
 </section>
 
@@ -235,12 +235,12 @@
   <p>A Spanish battle was recorded in PCSX-Redux from the free-roam state of the Spanish recording, a Green Slime forced from Rim Elm, played to the victory report and, in a second run, run away from. The engine played the same formation.</p>
   <div class="table-wrap">
   <table>
-    <thead><tr><th>Screen</th><th>Retail</th><th>The engine, before</th><th>The engine, set beside retail by eye</th></tr></thead>
+    <thead><tr><th>Screen</th><th>Retail</th><th>The engine, set beside retail by eye</th></tr></thead>
     <tbody>
-      <tr><td>Tabs, ring labels, plaques</td><td>Menu face, <code>Comenzar</code> inside its tab</td><td>The USA font beside a USA extraction: the tab ran into the plaque</td><td>The same</td></tr>
-      <tr><td>Hit cluster</td><td><code>ACIERTOS</code> and <code>TOTAL</code></td><td><code>ACIE</code> and <code>RTOS T</code></td><td>The same</td></tr>
-      <tr><td>AP plate</td><td>The shorter trough</td><td>The USA trough, a red block</td><td>The same</td></tr>
-      <tr><td>Run line</td><td>The disc's Spanish line</td><td>The port's English</td><td>The disc's line</td></tr>
+      <tr><td>Tabs, ring labels, plaques</td><td>Menu face, <code>Comenzar</code> inside its tab</td><td>The same</td></tr>
+      <tr><td>Hit cluster</td><td><code>ACIERTOS</code> and <code>TOTAL</code></td><td>The same</td></tr>
+      <tr><td>AP plate</td><td>The shorter trough</td><td>The same</td></tr>
+      <tr><td>Run line</td><td>The disc's Spanish line</td><td>The disc's line</td></tr>
     </tbody>
   </table>
   </div>

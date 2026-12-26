@@ -268,11 +268,11 @@
     </div>
   </details>
   <details class="disclosure" id="embedded-man-over-read">
-    <summary>The "embedded MAN at <code>0x1000</code>" is an over-read; dolk2 and rikuroa are the scenes without a MAN in the bundle</summary>
+    <summary>The "embedded MAN at <code>0x1000</code>" is an over-read; dolk2 and rikuroa have no MAN in their bundle</summary>
     <div class="disclosure-body">
       <div id="the-embedded-man-at-0x1000-is-an-extended-footprint-over-read"></div>
   <p>A <code>.PCH</code> contains no other asset. Read with the superseded entry size, extraction entries <code>0076</code> and <code>0164</code> show a canonical 7-asset <a href="scene-bundles.html#scene-asset-table-count-prefixed-asset-bundle"><code>scene_asset_table</code></a> at file offset <code>0x1000</code>; <code>0076 + 0x1000</code> onward is <strong>byte-identical to extraction <code>0078</code></strong> (suimon's ordinary base+3 bundle) and <code>0164 + 0x1000</code> to extraction <code>0166</code> (geremi's). By the position rule those two <code>.PCH</code> files are suimon's and geremi's, not dolk2's / rikuroa's.</p>
-  <p><code>dolk2</code> and <code>rikuroa</code> are the two scenes whose own base+3 bundle is the <code>count = 4</code> form without a MAN (types <code>[1, 2, 6, 0x14]</code>; the type-<code>0x14</code> slot is a small LZS filler, not a MAN). Their partition scripts come from a standalone <code>data_field_streaming</code> entry in each block whose type-3 chunk is a plain MAN (<code>dolk2</code> extraction 70, partitions <code>[29, 73, 17]</code>; <code>rikuroa</code> extraction 157, <code>[13, 29, 64]</code>).</p>
+  <p><code>dolk2</code> and <code>rikuroa</code> are two of the nine scenes whose own base+3 bundle is the <code>count = 4</code> form without a MAN (types <code>[1, 2, 6, 0x14]</code>; the type-<code>0x14</code> slot is a small LZS filler, not a MAN). <a href="scene-bundles.html#count-is-not-always-6-or-7">Scene bundles</a> covers the others. Their partition scripts come from a standalone <code>data_field_streaming</code> entry in each block whose type-3 chunk is a plain MAN (<code>dolk2</code> extraction 70, partitions <code>[29, 73, 17]</code>; <code>rikuroa</code> extraction 157, <code>[13, 29, 64]</code>).</p>
   <p>The live script heap during the Caruban scene at Mt. Rikuroa matches the <code>0157</code> chunk byte for byte (<a href="../subsystems/script-vm.html#on-disc-form">script-vm</a>). The engine resolves it via the <code>field_man_payload</code> streaming fallback (<code>legaia_engine_scene::scene_bundle::streaming_man_payloads</code>, disc-gated <code>crates/engine-scene/tests/v12_bundle_man_disc.rs</code>).</p>
     </div>
   </details>

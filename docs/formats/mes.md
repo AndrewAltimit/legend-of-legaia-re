@@ -281,7 +281,7 @@ When the page is full and the user presses confirm (`_DAT_800846D0` / `_DAT_8008
 |---|---|---|
 | `0x25` | `0` -> `1` | box reset, then row buffer cleared (teardown) |
 | `0x24` | `3` -> `4` | continue text on the next line, same box (rows preserved) |
-| `0x48` | `9` -> `0xA` | box reset, then the open animation, then a new box |
+| `0x48` | `9` -> `0xA` | box reset, then the closing animation, then a new box |
 | `0x4C` followed by `0xFF` | `6` -> `7` | box reset, then row buffer cleared (teardown) |
 | `0x2A` | `0x11` -> `0x12` (slide in from the right -> 2-option picker) | 2-option menu in a small top-right box |
 | `0x27` | `0x13` -> `0x14` (slide up from the bottom -> 2-option picker) | 2-option `Yes`/`No`-style menu |

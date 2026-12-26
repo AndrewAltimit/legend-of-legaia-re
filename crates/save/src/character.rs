@@ -126,9 +126,9 @@ pub const RECORD_CAP_CONSTANT: u16 = 100;
 /// Mirrored at `+0x122..+0x12D` as the record-side copy.
 pub const LIVE_STAT_COUNT: usize = 6;
 
-/// Number of summon-level bytes at `+0x161..+0x178` (16 bytes,
-/// one per summon ID). Pinned by the GameShark "All Summons Level 9"
-/// cheat which sets every byte in this window to `0x09`.
+/// Number of bytes [`CharacterRecord::summon_levels`] reads from the
+/// spell-level array at `+0x161` (its first 16 list positions). The
+/// GameShark "All Summons Level 9" cheat sets the first 31 to `0x09`.
 pub const SUMMON_SLOT_COUNT: usize = 16;
 
 /// Number of magic-slot groups at `+0x13D..+0x160`. Each group is
@@ -1041,13 +1041,9 @@ impl CharacterRecord {
         }
     }
 
-    /// Per-character summon-level bytes at `+0x161..+0x178` (16
-    /// bytes; one byte per summon ID 0..=15).
-    ///
-    /// Pinned by the GameShark "All Summons Level 9" cheat which
-    /// stamps `0x09` into every byte in this window. Distinct from
-    /// the per-character spell-level array (which the prior
-    /// `SpellList::levels` field misidentified as).
+    /// The first 16 bytes of the spell-level array at `+0x161`, which
+    /// is parallel to the spell ids at `+0x13D`. Summons are ordinary
+    /// entries of that list; there is no separate array for them.
     pub fn summon_levels(&self) -> [u8; SUMMON_SLOT_COUNT] {
         let mut out = [0u8; SUMMON_SLOT_COUNT];
         out.copy_from_slice(&self.raw[0x161..0x161 + SUMMON_SLOT_COUNT]);

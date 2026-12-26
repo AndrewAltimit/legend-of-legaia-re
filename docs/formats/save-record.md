@@ -258,7 +258,7 @@ The mapping from cheat description to record offset is:
 | `Level 99` | `0x80084838` | `+0x130` | magic_rank |
 | `Magic Slot Activator` | `0x80084844` | `+0x13C` | magic_slot_activator |
 | `Magic Modifier 1` | `0x80084845` / `0x80084851` / `0x8008485D` | `+0x13D` / `+0x149` / `+0x155` | three magic-group copies |
-| `All Summons Level 9` | `0x80084869..0x80084886` | `+0x161..+0x178` | spell_levels (first 16 list positions) |
+| `All Summons Level 9` | `0x80084869..0x80084887` | `+0x161..+0x17F` | spell_levels (first 31 list positions) |
 | `Has all Arts` | `0x8008488D..0x8008489A` | `+0x185..+0x192` | displayed_skill_count + ids |
 | `Best Equipment` | `0x8008489E` / `0x800848A0` / `0x800848A2` | `+0x196` / `+0x198` / `+0x19A` | armor / weapon / leg gear |
 | `Activate Meta at Lv9` | `0x800848A1` | `+0x199` | ra_seru_item_id (value `0x09`, the final form; triggers the Meta grant) |

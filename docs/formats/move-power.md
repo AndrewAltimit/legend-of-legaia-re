@@ -110,7 +110,7 @@ halfword**: `lhu` then `sll 0x10` / `sra`. Reading only a byte cuts off every po
 <a id="this-table-is-special-attack-only---a-party-members-basic-attacks--arts-do-not-use-it"></a>
 
 The map covers 44 special-attack ids: the internal tiers `0x04..=0x07` /
-`0x12..=0x1F` and the named attacks `0x25..=0x74`. The basic attacks and Tactical Arts, `0x08..=0x11` and `0x16..=0x18`, have no record
+`0x12..=0x15` / `0x19..=0x1F` and the named attacks `0x25..=0x74`. The basic attacks and Tactical Arts, `0x08..=0x11` and `0x16..=0x18`, have no record
 (`map[id] == 0`). In a live battle capture, Vahn's queued Somersault carries
 move id `0x0F` and a Gobu Gobu basic attack `0x09`; both resolve to record 0.
 

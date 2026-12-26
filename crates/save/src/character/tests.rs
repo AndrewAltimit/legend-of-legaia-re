@@ -313,8 +313,7 @@ fn magic_rank_writes_byte_at_offset_0x130() {
     assert_eq!(r.magic_rank(), 99);
 }
 
-/// "All Summons Level 9" stamps `0x09` into 16 bytes at
-/// `+0x161..+0x178`.
+/// The accessor covers the first 16 bytes at `+0x161`.
 #[test]
 fn summon_levels_round_trip_16_bytes() {
     let mut r = CharacterRecord::zeroed();
