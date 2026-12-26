@@ -281,23 +281,9 @@ fn landed_views(
     before: &SaveFile,
     after: &SaveFile,
 ) -> (SaveFile, SaveFile) {
-    use legaia_scene_formats::field_disasm::FlagKind;
     // The window opens at `0x80085600`, the flag bank at `0x80085758`.
     const BANK: usize = 0x158;
-    let mut own: Vec<u16> =
-        legaia_engine_scene::man_census::system_flag_census(&session.host.index, [scene])
-            .into_iter()
-            .filter(|(_, sites)| {
-                sites
-                    .iter()
-                    .any(|s| s.partition < 2 && s.clean && s.kind != FlagKind::Test)
-            })
-            .map(|(flag, _)| flag)
-            .collect();
-    // `rugi`'s lava lowers its rock hold in its part program's first op.
-    if scene == "rugi" {
-        own.push(0x462);
-    }
+    let own = legaia_engine_scene::man_census::landing_flag_writes(&session.host.index, scene);
     let view = |sf: &SaveFile| {
         let mut out = card_view(sf);
         for &f in &own {
