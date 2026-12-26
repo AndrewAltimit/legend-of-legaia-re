@@ -590,6 +590,24 @@ pub fn placed_cull_gte(
     )
 }
 
+/// The camera rotation on the base matrix a camera-facing cell draws with:
+/// the pitch left out under `0x80`, the yaw under `0x100`, the roll under
+/// `0x200` of its record's `+0x12`.
+///
+/// REF: FUN_801F7088 (`0x801F7720..0x801F7798`)
+fn facing_cell_turn(
+    g: &legaia_engine_camera::retail_cam::RetailCamGlobals,
+    view_skip: u16,
+) -> legaia_render_kernels::gte::GteMat3 {
+    let mut turned = *g;
+    for (axis, bit) in [0x80, 0x100, 0x200].into_iter().enumerate() {
+        if view_skip & bit != 0 {
+            turned.0[axis] = 0;
+        }
+    }
+    placed_cull_gte(&turned).rot
+}
+
 impl FieldFrameFeatures {
     fn add_morph(&mut self, [cycles, copied, verts]: [u32; 3]) {
         self.morph_call_cycles += cycles;
@@ -728,6 +746,9 @@ pub struct FieldFrameFeatures {
     /// their paths, with the count of the script actors
     /// (`World::field_tick_path_cycles`); `None` prices the class means.
     pub tick_path_cycles: Option<(u32, u32)>,
+    /// The contact scan of the player's tick, by the test each actor on the
+    /// list leaves on, under `WorldToggles::field_cost_counted_paths`.
+    pub contact_scan_cycles: Option<u32>,
     /// The field ripple's band emitter ran this frame (`FUN_801D7EA0`,
     /// armed by `FUN_801D1344` while the op-`4C 4A` / `4C 4B` words are up):
     /// [`World::field_ripple_rows`].
@@ -2627,6 +2648,9 @@ impl World {
             && self.toggles.field_cost_prim_outcomes)
             .then(|| self.npcs.cull_camera.as_ref().map(placed_cull_gte))
             .flatten();
+        if self.toggles.field_cost_counted_paths && f.tick_path_cycles.is_some() {
+            f.contact_scan_cycles = Some(self.field_contact_scan_cycles());
+        }
         let mut live_words = std::mem::take(&mut self.field_cost_scratch.borrow_mut().live_words);
         let (mut scratch, mut posed_verts, mut bones, mut bound_seen, mut zero_scale, mut scaled) = {
             let mut s = self.field_cost_scratch.borrow_mut();
@@ -2659,16 +2683,32 @@ impl World {
             f.decoration_outcome_cycles_x10 = s.outcome_cycles_x10;
             f.decoration_outcome_kinds = s.outcome_kinds;
         }
+        // The camera a facing cell's matrix is rebuilt off, and that matrix by
+        // the turns the cell leaves out.
+        let facing_cells = self
+            .npcs
+            .cull_camera
+            .as_ref()
+            .filter(|_| self.toggles.field_cost_counted_paths && bend.is_none());
+        let mut facing_turns = [None; 8];
         for d in &table.decorations {
             if cells.decoration_visible(i32::from(d.col), i32::from(d.row), d.radius) {
                 if let (Some(g), Some(geom)) = (
-                    outcome_gte
-                        .as_ref()
-                        .filter(|_| d.view_skip == 0 && held_sweep.is_none()),
+                    outcome_gte.as_ref().filter(|_| {
+                        held_sweep.is_none() && (d.view_skip == 0 || facing_cells.is_some())
+                    }),
                     table.decoration_geoms.get(d.geom as usize),
                 ) {
-                    let t = super::field_deco_outcomes::DecoTransform::new(g, d.pos, d.angles)
-                        .bent(bend);
+                    use super::field_deco_outcomes::DecoTransform;
+                    let t = match facing_cells.filter(|_| d.view_skip != 0) {
+                        Some(camera) => {
+                            let turned = facing_turns[usize::from(d.view_skip >> 7 & 7)]
+                                .get_or_insert_with(|| facing_cell_turn(camera, d.view_skip));
+                            DecoTransform::facing_cell(g, turned, d.pos, d.angles)
+                        }
+                        None => DecoTransform::new(g, d.pos, d.angles),
+                    }
+                    .bent(bend);
                     let (c, k) = super::field_deco_outcomes::price_decoration(
                         geom,
                         &t,

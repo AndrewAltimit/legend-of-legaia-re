@@ -237,6 +237,74 @@ impl World {
         rows
     }
 
+    /// Cycles the player's contact scan `FUN_801CF754` spends on the actors
+    /// [`Self::field_tick_path_cycles`] counts: each by its `+0x10` skip bits
+    /// (the exemption and the cull bit) and by where it stands from him.
+    ///
+    // REF: FUN_801CF754
+    pub(crate) fn field_contact_scan_cycles(&self) -> u32 {
+        use super::field_frame_units::{CONTACT_SCAN_CYCLES, contact_scan_cycles};
+        use legaia_engine_field::contact_candidates::{
+            DIRECT_POS_MASK, SKIP_STATE_MASK, VISIBLE_ACTOR_CAP,
+        };
+        use legaia_engine_field::field_channels::CONTEXT_RETIRE_BIT;
+        let Some((px, pz)) = self
+            .player_actor_slot
+            .and_then(|s| self.actors.get(usize::from(s)))
+            .map(|a| (a.move_state.world_x, a.move_state.world_z))
+        else {
+            return 0;
+        };
+        let mut cycles = CONTACT_SCAN_CYCLES;
+        let mut stored = 0;
+        let mut scan = |x: i16, z: i16, radius: i16, flags: u32| {
+            if stored == VISIBLE_ACTOR_CAP {
+                return;
+            }
+            let skipped = flags & SKIP_STATE_MASK != 0 || self.field_actor_culled_at(x, z, radius);
+            let (spent, kept) = contact_scan_cycles(
+                skipped,
+                flags & DIRECT_POS_MASK != 0,
+                i32::from(x) - i32::from(px),
+                i32::from(z) - i32::from(pz),
+            );
+            cycles += spent;
+            stored += usize::from(kept);
+        };
+        for c in &self.field_vm.channels {
+            let slot = u8::try_from(c.placement_index)
+                .ok()
+                .filter(|_| !c.object_bind);
+            let flags = c.ctx.flags
+                | slot
+                    .and_then(|s| self.npcs.ambient.get(&s))
+                    .map_or(0, |a| a.vm.actor_flags)
+                | if c.object_bind { 0 } else { MOVING_CLASS };
+            if flags & CONTEXT_RETIRE_BIT != 0 {
+                continue;
+            }
+            let (x, z) = slot
+                .and_then(|s| self.npcs.positions.get(&s).copied())
+                .unwrap_or((c.ctx.world_x as i16, c.ctx.world_z as i16));
+            let radius = c
+                .object_bind
+                .then(|| self.bound_object_placed(c.placement_index))
+                .flatten()
+                .map_or(0, |p| i16::from(p.radius));
+            scan(x, z, radius, flags);
+        }
+        let window = &self.terrain.static_window;
+        for p in self
+            .field_cost_table
+            .iter()
+            .flat_map(|t| &t.placed)
+            .filter(|p| p.window.as_ref().is_some_and(|k| window.draws(k)))
+        {
+            scan(p.x, p.z, i16::from(p.radius), 0);
+        }
+        cycles
+    }
+
     fn field_tick_paths(&self, row: &mut dyn FnMut(Option<usize>, bool, u32, u32)) -> (u32, u32) {
         use super::field_frame_units::{
             TickClip, TickHeightArm, motion_program_tick_cycles, script_actor_tick_cycles,

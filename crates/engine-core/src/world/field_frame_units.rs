@@ -579,7 +579,9 @@ const LIST_SYSTEM_ENTRIES: i64 = 5;
 /// A CLUT-walk actor's list entry (`FUN_8001ADA4` case `0xB`): `103` cycles
 /// while its accumulator is under the frame's hold, `1541..1544` on the
 /// frame it copies its cell (`retail-exec actor-draws` on `map01`'s and
-/// `map03`'s eight).
+/// `map03`'s eight). The copy is libgpu's `MoveImage`, whose queue then waits
+/// on the GPU ([`GPU_TRANSFER_WAIT_CYCLES`]): `1305` cycles a call without the
+/// GPU's DMA timed and `3710` with it on `son`'s two.
 const CLUT_WALK_CYCLES: i64 = 103;
 const CLUT_WALK_COPY_CYCLES: i64 = 1541 - CLUT_WALK_CYCLES;
 /// A drawn model's own entry, where [`NPC_CYCLES`] holds [`LIST_ENTRY_CYCLES`]
@@ -728,6 +730,48 @@ const NAME_ENTRY_CYCLES: i64 = 95_751;
 /// [`TICK_PLAYER_STILL_CYCLES`] standing.
 const TICK_PLAYER_LOCKED_CYCLES: i64 = 2_670;
 const TICK_PLAYER_LOCKED_ACTOR_CYCLES: i64 = 15;
+/// The locked player's tick outside its contact scan and its elevation
+/// table, counted off the instructions it runs (`retail-exec frame-cost
+/// --hist 801D1344` over `40` recorded cutscene states: `2184..2237`): the
+/// handler's own blocks from `0x801D1344` (`886`) and the clip advance, the
+/// pose and the floor sample it calls (`1313`).
+const TICK_PLAYER_LOCKED_PATH_CYCLES: i64 = 886 + 1_313;
+/// What a stair tile adds to it past the table itself: the lookup
+/// `FUN_801D5630` around the walk (`70`) and the sampler's stair arm over its
+/// flat one (`78`).
+const TICK_PLAYER_STAIR_CYCLES: i64 = 70 + 78;
+/// The contact scan `FUN_801CF754` outside its loop: the head
+/// (`0x801CF754..0x801CF78C`) and the return.
+pub(super) const CONTACT_SCAN_CYCLES: u32 = 33 + 4;
+
+/// One actor of the contact scan `FUN_801CF754`, counted by the test it
+/// leaves on: the flag test every actor takes (`0x801CF790..0x801CF7A0`,
+/// `0x801CF89C`), the position arm - the live words under `+0x10 &
+/// 0x01020000`, the tile record's otherwise - and the window's four compares,
+/// low then high on each axis. A candidate inside all four is stored.
+/// Returns the cycles and whether the scan stored it.
+///
+// REF: FUN_801CF754
+pub(super) fn contact_scan_cycles(skipped: bool, direct: bool, dx: i32, dz: i32) -> (u32, bool) {
+    use legaia_engine_field::contact_candidates::CULL_WINDOW as W;
+    const EACH: u32 = 12 + 4;
+    if skipped {
+        return (EACH, false);
+    }
+    let position = 6 + if direct { 10 } else { 42 + 10 };
+    let (tests, stored) = if dx <= -W {
+        (13, false)
+    } else if dx >= W {
+        (13 + 6, false)
+    } else if dz <= -W {
+        (13 + 6 + 17, false)
+    } else if dz >= W {
+        (13 + 6 + 17 + 6, false)
+    } else {
+        (13 + 6 + 17 + 6 + 21, true)
+    };
+    (EACH + position + tests, stored)
+}
 const TICK_PLAYER_STILL_CYCLES: i64 = 5_071;
 const TICK_PLAYER_MOVING_CYCLES: i64 = 31_115;
 /// The player's tick with a direction on the pad, over the standing one: the
@@ -1895,7 +1939,13 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
     let actors = 5 * 120
         + overworld_groups * OVERWORLD_GROUP_EXTRA_CYCLES
         + n(f.clut_walkers) * CLUT_WALK_CYCLES
-        + n(f.clut_walkers_fired) * CLUT_WALK_COPY_CYCLES
+        + n(f.clut_walkers_fired)
+            * (CLUT_WALK_COPY_CYCLES
+                + if f.counted_paths {
+                    GPU_TRANSFER_WAIT_CYCLES
+                } else {
+                    0
+                })
         + match f.list_dropped {
             // The entries by what the walk does with them: a drawn one's
             // stands in its own price.
@@ -2071,7 +2121,15 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
         + n(f.fog_kept) * (FOG_KEPT_CYCLES + if f.overworld { FOG_BEND_CYCLES } else { 0 })
         + (2 * n(f.fog_walked) - n(f.fog_kept)).max(0) * FOG_CULLED_CYCLES;
     let fog = f.fog_walk_cycles.map_or(fog, i64::from);
-    let tick = if let (true, Some((_, actors))) = (f.player_locked, f.tick_path_cycles) {
+    let tick = if let (true, Some(scan)) = (f.player_locked, f.contact_scan_cycles) {
+        TICK_PLAYER_LOCKED_PATH_CYCLES
+            + i64::from(scan)
+            + if f.floor_scan_cycles > 0 {
+                TICK_PLAYER_STAIR_CYCLES
+            } else {
+                0
+            }
+    } else if let (true, Some((_, actors))) = (f.player_locked, f.tick_path_cycles) {
         TICK_PLAYER_LOCKED_CYCLES + n(actors) * TICK_PLAYER_LOCKED_ACTOR_CYCLES
     } else if let (Some(_), walk) = (f.tick_path_cycles, f.player_walk_cycles) {
         TICK_PLAYER_STILL_CYCLES + i64::from(walk.unwrap_or(0))

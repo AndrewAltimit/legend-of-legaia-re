@@ -18,8 +18,10 @@
 //! states, which a view that rejects far more than they did overprices:
 //! `conc3_ceremony_mist_pillar` drops `224` of its `240` kind-15 quads.
 //!
-//! A camera-facing cell (`+0x12 & 0x380`, rebuilt off the camera) keeps
-//! the pooled figure.
+//! A camera-facing cell (`+0x12 & 0x380`) goes through the matrix the pass
+//! rebuilds for it ([`DecoTransform::facing_cell`]) under
+//! `WorldToggles::field_cost_counted_paths`, and keeps the pooled figure
+//! without it.
 //!
 //! REF: FUN_801F7088, FUN_80043390, FUN_80044798
 
@@ -282,6 +284,31 @@ impl DecoTransform {
             ofx: view.ofx,
             ofy: view.ofy,
             bend: None,
+        }
+    }
+
+    /// [`Self::new`] for a camera-facing cell (`+0x12 & 0x380`): the pass
+    /// builds its matrix off the base with the flagged camera turns left out
+    /// (`0x801F770C..0x801F779C`), which `turned` is, and keeps the full
+    /// camera's translation of the cell.
+    pub fn facing_cell(
+        view: &FieldGteView,
+        turned: &GteMat3,
+        pos: [i32; 3],
+        angles: [u16; 3],
+    ) -> Self {
+        let placed = Self::new(view, pos, [0; 3]);
+        let own = Self::new(
+            &FieldGteView {
+                rot: *turned,
+                ..*view
+            },
+            [0; 3],
+            angles,
+        );
+        Self {
+            rot: own.rot,
+            ..placed
         }
     }
 
