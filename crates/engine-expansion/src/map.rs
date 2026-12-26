@@ -20,7 +20,8 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use legaia_expansion_format::map::{
-    ExitTarget, FloorTop, MapDef, MapEvent, NpcDef, TileGrid, npc_slot, once_flag, rect_contains,
+    ExamineSpot, ExitTarget, FloorTop, MapDef, MapEvent, NpcDef, TileGrid, TriggerZone, npc_slot,
+    once_flag, rect_contains,
 };
 use legaia_expansion_format::quest::Prerequisites;
 
@@ -31,6 +32,9 @@ pub struct FiredTrigger {
     /// The pack flag to raise for a `once` trigger ([`once_flag`]), so it
     /// stays quiet on later visits.
     pub once_flag: Option<String>,
+    /// An `idle` answer: run only when nothing else of the same press
+    /// answered ([`TriggerZone::idle`]).
+    pub idle: bool,
 }
 
 /// Where a save made on a pack map resumes: the map and the player's world
@@ -86,6 +90,9 @@ pub struct ActiveMap {
     /// set by the map's load when its water foams: what the surf pulse
     /// rewrites (`World::step_expansion_materials`).
     pub foam_cluts: Option<[u16; legaia_expansion_format::terrain::FOAM_BANDS]>,
+    /// The props the player can examine, set by the map's load
+    /// ([`Self::examine`]).
+    pub examine_spots: Vec<ExamineSpot>,
     /// The living-ground rungs the world drives every tick
     /// ([`MapDef::ground_motion_plan`]), empty with no ground motion.
     pub ground_motion: legaia_expansion_format::ground_motion::GroundMotionPlan,
@@ -153,6 +160,7 @@ impl ActiveMap {
             material_captures: Default::default(),
             particle_sheet: None,
             foam_cluts: None,
+            examine_spots: Vec::new(),
             ground_motion: Default::default(),
             rest_ladder: [0; legaia_expansion_format::map::FLOOR_TIERS],
         };
@@ -246,6 +254,7 @@ impl ActiveMap {
                         MapEvent::Dialog { line }
                     },
                     once_flag: None,
+                    idle: false,
                 });
             }
             return None;
@@ -266,6 +275,7 @@ impl ActiveMap {
         let event = FiredTrigger {
             event: t.event.clone(),
             once_flag: t.once.then(|| once_flag(&self.map_id, t, i)),
+            idle: t.idle,
         };
         if t.once {
             self.fired.insert(i);
@@ -287,9 +297,18 @@ impl ActiveMap {
         let def = Arc::clone(&self.def);
         for &(c, r) in tiles {
             let mut fired = false;
+            let here = |t: &TriggerZone| t.press && rect_contains(&t.rect, c, r);
             for (i, t) in def.triggers.iter().enumerate() {
-                if t.press && rect_contains(&t.rect, c, r) {
+                if here(t) && !t.idle {
                     fired |= self.fire(i, &open);
+                }
+            }
+            // The first open idle answer goes with them, marked: the host
+            // runs it when none of them answered.
+            for (i, t) in def.triggers.iter().enumerate() {
+                if here(t) && t.idle && self.fire(i, &open) {
+                    fired = true;
+                    break;
                 }
             }
             if fired {
@@ -297,6 +316,26 @@ impl ActiveMap {
             }
         }
         false
+    }
+
+    /// The action button pressed with nothing else in reach: the first of
+    /// `points` (world `(x, z)`, nearest the player first) on a prop with a
+    /// line queues that line. Returns whether one did.
+    pub fn examine(&mut self, points: &[(i32, i32)]) -> bool {
+        let line = points.iter().find_map(|&(x, z)| {
+            let tile = self.tile_at_world(x, z);
+            let s = self.examine_spots.iter().find(|s| s.holds(x, z, tile))?;
+            Some(s.line.clone())
+        });
+        let Some(line) = line else {
+            return false;
+        };
+        self.events.push(FiredTrigger {
+            event: MapEvent::Dialog { line },
+            once_flag: None,
+            idle: false,
+        });
+        true
     }
 
     /// Note the player on map-local `tile` without firing anything: a
@@ -561,12 +600,15 @@ table = "west"
                         line: "hello".into()
                     },
                     once_flag: Some("map.m.0".into()),
+                    idle: false,
                 },
                 FiredTrigger {
                     event: step.clone(),
+                    idle: false,
                     once_flag: None
                 },
                 FiredTrigger {
+                    idle: false,
                     event: step,
                     once_flag: None
                 },
@@ -607,6 +649,75 @@ once = true
 requires = { flags = ["open"] }
 "######;
 
+    /// The idle answers under a press: the first open one goes with the
+    /// others, marked, so the host can drop it when they answered.
+    #[test]
+    fn a_press_brings_one_idle_answer_marked() {
+        let def: MapDef = toml::from_str(
+            r#"
+name = "Hall"
+base = { scene = { kind = "scene", name = "town01" } }
+[tiles]
+rows = ["...."]
+[tiles.legend]
+"." = {}
+[[triggers]]
+rect = [1, 0, 1, 0]
+event = { kind = "talk", npc = "stone" }
+press = true
+[[triggers]]
+rect = [1, 0, 1, 0]
+event = { kind = "dialog", line = "late" }
+press = true
+idle = true
+requires = { flags = ["open"] }
+[[triggers]]
+rect = [1, 0, 1, 0]
+event = { kind = "dialog", line = "early" }
+press = true
+idle = true
+"#,
+        )
+        .unwrap();
+        let grid = def.tile_grid().unwrap();
+        let mut m = ActiveMap::new("m", Arc::new(def), Arc::new(grid), (0, 0), |_| false);
+        for (open, said) in [(false, "early"), (true, "late")] {
+            assert!(m.press_gated(&[(1, 0)], |_| open));
+            let fired = m.take_events();
+            assert_eq!(fired.len(), 2);
+            assert!(!fired[0].idle && matches!(fired[0].event, MapEvent::Talk { .. }));
+            assert!(fired[1].idle);
+            assert_eq!(fired[1].event, MapEvent::Dialog { line: said.into() });
+        }
+    }
+
+    /// A prop with a line answers a press at its drawn footprint, or at its
+    /// tile when the mesh has none.
+    #[test]
+    fn a_prop_with_a_line_is_examined_at_its_footprint() {
+        let def: MapDef = toml::from_str(PRESS_MAP).unwrap();
+        let grid = def.tile_grid().unwrap();
+        let mut m = ActiveMap::new("m", Arc::new(def), Arc::new(grid), (0, 0), |_| false);
+        let (cx, cz) = m.def.tile_centre(3, 1);
+        let (x, z) = (cx as f32, cz as f32);
+        m.examine_spots = vec![ExamineSpot {
+            line: "board".into(),
+            tile: (3, 1),
+            hull: vec![
+                [x - 200.0, z - 90.0],
+                [x + 200.0, z - 90.0],
+                [x + 200.0, z + 90.0],
+                [x - 200.0, z + 90.0],
+            ],
+        }];
+        assert!(!m.examine(&[(cx - 260, cz)]), "short of the wall");
+        assert!(m.examine(&[(cx - 260, cz), (cx - 190, cz)]));
+        m.examine_spots[0].hull.clear();
+        assert!(!m.examine(&[(cx - 190, cz)]));
+        assert!(m.examine(&[(cx + 60, cz)]), "its own tile");
+        assert_eq!(m.take_events().len(), 2);
+    }
+
     #[test]
     fn a_press_trigger_fires_on_the_button_not_on_entry() {
         let def: MapDef = toml::from_str(PRESS_MAP).unwrap();
@@ -639,6 +750,7 @@ requires = { flags = ["open"] }
                     line: "note".into()
                 },
                 once_flag: Some("map.m.note".into()),
+                idle: false,
             }]
         );
     }
@@ -746,6 +858,7 @@ requires = { quests = ["intro"] }
         assert_eq!(
             m.take_events(),
             [FiredTrigger {
+                idle: false,
                 event: MapEvent::Dialog {
                     line: "sealed".into()
                 },
@@ -774,6 +887,7 @@ requires = { quests = ["intro"] }
         assert_eq!(
             m.take_events(),
             [FiredTrigger {
+                idle: false,
                 event: MapEvent::Toast {
                     line: "sealed".into()
                 },

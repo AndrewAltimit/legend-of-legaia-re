@@ -334,6 +334,19 @@ fn check_triggers(m: &MapDef, cx: &mut Checker<'_>) {
     check_ids(cx, "triggers", m.triggers.iter().map(|t| t.id.as_str()));
     for (i, t) in m.triggers.iter().enumerate() {
         t.requires.check(cx, &format!("triggers[{i}].requires"));
+        if t.idle && !t.press {
+            cx.error(
+                &format!("triggers[{i}].idle"),
+                "`idle` answers a press: it needs `press = true`",
+            );
+        }
+        if t.press && !m.triggers.iter().any(|o| always_answers(o, &t.rect)) {
+            cx.warning(
+                &format!("triggers[{i}].press"),
+                "a press here can do nothing (every trigger on it is gated, spent once or a \
+                 bare talk); add an ungated `idle = true` line",
+            );
+        }
         let at = format!("triggers[{i}].event");
         match &t.event {
             MapEvent::Battle { formation } => {
@@ -436,6 +449,18 @@ fn check_triggers(m: &MapDef, cx: &mut Checker<'_>) {
     }
 }
 
+/// Whether trigger `t` answers every press on `rect`, at any point of the
+/// pack: no gate, no `once`, and an event of its own (a `talk` answers only
+/// when a quest has a line for it).
+fn always_answers(t: &crate::map::TriggerZone, rect: &crate::map::TileRect) -> bool {
+    t.press
+        && !t.once
+        && t.requires.is_empty()
+        && !matches!(t.event, MapEvent::Talk { .. })
+        && crate::map::rect_contains(&t.rect, rect[0], rect[1])
+        && crate::map::rect_contains(&t.rect, rect[2], rect[3])
+}
+
 /// Whether any quest takes `npc` as its giver or a talk objective.
 fn talk_key_is_used(cx: &Checker<'_>, npc: &str) -> bool {
     let quests = &cx.pack().quests;
@@ -493,6 +518,9 @@ fn check_props(m: &MapDef, cx: &mut Checker<'_>, base: Option<&str>) {
         }
         check_mesh(cx, &format!("{at}.mesh"), &p.mesh, base);
         check_animators(cx, &format!("{at}.animate"), &p.animate);
+        if !p.line.is_empty() {
+            cx.reference("line", &p.line, &format!("{at}.line"));
+        }
         if let Some(l) = &p.light {
             check_light(
                 cx,
@@ -651,6 +679,13 @@ fn check_npcs(m: &MapDef, cx: &mut Checker<'_>, base: Option<&str>, grid: Option
             cx.error(
                 &format!("{at}.tile"),
                 format!("tile {:?} already holds npcs[{prev}]", n.tile),
+            );
+        }
+        if !n.scenery && !n.requires.is_empty() {
+            cx.warning(
+                &format!("{at}.requires"),
+                "talking to this NPC does nothing while its gate is shut; `after` with \
+                 `line_after` changes what it says instead",
             );
         }
         if n.facing >= 8 {

@@ -24,7 +24,9 @@ use legaia_expansion_format::refs::DiscRef;
 use legaia_render_kernels::screen_prim::ScreenPrim;
 
 use super::cards::{element_color, rarity_color, side_label};
-use super::{Canvas, LINE, STAGE_H, STAGE_W, footer, header, ink, labels_to_draws, pen, wrap};
+use super::{
+    Align, Canvas, LINE, STAGE_H, STAGE_W, footer, header, ink, labels_to_draws, pen, wrap,
+};
 use crate::TextDraw;
 
 /// One portrait image, RGBA8 row-major.
@@ -346,7 +348,14 @@ fn slot(
     }
     art(c, v, card, x + 4, y + 4, ART_W, ART_H);
     c.rect(x + 4, y + 4 + ART_H, ART_W, 2, element_color(card.element));
-    c.text(short(&card.name, 9), x + 4, y + 55, pen::WHITE);
+    c.text_in(
+        card.name.clone(),
+        x + 3,
+        y + 55,
+        SLOT_W - 5,
+        pen::WHITE,
+        Align::Left,
+    );
     let [t, r, b, l] = card.sides.map(side_label);
     c.text(format!("{t}-{r}-{b}-{l}"), x + 4, y + 70, pen::GOLD);
     c.text_right(format!("x{}", e.count), x + SLOT_W - 4, y + 70, pen::WHITE);

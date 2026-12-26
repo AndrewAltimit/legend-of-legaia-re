@@ -34,6 +34,43 @@ The bell above has been silent
 since the Mist. What it took is
 here now. Will you hear it?"""
 
+# Said when no quest has a line for the stone (maps/genesis_1f.toml's
+# `idle` triggers), from the first visit to the last.
+[lines.guide_faint]
+speaker = "Warden Ysolde"
+text = """
+(A voice, faint as dust.)
+
+...You found the stone. Good. But
+I cannot reach you yet.
+
+Grow to level 30 in the world
+outside. Then you will hear me."""
+
+[lines.guide_climb]
+speaker = "Warden Ysolde"
+text = """
+The stair is open. Each floor has
+a keeper, and each is stronger
+than the last.
+
+Rest here whenever you need to.
+I am not going anywhere."""
+
+[lines.guide_vigil_active]
+speaker = "Warden Ysolde"
+text = """
+One thing is still held here.
+Come back at level 99, with all
+five keepers beaten."""
+
+[lines.stone_silent]
+speaker = "The Warden's Stone"
+text = """
+(Only a stone now, and warm.
+Rootlight has started up its
+side.)"""
+
 [lines.guide_trial]
 speaker = "Warden Ysolde"
 text = """
@@ -75,7 +112,9 @@ finally let go. Stand ready."""
 speaker = "The Bell"
 text = """
 A bronze bell. Ring it, and the
-tower sends its first breed."""
+tower sends its first breed.
+
+(They fight at level 45.)"""
 choices = [
     { label = "Ring the bell.", battle = "tower_gauntlet" },
     { label = "Leave it.", reply = "The bell sways, and is still." },
@@ -166,6 +205,13 @@ The Hollow Throne.
 Climb at Lv 88."""
 
 # --- Floor trials ------------------------------------------------------------
+
+[lines.trial_stone_dark]
+speaker = "The Trial Stone"
+text = """
+(Smooth, and dark. Letters move
+under the surface, but will not
+come up until the seal lifts.)"""
 
 [lines.sundial_offer]
 speaker = "The Sundial"
@@ -280,6 +326,60 @@ choices = [
     { label = "Let it fade.", reply = "The echo thins, and waits." },
 ]
 
+# Said at a boss's place before the party can call it out.
+
+[lines.ember_asleep]
+speaker = "The Brazier"
+text = """
+(The ash is warm. Something in it
+turns over, and sleeps on.)
+
+(It wakes for level 50.)"""
+
+[lines.vault_asleep]
+speaker = "The Sunken Court"
+text = """
+(Moss, deep as a bed. It rises
+and falls, very slowly.)
+
+(It wakes for level 60.)"""
+
+[lines.regent_waits]
+speaker = "The Iron Regent"
+text = """
+"You are not worth standing up
+for. Come back at level 70.""""
+
+[lines.seraph_far]
+speaker = "The Sanctum"
+text = """
+(A hymn from the inner hall, too
+far off to make out.)
+
+(She answers at level 80.)"""
+
+[lines.throne_far]
+speaker = "The Hollow Throne"
+text = """
+(Something sits here. Its eyes
+pass over you, and move on.)
+
+(It will not rise for a party
+below level 88.)"""
+
+[lines.throne_still]
+speaker = "The Hollow Throne"
+text = """
+(Empty. The air over it is still
+settling. The echo will need a
+while to gather again.)"""
+
+[lines.journal_8f_shut]
+text = """
+(A journal, face down beside the
+throne. What sits there has not
+taken its eyes off it.)"""
+
 # Said at a beaten boss's place in place of its challenge (a trigger gated
 # on `requires = { bosses = [...] }`).
 
@@ -318,6 +418,25 @@ Odalric. I keep the tables here.
 Win at every table - the card room
 by the bar, the games room past it."""
 
+[lines.keeper_idle]
+speaker = "Keeper Odalric"
+text = """
+Hold'em, the Duel, the links, the
+race, the vault. Win one of each
+and I will make it worth it."""
+
+[lines.keeper_beaten]
+speaker = "Keeper Odalric"
+text = """
+The house still owes you a drink.
+Every table is yours, any time."""
+
+[lines.rest_shut]
+text = """
+(The tables are covered. The
+keeper at the counter opens them
+for guests he has met.)"""
+
 [lines.keeper_done]
 speaker = "Keeper Odalric"
 text = """
@@ -327,8 +446,13 @@ this, and come back any time."""
 [lines.rest_board]
 speaker = "The Notice Board"
 text = """
-THE GAMBLER'S REST: Hold'em, the
-Duel, golf, a race, hide and seek."""
+THE GAMBLER'S REST
+
+By the bar: Hold'em at the High
+Table, and the Warden's Duel.
+
+Past it: golf, a race, hide and
+seek, and Game Night for all."""
 
 [lines.rest_cards]
 speaker = "Keeper Odalric"
@@ -358,8 +482,8 @@ choices = [
 speaker = "High Table Regular"
 text = """
 Five thousand to sit, blinds that
-double every eight hands. Pull up
-a chair if your purse can stand it."""
+double every six hands. Pull up a
+chair if your purse can stand it."""
 choices = [
     { label = "Deal me in.", mode = "tower-high-table" },
     { label = "Not tonight.", reply = "\"The felt will be warm.\"" },
@@ -517,7 +641,8 @@ Rrrowww...
 
 [lines.stair_sealed]
 text = """
-(Pale light seals the stair.)"""
+(Sealed. The Warden's
+trial opens it.)"""
 
 [lines.familiar_rest]
 speaker = "The Warden's familiar"
@@ -552,8 +677,7 @@ to let go."""
 # --- The Lantern Isles -------------------------------------------------------
 
 [lines.isles_sea_gate]
-text = """
-(Salt wind blows from the west.)"""
+text = "(Shut. The stone may know the way.)"
 
 [lines.isles_beach_intro]
 text = """
@@ -579,7 +703,7 @@ to the rootlight.
 [lines.isles_ferry_idle]
 speaker = "Ferrywoman Maro"
 text = """
-The tide is kind tonight. Mind
+The tide is kind today. Mind
 the gulls; they bite.
 """
 
@@ -611,6 +735,14 @@ speaker = "Elder Tolva"
 text = """
 The Thornwood path starts past the
 lodge, to the east.
+"""
+
+[lines.isles_fisher_idle]
+speaker = "Fisher Dunn"
+text = """
+Nets, nets, nets. If you are new,
+see Elder Tolva first. Her porch
+is at the top of the village.
 """
 
 [lines.isles_fisher_offer]
@@ -677,7 +809,7 @@ choices = [
 speaker = "Islander"
 text = """
 Brin plays the corners. Everyone
-knows it, and still she wins."""
+knows it, and Brin still wins."""
 
 # The Mist Lantern Table below the lodge (maps/isles_village.toml).
 [lines.isles_lantern_wenna]
@@ -695,7 +827,7 @@ choices = [
 speaker = "Harl"
 text = """
 Small blind ten, big blind
-twenty. Doubles every ten hands,
+twenty. Doubles every five hands,
 so don't dawdle."""
 
 [lines.isles_lantern_ysel]
@@ -730,6 +862,16 @@ speaker = "Hermit Ost"
 text = """
 Quiet. She can hear you. The
 queen sleeps in the gate itself.
+
+I would not go up there below
+level 35. Sit by the fire a while.
+"""
+
+[lines.isles_hermit_after]
+speaker = "Hermit Ost"
+text = """
+Hear that? Nothing. First quiet
+night this wood has had in years.
 """
 
 [lines.isles_hermit_done]
@@ -778,10 +920,32 @@ text = """
 grotto, and the water glows.)
 """
 
-[lines.isles_queen_rage]
+# Under the north gate, before the fight.
+[lines.isles_queen_offer]
+speaker = "The Hive"
 text = """
-Quiet. The queen sleeps
-in the gate."""
+The last tree before the gate is
+one great hive. Something huge is
+asleep in it.
+
+(The Thornwood Queen. She is a
+match for a party at level 35.)"""
+choices = [
+    { label = "Wake her.", boss = "isles_hive_queen" },
+    { label = "Not yet.", reply = "(You keep your distance. The hum\ngoes on.)" },
+]
+
+[lines.isles_queen_lost]
+speaker = "Hermit Ost"
+text = """
+Easy. You're by my fire. I pulled
+you out before she could finish.
+
+Get stronger in the wood, then
+try her again. She'll wait."""
+
+[lines.isles_queen_rage]
+text = "The Queen's wings begin to scream!"
 
 # --- Boss beats (cutscenes.toml `*_intro` / `*_fallen`) ----------------------
 # Each floor keeper is announced by a title banner as the fight is called,
@@ -989,3 +1153,234 @@ under your hand, slow as breath.)
 
 (It runs east, under the sea,
 toward the tower.)"""
+
+# --- Things to look at --------------------------------------------------------
+#
+# Said when the player examines a prop (a map prop's `line`).
+
+[lines.look_brazier]
+text = """
+(The fire burns clean, with
+no wood in it.)"""
+
+[lines.look_forge]
+text = """
+(Coals, still red. Nobody has
+fed them since the Mist came.)"""
+
+[lines.look_shrine_obelisk]
+text = """
+(Names are cut into the stone,
+row on row. Wardens, all of them.)"""
+
+[lines.look_fountain]
+text = """
+(Cold, clear water. It tastes
+faintly of leaves.)"""
+
+[lines.look_archive_tablet]
+text = """
+(A ledger in stone: every boat
+the bell brought home, by name.)
+
+(The last line is half cut.)"""
+
+[lines.look_archive_pillar]
+text = """
+(Moss has grown into the letters.
+You can read "root", and "keep".)"""
+
+[lines.look_urn]
+text = """
+(Dry earth, and one green shoot.)"""
+
+[lines.look_high_table]
+text = """
+(Green felt, worn pale where the
+chips are pushed in.)
+
+(Take the free seat to play.)"""
+
+[lines.look_barrels]
+text = """
+(Something sweet, and far too
+strong. The keeper is watching.)"""
+
+[lines.look_card_table]
+text = """
+(Nine squares, five cards a side.
+The second is waiting.)"""
+
+[lines.look_card_case]
+text = """
+(Cards under glass, each with a
+price that makes you blink.)"""
+
+[lines.look_arcade]
+text = """
+(A cabinet hums to itself. The
+coin slot has been welded shut.)"""
+
+[lines.look_piano]
+text = """
+(You press one key. It is in tune.
+Someone in the lounge claps.)"""
+
+[lines.look_flywheel]
+text = """
+(It turns too fast to touch. The
+air off it is hot.)"""
+
+[lines.look_cog]
+text = """
+(A cog taller than a man. Its
+teeth are polished with use.)"""
+
+[lines.look_echo_shrine]
+text = """
+(You put an ear to the stone.
+Somebody is whispering a name.)
+
+(It is not one you know.)"""
+
+[lines.look_pale_fire]
+text = """
+(The flame gives light, but no
+heat at all.)"""
+
+[lines.look_crown_obelisk]
+text = """
+(A crown is cut here, with no
+head under it.)"""
+
+[lines.look_wreck]
+text = """
+(Her back is broken. Someone has
+patched her twice, and given up.)"""
+
+[lines.look_boat]
+text = """
+(A sound little boat. The oars
+are gone up to the village.)"""
+
+[lines.look_net_rack]
+text = """
+(Nets, hung up to dry. They have
+been mended more than once.)"""
+
+[lines.look_giant_cap]
+text = """
+(A mushroom as wide as a table.
+It smells of rain.)"""
+
+[lines.look_stalagmite]
+text = """
+(Water runs down it, one drop
+at a time.)"""
+
+[lines.look_hollow_log]
+text = """
+(Something small lives in here.
+It would rather you left.)"""
+
+[lines.look_shrine_tablet]
+text = """
+(Worn nearly flat. The first
+islanders thanked the root here
+for keeping the fog away.)"""
+
+[lines.look_shrine_stone]
+text = """
+(One of a ring. Offerings are
+tucked round its foot: shells, a
+button, a wooden fish.)"""
+
+[lines.look_lookout_tree]
+text = """
+(Notches go up the trunk. From
+the top you could see the tower.)"""
+
+[lines.look_cairn]
+text = """
+(Everyone who comes this far has
+added a stone. You add one.)"""
+
+[lines.look_hermit_log]
+text = """
+(Worn smooth. He has sat here for
+a good many years.)"""
+
+[lines.look_lean_to]
+text = """
+(A blanket, a pot, and a stack of
+letters he has not posted.)"""
+
+[lines.look_hive]
+text = """
+(A tree, packed with comb from
+root to crown. All of it hums.)"""
+
+[lines.look_court_stone]
+text = """
+(A standing stone, streaked with
+old wax.)"""
+
+[lines.look_cottage]
+text = """
+(Nobody answers. The whole house
+is out by the water.)"""
+
+[lines.look_elder_house]
+text = """
+(The door is on the latch. The
+elder is out on her porch.)"""
+
+[lines.look_lodge]
+text = """
+(The lodge. A bed and a fire, for
+anyone. The door is on the west.)"""
+
+[lines.look_trading_post]
+text = """
+(Shutters down. Pell sells from
+the stall outside.)"""
+
+[lines.look_well]
+text = """
+(A long way down, a coin glints.
+Somebody wished for something.)"""
+
+[lines.look_windmill]
+text = """
+(The sails creak round. Flour
+sifts down through the boards.)"""
+
+[lines.look_great_tree]
+text = """
+(You lay a hand on the bark. It
+is warm on the side that faces
+the tower.)"""
+
+[lines.look_catch]
+text = """
+(Packed in salt and straw, ready
+for the smokehouse.)"""
+
+[lines.look_goods]
+text = """
+(Lamp oil, rope, dried fish. All
+of it spoken for.)"""
+
+# At the throne once the First Breath is gone: what the last page asks for.
+[lines.tower_bell_rope]
+speaker = "Ysolde's Journal"
+text = """
+(The last page. "Ring the bell when
+it is over.")
+
+(The rope hangs down behind the
+throne, just in reach.)"""
+choices = [
+    { label = "Ring it.", reply = "(One note, over the whole coast.\nFar off, a boat turns for home.)" },
+    { label = "Leave it.", reply = "(It hums a little, all the same.)" },
+]

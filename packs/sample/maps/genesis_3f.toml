@@ -232,6 +232,7 @@ mesh = { asset = "models/fountain.glb" }
 tile = [19, 7]
 scale = 1.4
 solid = true
+line = "look_fountain"
 light = { color = [170, 220, 255], radius = 460, height = 90, flicker = 0.08, period = 50 }
 
 [[props]]
@@ -240,6 +241,7 @@ mesh = { asset = "models/fountain.glb" }
 tile = [11, 33]
 scale = 1.2
 solid = true
+line = "look_fountain"
 light = { color = [170, 220, 255], radius = 420, height = 90, flicker = 0.08, period = 55 }
 
 # The belvedere: lanterns hang between its pillars, and the brass ring of
@@ -736,7 +738,6 @@ id = "journal_3f"
 rect = [11, 30, 11, 30]
 event = { kind = "dialog", line = "journal_3f" }
 press = true
-once = true
 
 [[emitters]]
 id = "rootlight_motes_7151"

@@ -132,6 +132,7 @@ offset = [0, -26, 0]
 rotation = [14.0, -35.0, 6.0]
 scale = 1.2
 solid = true
+line = "look_wreck"
 
 [[props]]
 id = "jetty_lantern"
@@ -233,6 +234,7 @@ offset = [10, 0, 20]
 rotation = [0.0, 74.0, 5.0]
 scale = 0.95
 solid = true
+line = "look_boat"
 
 [[props]]
 id = "cove_boat_e"
@@ -242,6 +244,7 @@ offset = [0, 0, -10]
 rotation = [0.0, 112.0, -6.0]
 scale = 0.9
 solid = true
+line = "look_boat"
 
 [[props]]
 id = "cove_rack"
@@ -250,6 +253,7 @@ tile = [17, 20]
 rotation = [0.0, 8.0, 0.0]
 scale = 1.35
 solid = true
+line = "look_net_rack"
 
 [[decor]]
 id = "cove_crates"
@@ -300,6 +304,7 @@ offset = [0, 6, 0]
 rotation = [0.0, 62.0, 14.0]
 scale = 1.0
 solid = true
+line = "look_boat"
 
 [[decals]]
 cell = { tpage = 12, clut = 32008, tile = 3 }

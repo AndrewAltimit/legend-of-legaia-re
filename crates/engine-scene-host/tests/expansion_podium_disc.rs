@@ -23,6 +23,8 @@ fn the_game_night_ends_on_a_podium_in_the_rest() {
     let mut host = SceneHost::open_disc(disc).expect("open the disc");
     host.activate_expansion_pack(Arc::new(pack))
         .expect("the sample pack activates");
+    // The rules card is `expansion_modes_world`'s to test.
+    host.world.expansion.briefed = legaia_engine_modes::active::ModeKind::ALL.to_vec();
     host.enter_expansion_map("genesis_5f", "")
         .expect("enter 5F");
     let before = {

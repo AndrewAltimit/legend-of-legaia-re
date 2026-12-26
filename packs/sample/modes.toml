@@ -11,7 +11,9 @@ big_blind = 20
 currency = "coins"
 chip_value = 1
 ai_tier = "regular"
-blind_double_every = 10
+# An evening's game, not a siege: most chips after twenty hands wins.
+max_hands = 20
+blind_double_every = 5
 # Dealt by lantern light on the meadow below the lodge in Tolva's Haven:
 # three islanders round a plank table, the player's place at its south
 # edge, looking up at the lodge's hedge.
@@ -175,7 +177,7 @@ decoys = [
 # `keeper_tables`, `high_roller`) count wins at each of them by id.
 
 # High stakes for a late-game purse: buy in for 5,000 gold, five expert
-# opponents, blinds doubling every eight hands.
+# opponents, blinds doubling every six hands, thirty hands in all.
 [[poker]]
 id = "tower-high-table"
 name = "Tower High Table"
@@ -187,8 +189,8 @@ big_blind = 100
 currency = "gold"
 chip_value = 1
 ai_tier = "expert"
-max_hands = 60
-blind_double_every = 8
+max_hands = 30
+blind_double_every = 6
 # Dealt at the High Table in the Gambler's Rest hall: five of the tower's
 # regulars round the felt, the player's chair at its south edge.
 map = "genesis_5f"

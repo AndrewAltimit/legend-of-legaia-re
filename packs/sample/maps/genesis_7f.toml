@@ -148,9 +148,39 @@ rect = [15, 16, 17, 16]
 event = { kind = "dialog", line = "seraph_after" }
 press = true
 requires = { bosses = ["azure_seraph"] }
-once = true
+
+[[triggers]]
+id = "inner_hall_far"
+rect = [15, 16, 17, 16]
+event = { kind = "dialog", line = "seraph_far" }
+press = true
+idle = true
 
 # The rest alcove off the landing: the last rest point under the throne.
+[[triggers]]
+id = "echo_shrine_nw"
+rect = [5, 10, 5, 10]
+event = { kind = "dialog", line = "look_echo_shrine" }
+press = true
+
+[[triggers]]
+id = "echo_shrine_ne"
+rect = [27, 10, 27, 10]
+event = { kind = "dialog", line = "look_echo_shrine" }
+press = true
+
+[[triggers]]
+id = "echo_shrine_sw"
+rect = [5, 28, 5, 28]
+event = { kind = "dialog", line = "look_echo_shrine" }
+press = true
+
+[[triggers]]
+id = "echo_shrine_se"
+rect = [27, 28, 27, 28]
+event = { kind = "dialog", line = "look_echo_shrine" }
+press = true
+
 [[triggers]]
 id = "rest_alcove"
 rect = [24, 2, 26, 3]
@@ -306,6 +336,7 @@ id = "brazier_stair_down_w"
 mesh = { asset = "models/brazier.glb" }
 tile = [14, 1]
 solid = true
+line = "look_brazier"
 light = { color = [255, 150, 70], radius = 540, height = 250, flicker = 0.35, period = 11 }
 
 [[props]]
@@ -313,6 +344,7 @@ id = "brazier_stair_down_e"
 mesh = { asset = "models/brazier.glb" }
 tile = [18, 1]
 solid = true
+line = "look_brazier"
 light = { color = [255, 150, 70], radius = 540, height = 250, flicker = 0.35, period = 13 }
 
 [[props]]
@@ -320,6 +352,7 @@ id = "brazier_stair_up_w"
 mesh = { asset = "models/brazier.glb" }
 tile = [14, 31]
 solid = true
+line = "look_brazier"
 light = { color = [255, 150, 70], radius = 600, height = 250, flicker = 0.35, period = 9 }
 
 [[props]]
@@ -327,6 +360,7 @@ id = "brazier_stair_up_e"
 mesh = { asset = "models/brazier.glb" }
 tile = [18, 31]
 solid = true
+line = "look_brazier"
 light = { color = [255, 150, 70], radius = 600, height = 250, flicker = 0.35, period = 12 }
 
 # ---------------------------------------------------------------------------
@@ -719,4 +753,3 @@ id = "journal_7f"
 rect = [27, 3, 27, 3]
 event = { kind = "dialog", line = "journal_7f" }
 press = true
-once = true

@@ -73,6 +73,8 @@ pub struct PreparedMap {
     pub particle_sheet: Option<legaia_expansion_format::map_detail::ParticleSheet>,
     /// The shoreline foam's palettes, when the map's water has foam.
     pub foam_cluts: Option<[u16; legaia_expansion_format::terrain::FOAM_BANDS]>,
+    /// The props the player can examine (`PropDef::line`).
+    pub examine: Vec<legaia_expansion_format::map::ExamineSpot>,
     /// What the preparation found worth saying (logged at the entry, so a
     /// map prepared on a worker says it when the player arrives).
     pub notes: Vec<(log::Level, String)>,
@@ -412,6 +414,7 @@ fn npc_phase(index: &ProtIndex, def: &MapDef, map_id: &str, i: ImageDone) -> Res
     npcs.extend(scenery_props);
     let particle_sheet = library.as_ref().and_then(|l| l.particle_sheet);
     let foam_cluts = library.as_ref().and_then(|l| l.foam_sheet).map(|f| f.cluts);
+    let examine = legaia_engine_scene::expansion_map::examine_spots(def, library.as_ref());
     let collision = Arc::new(image.collision);
     let overrides = SceneOverride {
         map_id: map_id.to_string(),
@@ -437,6 +440,7 @@ fn npc_phase(index: &ProtIndex, def: &MapDef, map_id: &str, i: ImageDone) -> Res
         collision,
         particle_sheet,
         foam_cluts,
+        examine,
         notes,
         build: None,
     })

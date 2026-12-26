@@ -36,7 +36,7 @@
 
 use anyhow::{Context, Result, bail};
 use legaia_expansion_format::map::{
-    BaseGeometry, FLOOR_TIERS, Ground, MapDef, PropMesh, TileGrid, WallMesh, npc_slot,
+    BaseGeometry, ExamineSpot, FLOOR_TIERS, Ground, MapDef, PropMesh, TileGrid, WallMesh, npc_slot,
 };
 use legaia_expansion_format::refs::DiscRef;
 use legaia_scene_formats::field_objects::{
@@ -816,6 +816,34 @@ pub fn mesh_rest_shape(
     scale: f32,
 ) -> Option<legaia_expansion_format::map_rest::Shape> {
     footprint::rest_shape(solid_mesh_raw(lib, mesh)?, rotation, scale)
+}
+
+/// Where the player can examine a prop with a [`line`]: the line, the prop's
+/// tile and its drawn footprint, world `[x, z]` (empty when the mesh has
+/// none, a prop smaller than its tile).
+///
+/// [`line`]: legaia_expansion_format::map::PropDef::line
+pub fn examine_spots(def: &MapDef, lib: Option<&MeshLibrary>) -> Vec<ExamineSpot> {
+    def.props
+        .iter()
+        .filter(|p| !p.line.is_empty())
+        .map(|p| {
+            let (x, z) = tile_centre_world(def, p.tile[0], p.tile[1]);
+            let at = [
+                f32::from(x) + f32::from(p.offset[0]),
+                f32::from(z) + f32::from(p.offset[2]),
+            ];
+            let hull = lib
+                .and_then(|l| solid_mesh_raw(l, &p.mesh))
+                .and_then(|r| footprint::base_hull(r, p.rotation, p.scale.unwrap_or(1.0)))
+                .unwrap_or_default();
+            ExamineSpot {
+                line: p.line.clone(),
+                tile: (p.tile[0], p.tile[1]),
+                hull: hull.iter().map(|q| [q[0] + at[0], q[1] + at[1]]).collect(),
+            }
+        })
+        .collect()
 }
 
 fn solid_mesh_raw<'a>(lib: &'a MeshLibrary, mesh: &PropMesh) -> Option<&'a [u8]> {

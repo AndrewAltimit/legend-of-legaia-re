@@ -106,6 +106,12 @@ id = "from_grotto"
 tile = [98, 5]
 facing = 0
 
+# Beside Ost's fire: where a party the queen has beaten comes to.
+[[spawns]]
+id = "hermit_camp"
+tile = [73, 39]
+facing = 5
+
 [[exits]]
 id = "to_village"
 rect = [0, 40, 0, 42]
@@ -125,11 +131,11 @@ rect = [1, 39, 3, 43]
 event = { kind = "toast", line = "isles_thornwood_intro" }
 once = true
 
-# Inside the north gate: the queen wakes.
+# Inside the north gate: the queen, and a last word before she wakes.
 [[triggers]]
 id = "hive_gate"
 rect = [96, 11, 100, 12]
-event = { kind = "boss", boss = "isles_hive_queen" }
+event = { kind = "dialog", line = "isles_queen_offer" }
 requires = { bosses_unbeaten = ["isles_hive_queen"] }
 
 # Hermit Ost at his camp, standing by the fire beside his log. The West
@@ -143,7 +149,8 @@ model = { kind = "npc", scene = "town01", index = 37 }
 tile = [74, 37]
 facing = 5
 line = "isles_hermit_hello"
-requires = { bosses_unbeaten = ["isles_hive_queen"] }
+line_after = "isles_hermit_after"
+after = { bosses = ["isles_hive_queen"] }
 
 [[encounters]]
 id = "west_wood"
@@ -170,6 +177,7 @@ tile = [24, 21]
 rotation = [0.0, 8.0, 0.0]
 scale = 0.55
 solid = true
+line = "look_hollow_log"
 
 [[props]]
 id = "giant_cap_0"
@@ -178,6 +186,7 @@ tile = [19, 23]
 rotation = [0.0, 20.0, 0.0]
 scale = 2.6
 solid = true
+line = "look_giant_cap"
 
 [[props]]
 id = "giant_cap_1"
@@ -186,6 +195,7 @@ tile = [31, 28]
 rotation = [0.0, 140.0, 0.0]
 scale = 2.3
 solid = true
+line = "look_giant_cap"
 
 [[props]]
 id = "giant_cap_2"
@@ -194,6 +204,7 @@ tile = [30, 21]
 rotation = [0.0, 260.0, 0.0]
 scale = 2.0
 solid = true
+line = "look_giant_cap"
 
 [[decor]]
 mesh = { scene = "cave01", object = 30 }
@@ -356,6 +367,7 @@ mesh = { scene = "uru", object = 1 }
 tile = [56, 18]
 scale = 1.7
 solid = true
+line = "look_shrine_tablet"
 
 [[props]]
 id = "shrine_stone_0"
@@ -365,6 +377,7 @@ offset = [-3, 0, 48]
 rotation = [0.0, 10.0, 0.0]
 scale = 2.8
 solid = true
+line = "look_shrine_stone"
 
 [[props]]
 id = "shrine_stone_1"
@@ -374,6 +387,7 @@ offset = [-45, 0, 41]
 rotation = [0.0, 55.0, 0.0]
 scale = 2.8
 solid = true
+line = "look_shrine_stone"
 
 [[decor]]
 mesh = { scene = "uru", object = 34 }
@@ -390,6 +404,7 @@ offset = [3, 0, 48]
 rotation = [0.0, 145.0, 0.0]
 scale = 2.8
 solid = true
+line = "look_shrine_stone"
 
 [[props]]
 id = "shrine_stone_4"
@@ -399,6 +414,7 @@ offset = [3, 0, -48]
 rotation = [0.0, 190.0, 0.0]
 scale = 2.8
 solid = true
+line = "look_shrine_stone"
 
 [[decor]]
 mesh = { scene = "uru", object = 34 }
@@ -415,6 +431,7 @@ offset = [-45, 0, -41]
 rotation = [0.0, 280.0, 0.0]
 scale = 2.8
 solid = true
+line = "look_shrine_stone"
 
 [[props]]
 id = "shrine_stone_7"
@@ -424,6 +441,7 @@ offset = [-3, 0, -48]
 rotation = [0.0, 325.0, 0.0]
 scale = 2.8
 solid = true
+line = "look_shrine_stone"
 
 [[props]]
 id = "shrine_pillar_w"
@@ -432,6 +450,7 @@ tile = [51, 16]
 rotation = [0.0, 20.0, 0.0]
 scale = 0.3
 solid = true
+line = "look_shrine_stone"
 
 [[props]]
 id = "shrine_pillar_e"
@@ -440,6 +459,7 @@ tile = [61, 16]
 rotation = [0.0, -25.0, 0.0]
 scale = 0.26
 solid = true
+line = "look_shrine_stone"
 
 [[decor]]
 mesh = { scene = "rugi", object = 12 }
@@ -455,6 +475,7 @@ mesh = { object = 3 }
 tile = [57, 6]
 scale = 0.34
 solid = true
+line = "look_lookout_tree"
 animate = [{ kind = "sway", axis = "x", degrees = 1.2, period = 300 }]
 
 [[props]]
@@ -464,6 +485,7 @@ tile = [54, 7]
 rotation = [0.0, 30.0, 0.0]
 scale = 1.2
 solid = true
+line = "look_cairn"
 
 # The hermit's camp, pitched round his log: the fire before it, a
 # moss-roofed lean-to with his bedroll behind, firewood stacked, a pot, a
@@ -475,6 +497,7 @@ mesh = { scene = "town01", object = 41 }
 tile = [75, 36]
 scale = 0.5
 solid = true
+line = "look_hermit_log"
 
 [[props]]
 id = "hermit_lean_to"
@@ -483,6 +506,7 @@ tile = [79, 35]
 rotation = [0.0, 200.0, 0.0]
 scale = 1.3
 solid = true
+line = "look_lean_to"
 
 [[props]]
 id = "hermit_lantern"
@@ -598,6 +622,7 @@ mesh = { object = 3 }
 tile = [98, 16]
 scale = 0.4
 solid = true
+line = "look_hive"
 animate = [{ kind = "pulse", amount = 0.05, period = 70 }]
 light = { color = [255, 200, 60], radius = 760, height = 140, flicker = 0.35, period = 20 }
 
@@ -635,6 +660,7 @@ tile = [95, 24]
 rotation = [0.0, 0.0, 0.0]
 scale = 2.4
 solid = true
+line = "look_court_stone"
 
 [[props]]
 id = "court_stone_0_101"
@@ -643,6 +669,7 @@ tile = [101, 24]
 rotation = [0.0, 0.0, 0.0]
 scale = 2.4
 solid = true
+line = "look_court_stone"
 
 [[props]]
 id = "court_stone_1_95"
@@ -651,6 +678,7 @@ tile = [95, 28]
 rotation = [0.0, 0.0, 0.0]
 scale = 2.4
 solid = true
+line = "look_court_stone"
 
 [[props]]
 id = "court_stone_1_101"
@@ -659,6 +687,7 @@ tile = [101, 28]
 rotation = [0.0, 0.0, 0.0]
 scale = 2.4
 solid = true
+line = "look_court_stone"
 
 [[props]]
 id = "court_stone_2_95"
@@ -667,6 +696,7 @@ tile = [95, 36]
 rotation = [0.0, 0.0, 0.0]
 scale = 2.4
 solid = true
+line = "look_court_stone"
 
 [[props]]
 id = "court_stone_2_101"
@@ -675,6 +705,7 @@ tile = [101, 36]
 rotation = [0.0, 0.0, 0.0]
 scale = 2.4
 solid = true
+line = "look_court_stone"
 
 [[props]]
 id = "court_stone_3_95"
@@ -683,6 +714,7 @@ tile = [95, 40]
 rotation = [0.0, 0.0, 0.0]
 scale = 2.4
 solid = true
+line = "look_court_stone"
 
 [[props]]
 id = "court_stone_3_101"
@@ -691,6 +723,7 @@ tile = [101, 40]
 rotation = [0.0, 0.0, 0.0]
 scale = 2.4
 solid = true
+line = "look_court_stone"
 
 # The forest. Old giants stand in groves (clusters), tall trunks and bent
 # trees fill between them, and shrubs and ferns crowd the thicket floor;

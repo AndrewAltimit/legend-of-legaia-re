@@ -191,7 +191,13 @@ rect = [18, 32, 18, 32]
 event = { kind = "dialog", line = "ember_after" }
 press = true
 requires = { bosses = ["cinder_warden"] }
-once = true
+
+[[triggers]]
+id = "brazier_asleep"
+rect = [18, 32, 18, 32]
+event = { kind = "dialog", line = "ember_asleep" }
+press = true
+idle = true
 
 [[encounters]]
 id = "lower_hall"
@@ -256,6 +262,7 @@ id = "brazier_landing_n"
 mesh = { asset = "models/brazier.glb" }
 tile = [13, 1]
 solid = true
+line = "look_brazier"
 light = { color = [255, 120, 50], radius = 600, height = 250, flicker = 0.4, period = 9 }
 
 [[props]]
@@ -263,6 +270,7 @@ id = "brazier_landing_s"
 mesh = { asset = "models/brazier.glb" }
 tile = [13, 4]
 solid = true
+line = "look_brazier"
 light = { color = [255, 120, 50], radius = 600, height = 250, flicker = 0.4, period = 11 }
 
 [[props]]
@@ -271,6 +279,7 @@ mesh = { asset = "models/brazier.glb" }
 tile = [13, 15]
 scale = 1.1
 solid = true
+line = "look_brazier"
 light = { color = [255, 120, 50], radius = 640, height = 275, flicker = 0.4, period = 10 }
 
 [[props]]
@@ -279,6 +288,7 @@ mesh = { asset = "models/brazier.glb" }
 tile = [23, 15]
 scale = 1.1
 solid = true
+line = "look_brazier"
 light = { color = [255, 120, 50], radius = 640, height = 275, flicker = 0.4, period = 12 }
 
 [[props]]
@@ -287,6 +297,7 @@ mesh = { asset = "models/brazier.glb" }
 tile = [16, 38]
 scale = 1.1
 solid = true
+line = "look_brazier"
 light = { color = [255, 120, 50], radius = 640, height = 275, flicker = 0.4, period = 9 }
 
 [[props]]
@@ -295,6 +306,7 @@ mesh = { asset = "models/brazier.glb" }
 tile = [20, 38]
 scale = 1.1
 solid = true
+line = "look_brazier"
 light = { color = [255, 120, 50], radius = 640, height = 275, flicker = 0.4, period = 11 }
 
 # The forge: a brazier for the coals behind the anvils, and red banners of
@@ -306,6 +318,7 @@ mesh = { asset = "models/brazier.glb" }
 tile = [1, 9]
 scale = 1.3
 solid = true
+line = "look_forge"
 light = { color = [255, 110, 40], radius = 680, height = 325, flicker = 0.5, period = 7 }
 
 [[props]]
@@ -321,12 +334,14 @@ id = "shrine_obelisk_n"
 mesh = { asset = "models/obelisk.glb" }
 tile = [35, 9]
 solid = true
+line = "look_shrine_obelisk"
 
 [[props]]
 id = "shrine_obelisk_s"
 mesh = { asset = "models/obelisk.glb" }
 tile = [35, 13]
 solid = true
+line = "look_shrine_obelisk"
 
 [[props]]
 id = "shrine_ember"
@@ -649,4 +664,3 @@ id = "journal_2f"
 rect = [32, 12, 32, 12]
 event = { kind = "dialog", line = "journal_2f" }
 press = true
-once = true

@@ -1175,3 +1175,5 @@ music = { kind = "bgm", id = 28 }
 reward_items = [{ item = { kind = "item", id = 125 }, count = 3 }]
 reward_gold = 12000
 once = true
+# The first boss a young party meets: a loss wakes it by Hermit Ost's fire.
+loss = { map = "isles_thornwood", spawn = "hermit_camp", line = "isles_queen_lost" }

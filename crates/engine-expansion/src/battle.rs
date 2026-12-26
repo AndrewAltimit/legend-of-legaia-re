@@ -579,6 +579,13 @@ pub struct BattleRuntime {
     pub boss_intro: Option<(String, String)>,
     /// The boss whose intro just played: its next start fights at once.
     pub intro_played: Option<String>,
+    /// Where the boss fight under way leaves a party that loses it
+    /// (`BossDef::loss`), armed with the fight.
+    pub boss_loss: Option<legaia_expansion_format::battle::BossLoss>,
+    /// A loss of such a fight, waiting for the field to take the party there.
+    pub fallen: Option<legaia_expansion_format::battle::BossLoss>,
+    /// The line said once the party has come to there.
+    pub fallen_line: Option<String>,
     /// Battle track for the next fight's swap (a global BGM id).
     pub battle_bgm: Option<u16>,
     /// Bosses marked [`CompiledBoss::once`] the party has beaten.

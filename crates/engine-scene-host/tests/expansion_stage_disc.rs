@@ -29,6 +29,8 @@ fn host() -> Option<SceneHost> {
     let mut host = SceneHost::open_disc(disc).expect("open the disc");
     host.activate_expansion_pack(Arc::new(links_pack()))
         .expect("the links pack activates");
+    // The rules card is `expansion_modes_world`'s to test.
+    host.world.expansion.briefed = legaia_engine_modes::active::ModeKind::ALL.to_vec();
     host.enter_field_scene("town01", 0).expect("enter town01");
     Some(host)
 }

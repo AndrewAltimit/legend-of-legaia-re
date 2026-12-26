@@ -440,6 +440,37 @@ pub struct PropDef {
     /// wall): the resting check passes it over off the floor.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub hangs: bool,
+    /// The `dialog.toml` line said when the player examines the prop: the
+    /// action button pressed facing its drawn footprint, where no NPC and no
+    /// `press` trigger answers. Empty is a prop with nothing to say.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub line: String,
+}
+
+/// Where a prop with a [`PropDef::line`] is examined.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExamineSpot {
+    pub line: String,
+    /// The prop's map-local tile.
+    pub tile: (u16, u16),
+    /// Its drawn footprint, a convex world `[x, z]` polygon; may be empty.
+    pub hull: Vec<[f32; 2]>,
+}
+
+impl ExamineSpot {
+    /// Whether world `(x, z)`, on map-local `tile`, lies on the prop.
+    pub fn holds(&self, x: i32, z: i32, tile: Option<(u16, u16)>) -> bool {
+        if tile == Some(self.tile) {
+            return true;
+        }
+        let (x, z) = (x as f32, z as f32);
+        let n = self.hull.len();
+        let side = |i: usize| {
+            let (a, b) = (self.hull[i], self.hull[(i + 1) % n]);
+            (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0])
+        };
+        n >= 3 && ((0..n).all(|i| side(i) >= 0.0) || (0..n).all(|i| side(i) <= 0.0))
+    }
 }
 
 /// A field NPC a pack places on a map.
@@ -718,6 +749,13 @@ pub struct TriggerZone {
     /// brazier, a notice board), not a tile that talks at every passer-by.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub press: bool,
+    /// The answer to a press that nothing else here answers: of the open
+    /// `idle` triggers under it the first fires, and only when no other
+    /// trigger did, or the only one that did was a `talk` no quest had a
+    /// line for. A brazier whose quest is not open yet still says something.
+    /// `press` triggers only.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub idle: bool,
     /// What must hold for the zone to fire: the quest prerequisite shape.
     /// A shut zone fires nothing and spends no `once`; it fires on the
     /// first entry after it opens. Empty is always open.

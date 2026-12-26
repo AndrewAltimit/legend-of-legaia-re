@@ -199,9 +199,41 @@ press = true
 # dais's front edge does not open a conversation.
 [[triggers]]
 id = "warden_stone"
-rect = [7, 8, 7, 8]
+rect = [7, 6, 7, 8]
 event = { kind = "talk", npc = "tower_guide" }
 press = true
+
+# What the stone says when no quest has a line for it, the first open one.
+[[triggers]]
+id = "stone_silent"
+rect = [7, 6, 7, 8]
+event = { kind = "dialog", line = "stone_silent" }
+press = true
+idle = true
+requires = { flags = ["breath_released"] }
+
+[[triggers]]
+id = "stone_vigil"
+rect = [7, 6, 7, 8]
+event = { kind = "dialog", line = "guide_vigil_active" }
+press = true
+idle = true
+requires = { flags = ["throne_broken"] }
+
+[[triggers]]
+id = "stone_climb"
+rect = [7, 6, 7, 8]
+event = { kind = "dialog", line = "guide_climb" }
+press = true
+idle = true
+requires = { flags = ["tower_open"] }
+
+[[triggers]]
+id = "stone_faint"
+rect = [7, 6, 7, 8]
+event = { kind = "dialog", line = "guide_faint" }
+press = true
+idle = true
 
 # The bell in the Hall of Trials' niche offers the training gauntlet, as
 # often as wanted: the tile under it, at the top of the niche, is a dead
@@ -217,10 +249,17 @@ press = true
 # face.
 [[triggers]]
 id = "trial_stone"
-rect = [23, 7, 23, 7]
+rect = [23, 6, 23, 7]
 event = { kind = "dialog", line = "challenge_board" }
 press = true
 requires = { quests = ["tower_trial"] }
+
+[[triggers]]
+id = "trial_stone_dark"
+rect = [23, 6, 23, 7]
+event = { kind = "dialog", line = "trial_stone_dark" }
+press = true
+idle = true
 
 # The landing by the stair down is a rest point: the party recovers, and
 # may write a save.
@@ -405,6 +444,7 @@ id = "brazier_stair_up_w"
 mesh = { asset = "models/brazier.glb" }
 tile = [6, 1]
 solid = true
+line = "look_brazier"
 light = { color = [255, 140, 60], radius = 600, height = 250, flicker = 0.35, period = 10 }
 
 [[props]]
@@ -412,6 +452,7 @@ id = "brazier_stair_up_e"
 mesh = { asset = "models/brazier.glb" }
 tile = [8, 1]
 solid = true
+line = "look_brazier"
 light = { color = [255, 140, 60], radius = 600, height = 250, flicker = 0.35, period = 12 }
 
 [[props]]
@@ -419,6 +460,7 @@ id = "brazier_stair_down_w"
 mesh = { asset = "models/brazier.glb" }
 tile = [6, 11]
 solid = true
+line = "look_brazier"
 light = { color = [255, 140, 60], radius = 540, height = 250, flicker = 0.35, period = 11 }
 
 [[props]]
@@ -426,6 +468,7 @@ id = "brazier_stair_down_e"
 mesh = { asset = "models/brazier.glb" }
 tile = [8, 11]
 solid = true
+line = "look_brazier"
 light = { color = [255, 140, 60], radius = 540, height = 250, flicker = 0.35, period = 13 }
 
 [[props]]
@@ -434,6 +477,7 @@ mesh = { asset = "models/brazier.glb" }
 tile = [20, 1]
 offset = [0, 0, -16]
 solid = true
+line = "look_brazier"
 light = { color = [255, 150, 70], radius = 640, height = 250, flicker = 0.35, period = 9 }
 
 [[props]]
@@ -442,6 +486,7 @@ mesh = { asset = "models/brazier.glb" }
 tile = [26, 1]
 offset = [0, 0, -16]
 solid = true
+line = "look_brazier"
 light = { color = [255, 150, 70], radius = 640, height = 250, flicker = 0.35, period = 14 }
 
 # The gauntlet bell: a bronze lantern-bell (`assets/models/lantern.glb`)

@@ -282,6 +282,32 @@ impl World {
         self.expansion_notify(event);
     }
 
+    /// Back on the field from a boss fight that is not a game over to lose
+    /// (`BossDef::loss`): the party stands up at full HP and MP, the map's
+    /// next step takes it to the boss's place for the beaten, and its line
+    /// is said there.
+    fn settle_boss_loss(&mut self) {
+        if self.mode != SceneMode::Field || self.game_over {
+            return;
+        }
+        let Some(loss) = self.expansion.battle.fallen.take() else {
+            if self.expansion.cutscene.warp.is_none() {
+                let line = self.expansion.battle.fallen_line.take();
+                self.expansion.quests.dialog.queued.extend(line);
+            }
+            return;
+        };
+        self.revive_party_full();
+        self.expansion.cutscene.warp = Some((
+            legaia_expansion_format::map::ExitTarget::Map {
+                map: loss.map,
+                spawn: loss.spawn,
+            },
+            None,
+        ));
+        self.expansion.battle.fallen_line = loss.line;
+    }
+
     /// Show the pack dialogue line `line_id` through the inline dialogue
     /// runner. Replaces any running inline dialogue, as
     /// [`World::start_inline_dialogue`] does. When the talk ends, the chosen
@@ -335,6 +361,7 @@ impl World {
             self.expansion.cards.tick_toasts();
         }
         self.tick_expansion_audio();
+        self.settle_boss_loss();
         self.resolve_expansion_line();
         if !matches!(self.mode, SceneMode::Battle) {
             self.expansion_notify(QuestEvent::Refresh);

@@ -154,7 +154,13 @@ rect = [23, 19, 25, 21]
 event = { kind = "dialog", line = "vault_after" }
 press = true
 requires = { bosses = ["verdant_colossus"] }
-once = true
+
+[[triggers]]
+id = "sunken_court_asleep"
+rect = [23, 19, 25, 21]
+event = { kind = "dialog", line = "vault_asleep" }
+press = true
+idle = true
 
 [[encounters]]
 id = "west_gallery"
@@ -305,12 +311,14 @@ tile = [1, 18]
 offset = [-30, 15, 0]
 rotation = [0.0, 80.0, 0.0]
 solid = true
+line = "look_archive_tablet"
 
 [[props]]
 id = "archive_pillar"
 mesh = { object = 122 }
 tile = [4, 23]
 solid = true
+line = "look_archive_pillar"
 
 # The archive's lamp: a lantern standing on a white marble pedestal
 # (`concnow` mesh 69); its light is the `archive_lamp` lamp below.
@@ -338,6 +346,7 @@ id = "cloister_urn_n"
 mesh = { object = 44 }
 tile = [44, 19]
 solid = true
+line = "look_urn"
 
 [[decor]]
 id = "cloister_pedestal"
@@ -436,24 +445,28 @@ id = "urn_nw"
 mesh = { object = 44 }
 tile = [10, 7]
 solid = true
+line = "look_urn"
 
 [[props]]
 id = "urn_ne"
 mesh = { object = 44 }
 tile = [38, 7]
 solid = true
+line = "look_urn"
 
 [[props]]
 id = "urn_sw"
 mesh = { object = 44 }
 tile = [10, 33]
 solid = true
+line = "look_urn"
 
 [[props]]
 id = "urn_se"
 mesh = { object = 44 }
 tile = [38, 33]
 solid = true
+line = "look_urn"
 
 # Moss over the court floor.
 [[decals]]
@@ -682,5 +695,4 @@ id = "journal_4f"
 rect = [4, 19, 4, 19]
 event = { kind = "dialog", line = "journal_4f" }
 press = true
-once = true
 

@@ -38,7 +38,7 @@ use legaia_engine_session::native::NativeSession;
 use legaia_engine_session::session::{BootConfig, FieldLiveOpts};
 use legaia_engine_system::input::PadButton;
 use legaia_expansion_format::ExpansionPack;
-use legaia_expansion_format::map::{ExitTarget, MapDef, TileRect};
+use legaia_expansion_format::map::{ExitTarget, MapDef, MapEvent, TileRect};
 
 /// Ticks one step may take to hand the field back.
 const SETTLE_TICKS: u32 = 120_000;
@@ -818,4 +818,184 @@ fn the_sample_pack_isles_chain_plays_from_the_sea_gate_to_the_pearl() {
         run.battles,
         run.log.join(" | ")
     );
+}
+
+impl Run {
+    /// Press Cross from up to `limit` reached sub-cells round `rect` (nearest
+    /// first), on every facing, until `answered` holds. Every try starts from
+    /// a quiet field; the answer is dropped, not played.
+    fn answers(&mut self, rect: &TileRect, grow: i32, answered: impl Fn(&Run) -> bool) -> bool {
+        let reach = self.flood();
+        let mid = |i: usize| i32::from(rect[i]) + i32::from(rect[i + 2]) + 1;
+        let mut cells = reach.cells_in(rect, grow);
+        cells.sort_by_key(|&(sc, sr)| (sc - mid(0)).pow(2) + (sr - mid(1)).pow(2));
+        for (sc, sr) in cells {
+            for sector in 0..8i16 {
+                self.seat(sc, sr, Some(((sector << 9) - 0x800 + 0x100) & 0x0FFF));
+                self.tick(0);
+                self.hush();
+                self.tick(PadButton::Cross.mask());
+                self.tick(0);
+                let yes = answered(self);
+                self.hush();
+                if yes {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    /// The state of a party that has finished the pack.
+    fn finish_everything(&mut self) {
+        use legaia_engine_expansion::quest::{QuestState, QuestStatus};
+        self.level(99);
+        let w = &mut self.s.host.world;
+        let p = &mut w.expansion.quests.progress;
+        for q in &self.pack.quests.quests {
+            let state = QuestState {
+                status: QuestStatus::Completed,
+                objectives: vec![1; q.objectives.len()],
+                completions: 1,
+                last_completed_at: u32::MAX,
+            };
+            p.quests.insert(q.id.clone(), state);
+            for f in &q.rewards.set_flags {
+                p.flags.set(f);
+            }
+        }
+        for f in [
+            "throne_broken",
+            "hollow_heard",
+            "map.genesis_1f.dais_guardian",
+        ] {
+            p.flags.set(f);
+        }
+        for (key, b) in &self.pack.battle.bosses {
+            if b.once {
+                w.expansion.battle.cleared_bosses.insert(key.clone());
+            }
+        }
+    }
+
+    /// Drop whatever the last press or step started.
+    fn hush(&mut self) {
+        let w = &mut self.s.host.world;
+        w.dialog.inline = None;
+        w.expansion.quests.dialog.pending = None;
+        w.expansion.quests.dialog.queued.clear();
+        w.expansion.cutscene.clear();
+        if w.mode == SceneMode::Expansion {
+            w.exit_pack_mode();
+        }
+    }
+
+    fn says(&self) -> Option<&str> {
+        let d = &self.s.host.world.expansion.quests.dialog;
+        d.pending
+            .as_ref()
+            .map(|p| p.line.as_str())
+            .or(d.queued.first().map(String::as_str))
+    }
+}
+
+/// Nothing that looks usable does nothing: on every map, for a party of
+/// level 1 with no quest started and again for one that has finished the
+/// pack, each person, each thing with a `press` trigger that talks, and each
+/// prop with a line says something when the player presses Cross at it.
+#[test]
+fn everything_that_invites_a_press_answers_before_and_after_the_story() {
+    let Some(mut run) = Run::open() else {
+        return;
+    };
+    let opts = Run::opts();
+    assert!(run.s.start_new_game(&opts).is_some(), "the New Game enters");
+    run.s.host.world.abandon_opening_chain();
+    run.s
+        .enter_field_live("town01", &opts)
+        .expect("enter Rim Elm");
+    run.s.host.quiet_expansion_arrivals = true;
+    let mut silent = Vec::new();
+    let mut asked = 0;
+    for done in [false, true] {
+        if done {
+            run.finish_everything();
+        }
+        let maps: Vec<String> = run.pack.maps.keys().cloned().collect();
+        for map in maps {
+            run.s.host.enter_expansion_map(&map, "").expect("enter");
+            for _ in 0..30 {
+                run.tick(0);
+            }
+            run.hush();
+            let def = run.def().clone();
+            let at = |t: [u16; 2]| [t[0], t[1], t[0], t[1]];
+            for n in def.npcs.iter().filter(|n| !n.scenery && n.shop.is_none()) {
+                asked += 1;
+                let mut rect = at(n.tile);
+                for p in &n.patrol {
+                    rect = [
+                        rect[0].min(p[0]),
+                        rect[1].min(p[1]),
+                        rect[2].max(p[0]),
+                        rect[3].max(p[1]),
+                    ];
+                }
+                if !run.answers(&rect, 1, |r| r.says().is_some()) {
+                    silent.push(format!("{map}: npc {} (finished: {done})", n.id));
+                }
+            }
+            for t in def.triggers.iter().filter(|t| {
+                t.press && matches!(t.event, MapEvent::Dialog { .. } | MapEvent::Talk { .. })
+            }) {
+                asked += 1;
+                if !run.answers(&t.rect, 1, |r| r.says().is_some()) {
+                    silent.push(format!("{map}: trigger {} (finished: {done})", t.id));
+                }
+            }
+            for p in def.props.iter().filter(|p| !p.line.is_empty() && !done) {
+                asked += 1;
+                if !run.answers(&at(p.tile), 4, |r| r.says() == Some(&p.line)) {
+                    silent.push(format!("{map}: prop {}", p.id));
+                }
+            }
+        }
+    }
+    eprintln!("[ran] {asked} people and things asked");
+    assert!(asked > 200);
+    assert!(silent.is_empty(), "silent:\n{}", silent.join("\n"));
+}
+
+/// Losing to the Thornwood Queen is not a game over: a level 1 party that
+/// wakes her comes to on its feet by the hermit's fire, and she still waits.
+#[test]
+fn a_party_the_thornwood_queen_beats_wakes_by_the_hermits_fire() {
+    let Some(mut run) = Run::open() else {
+        return;
+    };
+    let opts = Run::opts();
+    assert!(run.s.start_new_game(&opts).is_some(), "the New Game enters");
+    run.s.host.world.abandon_opening_chain();
+    run.s
+        .enter_field_live("town01", &opts)
+        .expect("enter Rim Elm");
+    run.s
+        .host
+        .enter_expansion_map("isles_thornwood", "from_grotto")
+        .expect("enter");
+    run.settle("the arrival");
+    run.walk_onto("hive_gate");
+    let lines: Vec<&str> = run.lines.iter().map(|(l, _)| l.as_str()).collect();
+    assert_eq!(lines.first(), Some(&"isles_queen_offer"), "{lines:?}");
+    assert_eq!(lines.last(), Some(&"isles_queen_lost"), "{lines:?}");
+    assert_eq!(run.battles, 1);
+    let def = run.def();
+    let camp = def.spawns.iter().find(|s| s.id == "hermit_camp").unwrap();
+    let (sc, sr) = run.player_sub();
+    assert_eq!([sc / 2, sr / 2], camp.tile.map(i32::from));
+    let w = &run.s.host.world;
+    let hms = w.party.roster.members[0].hp_mp_sp();
+    assert_eq!((hms.hp_cur, hms.mp_cur), (hms.hp_max, hms.mp_max));
+    assert!(w.expansion.battle.cleared_bosses.is_empty());
+    assert!(!w.system_flag_test(0), "the loss latch is spent");
 }

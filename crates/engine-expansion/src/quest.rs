@@ -322,6 +322,9 @@ fn refresh_goal(
         Goal::ReachLevel { level } if world.party_level() >= *level => 1,
         Goal::Counter { counter, at_least } if flags.counter(counter) >= *at_least => 1,
         Goal::Flag { flag } if flags.is_set(flag) => 1,
+        // A once-only boss that is already beaten cannot be fought again,
+        // so a quest that asks for it afterwards takes the old win.
+        Goal::WinBoss { boss: Some(b), .. } if world.boss_cleared(b) => 1,
         Goal::CollectItem { item, count, .. } => world.item_count(item).min((*count).max(1)),
         _ => return false,
     };

@@ -293,6 +293,7 @@ fn apply_hooks(
                     event: MapEvent::Cutscene { cutscene: cs },
                     once: *once,
                     press: *press,
+                    idle: false,
                     requires: requires.clone(),
                 });
                 let path = format!("maps/{map}.toml");

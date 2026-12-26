@@ -169,7 +169,13 @@ rect = [17, 31, 17, 31]
 event = { kind = "dialog", line = "regent_after" }
 press = true
 requires = { bosses = ["iron_regent"] }
-once = true
+
+[[triggers]]
+id = "regent_waits"
+rect = [17, 31, 17, 31]
+event = { kind = "dialog", line = "regent_waits" }
+press = true
+idle = true
 
 # The control room's lever: stepping up to it offers the Engine Gauntlet.
 [[triggers]]
@@ -209,6 +215,7 @@ rotation = [0.0, 90.0, 0.0]
 scale = 1.6
 hangs = true
 solid = true
+line = "look_flywheel"
 animate = [{ kind = "spin", period = 240 }]
 light = { color = [255, 170, 90], radius = 640, height = 0, flicker = 0.3, period = 9 }
 
@@ -221,6 +228,7 @@ rotation = [0.0, 90.0, 0.0]
 scale = 1.6
 hangs = true
 solid = true
+line = "look_flywheel"
 animate = [{ kind = "spin", period = -240 }]
 light = { color = [255, 170, 90], radius = 640, height = 0, flicker = 0.3, period = 11 }
 
@@ -236,6 +244,7 @@ hangs = true
 offset = [0, -600, 0]
 scale = 3.2
 solid = true
+line = "look_cog"
 animate = [{ kind = "spin", axis = "y", period = 900 }]
 
 [[props]]
@@ -246,6 +255,7 @@ hangs = true
 offset = [0, -600, 0]
 scale = 3.2
 solid = true
+line = "look_cog"
 animate = [{ kind = "spin", axis = "y", period = -1000 }]
 
 [[props]]
@@ -256,6 +266,7 @@ hangs = true
 offset = [0, -600, 0]
 scale = 3.0
 solid = true
+line = "look_cog"
 animate = [{ kind = "spin", axis = "y", period = 800 }]
 
 # A drive wheel stands edge-on in the shaft under each bridge, its top
@@ -269,6 +280,7 @@ offset = [0, -300, -40]
 rotation = [90.0, 0.0, 0.0]
 scale = 2.4
 solid = true
+line = "look_cog"
 animate = [{ kind = "spin", axis = "z", period = 420 }]
 
 [[props]]
@@ -280,6 +292,7 @@ offset = [0, -300, -40]
 rotation = [90.0, 0.0, 0.0]
 scale = 2.4
 solid = true
+line = "look_cog"
 animate = [{ kind = "spin", axis = "z", period = -420 }]
 
 [[props]]
@@ -321,6 +334,7 @@ offset = [-110, 200, 0]
 rotation = [0.0, 0.0, 90.0]
 scale = 1.2
 solid = true
+line = "look_cog"
 animate = [{ kind = "spin", axis = "x", period = 300 }]
 
 [[props]]
@@ -332,6 +346,7 @@ offset = [110, 200, 0]
 rotation = [0.0, 0.0, 90.0]
 scale = 1.2
 solid = true
+line = "look_cog"
 animate = [{ kind = "spin", axis = "x", period = -300 }]
 
 [[props]]
@@ -343,6 +358,7 @@ offset = [-110, 200, 0]
 rotation = [0.0, 0.0, 90.0]
 scale = 1.2
 solid = true
+line = "look_cog"
 animate = [{ kind = "spin", axis = "x", period = -260 }]
 
 [[props]]
@@ -354,6 +370,7 @@ offset = [110, 200, 0]
 rotation = [0.0, 0.0, 90.0]
 scale = 1.2
 solid = true
+line = "look_cog"
 animate = [{ kind = "spin", axis = "x", period = 260 }]
 
 # The control room: the gauntlet lever's housing glows blue, sparks
@@ -384,6 +401,7 @@ id = "brazier_stair_down_w"
 mesh = { asset = "models/brazier.glb" }
 tile = [15, 1]
 solid = true
+line = "look_brazier"
 light = { color = [255, 150, 70], radius = 540, height = 250, flicker = 0.35, period = 10 }
 
 [[props]]
@@ -391,6 +409,7 @@ id = "brazier_stair_down_e"
 mesh = { asset = "models/brazier.glb" }
 tile = [19, 1]
 solid = true
+line = "look_brazier"
 light = { color = [255, 150, 70], radius = 540, height = 250, flicker = 0.35, period = 12 }
 
 [[props]]
@@ -398,6 +417,7 @@ id = "brazier_stair_up"
 mesh = { asset = "models/brazier.glb" }
 tile = [27, 35]
 solid = true
+line = "look_brazier"
 light = { color = [255, 150, 70], radius = 540, height = 250, flicker = 0.35, period = 11 }
 
 [[emitters]]
@@ -540,4 +560,3 @@ id = "journal_6f"
 rect = [31, 21, 31, 21]
 event = { kind = "dialog", line = "journal_6f" }
 press = true
-once = true

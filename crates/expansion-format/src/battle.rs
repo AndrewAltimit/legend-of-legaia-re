@@ -403,10 +403,29 @@ pub struct BossDef {
     /// fight, once the results and any quest lines are done.
     #[serde(default)]
     pub outro: Option<String>,
+    /// Where a lost fight leaves the party. Left out, a loss is a game over.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loss: Option<BossLoss>,
     /// The retail battle stage the boss is fought on; its formation's
     /// [`FormationDef::stage`], else the room's own, when left out.
     #[serde(default)]
     pub stage: Option<BattleStageRef>,
+}
+
+/// A lost boss fight that is not a game over: the party comes to at a spawn
+/// of the map it fought from, its HP and MP full. An ironman run still ends.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct BossLoss {
+    /// The pack map to come to on.
+    pub map: String,
+    /// One of its spawns; the first when left out.
+    #[serde(default)]
+    pub spawn: String,
+    /// The `dialog.toml` line said there.
+    #[serde(default)]
+    pub line: Option<String>,
 }
 
 fn yes() -> bool {
@@ -791,6 +810,23 @@ impl crate::validate::SectionRules for BattleSection {
             }
         }
         for (key, b) in &self.bosses {
+            if let Some(l) = &b.loss {
+                let at = format!("bosses.{key}.loss");
+                cx.reference("map", &l.map, &format!("{at}.map"));
+                if let Some(line) = &l.line {
+                    cx.reference("line", line, &format!("{at}.line"));
+                }
+                let known =
+                    cx.pack().maps.get(&l.map).is_none_or(|m| {
+                        l.spawn.is_empty() || m.spawns.iter().any(|s| s.id == l.spawn)
+                    });
+                if !known {
+                    cx.error(
+                        &format!("{at}.spawn"),
+                        format!("map {:?} has no spawn {:?}", l.map, l.spawn),
+                    );
+                }
+            }
             for (field, c) in [("intro", &b.intro), ("outro", &b.outro)] {
                 let Some(c) = c else { continue };
                 cx.reference("cutscene", c, &format!("bosses.{key}.{field}"));

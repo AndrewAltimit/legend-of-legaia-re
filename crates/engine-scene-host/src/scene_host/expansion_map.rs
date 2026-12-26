@@ -306,6 +306,7 @@ impl SceneHost {
         let mut active = active;
         active.particle_sheet = prepared.particle_sheet;
         active.foam_cluts = prepared.foam_cluts;
+        active.examine_spots = prepared.examine.clone();
         self.world.expansion.map = Some(active);
         // The map's fog pool and its gate (no-op without `[fog]`).
         self.world.arm_expansion_fog();
@@ -562,6 +563,25 @@ impl SceneHost {
         }
     }
 
+    /// Run the triggers one tick fired, an idle answer last and only when
+    /// nothing before it answered: a `talk` answers when a quest had a line
+    /// or a cutscene for it, every other event by itself.
+    fn run_map_triggers(&mut self, fired: Vec<FiredTrigger>) {
+        let queued = self.world.expansion.quests.dialog.queued.len();
+        let mut answered = false;
+        for t in fired {
+            if t.idle {
+                let e = &self.world.expansion;
+                let spoke = e.quests.dialog.queued.len() > queued;
+                if answered || spoke || self.world.expansion_cutscene_active() {
+                    continue;
+                }
+            }
+            answered |= !matches!(t.event, MapEvent::Talk { .. });
+            self.run_map_trigger(t);
+        }
+    }
+
     /// One tick of the active pack map: feed the player's tile to the map
     /// runtime, run the triggers it fired and take the exit it reports. `None` when no map is active or
     /// nothing left the map this tick.
@@ -616,9 +636,7 @@ impl SceneHost {
         };
         let fired = active.take_events();
         let map_id = active.map_id.clone();
-        for trigger in fired {
-            self.run_map_trigger(trigger);
-        }
+        self.run_map_triggers(fired);
         let Some(exit) = exit else {
             return Ok(None);
         };

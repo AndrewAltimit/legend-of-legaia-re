@@ -769,14 +769,21 @@ impl ActiveMode {
     /// wins and what the buttons do, one screen line each (at most
     /// [`RULE_CHARS`] characters, buttons by their PlayStation names).
     pub fn rules(&self) -> Vec<String> {
+        let hands: String;
         let mut out: Vec<&str> = Vec::new();
         match &self.runner {
-            ModeRunner::Poker(_) => out.extend([
-                "Best five cards of your two and the table's",
-                "five take the pot. Fold a hand you doubt.",
-                "Left/Right: pick fold, call, raise, all-in.",
-                "Up/Down: size the raise. Cross: do it.",
-            ]),
+            ModeRunner::Poker(s) => {
+                out.extend([
+                    "Best five cards of your two and the table's",
+                    "five take the pot. Fold a hand you doubt.",
+                    "Left/Right: pick fold, call, raise, all-in.",
+                    "Up/Down: size the raise. Cross: do it.",
+                ]);
+                if let Some(n) = s.max_hands() {
+                    hands = format!("Most chips after {n} hands wins.");
+                    out.push(&hands);
+                }
+            }
             ModeRunner::Duel(s) => {
                 out.extend([
                     "Take turns laying cards on a 3x3 board.",
