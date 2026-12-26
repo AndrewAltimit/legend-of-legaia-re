@@ -693,9 +693,18 @@ pub(in crate::window) fn apply_monster_cast_env(world: &mut legaia_engine_core::
 /// fog bit) then drew its sheets across the terrain through the field
 /// camera, and the terrain took the field draw path, neither of which the
 /// world map runs.
+///
+/// A pack map the launch entered (`--map`) stays active too: the reset drops
+/// it as a New Game leaves the map for Rim Elm, and without it the map's
+/// lamps, beams, emitters, zones and exits are gone from a scene still drawn.
 pub(in crate::window) fn seed_new_game_party(session: &mut NativeSession) {
     let entered = session.host.world.mode;
+    let map = session.host.world.expansion.map.take();
     session.begin_new_game();
+    if map.is_some() {
+        session.host.world.expansion.map = map;
+        session.host.world.arm_expansion_fog();
+    }
     if entered == legaia_engine_mode::mode::SceneMode::WorldMap {
         session.host.world.mode = entered;
     }

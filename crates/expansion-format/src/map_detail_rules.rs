@@ -224,6 +224,12 @@ pub(crate) fn check_detail(
             cx.error(&format!("{at}.life"), "a particle lives at least 1 frame");
         }
     }
+    if !(0.0..=1.0).contains(&m.fog.strength) {
+        cx.error(
+            "fog.strength",
+            format!("{} is outside 0..=1", m.fog.strength),
+        );
+    }
     for (i, f) in m.fog.regions.iter().enumerate() {
         let at = format!("fog.regions[{i}]");
         if !on([f.rect[0], f.rect[1]]) || !on([f.rect[2], f.rect[3]]) {

@@ -514,7 +514,18 @@ impl World {
                 }
             })
             .collect();
+        if def.fog.count > 0 {
+            self.fog.cap =
+                u16::from(def.fog.count).min(legaia_engine_field::fog_particles::FOG_CAP_RAISED);
+        }
         self.set_ambient_particles_enabled(true);
+    }
+
+    /// The active pack map's fog, whose strength and colour the drawn wisps
+    /// take ([`legaia_expansion_format::map_detail::MapFog::shade`]). `None`
+    /// off a map.
+    pub fn expansion_fog(&self) -> Option<&legaia_expansion_format::map_detail::MapFog> {
+        Some(&self.expansion.map.as_ref()?.def.fog)
     }
 }
 

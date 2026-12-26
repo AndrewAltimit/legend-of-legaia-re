@@ -191,6 +191,7 @@ impl<'a> HostView<'a> {
             // A `filter_map` gives `extend` no size, and the per-frame vec
             // would grow by doubling: one allocation, as before the cull.
             out.reserve(pool + 2 * margin.len());
+            let map_fog = world.expansion_fog();
             for (i, q) in own.chain(margin).enumerate() {
                 let Some(q) = (match &reproject {
                     Some(v) => q.reproject(v, wide),
@@ -210,8 +211,8 @@ impl<'a> HostView<'a> {
                     Some(v) => q.linked_at_entry(v),
                     None => q,
                 };
-                let mut prim =
-                    fog_puff_prim(q.xy, q.uv, q.clut, q.tpage, q.rgb, q.ot_index, q.depth);
+                let rgb = map_fog.map_or(q.rgb, |f| f.shade(q.rgb));
+                let mut prim = fog_puff_prim(q.xy, q.uv, q.clut, q.tpage, rgb, q.ot_index, q.depth);
                 // The field's sheets sort among the scene's blended
                 // primitives at their link (`FogQuad::scene_key`).
                 if let (ScreenPrim::Textured(t), Some(key)) = (&mut prim, q.scene_key) {

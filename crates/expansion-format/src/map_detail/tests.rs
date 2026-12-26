@@ -134,6 +134,27 @@ fn every_detail_section_parses() {
 }
 
 #[test]
+fn a_maps_fog_shades_its_wisps() {
+    let plain = MapFog::default();
+    assert_eq!(
+        plain.shade([96, 97, 98]),
+        [96, 97, 98],
+        "defaults change nothing"
+    );
+    let text = toml::to_string(&plain).unwrap();
+    assert!(
+        !text.contains("strength") && !text.contains("color"),
+        "{text}"
+    );
+    let thin = MapFog {
+        strength: 0.5,
+        color: [255, 128, 0],
+        ..MapFog::default()
+    };
+    assert_eq!(thin.shade([100, 100, 100]), [50, 25, 0]);
+}
+
+#[test]
 fn decorations_are_deterministic() {
     let m = parse(HALL);
     let a = m.decorations().unwrap();

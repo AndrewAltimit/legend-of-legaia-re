@@ -1050,11 +1050,55 @@ impl MaterialFx {
 /// The retail field fog pool, armed over the map: drifting wisps spawned in
 /// tile regions, the system a retail scene's MAN section 4 drives
 /// (`docs/subsystems/field-ambient-fx.md`).
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct MapFog {
     pub regions: Vec<FogRegionDef>,
+    /// How strongly the wisps draw, `0..=1`: `1` is the pool's own additive
+    /// sheets, less is a thinner mist over the same drift.
+    #[serde(skip_serializing_if = "is_full_strength")]
+    pub strength: f32,
+    /// The wisps' colour, `255` a channel the pool's own grey.
+    #[serde(skip_serializing_if = "is_white")]
+    pub color: [u8; 3],
+    /// The most wisps alive at once; `0` is the pool's own cap.
+    #[serde(skip_serializing_if = "is_zero_u8")]
+    pub count: u8,
+}
+
+impl Default for MapFog {
+    fn default() -> Self {
+        Self {
+            regions: Vec::new(),
+            strength: 1.0,
+            color: [255; 3],
+            count: 0,
+        }
+    }
+}
+
+impl MapFog {
+    /// A wisp's packet colour `rgb` at the map's strength and colour. The
+    /// defaults hand it back unchanged.
+    pub fn shade(&self, rgb: [u8; 3]) -> [u8; 3] {
+        std::array::from_fn(|i| {
+            let k = self.strength.clamp(0.0, 1.0) * f32::from(self.color[i]) / 255.0;
+            (f32::from(rgb[i]) * k).round() as u8
+        })
+    }
+}
+
+fn is_full_strength(v: &f32) -> bool {
+    *v == 1.0
+}
+
+fn is_white(v: &[u8; 3]) -> bool {
+    *v == [255; 3]
+}
+
+fn is_zero_u8(v: &u8) -> bool {
+    *v == 0
 }
 
 /// One fog spawn region.

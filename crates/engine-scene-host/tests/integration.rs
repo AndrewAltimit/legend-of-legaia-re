@@ -77,6 +77,7 @@ mod expansion_podium_disc;
 mod expansion_rest_sample_disc;
 mod expansion_sample_reach_disc;
 mod expansion_sample_solids_disc;
+mod expansion_sample_walk_disc;
 mod expansion_solid_props_disc;
 mod expansion_stage_disc;
 mod expansion_terrain_disc;
