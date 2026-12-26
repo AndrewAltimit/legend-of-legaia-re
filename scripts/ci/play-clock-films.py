@@ -138,6 +138,9 @@ def retail_rows(path: Path) -> list[dict]:
                    cost=int(r["newest"]), cpu=int(r["cpu"]), cues=cues)
         if "yaw" in r:
             row.update(yaw=int(r["yaw"]) % 4096, trz=int(r["trz"]))
+        # The recorder pauses a moment behind the state, so the run it resumes in has lost its front.
+        if out and row["run"] - out[-1]["run"] > RESUMED_FRAMES:
+            row["resumed"] = True
         # A vsync the stepping skipped holds the row before it.
         while last is not None and v > last + 1:
             last += 1
@@ -145,6 +148,9 @@ def retail_rows(path: Path) -> list[dict]:
         out.append(row)
         last = v
     return out
+
+
+RESUMED_FRAMES = 8  # more frames missed than a slow step's
 
 
 def step_track(rows: list[dict]) -> str:
@@ -225,11 +231,12 @@ def score(retail: list[dict], engine: list[dict]) -> dict | None:
     if not b:
         return None
     pairs = pair_states(a, b)
-    # The opening state is entered part way on both sides, and a film ends inside its last:
+    # The opening state is entered part way on both sides, as is one a recording resumes in, and a
+    # film ends inside its last:
     # there the two are held over the shorter's length.
     inner = []
     for p, q in pairs:
-        if p is a[0]:
+        if p is a[0] or p[1][0].get("resumed"):
             continue
         if p is a[-1] or q is b[-1]:
             n = min(len(p[1]), len(q[1]))
@@ -339,6 +346,9 @@ def arm_rows(path: Path, timing: str) -> None:
         print(f"    // {path.stem}: no module of that name in the table")
         return
     _, module, table = max(hits, key=lambda h: len(h[0]))
+    if module in [int(x, 0) for x in re.search(r"OWN_COST_CAPTURES: &\[u8\] = &\[(.*?)\]", text)[1].split(",") if x.strip()]:
+        print(f"    // {path.stem}: runs on its own cost")
+        return
     if capture:
         base = {int(a): int(b) for a, b in re.findall(r"\((\d+),\s*(\d+)\)", table)}
     else:

@@ -30,6 +30,7 @@ fn decided(t: &WorldToggles) -> Vec<(&'static str, bool)> {
         ("battle_leaf_builds", t.battle_leaf_builds),
         ("battle_leaf_walker", t.battle_leaf_walker),
         ("battle_summon_own_cost", t.battle_summon_own_cost),
+        ("battle_arm_step_floor", t.battle_arm_step_floor),
         ("battle_frame_span_law", t.battle_frame_span_law),
         ("battle_me_decode_cost", t.battle_me_decode_cost),
         ("battle_gpu_census_bodies", t.battle_gpu_census_bodies),

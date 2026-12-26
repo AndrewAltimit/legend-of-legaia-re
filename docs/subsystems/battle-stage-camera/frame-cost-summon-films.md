@@ -44,7 +44,11 @@ The port does not add the hidden members' work on PCSX-Redux's timing. Tables wi
 
 The recordings are of other fights than the lone ones, so the stage's share outweighs the party's. Barra's share of passes on retail's step falls from `.908` to `.870` with the unvoiced term, and to `.734` with the voiced one. Added only where the stage is hidden, the term corrects `3` of `2311` passes. Pricing each arm on the port's own census, with the lone recording's remainder added, lifts the spikefish flute (`.908` to `.980`) and lowers the other four (Zenoir most, `.924` to `.838`). A summon with its own price ([Gimard's](frame-cost-cd.md)) counts the bodies as every other frame does. Grade `capture`.
 
-What would settle it is one stage recorded twice, with a lone caster and with a full party.
+The arms that draw nothing of the module's need no added term. Their frames are the stage, the
+enemies and the ticks, which the census prices whole, and with a full party up they run on that price
+([the floor](arm-step-table.md#floor-under-an-arms-step)).
+
+What would settle the rest is one stage recorded twice, with a lone caster and with a full party.
 
 ## A summon's opening on Mednafen
 

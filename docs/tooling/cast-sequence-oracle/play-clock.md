@@ -16,10 +16,12 @@ scripts/ci/play-clock-films.py --retail DIR --out WORK                    # cons
 scripts/ci/play-clock-films.py --retail DIR --out WORK --timing mednafen
 scripts/ci/play-clock-films.py --retail DIR --out WORK --on-steps         # the port on the recording's steps
 scripts/ci/play-clock-films.py --retail DIR --arm-costs                   # a summon arm's cost on a console
+scripts/ci/play-clock-films.py --retail DIR --arm-rows                    # the arms as cost-tail rows
 ```
 
 The recorder steps a library state a vsync at a time and logs the frame step, the frame-cost words,
-the camera, the cue ring and the `rand()` word; `--ram-out` also keeps each frame's RAM, which
+the camera, the cue ring and the `rand()` word. `--past-done N` stops it `N` rows into the Done band,
+and `--no-gpu-model` leaves out the modelled draw-time columns, which take most of a row; `--ram-out` also keeps each frame's RAM, which
 [the retail interpreter](../retail-frame-cost.md#a-mednafen-frame-in-the-interpreter) can price. The
 engine side is `audio-pcm.py`'s cast child with the still's frame-step pins taken off, its score
 seated on the state's bar. It is a report and not a gate, and it skips with no recordings.
@@ -130,6 +132,18 @@ two strings therefore score `.983` and `.976` and not `1.000`.
 `--arm-costs` prints what each arm of a recorded summon costs on a console: the pass's CPU word less
 its blanks, with Mednafen's polls taken off and a console's put on, or the GPU's wait where the
 recording's entry stands on it.
+
+### Rows of an arm's cost
+
+`--arm-rows` prints a recorded cast's arms as `(module, arm, pass, step)` rows for the [cost
+tails](../../subsystems/battle-stage-camera/arm-step-table.md#cost-tails-on-a-console), wherever they
+part from the arm's one step. The ring holds an entry for sixteen frames, so a cheap frame behind an
+expensive one cannot be seen in the step: such a stretch takes the step the ring shows. The recorder
+pauses the emulator a moment after the state loads and misses the frames before that. The arm it
+resumes in has no first pass to count from, so it gets a row only where one step holds it throughout,
+and the score leaves it out.
+
+### Hyper Elbow's strike shot
 
 Hyper Elbow's camera error is one `rand()` draw. Both sides enter `0x1E` on the recording's draw `29`;
 the port then runs `22` passes there where Mednafen runs `21`, because its ring reaches step `3` a pass

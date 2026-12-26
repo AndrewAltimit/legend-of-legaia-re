@@ -47,10 +47,11 @@ against that and three other fights:
   changes for three frames or more. A cast filmed in two fights takes rows only where both films
   carry the column and read the same rows, since an arm that shows the stage costs what that fight
   draws.
-- The summon band opens cheap, whatever the party. The arms no recording reads a step for (the
-  page-in pass and the drive's seek) cost `122`..`236` hblanks on the lone-caster films and
-  `165`..`221` on a full party's (`kor`, `tower`): the module draws its own scene with the party
-  off the frame. They are priced at `SUMMON_BAND_FRAME_COST`, under `0xF1`.
+- The summon band opens cheap for a lone caster. The arms no recording reads a step for (the
+  page-in pass and the drive's seek) cost `122`..`236` hblanks on the lone-caster films, under
+  `0xF1`, and are priced at `SUMMON_BAND_FRAME_COST`. With a full party up the module's first arms
+  still draw the stage and the enemies the party faces, and cost `285`..`357`
+  ([the floor](#floor-under-an-arms-step)).
 - A full party costs some arms more, and the tables do not say which. In six full-party
   recordings, every clamped arm reads the same, most arms under the clamp `0`..`25` hblanks more,
   and four `29`..`135` more (Barra's arm 3 `338` to `473` and `423`, its arm 4 `231` to `274` and
@@ -80,6 +81,37 @@ says `1`), and those are the data to calibrate one against.
 
 A coarser step also moves the frame on which a replay's gate lands, which lowers two stills ([case
 notes](frame-cost-case-notes.md#gates-on-a-coarser-step)).
+
+### Cost tails on a console
+
+`CONSOLE_CAST_ARM_COST_TAILS` and `CONSOLE_CAPTURE_ARM_COST_TAILS` are the same rows for a play
+session, and `MEDNAFEN_*` for Mednafen's timing. They come from the [play-clock
+recordings](../../tooling/cast-sequence-oracle/play-clock.md#rows-of-an-arms-cost)
+(`play-clock-films.py --arm-rows`): a pass's CPU words with a console's share of the stop watch's
+polls in place of Mednafen's, or the GPU's wait where the ring's entry stands on it. Without them an
+arm that starts cheap and turns expensive ran at one step throughout. Guilty Cross's arm 4 ran `3`
+for `255` vsyncs where the recording runs `2` for its first `32` passes. A module with no recording
+keeps its one step an arm. Grade `capture`, on an emulator.
+
+### Floor under an arm's step
+
+A recorded step belongs to the fight it was recorded in, and most of the summon table's fights have a
+lone caster. A frame cannot cost less than the work it draws, so with more than one party seat up an
+arm costs at least what the census prices its frame at (`WorldToggles::battle_arm_step_floor`, on;
+`LEGAIA_BATTLE_ARM_STEP_FLOOR=0` restores the step alone). The price is the
+[grounded table's](frame-cost-grounded.md) on PCSX-Redux's timing and the
+[console table's](frame-cost-console.md#pricing-on-the-console-table-alone) on a console's.
+
+Arms `1` and `2` of a summon's band draw the stage and the enemies and nothing of the module's. Over
+twenty-two full-party recordings the grounded price of those frames stands `-2` and `+7` hblanks from
+retail's at the median (`145` to `332` hblanks), where the table's `200` holds the step at `1`. A frame whose floor runs past its step's
+vsyncs also takes the extra one, as retail's first frame with the enemies back up does (`285`
+hblanks on step `1`, two vsyncs).
+
+The rule stops at a lone caster. The table holds those frames already, and one summon's price is too
+high there: Jedo's summon (`0x9D`) draws a breaking body and eleven rings in its arm `30`, which the
+census prices at `595` hblanks where retail's cost `483`. The gap is about what building the rings
+costs. Grade `capture`.
 
 <a id="a-cheap-arm-runs-the-rings-step-until-it-empties"></a>
 ## Cheap arms after expensive ones
