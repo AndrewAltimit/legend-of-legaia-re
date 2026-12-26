@@ -101,7 +101,7 @@ Notes on the rows:
   word on the same pass (`0x801E29E4..0x801E2A24`): `197` a step-`4` pass. The gate takes the
   RAM's yaw back over the display lag's passes on both, which gives the engine pass that the
   screen shows. `gimard_burning_attack`'s RAM reads `1497`, five passes past the `0x200` seat;
-  taken back on the swing alone it gave `1113`, eight units past the engine's pass at
+  taken back on the swing alone it gave `1113`, ten units past the engine's pass at
   `1103`, and the
   gate waited one more pass.
 - **Stream poll.** The arm waits on `FUN_8003F2B8(1)` while the CD drive reads the creature

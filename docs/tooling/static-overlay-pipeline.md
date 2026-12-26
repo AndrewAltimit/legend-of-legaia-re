@@ -85,8 +85,8 @@ result for this entry. When the entry was read with a window that was too long,
 the vote returned base `0x801C5818` with 60 votes. Those votes came from the
 FIELD overlay's bytes, which follow 0896 from file `+0x9000`. That code is
 linked for `0x801CE818`, so the vote had to return `0x801CE818 − 0x9000`.
-Scanned over its own `0x9000`-byte entry it has no clear winner, so 0896's true
-link base is unrecovered. An entry capture of mode 24 also refuted the reading
+Scanned over its own `0x9000`-byte entry the vote returns `0x801D4DF0`, 0896's
+link base. An entry capture of mode 24 also refuted the reading
 as "mode-24 OTHER overlay". The SCUS-resident OTHER INIT streams each minigame's
 own overlay directly into slot A, and 0896's bytes appear nowhere in RAM across
 the window or in any parked library state (probe
@@ -619,8 +619,8 @@ confirm the result but resolve nothing that the bytes do not.
 - A pointer to an address outside the image does not mean that the base is
   wrong. The pointer-resolution vote counts in-file pointers to plausible
   content. A module may also point to its host overlay's data and to the `.bss`
-  past its own end. Three rows (PROT 0915 / 0926 / 0935) stay unmapped on that
-  gate alone.
+  past its own end. PROT 0915, 0926 and 0935 get too few votes for that reason,
+  and their rows in `static-overlays.toml` take the slot-B base `0x801F69D8`.
 - The pipeline gives no runtime values. For `gp`-relative globals, watchpoint
   results, and any value that the overlay builds at run time, use the
   dynamic-capture workflow ([`overlay-capture.md`](overlay-capture.md),

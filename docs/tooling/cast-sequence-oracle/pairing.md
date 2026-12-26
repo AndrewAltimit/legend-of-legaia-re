@@ -70,7 +70,7 @@ passes. Two kinds of `fade_back` `1` row keep the two-pass lag:
 - **A grab inside a long pass** (`fade_links_later_in_pass`): a `1` in a pass that reads
   `2` on a later row of its own. The pass runs past its step and is grabbed before it
   reaches its fade actor. Seru `0x9A`..`0xA0`'s arm-1/2 exits each open a 600-to-700-hblank
-  pass on such a grab. It matches the scene's pass to `.987..1.0` and the younger row
+  pass on such a grab. It matches the scene's pass to `0.987..1.0` and the younger row
   worse, down to `.03`. A one-row pass that reads `1` (`0x82`, `0x8E`) uses the one-frame
   lag.
 

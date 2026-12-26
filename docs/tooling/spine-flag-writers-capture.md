@@ -8,7 +8,7 @@ all three at once and logs the return address (`ra`) of each write:
 | Target | What it controls | Watch method |
 |---|---|---|
 | `DAT_8007b7fc = 0x4B` | Zeto battle-id (disproved, see the correction below) | Write-watch `0x8007b7fc`, width 1 |
-| system flag `0x142` | dolk-dungeon clear | Exec-bp `0x8003CE08`, `a0 == 322` |
+| system flag `0x142` | the step after the Caruban fight in rikuroa | Exec-bp `0x8003CE08`, `a0 == 322` |
 | system flag `0x482` | Drake mist walls | Exec-bp `0x8003CE08`, `a0 == 1154` |
 
 > **Correction: Zeto does not use `DAT_8007b7fc`.** A run that logged every write
@@ -43,7 +43,7 @@ Flag-bank geometry (SCUS-resident): base `0x80085758`,
 
 | Flag | idx (dec) | Bank byte | Mask | Fallback Write-watch |
 |---|---|---|---|---|
-| `0x142` (dolk clear) | 322 | `0x80085780` | `0x20` | byte `0x80085780` bit `0x20` |
+| `0x142` (after Caruban) | 322 | `0x80085780` | `0x20` | byte `0x80085780` bit `0x20` |
 | `0x482` (mist walls) | 1154 | `0x800857E8` | `0x20` | byte `0x800857E8` bit `0x20` |
 
 The exec breakpoint is preferred. It identifies both the flag and the writer's
@@ -69,7 +69,7 @@ directly from each SC block's bitmap (block offset `0x14C0`, mirroring RAM
 | Story step / write | Load save | Why | Fallback |
 |---|---|---|---|
 | Zeto write (`0x8007b7fc=0x4B`) | **PRO-01** | keikoku + dolk done, Zeto not beaten; the closest slot before the trigger | PRO-05 |
-| flag `0x142` (dolk clear) | **PRO-00** | no flags set yet; play through the dolk dungeon until it is cleared | - |
+| flag `0x142` (after Caruban) | **PRO-00** | no flags set yet; play through Mt. Rikuroa until Caruban is beaten | - |
 | flag `0x482` (mist walls) | (not on this card) | `0x482` is unset in all 15 slots; no catalogued save reaches it | see note below |
 
 Load saves **by name** on the in-game load screen, never by block position: the
@@ -176,10 +176,9 @@ story order, so one session can catch several:
    correction above explains. How Caruban's own formation is installed has not
    been captured, and is worth checking with `autorun_flag_firehose.lua`.)
 3. **Caruban victory** - win the fight; the post-victory record `P2[50]` sets
-      `0x142` (the write that `autorun_flag_firehose.lua` caught).
-4. **dolk clear** - clear the dolk dungeon; the
-   `flag_0x142_dolk_clear` row fires.
-5. **mist-wall event** - continue to the Drake mist-wall story event; the
+      `0x142` (the write that `autorun_flag_firehose.lua` caught), and the
+   `flag_0x142_dolk_clear` row fires (the label keeps an old, wrong name).
+4. **mist-wall event** - continue to the Drake mist-wall story event; the
       `flag_0x482_mist_walls` row fires (this needs a long stretch of new play; see
    "Mist walls" above).
 
@@ -206,9 +205,11 @@ you can follow the session without opening the CSV.
 
 ## Save a state before and after each story step
 
-No catalogued states are directly before and after any of these three writes, so a
-session is a chance to add them. At each step (rikuroa before Zeto, before the dolk
-clear, before and after the mist-wall event), save a PCSX-Redux state, then
+The states `rikuroa_pre_caruban` and `rikuroa_post_caruban` are before and after
+flag `0x142`, but they were saved on a patched disc. No catalogued states are
+directly before and after flag `0x482`, so a session is a chance to add them. At
+each step (before and after the Caruban fight, before and after the mist-wall
+event), save a PCSX-Redux state, then
 fingerprint and catalogue it:
 
 ```bash

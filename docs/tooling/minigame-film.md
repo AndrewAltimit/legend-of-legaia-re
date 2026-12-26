@@ -325,7 +325,8 @@ holds them to `minigame-sound-baseline.json`, and every film of the set is owed.
 The two fishing replays stop ahead of the frame the pond's `rand()` stream parts on: from vsync
 `1249` of the recorded catch retail draws a fourth word on seven frames in a row where the port
 draws three. In `fishing_catch` the fight runs on the port's own pace, so only some of its
-reel calls can be matched, and it has two more creaks than retail.
+reel calls can be matched, and the port plays two more rod creaks
+(`0x201`) than retail.
 
 ## Adding a minigame
 

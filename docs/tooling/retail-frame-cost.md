@@ -529,9 +529,9 @@ table is `legaia_engine_battle_loop::derived_cost`.
 
 | Unit | Cycles | Hblanks |
 |---|---:|---:|
-| A linked primitive, by leaf | `152..301` | `.071..140` |
-| An off-screen primitive | `206..260` | `.096..121` |
-| A culled primitive: the winding reject / the near floor | `68` or `92` / `120..152` | `.032` or `.043` / `.056..071` |
+| A linked primitive, by leaf | `152..301` | `0.071..0.140` |
+| An off-screen primitive | `206..260` | `0.096..0.121` |
+| A culled primitive: the winding reject / the near floor | `68` or `92` / `120..152` | `.032` or `.043` / `0.056..0.071` |
 | A dispatcher group / call | `226` / `252` | `.105` / `.117` |
 | A body draw, fixed / an object | `1412` / `679` | `.66` / `.32` |
 | A ghost's drawn object | `1159` | `.54` |

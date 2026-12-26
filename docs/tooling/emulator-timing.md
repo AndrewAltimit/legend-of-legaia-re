@@ -108,11 +108,11 @@ steps the same Mednafen state twice, once as saved and once with the CdSync call
 reads each game frame's CPU word `gp+0x3A8` on both. Over Theeder's arms 13 and 14
 (`theeder_summon_value_rows_rising` and `_parked`, `20` frames on the same frame
 numbers), a frame costs `1.27..1.29` times its pollless self at the median, so the polls
-take `.21..0.23` of Mednafen's CPU:
+take `0.21..0.23` of Mednafen's CPU:
 
 | Machine | Response | Polls' share of the CPU | Source |
 |---|---:|---:|---|
-| PCSX-Redux | `2048` cycles | `.62..0.67` | `--cd-trace` recordings |
+| PCSX-Redux | `2048` cycles | `0.62..0.67` | `--cd-trace` recordings |
 | Mednafen | `20815..23815` | `.22` | the callback cleared |
 | Console | `0xC4E1` on average | `.108` | psx-spx, at the poll's work on the console clock |
 
@@ -122,7 +122,7 @@ PCSX-Redux's: the handler runs from a cold cache between frames of work, and its
 register reads cost `+6` a byte.
 
 Mednafen's frames are its own on both counts, a poll share three times a console's and a
-CPU that runs a battle frame's work at `.67..1.12` of PCSX-Redux's price, arm by arm. On
+CPU that runs a battle frame's work at `0.67..1.12` of PCSX-Redux's price, arm by arm. On
 Theeder's band its steps are `3`, `1`, `1`, `2`, `2`, `3` where a console's table reads
 `2` throughout and PCSX-Redux's `4`, `3`, `3`, `4`, `4`, `4` (arms 5, 7, 8, 9, 12, 13).
 `CdTiming::Mednafen` (`LEGAIA_BATTLE_CD_TIMING=mednafen`) carries it, and a Mednafen

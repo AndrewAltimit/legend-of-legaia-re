@@ -73,7 +73,7 @@
   <ul class="bullets">
     <li>The loader's draws come after the sweep's discards. The frame driver draws at the start of every pass (<code>0x80046D2C</code>) and sets up the fight on its first pass at entry counter <code>0x84</code> or more (<code>jal 0x800513f0</code> at <code>0x80046F74</code>), so the discards of the passes that start at <code>0x80</code>, <code>0x82</code>, <code>0x83</code> and <code>0x84</code> come first.</li>
     <li>The seeder runs at the round start. The plain arm stores <code>0x14</code> and seeds a pass later (<code>0x801D0ED8</code>).</li>
-    <li>A back attack seeds on the pass on which its timer expires. State <code>0x0B</code>'s <code>ctx[+0x290] == 1</code> arm runs the sweep and the seeder there (<code>0x801D0E78..0x801D0E8C</code>). This is the pass that the engine ran over.</li>
+    <li>A back attack seeds on the pass on which its timer expires. State <code>0x0B</code>'s <code>ctx[+0x290] == 1</code> arm runs the sweep and the seeder there (<code>0x801D0E78..0x801D0E8C</code>). The engine seeds the round on the same pass.</li>
   </ul>
   <p>How many discards come before the loader depends on the first pass's step, which comes from the cost of the intro's last frame. The engine calculates that cost (the battle track's attach and the intro style's work) and starts with retail's step on all three filmed entries (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-stage-camera/camera-opening.md#the-openings-rand-order" target="_blank" rel="noopener">open thread</a>):</p>
   <div class="table-wrap">
