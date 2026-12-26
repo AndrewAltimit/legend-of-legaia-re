@@ -14,7 +14,7 @@ The capture's command-flow byte `ctx[+0x06]` picks one of five plans
 | `0x1E` | prompt | the opening to the first round prompt, then a fixed settle |
 | a selection state above `0x1E` | menu | the pad path from the prompt to that surface, on the member cursor `ctx[+0x13]` ([driving to the phase](battle-drive.md)) |
 | `0xFF`, summon band | cast | the capture's cast replayed ([replayed casts](battle-casts.md#replayed-casts)) |
-| `0xFF`, anything else | action | the pad path through rounds until the action SM holds `ctx[+0x07]` on seat `ctx[+0x13]` |
+| `0xFF`, anything else | action | the pad path through rounds until the action SM is in state `ctx[+0x07]` on seat `ctx[+0x13]` |
 
 ### Opening states
 
@@ -25,7 +25,7 @@ flow](../../subsystems/battle.md#the-battle-open-flow---ctx0x06-from-the-intro-t
 |---|---|
 | `0xFD` | SCUS battle init's own store (`FUN_80055B6C`, `sb v0,0x6(v1)` at `0x80055FA8`), before the overlay's init writes `0x00` |
 | `0x0A` / `0x0B` | the intro timer |
-| `0x0C` | the boss stage module's baton |
+| `0x0C` | control is with the boss stage module |
 | `0x14` | the one-frame turn setup |
 
 Every value decodes to the engine's `Idle`. An opening capture is compared with the engine before
@@ -33,12 +33,13 @@ its own opening has run, and its frame is taken there too (`BattleDrive::Opening
 battle frame whose monsters are bound or, for a capture past the intro timer (`0x0C` / `0x14`),
 the first one whose enemy-name labels have cleared.
 
-The opening also waits for a monster body only while the body is drawable or hidden
+The opening waits for a monster body only while the body is drawable or hidden
 (`World::battle_body_hidden`), because the stage loader blanks the evolved Cort until his arrival.
 
-The engine holds every surface of the opening as retail does ([the open's
-timeline](../../subsystems/battle-command-flow.md#the-opens-timeline)): no round start, prompt or
-pad until the sweep and the name hold are over. The sparring fight's caption is raised at the same
+The engine delays the menus of the opening as retail does ([the open's
+timeline](../../subsystems/battle-command-flow.md#the-opens-timeline)): there is no round
+start, prompt or pad input until the camera sweep and the name display are over. The
+sparring fight's caption is raised at the same
 round start, and the evolved Cort's arrival holds flow `0x0C`. The seed waits for the hold to end
 before it counts ticks to a capture past the prompt.
 
@@ -59,16 +60,17 @@ An opening capture is taken once the engine's own sweep has run as far (`entry_s
 counter is passed on the drive as `opening,<swept>,<counter>`). A counter of `0xFF` means that the
 sweep is over and waits for the engine's to end.
 
-"As far" is the engine pass whose counter is nearest retail's, the earlier on a tie. The counter
-advances by the frame step, and retail's step varies with load: `s5_tetsu_battle` reads an odd
-`0xAF` on a step of `2`, which the engine's even counter steps over. Its case-2 glide has run six
-passes there (eye Y and Z a third of the way from where the drift left them, `(10/12)^6`), the
+The frame is taken on the engine pass whose counter is nearest to retail's, or on the
+earlier of two equally near passes. The counter advances by the frame step, and retail's
+step varies with load. For example, `s5_tetsu_battle` reads an odd `0xAF` on a step of `2`,
+which the engine's even counter skips. Its case-2 glide has run six passes there (eye Y and
+Z a third of the way from where the drift left them, `(10/12)^6`), which matches the
 engine's pass at `0xAE`.
 
 Every other battle capture was taken after the sweep, because retail's battle tick opens no prompt
-under it. The seed waits for the engine's sweep to end before it counts the first prompt, the
-in-flight cast seed dispatches only at that prompt, past the name hold, and the image child's pad
-drive holds until then.
+under it. The seed therefore waits for the engine's sweep to end before it counts the first
+prompt. The seed of a cast in progress is dispatched only at that prompt, after the name
+display, and the image child's pad drive also waits until then.
 
 The frame under the sweep is two passes older than the RAM ([a drive's
 frame](displayed-frame.md)), and the counter moved in those passes. The image child therefore
@@ -77,15 +79,15 @@ takes an opening at the RAM's counter less the double buffer's lag (`displayed_l
 `s5_tetsu_battle`, saved after the flip. The headless channels read the RAM's own counter. The two
 differ most in the [battle-entry
 fade](../../subsystems/battle-stage-camera/camera-opening.md#the-battle-entry-fade), which falls
-`0xFF / 0x14` a vsync: the two PCSX-Redux boss openings hold its block at `25` and show `102`
-(step `3`) and `76` (step `2`).
+`0xFF / 0x14` a vsync. In the two PCSX-Redux boss openings the fade's value is `25` in the
+RAM and `102` (step `3`) and `76` (step `2`) on screen.
 
 ### Camera of a round prompt
 
-A round prompt's camera can still be moving to its far framing. The prompt's first frames walk the
-case-9 table that the round's opening armed, from the close-up that the entry sweep (or the
-arrival module) left. The menu SM leaves before its state arm, which is what arms case 9 again,
-while the chips unfold
+A round prompt's camera can still be moving to its far framing. In the prompt's first
+frames the camera follows the case-9 table that the round's opening armed, starting from
+the close-up that the entry sweep (or the arrival module) left. While the menu buttons
+unfold, the menu SM exits before the code that would arm case 9 again
 ([battle-hud](../../subsystems/battle-hud/round-glides.md#the-round-prompt-opens-on-a-glide)).
 
 That table is linear. `FUN_801D829C` gives each component `ceil(|gap| / 0xE)` a frame, once, so
@@ -97,8 +99,8 @@ earlier (`RetailBattle::menu_glide_left`).
 The engine's arm is put as far along on the captured frame (`LEGAIA_SEAT_MENU_GLIDE_LEFT`,
 `BattleCamera::align_menu_glide_frames_left`), with its yaw left to the orbit. On the fixed settle
 tick it had finished long before and framed the whole formation, where retail's frame is still
-behind the leader's back. With the seat both states read `1.000`. The headless `camera` channel
-uses the same seat at the RAM's own moment, with no display lag
+behind the leader's back. With this adjustment both states score `1.000`. The headless
+`camera` channel uses the same adjustment at the RAM's own moment, with no display lag
 (`RetailBattle::menu_glide_left_live`), because it reads the live pose.
 
 The engine's arm starts from the pose that its own sweep left, so its increments differ from
@@ -110,21 +112,24 @@ reaches `32` at `3` a frame well before the translation ends, and the table no l
 
 #### Remaining difference at the evolved-Cort prompt
 
-It does not depend on the cycler or scroller seats. Removing `LEGAIA_SEAT_CLUT_FX` or
+It does not depend on the copied palette-cycling and texture-scrolling values. Removing
+`LEGAIA_SEAT_CLUT_FX` or
 `LEGAIA_SEAT_VRAM_RECTS`, or moving the hue add anywhere through `0..128`, leaves the frame's
-score and error unchanged, so the flesh shell's palette is not on that close-up. It does not
-depend on the leader's idle either (the frame's party all hold clip `0` on their displayed
-cursors, and a keyframe either way scores lower). The geometry differs: the arrival column's lower
+score and error unchanged, so the flesh shell's palette is not on that close-up. It does
+not depend on the leader's idle animation either (all party members are in clip `0` on
+their displayed cursors, and one keyframe earlier or later scores lower). The geometry
+differs: the arrival column's lower
 ring is a few rows off on the left, and the floor edge at the lower right three or four rows low.
 The camera pose itself is at its optimum (a quarter of one frame's increment in any component
 scores lower).
 
 ### Arrival columns of the evolved Cort
 
-A round-prompt capture of the evolved-Cort fight falls somewhere in the life of PROT 0968's
-crystal columns
-([battle-command-flow](../../subsystems/battle-command-flow.md#what-the-two-boss-stage-modules-do-overlays-968--969)),
-which outlive the hand-back by their own program. The fixed settle tick cannot place it:
+A round-prompt capture of the evolved-Cort fight can fall at any point in the life of PROT
+0968's crystal columns
+([battle-command-flow](../../subsystems/battle-command-flow.md#what-the-two-boss-stage-modules-do-overlays-968--969)).
+The columns run their own program and stay after the module has returned control. The fixed
+settle tick cannot place it:
 `cort_evolved_card_first_menu` has the first column early in its fade, ten vsyncs into the
 prompt, and `cort_evolved_battle_first_menu` none.
 
@@ -136,11 +141,13 @@ the frame on the engine's own column at that level, or once none is live
 **Level.** The first engine frame at or past the level need not be exactly on it. The columns ramp
 `37` a vsync (`+0x90 = 296`). Retail's prompt frames under them run three vsyncs (`148`, `259`,
 `370`) and the engine's two (`148`, `222`, `296`), so the frame taken for
-`cort_evolved_card_first_menu`'s `259` holds `296`. The cue pulls the columns' packet colours
-toward black, so that one vsync drew the two columns' 200 blended quads two units of a byte dark
+`cort_evolved_card_first_menu`'s `259` holds `296`. The cue pulls the columns' packet
+colours toward black, so that one vsync made the two columns' 200 blended quads two byte
+units too dark
 (`0xEC` for `0xEE` on the brightest row), a 5-bit step down on about a seventh of the frame. The
-child sets the columns to the capture's own level on that frame (`World::seat_arrival_cue`), which
-is worth `0.151` of the exact share. `LEGAIA_DIAG_ARRIVAL_CUE_UNSEATED=1` leaves the engine's.
+child sets the columns to the capture's own level on that frame
+(`World::seat_arrival_cue`), which adds `0.151` to the `exact` score.
+`LEGAIA_DIAG_ARRIVAL_CUE_UNSEATED=1` keeps the engine's level.
 
 **Position.** The capture's own packets show the columns. The state's displayed buffer is the one
 whose table the CPU is rebuilding, and the rebuild had not yet reached the columns' packets: 36 of
@@ -151,48 +158,53 @@ farther from the screen's centre than the engine's on both axes (a similarity fi
 with a residue of a third of a pixel). The camera's depth is not the cause: the pose stepped
 `0.73%` in scores `.689`.
 
-The columns stay where the boss was when the drop placed them. The capture's column node holds
-`(0, 0, 800)` at `+0x14`, the formation seat, while the boss's live pair `+0x34` reads `813` by
-the prompt. The replay seeds the boss from the capture's RAM and then runs the arrival, so its
-columns were on `813`, thirteen units deep of some eighteen hundred to the eye. The seed reads the
+The columns stay where the boss was when they were created. The capture's column node has
+`(0, 0, 800)` at `+0x14`, the formation position, while the boss's live pair `+0x34` reads
+`813` by the prompt. The replay seeds the boss from the capture's RAM and then runs the
+arrival, so its columns were at `813`. That is thirteen units too deep, at a distance of
+some eighteen hundred from the eye. The seed reads the
 node's position (`RetailBattle::arrival_pos`), and the child puts its columns there beside the cue
 (`LEGAIA_SEAT_ARRIVAL_POS=x,y,z`, `World::seat_arrival_position`): `0.995` exact with every pixel
-inside one 5-bit step. The seat undoes the replay's history and changes no rule of the engine's.
+inside one 5-bit step. This only corrects the replay's history. No rule of the engine
+changes.
 
-**Later rounds.** A drive capture of the same fight was saved rounds after the columns, while the
-replay reaches its first strike inside their life, so their dimmed shells covered the frame
-(`battle_jou_cort_181_strike`, `.989`). A drive whose RAM has no column removes the replay's on
+**Later rounds.** A drive capture of the same fight was saved rounds after the columns, 
+while the replay reaches its first strike while they are still there, so their dimmed
+shells covered the frame (`battle_jou_cort_181_strike`, `.989`). A drive whose RAM has no
+column removes the replay's on
 the capture frame (`LEGAIA_SEAT_ARRIVAL_GONE`, `World::retire_arrival_spawns`).
 
 ### States that cannot be seeded
 
 A battle state whose RAM does not describe a fight that can be seeded (the context pointer not yet
-resident, counts out of range, an empty cell) is kept with a `battle not seedable:` reason and
-counted as a classified limit, not as a seed failure.
+resident, counts out of range, an empty cell) stays in the report with a `battle not
+seedable:` reason. It counts as a known limit and not as a seed failure.
 
 ## Frame step of a capture-band state
 
 A capture-band capture whose whole frame history ran the default step uses it
 (`RetailBattle::frame_step_seed`), because the [arm step
-table](../../subsystems/battle-stage-camera/arm-step-table.md#what-the-arm-step-table-is) is read
-off one fight: `zeto_big_wave_mid_cast` ran arm 5 at `2` where the table reads `4`.
+table](../../subsystems/battle-stage-camera/arm-step-table.md#what-the-arm-step-table-is)
+was measured on a single fight: `zeto_big_wave_mid_cast` ran arm 5 at `2` where the table
+reads `4`.
 
 **From which arm.** The history's sixteen entries are the newest sixteen passes, and a `0x70`
 capture that its module countdown places (`RetailBattle::arm_counted_capture`) can be dozens of
 passes into its arm. The step therefore applies from that arm on
 (`LEGAIA_BATTLE_FRAME_STEP_PHASE`, `BattleState::frame_step_seed_phase`), and the band's opening
 passes run on the engine's priced step, with the party's polygon count included
-(`RetailBattle::replay_prices_party_step`). Those passes are expensive in retail: the CD holds
-`0x6E` / `0x6F` read the disc under the whole party's draw, and the arms before the capture's open
-on those frames' ring.
+(`RetailBattle::replay_prices_party_step`). Those passes are slow in retail, because the CD
+waits `0x6E` / `0x6F` read the disc while the whole party is drawn, and the module arms
+before the capture's start with those frames in the ring.
 
 **Example.** `kor_shade_pre_fatal_decision`'s recording, whose frame at the word `424` is
 `battle_kor_shade_fatal_decision_mid_cast`'s display to the pixel, costs `503..627` hblanks a
 frame from `0x6E` to arm 1's fourth pass and runs step `3` through arm 1's nineteenth. Its arm 1
-drains the word `512` to `-8`, and arm 2 opens on `1016`. Held to step `2` from `0x70`'s first
-pass, the replay's camera met the countdown (a module shot is tweened on it), while its bodies and
-the backdrop record, ticked on the frame step from arm 0, were a pass behind: the still's display
-matched the replay one pass nearer the gate (`exact` `.4869`, `.9838` with the gate moved a pass
+drains the word `512` to `-8`, and arm 2 opens on `1016`. When step `2` was used from the
+first pass of `0x70`, the replay's camera matched, because a module shot is tweened on the
+countdown. Its bodies and the backdrop record are ticked with the frame step from arm 0,
+and they were one pass behind. The still's display matched the replay one pass nearer the
+gate (`exact` `.4869`, `.9838` with the gate moved a pass
 on). On the recording's own steps the gate is retail's and the still scores `.9838`. On the
 engine's priced band it reads the same, `zeto_call_wave_mid_cast` scores `.9998`, and
 `zeto_big_wave_mid_cast`, whose frame is the camera alone, stays at `1.0`.
@@ -247,29 +259,30 @@ and first `0x70` passes, while the module read is in flight. The hold's price is
 question for these stills, not the pager.
 
 **Until which arm.** The child names the capture arm (`LEGAIA_DIAG_FRAME_STEP_SEED_ARM`,
-`BattleState::frame_step_seed_until`). Once the module leaves it, the band's arm tables and the
-ring price the passes again, and the state's exit hands the frame back to the ordinary step. Held
-over the whole band, a cast channel that runs on from the gate ran every later arm on the capture
-arm's step. `cort_mystic_circle_mid_cast`'s seed is arm 1's `4`, and its recording runs arm 3 on
-step `3`; held at `4` the replay opened arm 4 two vsyncs early, and every ray cue played early
+`BattleState::frame_step_seed_until`). Once the module leaves that arm, the band's arm
+tables and the ring set the step of each pass again, and when the state ends the ordinary
+step returns. Without this limit, a cast channel that continues past the gate ran every
+later arm with the capture arm's step. The seed of `cort_mystic_circle_mid_cast` is arm 1's
+`4`, and its recording runs arm 3 with step `3`. With `4` throughout, the replay started
+arm 4 two vsyncs early, and every ray sound played early
 (`cast_core` `.9674`, `.9770` with the limit).
 
 ## Battle channels
 
 | Channel | Score |
 |---|---|
-| `enemies` | fraction of retail monster seats whose id the engine seated in the same order |
+| `enemies` | fraction of retail monster seats that have the same monster id in the engine |
 | `enemy_hp` / `battle_party` | fraction of equal HP, max HP, MP and max MP fields over the retail combatants; max MP is each seat's own `+0x152` on both sides |
 | `phase` | 1 when the engine's command-flow state equals retail's `ctx[+0x06]` decoded to the engine's band - and, for a replayed or driven action, the same action-SM state on the same seat; for a driven menu, the same member |
 | `bgm` | retail's track word against the field track the engine will resume ([the track word in battle](battle-casts.md#the-track-word-in-battle)) |
 
 `scene`, `mode` (engine `Battle`), `camera`, `flags`, `inventory` and `image`
-keep their field meaning. HP / MP current values are seeded, so their misses
-are what the settle window changed; the max values are the real check
-(record-derived on the party, archive-derived on the monsters).
+keep their field meaning. Current HP and MP are seeded, so a miss there is something that
+the settle window changed. The maximum values are the real check, because the engine
+computes them from the character records and the monster archive.
 
-Some states carry values that the battle channels do not score, with both values listed in the
-detail:
+Some states contain values that the battle channels do not score. The detail lists both
+values:
 
 - **`resident_patch` states** were made on a patched disc and replay that build's executable;
   their `enemy_hp` / `battle_party` details say so. One patch effect is recognised and not
@@ -277,15 +290,16 @@ detail:
   `x135/100` (truncated) over the engine's disc value is the patch's write at battle init. The
   three `shiny_refactor_gimard_*` states have `133` over the disc's `99` HP and `27` over `20` MP.
   Any other difference on those states still scores.
-- **`ram_injected` fields** (`p0.mp_max`) name what a capture probe wrote into a
+- **`ram_injected` fields** (`p0.mp_max`) are values that a capture probe wrote into a
   combatant after battle init. Battle init copies each party record's maxima
-  into its actor once (`FUN_80053CB8`), so a record poked later has the
-  probe's value while the actor keeps the copy: `evolved_0x90_midcast` /
+  into its actor once (`FUN_80053CB8`), so if the probe writes the record later, the record
+  has the probe's value and the actor keeps the old copy: `evolved_0x90_midcast` /
   `_0x91_midcast` (`autorun_evolved_cast.lua`) grant `999` MP into Vahn's record
   (`+0x108` / `+0x10A` / `+0x11E`) over an actor whose `+0x152` still reads `27`,
   and the engine, seeded from the record, reads `999`.
-- **A party seat's maximum MP off its record.** Battle init copies the record's `+0x108` into
-  `+0x152` once, and Lapis Wave (`0x801F6D1C`) or Fatal Decision changes the seat's alone. A
-  replay seeded past such a cast never runs it, so the seed sets the seat to the capture's word
+- **A party seat's maximum MP off its record.** Battle init copies the record's `+0x108` 
+  into `+0x152` once, and Lapis Wave (`0x801F6D1C`) or Fatal Decision later changes only
+  the seat's value. A replay seeded past such a cast never runs it, so the seed sets the
+  seat to the capture's word
   (`RetailBattle::party_seat_mp_max_off_record`, the bar seed's `mp_max`):
   `battle_deene_lapis_strike` has `0` on every seat over records of `602`, `509` and `660`.
