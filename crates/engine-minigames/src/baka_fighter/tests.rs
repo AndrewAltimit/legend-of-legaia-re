@@ -1715,14 +1715,16 @@ fn the_secret_tally_runs_a_game_tick_every_fourth_vsync() {
 
 /// The opponent install (`0x1E`) loads its fighter synchronously, so with
 /// retail's load holds the cabinet stands in it for the read
-/// ([`OPPONENT_INSTALL_LOAD_VSYNCS`], a PCSX-Redux film's `26`) before the
-/// arm runs on; without them the arm runs on the first vsync.
+/// ([`OPPONENT_INSTALL_LOAD_VSYNCS`], a PCSX-Redux film's `26`, or a console
+/// drive's `51`) before the arm runs on; without them the arm runs on the first vsync.
 #[test]
 fn the_opponent_install_holds_for_its_load_only_under_retail_holds() {
+    use super::pacing::CdPollTiming;
     use crate::baka_cabinet::ST_OPPONENT_INSTALL;
-    let vsyncs_in_install = |hold: bool| {
+    let vsyncs_in_install = |hold: bool, timing: CdPollTiming| {
         let mut f = fight();
         f.set_install_load_hold(hold);
+        f.set_cd_timing(timing);
         f.cabinet.seat_state(ST_OPPONENT_INSTALL);
         let mut n = 1;
         while f.cabinet.state() == ST_OPPONENT_INSTALL {
@@ -1734,8 +1736,17 @@ fn the_opponent_install_holds_for_its_load_only_under_retail_holds() {
         }
         n
     };
-    assert_eq!(vsyncs_in_install(false), 1);
-    assert_eq!(vsyncs_in_install(true), OPPONENT_INSTALL_LOAD_VSYNCS as u32);
+    let redux = CdPollTiming::PcsxRedux;
+    assert_eq!(vsyncs_in_install(false, redux), 1);
+    assert_eq!(vsyncs_in_install(false, CdPollTiming::Console), 1);
+    assert_eq!(
+        vsyncs_in_install(true, redux),
+        OPPONENT_INSTALL_LOAD_VSYNCS as u32
+    );
+    assert_eq!(
+        vsyncs_in_install(true, CdPollTiming::Console),
+        CONSOLE_OPPONENT_INSTALL_LOAD_VSYNCS as u32
+    );
 }
 
 /// The all-clear on PCSX-Redux against a retail capture

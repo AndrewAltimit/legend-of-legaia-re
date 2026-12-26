@@ -145,6 +145,8 @@ impl BakaFight {
                 self.installs_held += 1;
                 self.install_wait = if self.installs_held > 1 {
                     super::NEXT_OPPONENT_INSTALL_LOAD_VSYNCS
+                } else if self.pacer.timing() == super::pacing::CdPollTiming::Console {
+                    super::CONSOLE_OPPONENT_INSTALL_LOAD_VSYNCS
                 } else {
                     super::OPPONENT_INSTALL_LOAD_VSYNCS
                 };

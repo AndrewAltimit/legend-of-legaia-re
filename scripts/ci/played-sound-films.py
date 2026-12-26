@@ -5,6 +5,8 @@
     scripts/ci/played-sound-films.py --check --out target/played-sound    # hold it to the baseline
     scripts/ci/played-sound-films.py --propose /tmp/ps.json               # a candidate baseline
     scripts/ci/played-sound-films.py --only town_to_map --verbose         # second by second
+    scripts/ci/played-sound-films.py --set scripts/ci/film-sets/played-battle.txt \
+        --baseline scripts/ci/played-battle-baseline.json --check   # an action's sound at the port's own pace
     scripts/ci/played-sound-films.py --self-test
 
 The retail side is `scripts/mednafen/play-record.py`'s recording of a library state
@@ -16,6 +18,10 @@ band envelopes (four bands and both sides, twenty rows a second) at the lag that
   level    the mean level over the film, engine less retail, in dB
   missing  seconds in which retail sounds and the engine, at every lag, is 20 dB under it
   extra    the reverse
+  steady   the share of seconds inside the same 2.5 dB with nothing shifted: no lag past 0.1 s
+  aligned  the share inside it on one alignment of the whole film, which may move by any number of
+           seconds but pays for each move: a fight that ends five seconds later than retail's plays the
+           field's track five seconds later, and `within`'s three seconds do not reach it
   clipped  samples at the 16-bit limit, retail's and the engine's: the SPU's own clamp on a loud
            fight, shown and not held (it follows the blows a fight rolls)
 
@@ -26,6 +32,11 @@ and the engine does not, so each second is searched about the lag of the last on
 The recordings are Mednafen's, so the engine's field reads and voice lines run on its drive's timing
 (`LEGAIA_FIELD_CD_TIMING`, default `mednafen` here).
 
+A `cast` film is one battle action: the state's own recording (`captures/audio-pcm/<state>.wav`,
+`audio-pcm.py --capture`), nobody on the pad, from the state to the action's end on the port. The
+port runs its own frame steps on a console's CD timing, as a play session does, its rolls opening on
+the state's `rand()` word and its score on the state's bar.
+
 Retail runs at 59.826 vsyncs a second and the engine's film at 60, so both are put on vsyncs first.
 A fight whose rolls or prompts part from retail's plays its cues at other times and lowers `within`
 without a fault in the sound: read `level`, `missing` and `extra` there.
@@ -35,6 +46,7 @@ This never builds: `LEGAIA_ENGINE_BIN`, or target/release-test/legaia-engine, bu
 never commit it. See docs/subsystems/audio/pcm.md, "Played sound".
 """
 import argparse
+import concurrent.futures
 import hashlib
 import importlib.util
 import json
@@ -53,7 +65,13 @@ ROWS, SPAN = 20, 40  # envelope rows a second; rows a compared second spans
 REACH_SECONDS = 3
 WITHIN_DB, GONE_DB, SOUNDS_DB = 2.5, 20.0, 35.0
 # (key, higher is better, slack): what a run may lose before the gate fails.
-KEYS = (("within", True, 0.03), ("missing", False, 0), ("extra", False, 0))
+KEYS = (("within", True, 0.03), ("missing", False, 0), ("extra", False, 0),
+        ("steady", True, 0.03), ("aligned", True, 0.03))
+STEADY_ROWS = 2  # rows either way: a tenth of a second
+MOVE_COST = 1.5  # dB of one second that a move of the film's alignment costs
+ALIGN_SECONDS = 25
+CASTS = REPO / "captures/audio-pcm"
+ACTION_CLOSES = (0x50, 0x51)  # the action SM's closing states: the action is over behind them
 LEVEL_SLACK = 0.3
 
 
@@ -72,6 +90,11 @@ def films(path):
             name, state, seconds, kind, pad, *follow = f
             out.append((name, state, int(seconds), kind, pad, bool(follow)))
     return out
+
+
+def recording(a, film):
+    """A film's retail side: its own folder's, or for an action the state's `audio-pcm.py` recording."""
+    return CASTS / f"{film[1]}.wav" if film[3] == "cast" else Path(a.cache) / film[0] / "retail.wav"
 
 
 def pad_spans(pad, vsyncs):
@@ -138,9 +161,74 @@ def score(r, e, follow=False):
     return row, seconds
 
 
+def steady(r, e):
+    """The share of the seconds `score` reads that fit where they stand."""
+    import numpy as np
+
+    n, inside, total = min(len(r), len(e)), 0, 0
+    for s in range(0, n - SPAN + 1, ROWS):
+        lags = [d for d in range(-min(s, STEADY_ROWS), STEADY_ROWS + 1) if s + d + SPAN <= len(e)]
+        inside += min(np.abs(r[s : s + SPAN] - e[s + d : s + d + SPAN]).mean() for d in lags) <= WITHIN_DB
+        total += 1
+    return round(inside / max(1, total), 3)
+
+
+def aligned(r, e):
+    """`(share, moves)` on the cheapest path of lags through the film: `moves` lists `(second, lag)`
+    where the path moves. A row either way is drift and nearly free, any other move costs `MOVE_COST`."""
+    import numpy as np
+
+    n, reach = min(len(r), len(e)), ALIGN_SECONDS * ROWS
+    starts, lags = range(0, n - SPAN + 1, ROWS), np.arange(-reach, reach + 1)
+    if not len(starts):
+        return 0.0, []
+    # Each second's difference at every lag, off running sums of the row differences.
+    cost = np.full((len(starts), len(lags)), 99.0)
+    for j, d in enumerate(lags):
+        lo, hi = max(0, -d), min(n, len(e) - d)
+        if hi - lo < SPAN:
+            continue
+        sums = np.concatenate([[0], np.cumsum(np.abs(r[lo:hi] - e[lo + d : hi + d]).mean(axis=1))])
+        for i, s in enumerate(starts):
+            if s >= lo and s + SPAN <= hi:
+                cost[i, j] = (sums[s + SPAN - lo] - sums[s - lo]) / SPAN
+    here, back, index = cost[0] + np.abs(lags) * 0.01, [], np.arange(len(lags))
+    for row in cost[1:]:
+        best, came = here.copy(), index.copy()
+        for k in (-1, 1):
+            near = np.full(len(lags), np.inf)
+            near[max(0, -k) : len(lags) - max(0, k)] = here[max(0, k) : len(lags) - max(0, -k)] + 0.05
+            came = np.where(near < best, index + k, came)
+            best = np.minimum(best, near)
+        cheapest = int(here.argmin())
+        came = np.where(here[cheapest] + MOVE_COST < best, cheapest, came)
+        best = np.minimum(best, here[cheapest] + MOVE_COST)
+        back.append(came)
+        here = best + row
+    path = [int(here.argmin())]
+    for came in reversed(back):
+        path.append(int(came[path[-1]]))
+    path.reverse()
+    share = np.mean([cost[i, j] <= WITHIN_DB for i, j in enumerate(path)])
+    moves = [(i, lags[j] / ROWS) for i, j in enumerate(path) if i == 0 or abs(j - path[i - 1]) > 1]
+    return round(float(share), 3), moves
+
+
+def action_end(band):
+    """The tick the first action is over on, off the recorder's `.band` lines (their first field is the
+    action state), or the recording's length."""
+    states = [int(line.split()[0]) for line in Path(band).read_text().splitlines()]
+    closing = False
+    for t, s in enumerate(states):
+        if closing and s not in ACTION_CLOSES:
+            return t
+        closing = s in ACTION_CLOSES
+    return len(states)
+
+
 def run_film(pcm, a, exe, film):
     name, state, seconds, kind, pad, follow = film
-    retail = Path(a.cache) / name / "retail.wav"
+    retail = recording(a, film)
     if not retail.is_file():
         return None, "no recording"
     work = Path(a.out).resolve() / name
@@ -153,23 +241,36 @@ def run_film(pcm, a, exe, film):
         disc = os.environ.get("LEGAIA_DISC_BIN")
         if not disc:
             return None, "LEGAIA_DISC_BIN is unset"
-        wav = pcm.engine_cast_wav(exe, state, work, library, Path(disc), mix_seconds=seconds, pad=pad)
+        own = {}
+        if kind == "cast":
+            # As a play session prices it, off its own frames; a pad script lets go of the drive.
+            own, pad = {"own_step": True}, "1-2:L2"
+        wav = pcm.engine_cast_wav(exe, state, work, library, Path(disc), mix_seconds=seconds, pad=pad, **own)
     if wav is None:
         return None, "; ".join(pcm._task.lines) or "the engine wrote no recording"
     theirs, ours = samples(retail, pcm.MEDNAFEN_RECORD_GAIN), samples(wav, 1.0)
     if len(ours) < 0.95 * seconds * RATE:
         return None, f"the engine recording stops at {len(ours) / RATE:.0f} of {seconds} s"
-    row, table = score(envelopes(theirs, RETAIL_VSYNC, pcm.MIX_BANDS, pcm.MIX_FLOOR_DB),
-                       envelopes(ours, ENGINE_VSYNC, pcm.MIX_BANDS, pcm.MIX_FLOOR_DB), follow)
+    if kind == "cast":
+        end = min(seconds, max(3, action_end(wav.with_suffix(".band")) / 60))
+        theirs = theirs[: int(end * 60 / RETAIL_VSYNC * RATE)]
+        ours = ours[: int((end + REACH_SECONDS) * RATE)]
+    r, e = (envelopes(theirs, RETAIL_VSYNC, pcm.MIX_BANDS, pcm.MIX_FLOOR_DB),
+            envelopes(ours, ENGINE_VSYNC, pcm.MIX_BANDS, pcm.MIX_FLOOR_DB))
+    row, table = score(r, e, follow)
+    row["steady"] = steady(r, e)
+    row["aligned"], moves = aligned(r, e)
     row["clipped"] = [int((abs(x) >= CLIPS_AT).sum()) for x in (theirs, ours)]
     row["recording"] = hashlib.sha1(retail.read_bytes()).hexdigest()[:12]
+    lines = []
     if a.verbose:
+        lines.append("    aligned: " + ", ".join(f"{at} s at {lag:+.2f} s" for at, lag in moves))
         for at, mad, lag, rl, el, diff in table:
-            print(f"    {at:3d} s  {mad:4.1f} dB at {lag:+.2f} s  level {rl:4.1f} -> {el:4.1f}  "
+            lines.append(f"    {at:3d} s  {mad:4.1f} dB at {lag:+.2f} s  level {rl:4.1f} -> {el:4.1f}  "
                   + " ".join(f"{v:+5.1f}" for v in diff) + ("  <" if mad > WITHIN_DB else ""))
     if not a.keep:
         wav.unlink()
-    return row, ""
+    return row, "\n".join(lines)
 
 
 def compare(base, got, errors, names):
@@ -181,6 +282,8 @@ def compare(base, got, errors, names):
                             if w is None else f"recording {g['recording']}, the baseline holds {w['recording']}"))
             continue
         for k, up, slack in KEYS:
+            if k not in w:
+                continue
             gain = (g[k] - w[k]) * (1 if up else -1)
             if gain < -slack:
                 failures.append(f"{name}: {k} {w[k]} -> {g[k]}")
@@ -205,6 +308,11 @@ def self_test():
     tune = 50 + 10 * rng.random((1200, 6))
     late = np.vstack([tune[:400], np.full((40, 6), 5.0), tune[400:800], np.full((40, 6), 5.0), tune[800:]])
     ok &= score(late, tune, True)[0]["within"] > 0.85 > score(late, tune)[0]["within"]
+    # A film that ends its fight eight seconds late, and one whose sound stands half a second off.
+    gone = np.vstack([tune[:400], 50 + 10 * rng.random((160, 6)), tune[400:]])
+    share, moves = aligned(tune, gone)
+    ok &= share > 0.9 > score(tune, gone)[0]["within"] and [m[1] for m in moves] == [0.0, 8.0]
+    ok &= steady(tune, tune) == 1.0 and steady(tune[10:], tune) == 0.0 and aligned(tune[10:], tune)[0] == 1.0
     row = lambda **k: {"recording": "r", "within": 0.9, "level": 0.0, "missing": 0, "extra": 0, **k}
     base = {n: row() for n in "abcde"}
     got = {"a": row(within=0.88), "b": row(within=0.8), "c": row(missing=1), "d": row(level=-0.5), "e": row(within=1.0)}
@@ -220,6 +328,8 @@ def main():
     ap.add_argument("--set", default=str(SET))
     ap.add_argument("--out", default=str(REPO / "target/played-sound"))
     ap.add_argument("--cache", default=str(CACHE))
+    ap.add_argument("--baseline", default=str(BASELINE))
+    ap.add_argument("--jobs", type=int, default=1, help="films played side by side, the same report")
     ap.add_argument("--only", help="comma list of film names")
     ap.add_argument("--verbose", action="store_true", help="print every second")
     ap.add_argument("--keep", action="store_true", help="keep the engine's recordings")
@@ -230,17 +340,18 @@ def main():
     a = ap.parse_args()
     if a.self_test:
         return self_test()
-    if a.propose and Path(a.propose).resolve() == BASELINE.resolve():
+    baseline = Path(a.baseline)
+    if a.propose and Path(a.propose).resolve() in (BASELINE.resolve(), baseline.resolve()):
         sys.exit("--propose writes a candidate, never the committed baseline")
-    if a.check and not BASELINE.exists():
-        print(f"[skip] {BASELINE.name} is not committed; --propose writes a candidate")
+    if a.check and not baseline.exists():
+        print(f"[skip] {baseline.name} is not committed; --propose writes a candidate")
         return 0
     only = set(a.only.split(",")) if a.only else None
     todo = [f for f in films(a.set) if not only or f[0] in only]
     if only and (unknown := only - {f[0] for f in todo}):
         sys.exit(f"--only names no film of {Path(a.set).name}: {', '.join(sorted(unknown))}")
-    if not any((Path(a.cache) / f[0] / "retail.wav").is_file() for f in todo):
-        print(f"[skip] none of {Path(a.set).name}'s {len(todo)} recordings is on this machine ({a.cache})")
+    if not any(recording(a, f).is_file() for f in todo):
+        print(f"[skip] none of {Path(a.set).name}'s {len(todo)} recordings is on this machine")
         return 0
     exe = Path(os.environ.get("LEGAIA_ENGINE_BIN") or REPO / "target/release-test/legaia-engine").resolve()
     if not exe.is_file():
@@ -249,20 +360,27 @@ def main():
     os.environ.setdefault("LEGAIA_SEAT_SCORE_FILM", "1")
     # The recordings are Mednafen's, so the field's reads and voice lines run on its drive.
     os.environ.setdefault("LEGAIA_FIELD_CD_TIMING", "mednafen")
+    if any(f[3] == "cast" for f in todo):
+        # An action is heard as it is played, on a console's drive.
+        os.environ.setdefault("LEGAIA_BATTLE_CD_TIMING", "console")
     pcm, rows, errors = audio_pcm(), {}, {}
-    print(f"{'film':16} within  level  missing  extra  clipped")
-    for film in todo:
-        row, why = run_film(pcm, a, exe, film)
-        if row is None:
-            errors[film[0]] = why
-            print(f"{film[0]:16} {why}", flush=True)
-            continue
-        rows[film[0]] = row
-        print(f"{film[0]:16} {row['within']:6.3f} {row['level']:+6.2f} {row['missing']:8d} {row['extra']:6d} "
-              f"{row['clipped'][0]:5d} -> {row['clipped'][1]}", flush=True)
+    wide = max(len(f[0]) for f in todo)
+    print(f"{'film':{wide}} within steady aligned  level  missing  extra  clipped")
+    with concurrent.futures.ThreadPoolExecutor(max(1, a.jobs)) as pool:
+        for film, (row, note) in zip(todo, pool.map(lambda f: run_film(pcm, a, exe, f), todo)):
+            if row is None:
+                errors[film[0]] = note
+                print(f"{film[0]:{wide}} {note}", flush=True)
+                continue
+            rows[film[0]] = row
+            if note:
+                print(note)
+            print(f"{film[0]:{wide}} {row['within']:6.3f} {row['steady']:6.3f} {row['aligned']:7.3f} "
+                  f"{row['level']:+6.2f} {row['missing']:8d} {row['extra']:6d} "
+                  f"{row['clipped'][0]:5d} -> {row['clipped'][1]}", flush=True)
     if not (a.check or a.propose):
         return 0
-    base = json.loads(BASELINE.read_text())["films"] if BASELINE.exists() else {}
+    base = json.loads(baseline.read_text())["films"] if baseline.exists() else {}
     names = [f[0] for f in todo]
     failures, rises = compare(base, rows, errors, names)
     print(f"[played-sound-films] {len(rows)} of {len(names)} films measured; {len(failures)} below baseline or "

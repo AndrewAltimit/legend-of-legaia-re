@@ -507,6 +507,31 @@ impl StreamResampler {
         Some((was, x.cursor / rate))
     }
 
+    /// Run the score on through `f` with nothing else on the mix: the CD-XA
+    /// stream and the cue voices are lifted out ahead of it and put back
+    /// behind it where they stood, a cue on a voice the score has taken since
+    /// excepted. A harness seat of the score's position plays minutes of it
+    /// through [`Self::next_frame`], which would play a sounding voice line
+    /// out as well; no play path calls it.
+    pub fn with_score_alone<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
+        let (xa, awaited) = (self.xa.take(), self.xa_awaited.take());
+        let mut cues = Vec::new();
+        for (i, v) in self.spu.voices.iter_mut().enumerate() {
+            if v.bus == spu::VoiceBus::Sfx && !v.is_off() {
+                cues.push((i, v.clone()));
+                v.cut();
+            }
+        }
+        let out = f(self);
+        (self.xa, self.xa_awaited) = (xa, awaited);
+        for (i, v) in cues {
+            if self.spu.voices[i].is_off() {
+                self.spu.voices[i] = v;
+            }
+        }
+        out
+    }
+
     /// Produce frames at `device_rate` from here on.
     #[cfg(not(target_arch = "wasm32"))]
     fn set_device_rate(&mut self, device_rate: u32) {

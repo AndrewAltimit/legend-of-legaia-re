@@ -162,6 +162,18 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("films/*/level", "absdown"),
         ("films/*/missing", "down"),
         ("films/*/extra", "down"),
+        ("films/*/steady", "up"),
+        ("films/*/aligned", "up"),
+        ("films/*", "skip"),
+    ],
+    # One battle action a film, the same score.
+    "scripts/ci/played-battle-baseline.json": [
+        ("films/*/within", "up"),
+        ("films/*/level", "absdown"),
+        ("films/*/missing", "down"),
+        ("films/*/extra", "down"),
+        ("films/*/steady", "up"),
+        ("films/*/aligned", "up"),
         ("films/*", "skip"),
     ],
     # A picture film: the shares of equal pixels, the worst pass, and the paired

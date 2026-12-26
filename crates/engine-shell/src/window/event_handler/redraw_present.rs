@@ -826,6 +826,8 @@ struct CastSeqRecorder {
 #[cfg(feature = "oracles")]
 struct AudioWavRecorder {
     path: std::path::PathBuf,
+    /// Both buses, sixty ticks a second; the cue bus alone on retail's vsync otherwise.
+    whole_mix: bool,
     /// Stereo frames to keep from the gate on.
     frames: usize,
     /// The interleaved mix from the gate on.
@@ -1121,7 +1123,8 @@ impl PlayWindowApp {
     /// What the capture's own gate sees from its first tick on is kept:
     /// `LEGAIA_DIAG_AUDIO_WAV_SECONDS` (default `10`) of it, written as a
     /// 44.1 kHz stereo WAV, and the child exits `0`. The music bus is at `0`
-    /// unless `LEGAIA_DIAG_AUDIO_WAV_BUS=all`: its voices still take their
+    /// unless `LEGAIA_DIAG_AUDIO_WAV_BUS=all`, which also keeps sixty ticks a
+    /// second as play does: its voices still take their
     /// voices and their reverb send, only their output is silent, because the
     /// score's own phase is the `track` channel's to stand. The master volume
     /// is the unscaled mix. With `LEGAIA_DIAG_AUDIO_WAV_DONE_TAIL=<ticks>` the
@@ -1148,12 +1151,14 @@ impl PlayWindowApp {
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(10.0);
             let sink = director.audio();
-            if std::env::var("LEGAIA_DIAG_AUDIO_WAV_BUS").as_deref() != Ok("all") {
+            let whole_mix = std::env::var("LEGAIA_DIAG_AUDIO_WAV_BUS").as_deref() == Ok("all");
+            if !whole_mix {
                 sink.set_bus_volumes(0, legaia_engine_audio::VOLUME_LEVEL_UNITY);
             }
             sink.set_master_volume(100);
             Some(std::sync::Mutex::new(AudioWavRecorder {
                 path,
+                whole_mix,
                 frames: (seconds * f64::from(legaia_engine_audio::SPU_INTERNAL_RATE)) as usize,
                 pcm: Vec::new(),
                 duck: Vec::new(),
@@ -1317,7 +1322,8 @@ impl PlayWindowApp {
             // `LEGAIA_SEAT_SCORE_STATE=<mednafen state>`: stand the
             // sounding score on the bar the state's stands on
             // (`audio_sweep::seat_sounding_score`), for a state whose seed
-            // starts its track from the top (a minigame's venue). The
+            // starts its track from the top (a minigame's venue). The track
+            // is the state's by then ([`Self::seat_state_track`]). The
             // `mix` channel of `scripts/ci/audio-pcm.py` sets it.
             #[cfg(feature = "oracles")]
             if let Some(path) = std::env::var_os("LEGAIA_SEAT_SCORE_STATE") {
@@ -1361,7 +1367,15 @@ impl PlayWindowApp {
             rec.start = Some(tick);
             AUDIO_WAV_STARTED.store(true, std::sync::atomic::Ordering::Relaxed);
         }
-        let want = ticks as f64 * legaia_parity::pcm_retail::RETAIL_VSYNC_SAMPLES + rec.carry;
+        // The score runs on the sample clock at sixty blanks a second, as a play
+        // session's ticks do: the whole mix keeps the two together, where the cue
+        // bus alone stands on retail's own vsync.
+        let vsync = if rec.whole_mix {
+            f64::from(legaia_engine_audio::SPU_INTERNAL_RATE) / 60.0
+        } else {
+            legaia_parity::pcm_retail::RETAIL_VSYNC_SAMPLES
+        };
+        let want = ticks as f64 * vsync + rec.carry;
         let n = want as usize;
         rec.carry = want - n as f64;
         let keep = rec.start.is_some();
@@ -1391,7 +1405,12 @@ impl PlayWindowApp {
                 w.battle.frame_clock.step,
                 w.battle.victory.as_ref().map(|v| (v.phase, v.pose_id)),
                 w.battle_ctx.frame_timer,
-                w.rng_state,
+                w.minigames
+                    .baka_fighter
+                    .as_ref()
+                    .map(|f| f.rng_state())
+                    .or(w.minigames.fishing.as_ref().map(|p| p.rng_state()))
+                    .unwrap_or(w.rng_state),
             ));
         }
         // The cue voices keyed since the last tick: the key-ons this tick's
@@ -3139,6 +3158,31 @@ impl PlayWindowApp {
         }
     }
 
+    /// `LEGAIA_SEAT_SCORE_STATE`: a battle replay plays the track the state sounds up to
+    /// the recording's first tick, where [`Self::record_audio_wav`] stands it on the
+    /// state's bar. A play host never sets it.
+    pub(super) fn seat_state_track(&mut self) {
+        static TRACK: std::sync::OnceLock<Option<u16>> = std::sync::OnceLock::new();
+        let world = &self.session.host.world;
+        if world.mode != legaia_engine_mode::mode::SceneMode::Battle
+            || AUDIO_WAV_STARTED.load(std::sync::atomic::Ordering::Relaxed)
+        {
+            return;
+        }
+        let playing = self.session.bgm.as_ref().and_then(|d| d.last_started);
+        if TRACK.get().is_some_and(|t| t.is_none() || *t == playing) {
+            return;
+        }
+        let Some(path) = std::env::var_os("LEGAIA_SEAT_SCORE_STATE") else {
+            return;
+        };
+        let track = legaia_parity::audio_sweep::start_state_track(
+            &mut self.session,
+            std::path::Path::new(&path),
+        );
+        let _ = TRACK.set(track);
+    }
+
     /// [`Self::seat_film_score`] on the recording's first tick.
     fn seat_film_score_from(&mut self, path: &std::path::Path) {
         let ahead = std::env::var("LEGAIA_DIAG_CAST_SEQ_MAX")
@@ -3207,6 +3251,14 @@ impl PlayWindowApp {
         let pending = GATE_RAND_SEAT.swap(0, std::sync::atomic::Ordering::Relaxed);
         if pending >> 32 != 0 {
             self.session.host.world.rng_state = pending as u32;
+            // The cabinet keeps a stream of its own where retail draws off the
+            // one word. The pond does too and is left on its own: its draws
+            // count its game frames, which run at step `3` for a ring's length
+            // after a reel press where retail's hold `2`, so the word alone
+            // does not stand it on retail's rolls.
+            if let Some(f) = self.session.host.world.minigames.baka_fighter.as_mut() {
+                f.seat_rng(pending as u32);
+            }
             eprintln!("audio wav: gate rand seated {:#010x}", pending as u32);
             // `LEGAIA_DIAG_SEAT_GATE_RING_CURSOR`: the state's battle ring
             // cursor (`ctx[+0x9]`), which places two cues of one pass in the

@@ -94,6 +94,8 @@ _returns: list[int] = []
 _key_rows: list[list] = []
 _vsync_rows: list[dict] = []
 _voice_rows: list[tuple] = []
+_watch: list[tuple[str, int, str]] = []  # `--watch`: name, main-RAM offset, struct format
+_watch_rows: list[list] = []
 _log_voices = [False]
 VOICE_RECORDS = 0x1CDB50  # libsnd's per-voice records, 0x36 bytes each
 CUE_OWNER = 0x21  # a record's `+0x10` owner for the cue slot
@@ -113,6 +115,9 @@ def voice_row(b: bytes, ram: bytes, cdc: int) -> None:
     clip = None
     if struct.unpack_from("<I", ram, DRIVE_STATE)[0] and var(b, "DriveStatus", cdc) == 5:
         clip = (var(b, "CurSector", cdc), var(b, "SeekTarget", cdc), var(b, "FilterChan", cdc))
+    # Sound RAM is read for the image behind a key-on alone: a long film would hold gigabytes.
+    if len(_voice_rows) > 1 and not _voice_rows[-2][1]:
+        _voice_rows[-1] = (*_voice_rows[-1][:5], b"", *_voice_rows[-1][6:])
     _voice_rows.append((struct.unpack_from("<I", ram, VCOUNT)[0], mask, cue, words, level,
                         b[sram : sram + 0x80000], clip,
                         struct.unpack_from("<I", ram, VSYNC_RETURN)[0], cost_cols(ram)[1]))
@@ -211,6 +216,9 @@ def row(path: Path) -> list | None:
     _seat_rows.append(seat_row(ram))
     if _log_voices[0]:
         voice_row(b, ram, max(cdc, 0))
+    if _watch:
+        _watch_rows.append([struct.unpack_from("<I", ram, VCOUNT)[0]]
+                           + [struct.unpack_from("<" + f, ram, at)[0] for _, at, f in _watch])
     _returns.append(struct.unpack_from("<I", ram, VSYNC_RETURN)[0])
     # `--vsync-steps-out`: the row as `vsync-step-track.py` reads an image.
     if sp >= 0:
@@ -352,6 +360,11 @@ def main() -> int:
                          "w a s d, because the frame-advance key is alt+a and presses a pad Left with every frame), "
                          "the rest mednafen's defaults: KP_2 Cross, KP_6 Circle, KP_8 Triangle, KP_4 Square, "
                          "Return Start")
+    ap.add_argument("--movie-pad", metavar="SCRIPT",
+                    help="play this pad script as a movie, in play-record.py's grammar (`A-B:BTN,...` or "
+                         "`BTN@FROM+EVERY`): the pad of a played-sound recording, vsync for vsync")
+    ap.add_argument("--watch", metavar="NAME=ADDR:FMT,...", help="main-RAM words to log each vsync (struct formats)")
+    ap.add_argument("--watch-out", help="where --watch's columns go, a CSV")
     ap.add_argument("--keep-at", metavar="VSYNC,...",
                     help="with --states-out, also keep the stepped state at these vsyncs from the state, as "
                          "`at<vsync>_<action state>.mcr`")
@@ -360,6 +373,10 @@ def main() -> int:
                          "`audio-pcm.py`'s cast recordings stop, --frames staying the most it steps")
     a = ap.parse_args()
     _log_voices[0] = bool(a.voices_out)
+    for item in filter(None, (a.watch or "").split(",")):
+        name, _, rest = item.partition("=")
+        at, _, fmt = rest.partition(":")
+        _watch.append((name, int(at, 16) & 0x1FFFFF, fmt or "I"))
     script = []
     for item in filter(None, (a.pad or "").split(";")):
         at, pad_key, *length = item.strip().split(":")
@@ -393,6 +410,15 @@ def main() -> int:
         firmware = Path.home() / ".mednafen" / "firmware" / "scph5501.bin"
         shutil.copy(firmware, home / "firmware" / firmware.name)
         shutil.copy(state, home / "mcs" / "state.mca")
+        if a.movie_pad:
+            spec = importlib.util.spec_from_file_location("play_record", REPO / "scripts/mednafen/play-record.py")
+            rec = importlib.util.module_from_spec(spec)
+            sys.modules["play_record"] = rec
+            spec.loader.exec_module(rec)
+            raw = state.read_bytes()
+            raw = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+            (home / "mcm").mkdir()
+            (home / "mcm" / "play.mcm").write_bytes(rec.movie(raw, rec.pad_words(a.movie_pad, a.frames + 60)))
         rows.append(row(state))
         env = dict(os.environ, MEDNAFEN_HOME=str(home), SDL_AUDIODRIVER="dummy",
                    MEDNAFEN_ALLOWMULTI="1", DISPLAY=f":{a.display}")
@@ -412,12 +438,16 @@ def main() -> int:
             ["mednafen", "-autosave", "1", "-filesys.fname_state", "state.%X",
              "-filesys.state_comp_level", "1", "-sound.driver",
              "sdl", "-video.driver", "softfb", "-video.fs", "0", "-psx.input.port1", "gamepad",
-             *moved, *record, str(stage / disc.with_suffix(".cue").name)],
+             *moved, *record, *(["-filesys.fname_movie", "play.%x", "-command.load_movie", "keyboard 0x0 68"]
+                                if a.movie_pad else []), str(stage / disc.with_suffix(".cue").name)],
             env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         time.sleep(a.settle)
         key = lambda k: subprocess.run(["xdotool", "key", k], env=env, capture_output=True)
         key("Pause")
         time.sleep(0.2)
+        if a.movie_pad:
+            key("F11")  # the movie loads the state again: its first record is the next frame's
+            time.sleep(0.3)
         saved, seen = home / "mcs" / "state.mc0", None
         try:
             done_at = None
@@ -496,6 +526,10 @@ def main() -> int:
             return 1
         partial.replace(a.wav_out)
         print(f"{a.state}: sound -> {a.wav_out}")
+    if a.watch_out:
+        Path(a.watch_out).write_text("\n".join(",".join(str(v) for v in r) for r in
+                                              [["vsync", *(n for n, _, _ in _watch)], *_watch_rows]) + "\n")
+        print(f"{a.state}: watched words -> {a.watch_out}")
     if a.keys_out:
         # The state image's row is vsync 0 of the WAV; a repeated vsync is a
         # dropped frame-advance key.

@@ -540,7 +540,9 @@ being sample `0`. `scripts/mednafen/xa-start.py` does this to time a CD-XA clip 
 
 ## Logging a played stretch's state
 
-`scripts/mednafen/play-words.py STATE --pad SCRIPT --seconds N --out FILE.csv` plays the same state and pad and logs what the game was doing: scene, mode, track word, swap stage, sequence volume, CD one-shot word, dialogue state, frame step and frame cost. It saves states as the emulator runs, seven to twelve a second, so a row stands within about six vsyncs of an event. `--keep VSYNC:PATH` keeps a state from the run, for `drive-timeline.py` to step frame by frame.
+`scripts/mednafen/play-words.py STATE --pad SCRIPT --seconds N --out FILE.csv` plays the same state and pad and logs what the game was doing: scene, mode, track word, swap stage, sequence volume, CD one-shot word, dialogue state, frame step, frame cost and the `rand()` seed word. It saves states as the emulator runs, seven to twelve a second, so a row stands within about six vsyncs of an event. `--keep VSYNC:PATH` keeps a state from the run, for `drive-timeline.py` to step frame by frame.
+
+`drive-timeline.py STATE --movie-pad SCRIPT --watch NAME=ADDR:FMT,... --watch-out FILE.csv` steps the state itself under the same pad script and logs the named RAM words on every vsync. It is exact, and far slower than play.
 
 ## Timing a movie's picture against its sound
 
