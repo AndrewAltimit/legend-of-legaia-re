@@ -198,9 +198,9 @@ pre-pass exists only to feed the screen-space pass:
    G-buffer covers exactly the opaque fragments the frame shows. It borrows
    the main depth target, which the main pass clears again.
 2. **AO** - per pixel, twelve samples on a golden-angle spiral rotated by
-   interleaved gradient noise, scored with the Alchemy estimator and faded
-   to zero at the world radius, which is what keeps a far wall from haloing
-   a silhouette in front of it.
+   interleaved gradient noise, scored with the Alchemy estimator and faded to zero at
+   the world radius, so a far wall does not put a halo around a silhouette in front of
+   it.
 3. **blur** - one horizontal and one vertical pass, each tap weighted by a
    Gaussian, the relative depth difference and the normals' agreement, so the
    noise smooths without bleeding across a silhouette or a crease.

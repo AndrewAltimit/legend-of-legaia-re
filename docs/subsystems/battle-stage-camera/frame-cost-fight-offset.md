@@ -107,7 +107,7 @@ In `gaza2_s81_kill` the spell's state `0x36` phase `12` runs `82` passes where r
 All fourteen are the phase's tail.
 Retail's frames there cost `210..214` hblanks and take step `1`, while one of `216` takes step `2`.
 The line prices the same frames `225..226` (the derived pricing `218`) and keeps step `2`.
-These frames hold one body, `16` objects and `119` grid cells and nothing else.
+These frames hold only one body, `16` objects and `119` grid cells.
 The step law holds step `2` while any of the last sixteen entries reaches `0xF1`, and the line's entries for the phase's one-body frames before the tail read `243..256` where retail's read `228..238`, so the overcharge is on every sparse frame of the phase, about `12..15` hblanks.
 
 The grid and the shadows priced at their own cycles do not close it.
@@ -137,7 +137,7 @@ Outside its decode the frame costs what its neighbours do (`525.9` against `525.
 
 So the port's price lacks the notes a vblank dispatches: `VBLANK_IRQ_CYCLES` is the quiet interrupt.
 The grounded table already charges each blank its own calc ([score calc](frame-cost-grounded.md#a-blanks-score-calc)); the default line's commit price (`frame_clock::with_uncounted_work`) does not.
-Charging it there leaves this film as it is, for two reasons that come first. The blank counts are read from the pass the battle SM opened last (`BattleState::pass_open_score_tick`), and no results pass opens one, so they answer nothing in the results hold.
+Charging it there leaves this film as it is, for two reasons that come first. The blank counts are read from the pass the battle SM opened last (`BattleState::pass_open_score_tick`), and no results pass opens one, so they have no effect in the results hold.
 And on the film's seated score the port's beat falls on the fifth vblank past the commit (`11.4` hblanks over a quiet calc) where retail's falls on the first (`15.9`): the film's clock or the score's seat is off by three or four vblanks by then. Grade `capture`.
 
 ## CD reads at the end of a battle

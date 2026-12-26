@@ -229,8 +229,7 @@ builder for every battle frame from the `BattleHud` model that
 
 Column offsets are pinned, not guessed - the bar's and the panel's off the
 display-list walk, the diagnostic row's off retail-dialog-font advances. A
-disc-gated test walks all three sets against the real font, which is what
-catches a field overrunning the next column.
+disc-gated test walks all three sets against the real font and catches a field that overruns the next column.
 
 ## Menu chrome
 
@@ -301,8 +300,7 @@ afterwards; the playhead still advances every frame, so the animation is
 unchanged. Rebuilding it per frame instead - re-deriving identical vertex
 bytes into freshly allocated GPU buffers - dominates the field frame in a
 populated town. `LEGAIA_POSE_CACHE_VERIFY=1` re-checks the memo against the
-live pose on every cache hit and logs any mismatch, which is what pins the
-`(slot, frame)` key as non-aliasing.
+live pose on every cache hit and logs any mismatch, which shows that the `(slot, frame)` key does not alias.
 
 A rebuilt mesh writes over last frame's buffers. A posed body, a live prop
 and a morph are rebuilt into a mesh of the same size per frame. A buffer dropped
@@ -310,8 +308,8 @@ within two frames of its birth goes back to a pool
 ([`buffer_pool`](../../crates/engine-render/src/renderer/buffer_pool.rs)), and the
 next mesh of its exact size takes it. A long-lived mesh frees its buffers as ever.
 
-A re-placed body writes over its own buffers, in one staged write. A mesh
-whose vertices move every frame and nothing else (a PSX-mode GTE placement)
+A re-placed body writes over its own buffers, in one staged write. A mesh of which only
+the vertices change every frame (a PSX-mode GTE placement)
 keeps its buffers: `Renderer::rewrite_vram_mesh_positions` /
 `rewrite_color_mesh_positions` pack its new vertex bytes into one frame-wide
 staging buffer, written once and copied into each mesh on the frame's first
@@ -337,9 +335,8 @@ disc references it).
   render node must be allocated.
 - [`battle_on_screen`](../../crates/render-kernels/src/battle_on_screen.rs) (`FUN_8005126C`) - re-anchors
   a battle sprite on its seat actor and tests the projected box's horizontal
-  span against `[0, 0x140]`. Horizontal only: retail reads the X of two
-  corners and no Y at all, which is what separates it from the rectangle
-  probe `FUN_8001B73C`.
+  span against `[0, 0x140]`. Horizontal only: retail reads the X of two corners and no
+  Y. The rectangle probe `FUN_8001B73C` tests both.
 - [`mode_transition`](../../crates/engine-mode/src/mode_transition.rs) (`FUN_80016230`) - the
   mode-entry prologue: frame-pacing reset, the RAM-cached-overlay word-sum
   verdict, and the field snapshot a battle / cutscene / minigame mode is

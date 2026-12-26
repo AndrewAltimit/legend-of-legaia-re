@@ -233,7 +233,7 @@ flames in `397..584`.
 <a id="one-entry-draws-its-last-link-first"></a>
 
 One entry draws its last link first. Retail's `addPrim` prepends, so of two packets
-linked at one entry the later-linked draws first, whatever their blend, and the first
+linked at one entry the later-linked draws first in every blend mode, and the first
 linked paints over it. A battle frame draws that order (`Renderer::set_link_entries`,
 `camera_frame::prim_link_entries`; the page's `setLinkEntries`):
 

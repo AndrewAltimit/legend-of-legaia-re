@@ -401,7 +401,7 @@ Per floor slot, `FUN_801d0190` writes:
 
 **Which loop.** The loop a clip end binds follows the hall's state `DAT_801D5334`, not the song's timer (`0x801D149C..0x801D14C4`): the idle (`+0x10`) below state `10`, the dance loop (`+0x18`) from there on. The how-to holds the song's timer at `0` for the whole lesson and Noa dances through it (`DanceGame::hall_dances`).
 
-The handler re-binds the loop on every frame a dancer stands on one, not only at a clip's end (`0x801D16B4..0x801D16D4`), so a lesson sent back to its count-in puts a dancing Noa on her idle at once. Below state `10` the rest of the handler runs as in the song, and only the award answers nothing (`0x801D1B28..0x801D1B30`): `DanceGame::dancer_pass` serves both.
+The handler re-binds the loop on every frame a dancer stands on one, not only at a clip's end (`0x801D16B4..0x801D16D4`), so a lesson sent back to its count-in puts a dancing Noa on her idle at once. Below state `10` the rest of the handler runs as in the song, and only the award does nothing (`0x801D1B28..0x801D1B30`): `DanceGame::dancer_pass` serves both.
 
 **Chain close.** The judge closes a chain when the cursor's count equals the lane's (`bne` at `0x801D1A3C`), so a cursor already past a lane that has dropped runs on until the bar's first beat clears it.
 

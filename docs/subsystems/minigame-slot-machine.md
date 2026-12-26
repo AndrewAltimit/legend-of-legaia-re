@@ -809,7 +809,7 @@ The mesh is **1 object, 65 vertices, 76 primitives** (38 tri + 38 quad) in four 
 
 Evidence that it is the cabinet:
 
-- **Shape.** The vertices span `x` +-853, `y` -732..+737, `z` +-653 about the origin the rest of the machine is authored around. That box encloses the five paylines (`x` +-640, `z = -768`), the dot-matrix grid (`x` -429..418, `y` -640..-496), the three reel cylinders (`x` -512..512) and the pedestals (`y = 480`), and nothing else.
+- **Shape.** The vertices span `x` +-853, `y` -732..+737, `z` +-653 about the origin the rest of the machine is authored around. That box encloses only the five paylines (`x` +-640, `z = -768`), the dot-matrix grid (`x` -429..418, `y` -640..-496), the three reel cylinders (`x` -512..512) and the pedestals (`y = 480`).
 - **Colour.** The capture-measured navy `rgb(0, 0, 72)` sits between the mesh's two navy corners, as a gouraud span across them gives. The capture's greys read darker than `#6F6F6F` because the grey prims are **gouraud ramps** from `#6F6F6F` at one edge to `#080808` at the other.
 - **Frame comparison.** Drawing the baked words with no depth cue (`IR0 = 0`, the identity; see [`shading.md`](shading.md#step-5-the-depth-cue-and-fog)) against the `minigame_slot_machine` display crop, region means over the left frame, the red face either side of the reels, the right frame and the bottom band land within a few levels of retail in both directions. The red face's centre reads `(143, 55, 55)` against retail's 5-bit `(132..140, 49, 49)`.
 

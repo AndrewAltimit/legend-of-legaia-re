@@ -113,8 +113,9 @@ not Sony game data.
 
 - Address-type registers are in 8-byte units, taps wrap within the work area, and the coefficients
   are signed Q15 (a `0x8000` coefficient inverts phase).
-- The output volume scales the up-sampler's output and not the tank's samples, so the wet history
-  holds the network's own values, which is what a resumed state's history carries. The volume is
+- The output volume scales the up-sampler's output and not the tank's samples, so the
+  wet history contains the network's own values, the same as the history of a resumed
+  state. The volume is
   not part of the mode preset; the engine installs the measured depth, overridable with
   `Reverb::set_output_volume`.
 - `Voice::reverb_send` (the `SpuSetVoiceReverb` analogue) sums the voice's pre-master output into

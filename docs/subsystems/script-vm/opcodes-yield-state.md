@@ -18,7 +18,7 @@ Part of [the field script VM](../script-vm.md): the yield (motion) family, items
 
 ## 0x37 / 0x41 / 0x47 YIELD family (motion ops)
 
-A touched record runs on the touched actor's own context, however the touch arrived: a player's Cross, or another record's `B1 <id> 08`. Its plain actor ops (`22`, `23`, `37`, `38`, `41`, `47`) therefore move that actor, and `33 0A` waits for the walk to end. `cave01` P1[2] is the worked case: the walk-on `P2[9]` engages Terra, and each quiz stop ends with her own `22 09`, `37`, `23`, `22 0A`.
+A touched record runs on the touched actor's own context, however the touch arrived: a player's Cross, or another record's `B1 <id> 08`. Its plain actor ops (`22`, `23`, `37`, `38`, `41`, `47`) therefore move that actor, and `33 0A` waits for the walk to end. `cave01` P1[2] is an example: the walk-on `P2[9]` engages Terra, and each quiz stop ends with her own `22 09`, `37`, `23`, `22 0A`.
 
 All three park the running script: they save the op's own PC into `ctx[+0x94]`,
 clear the cursor `ctx[+0x54]`, and set `ctx[+0x10]` bit 0x400 (HALT). If the context is the player's, the caller is halted too.
@@ -71,7 +71,7 @@ the queen-bee beat.
 
 The walk outlives the record that armed it. The leg is the target's: its
 `+0x94` and `0x400` drive the kernel from the target's own tick
-(`FUN_8003BC08`), whatever the poking record does next, so a record that
+(`FUN_8003BC08`) and do not depend on what the poking record does next, so a record that
 ends while its NPC legs are in flight hands them to
 `FieldNpcState::glide_legs` (`World::hand_npc_glides_to_kernel`), which the
 field tick steps from the next game frame. `juui1`'s vortex exit (`P2[0]`)
@@ -305,4 +305,4 @@ image decompiles to a fragment with uninitialised `in_v0`-style inputs.
 Check the overlay tag in the dump header before using such a dump, and see [`static-overlay-pipeline.md`](../../tooling/static-overlay-pipeline.md)
 for extracting the right image.
 
-The PROT indices follow the overlay-loader arithmetic - `prot_index = param + 0x37F` in extraction index space (see [boot.md § overlay loaders](../boot.md#game-mode-state-machine)): the in-RAM TOC at `0x801C70F0` is raw `PROT.DAT` from byte 0 (byte-verified against the `door_warp_town01_to_map01` save state), so the resolver's `toc[idx+2]` start-LBA read is 2 entries above the extraction's per-entry indexing. The runtime image for each sub-id is the slice `[entry_start, next_entry_start)` (the resolver's size return), which is why the minigame entries' larger extraction footprints over-read into their neighbours.
+The PROT indices follow the overlay-loader arithmetic - `prot_index = param + 0x37F` in extraction index space (see [boot.md § overlay loaders](../boot.md#game-mode-state-machine)): the in-RAM TOC at `0x801C70F0` is raw `PROT.DAT` from byte 0 (byte-verified against the `door_warp_town01_to_map01` save state), so the resolver's `toc[idx+2]` start-LBA read is 2 entries above the extraction's per-entry indexing. The runtime image for each sub-id is the slice `[entry_start, next_entry_start)` (the resolver's size return), so the minigame entries' larger extraction footprints over-read into their neighbours.

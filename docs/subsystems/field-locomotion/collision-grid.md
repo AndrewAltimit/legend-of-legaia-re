@@ -71,7 +71,7 @@ The `0x8000` bit belongs to the renderer: PROT 0900's ground pass buckets the ti
 
 | Cell `0x800` | Model |
 |---|---|
-| clear | **Bilinear nibble surface.** The four corner tiles' tiers (`grid[0], [1], [0x80], [0x81]`) through the LUT, weighted by the sub-tile position (`x & 0x7F`, `z & 0x7F`) and `>> 14`. All four corners equal short-circuits to the LUT value. Flat ground and gentle terrain; this is what makes the world-map continent a heightfield ([`world-map.md`](../world-map.md)). |
+| clear | **Bilinear nibble surface.** The four corner tiles' tiers (`grid[0], [1], [0x80], [0x81]`) through the LUT, weighted by the sub-tile position (`x & 0x7F`, `z & 0x7F`) and `>> 14`. All four corners equal short-circuits to the LUT value. Flat ground and gentle terrain; this rule makes the world-map continent a heightfield ([`world-map.md`](../world-map.md)). |
 | set | **Elevation override.** The **flat mean** of the four corner tiers (`sum >> 2`) plus the delta from the tile's kind-2 trigger record: `rec[2] * -0x20` (whole-tile step) + `((rec[3] >> shift) & 3) * -0x10` (per-sub-cell step, `shift = ((x>>6) & 1) * 2 + ((z>>6) & 1) * 4`). No interpolation. A flagged tile with no record keeps just the mean. |
 
 <a id="ramps-and-staircases-are-the-second-model-only"></a>

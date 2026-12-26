@@ -287,8 +287,8 @@ State `0x70` or `0x36` reads the zero and leaves on that same pass, where a body
 |---|---|---|---|
 | PROT 0946..0948, 0953 | yes | not stored | |
 | PROT 0959 Megaton Press (`sh zero,0x2(v1)` at `0x801F8214`, the base `ctx + 0x6D8`), PROT 0960 Plasma Strike (`0x801F85FC`) and Neo Star Slash (`0x801F74A8`) | yes | zeroed | case 6 frames from a counter of zero; retail films of all three read `0` on `0x71` |
-| PROT 0935..0937, 0939, 0962 | no | not stored | half a turn round |
-| PROT 0945 Water Column (`0x54`, `0x801F6EDC`), PROT 0938 Chaos Breath (`0x4E`, `0x801F726C`), PROT 0940 Slime Divide (`0x50` / `0xAE`, `0x801F78B8`), where the other body of each module has both stores | no | not stored | half a turn round; a film of Water Column reads it in the yaw endpoint (`ctx[+0x6DA] - facing + 0x800`) |
+| PROT 0935..0937, 0939, 0962 | no | not stored | turned by half a turn |
+| PROT 0945 Water Column (`0x54`, `0x801F6EDC`), PROT 0938 Chaos Breath (`0x4E`, `0x801F726C`), PROT 0940 Slime Divide (`0x50` / `0xAE`, `0x801F78B8`), where the other body of each module has both stores | no | not stored | turned by half a turn; a film of Water Column reads it in the yaw endpoint (`ctx[+0x6DA] - facing + 0x800`) |
 
 ### Phase stores
 

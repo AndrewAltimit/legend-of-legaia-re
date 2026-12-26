@@ -15,7 +15,7 @@ A switch below therefore stacks with a patched disc: the engine's EXP rate multi
 
 Classes:
 
-- **(a) Avoided by construction** - a retail defect the patcher repairs and the port cannot reproduce, because the structure the defect lives in does not exist in the port. No switch.
+- **(a) Cannot occur in the port** - a retail defect the patcher repairs and the port cannot reproduce, because the structure the defect lives in does not exist in the port. No switch.
 - **(b) Engine switch** - a fix or a gameplay option that belongs in the engine. Either carried (the switches below) or open (ranked under [Open](#open)).
 - **(c) Patcher only** - disc-content randomizers, content mods and per-record edits. Their output is a disc, the engine plays it as data, and an engine switch would be a second implementation of the same edit.
 

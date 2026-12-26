@@ -8,7 +8,7 @@ axes, so each knob states both:
 
 | Knob | Renderer default | Play hosts | Which side is retail | Gates |
 |---|---|---|---|---|
-| `Renderer::set_psx_mode` | off | off (`--psx-render`, `LEGAIA_PSX_RENDER=1`, the page's "PlayStation pixel look" box) | *on* | vertex snap, the GTE's register limits and whole units, the GPU's integer interpolation, field and battle draw order by ordering-table link, 5-bit blends, 15-bit dither, and nothing else |
+| `Renderer::set_psx_mode` | off | off (`--psx-render`, `LEGAIA_PSX_RENDER=1`, the page's "PlayStation pixel look" box) | *on* | vertex snap, the GTE's register limits and whole units, the GPU's integer interpolation, field and battle draw order by ordering-table link, 5-bit blends and 15-bit dither only |
 | `Renderer::set_semi_blend` | on | on | *on* | ABE semi-transparency; independent of `psx_mode` |
 | `Renderer::set_dynamic_lighting` | off | on (`I`, `--no-dynamic-lighting`, the page's "Enhanced lighting" box) | *off*, pixel-identical | enhanced lighting: mood, point lights, emissives, glow |
 | `Renderer::set_dyn_shadows` | on | on (`Y`, `--no-dyn-shadows`, "Lamp shadows") | inert while dynamic lighting is off | the point-light shadow maps only |

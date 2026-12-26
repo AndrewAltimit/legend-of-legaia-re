@@ -142,7 +142,7 @@ Songi walks in, charges in a crouch, then rears and fires a flare that knocks th
 | 10 | Flushes again and clears the stage byte |
 | 11 | Shows every seat with HP at rate `8` |
 
-Arms 3, 5, 8, 9 and 11 drift the camera every pass, held or not. The records' op `0x20` calls run the module's stager (`FUN_801F81DC`). The charge clip is staged on arm 2's pass (`capture_caster_stage_arms`), not ahead of the module. The light words behind `0x800845C8` are not carried.
+Arms 3, 5, 8, 9 and 11 drift the camera on every pass, including held ones. The records' op `0x20` calls run the module's stager (`FUN_801F81DC`). The charge clip is staged on arm 2's pass (`capture_caster_stage_arms`), not ahead of the module. The light words behind `0x800845C8` are not carried.
 
 On a `--physical` film of `battle_noaru_songi_chaos_flare_mid_cast` the director reads `.703` frame by frame. A body with no director, whose records the pager seats all at once while the camera holds `0x6F`'s pose, reads `.233`. Grade `disassembly` + `capture`.
 
@@ -228,7 +228,7 @@ Mode `0` spawns the bar at seat A and glides it up. Mode `1` spawns it at seat B
 
 ### Camera counter
 
-Arm 10 zeroes the yaw ladder and the framing style as its countdown passes (`sh zero,0x6da(a0)` / `sb zero,0xd(a0)` at `0x801F7D68..0x801F7D6C`), so the case-8 framings of arms 11 and 12, and the Done band's pan, count from `0`. The band stores the style `1` back on its next pass, and the `0xFF` arm (`0x801F8504..0x801F852C`) holds no `sb zero,0xd`, so the Done band's case 6 frames half a turn round (`capture_exit_clears_style`).
+Arm 10 zeroes the yaw ladder and the framing style as its countdown passes (`sh zero,0x6da(a0)` / `sb zero,0xd(a0)` at `0x801F7D68..0x801F7D6C`), so the case-8 framings of arms 11 and 12, and the Done band's pan, count from `0`. The band stores the style `1` back on its next pass, and the `0xFF` arm (`0x801F8504..0x801F852C`) holds no `sb zero,0xd`, so the Done band's case 6 frames from the opposite side (`capture_exit_clears_style`).
 
 A recording of Shade's cast reads the counter `4288` on arm 10's last pass and `0` on arm 12's first, and the `0x50` endpoint `4580` on counter `146` over heading `1710`.
 

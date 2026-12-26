@@ -45,7 +45,7 @@ The release hold is the shorter of two. The dialog SM `FUN_80039B7C` stores `0x2
 
 `town01_npc16_dialogue_first_page` with Cross every `8` vsyncs shows it: the byte reads `32` on the page walks at `23`, `55`, `87` and on the close at `111`, draining by `2` a pass, and the talk reopens on `143`, the pass it reaches `0`, though Crosses land at `124` and `132` past the release hold. The placement has turned back off the player meanwhile and starts its next leg first (grade: disassembly + capture). Port: `DialogState::touch_hold`, set where each text runner walks past shown text, drained beside the release hold in the player tick, tested by `World::tick_field_interaction_probe` and the walk-touch dispatch; the walk film seats a state's own value (`retail_touch_hold`).
 
-An open box holds none of this word: the same state with Square pressed under the waiting pager reads `_DAT_8007B6B4 = 0` and the Square edge in `_DAT_8007B874`, so the leader swap's suppressor gate (`FUN_801D27E0`, `0x801D28A4..0x801D28C0`) holds only through the release hold, not under the box. The escape-timer scheduler `FUN_801D2EBC` sits out every frame of the hold too (`0x801D2EF4`).
+An open box holds none of this word: the same state with Square pressed under the waiting pager reads `_DAT_8007B6B4 = 0` and the Square edge in `_DAT_8007B874`, so the leader swap's suppressor gate (`FUN_801D27E0`, `0x801D28A4..0x801D28C0`) holds only through the release hold, not under the box. The escape-timer scheduler `FUN_801D2EBC` also skips every frame of the hold (`0x801D2EF4`).
 
 <a id="retail-capture-of-the-warp"></a>
 

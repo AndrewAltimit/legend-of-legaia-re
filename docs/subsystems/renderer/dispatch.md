@@ -23,8 +23,7 @@ tri pair and a quad pair - and the legal span is `flags 0x10..=0x27`
 
 - The low 2 bits of byte3 select the packet shape: `0` flat untextured, `1`
   flat textured, `2` gouraud untextured, `3` gouraud textured.
-- The quad bit `(flags >> 1) & 1` picks tri or quad, which is why each row's
-  second `flags` pair is its quad form.
+- The quad bit `(flags >> 1) & 1` picks tri or quad, so each row's second `flags` pair is its quad form.
 - Byte1 says whether the prim carries a leading **colour** block: rows 4/5
   (`flags 0x20..=0x27`, `byte1 = 3`) do, rows 0-3 (`byte1 = 0`) do not.
 - Rows 0/1 are the **light-source** textured rows: the texture block starts at

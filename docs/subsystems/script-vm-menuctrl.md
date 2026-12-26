@@ -510,8 +510,8 @@ inside the rect the destination is written to `(x, y, 2*zz - z)` facing
 Inside the rect the tick also copies the source's **clip** before the pose,
 when both actors' model words `+0x64` agree (`0x801E5204..0x801E5250`): the
 party-bank bit `+0x10 & 0x01000000`, the clip id `+0x5C`, the rate `+0x6A`
-and the cursor `+0x68`. This is what makes the image walk, run and stand with
-the player: every image record re-stages itself to the party model its source
+and the cursor `+0x68`. The image therefore walks, runs and stands with the player:
+every image record re-stages itself to the party model its source
 spawns with before it installs the pair (`4C 50 F0` / `F1` / `F2`, then
 `31 18` and its idle clip `22 02` / `22 09` / `22 10`), so the gate passes. A
 capture of the `conc2` tick on a pad walk
@@ -678,8 +678,8 @@ clamp `FUN_801DAA50` tests each halfword and, when non-zero, stores its
 **negation** into the field camera's focus point - `0x80089118` for X at
 `0x801DAB68`, `0x80089120` for Z at `0x801DAB84`, the words the field view
 builder feeds the MVMVA as translation. So the op moves the camera's look-at
-target, and a zero halfword means "no override", which is why both are
-cleared first. All eight references to the pair are in the field overlay: the
+target, and a zero halfword means "no override", so both are cleared first. All eight
+references to the pair are in the field overlay: the
 two `lh` reads in the clamp and the six stores of this arm.
 
 Only `uru` (PROT 0435) uses it: 46 coherent occurrences beside `0x45 C0`
@@ -738,9 +738,9 @@ All three advance: sub-2 and sub-6 exit through `0x801E00B8`
 `4C D2 0F .. 4C D2 16` back to back. A VM that halts on them holds a
 cross-context `CC <ch> D6 <b1>` record forever.
 
-A context's retire bit is what makes `4C D2` do anything: `31 03` on itself or
+`4C D2` only has an effect when the context's retire bit is set: `31 03` on itself or
 `B1 <id> 03` on another raises `+0x10 & 8`, `FUN_8002519C` stops walking the
-node, and `FUN_8003C83C` then answers nothing for its id. The disc spends it on
+node, and `FUN_8003C83C` then finds no context for its id. The disc spends it on
 story gates in spawn sections (`cave01` P1[3]), on the pickup itself (`cave01`
 P1[9], after `39 A3` and `50 74`), and in paired records: `balden` `P2[18]`
 retires ten placements and `P2[19]` re-seats them with `4C D2`, spawn section
@@ -1268,7 +1268,7 @@ overlay:
 - the walker's restore at `0x801EFE7C`.
 
 The read set is four: the **pad remapper** loads it twice in `SCUS_942.54`
-(`0x800467E8`, `0x80046840`) - which is what makes it a rotation - plus this
+(`0x800467E8`, `0x80046840`) (so it is a rotation), plus this
 arm's compare at `0x801E0EBC` and the walker's save at `0x801EF320`.
 
 ### 0x4C nibble-0x50..0x5F - the five sub-op table
@@ -1303,8 +1303,8 @@ below `0xF0`, clearing ctx flag `0x01000000`) or the player bank
 `FUN_80020F88`, which binds the actor's render node to the TMD at pool slot
 `+0x64` - the actor starts drawing the new mesh. The re-stage re-sizes the
 render node too: `FUN_80024D78` writes the new TMD's object count into it
-(`0x80024D94..0x80024D9C`) and one part pointer per object, so the clip bound
-next poses the new mesh's parts, whatever the old model's count was. `dolk`
+(`0x80024D94..0x80024D9C`) and one part pointer per object, so the clip bound next
+poses the new mesh's parts and does not depend on the old model's count. `dolk`
 `P2[11]`, the pens beat after the Genesis Tree revives, turns a ten- and a
 seven-part monster into four-part people (`CC 24 50 85 00` then `A2 24 1B`,
 `CC 25 50 86 00` then `A2 25 1C`); the port drops the slot's bound bone count
@@ -1560,8 +1560,8 @@ leaves through `j 0x801E3624` with the slot store (`sh v0,0x24(s5)` /
 `taiku` P2[16] (Zora Castle's post-boss cutscene, `CC 25 43 00 00 00 00`)
 depends on it.
 
-**Sub-2's ramp moves `+0x8E` alone, and the actor tick turns it into Y.** The
-tween writes the slot and nothing else; the `world_y = -value` mirror is the
+**Sub-2's ramp moves `+0x8E` alone, and the actor tick turns it into Y.** The tween
+writes only the slot; the `world_y = -value` mirror is the
 immediate arm's. An actor carrying `+0x10 & 0x20000000` takes
 `+0x16 = -(+0x8E)` every frame in the per-actor tick's height arm
 (`FUN_8003BC08`, [motion-vm.md](motion-vm.md)) instead of the ground sample.

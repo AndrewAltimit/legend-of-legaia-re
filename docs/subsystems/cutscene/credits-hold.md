@@ -20,8 +20,9 @@ length. The init `FUN_801D6704` is one synchronous call:
 ## Credits
 
 Between two credits vignettes the black screen lasts `130` vsyncs: the `126`-vsync floor and four
-vsyncs of the init's own waits. A per-vsync PCSX-Redux film of the whole chain reads that figure
-at all eight scene changes, whatever the destination block's size (240 KB to 680 KB). Ahead of it
+vsyncs of the init's own waits. A per-vsync PCSX-Redux film of the whole chain reads
+that figure at all eight scene changes, for destination blocks from 240 KB to 680 KB.
+Ahead of it
 come the scene-change packet and the streaming actor's `0x46`-frame hand-off (72 vsyncs; 92 into
 `eddoman`).
 
@@ -51,7 +52,7 @@ the request and loaded indices, the driver's sectors left `gp+0x968`) on eight d
 | To the counter zero (`0x801D6A64`) | the departing frame's step (`DAT_1F800393`) + 1 | the frame that stored mode `2` waits out its `VSync(step)`, then the init's set-up |
 | The floor | `126` | `VSync(0)` until the counter reads `0x7E` (`0x801D7110..0x801D713C`) |
 | The source's close | `2` or `0` | with sound-flag bit 2 clear and the field-BGM source open (`_DAT_80070534`), the init detaches and closes it with a `VSync(0)` either side of `FUN_80064BD0(0)` (`0x801D7154..0x801D718C`) |
-| The poll loop | `110`, or `55` behind a door that keeps the music | two `0x34800`-byte reads at the drive's rate, the scene's track (`0x80024678`) and its side-band bank, whatever the entries' own sizes; behind sub-op `6` the track is latched without a read |
+| The poll loop | `110`, or `55` behind a door that keeps the music | two `0x34800`-byte reads at the drive's rate, the scene's track (`0x80024678`) and its side-band bank, regardless of the entries' own sizes; behind sub-op `6` the track is latched without a read |
 | A pack past the floor | the overrun | below |
 
 The totals for the eight hops are in the [case notes](case-notes.md#door-load-times).
@@ -110,7 +111,7 @@ The read takes the drive's time. The chunk stream (`FUN_8001EEF0` -> `FUN_8003EB
 `FUN_8003E800`) queues the sector count and the driver `FUN_8003DAA8` issues `CdlSetloc`,
 `CdlSetmode` (`0xA0`, double speed) and `CdlReadN` from its callbacks within a fiftieth of a
 vsync. The first sector arrives two sector times (`0.8` vsyncs) after `CdlReadN` and the second
-`7_229_850` cycles (`12.8` vsyncs) after it on every read, whatever its distance from the head:
+`7_229_850` cycles (`12.8` vsyncs) after it on every read, at any distance from the head:
 PCSX-Redux serves one sector, then waits thirty sector times for the changed location. The rest
 arrive one every `0.4` vsyncs, so `n` sectors are in `12.8 + 0.4 * (n - 2)` vsyncs after the
 command; the last sector's interrupt

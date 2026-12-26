@@ -71,7 +71,7 @@ One byte is both the price and the drawn width of a command:
 
 The "commands" column is `floor(100 / cost)` for a turn of that one command, as an illustration of the formula below.
 
-Only the weapon-hand command varies: Left (`0x0C`) for Vahn and Gala, Right (`0x0D`) for Noa. The other three are `0x1E` in every retail section. The far penalty is twice the off-class penalty, which is where the popular "off-class doubles the arm" shorthand comes from. Off-class itself is ×1.4, not ×2.
+Only the weapon-hand command varies: Left (`0x0C`) for Vahn and Gala, Right (`0x0D`) for Noa. The other three are `0x1E` in every retail section. The far penalty is twice the off-class penalty; the popular shorthand "off-class doubles the arm" comes from this. Off-class itself is ×1.4, not ×2.
 
 Live readings of `DAT_801C9360[char][0x0C] + 0x74` agree with the disc: Gala + Ra-Seru Club reads `0x1E`, Gala + Nail Glove reads `0x2A`, Vahn + Astral Sword reads `0x36`.
 

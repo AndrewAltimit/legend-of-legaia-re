@@ -86,9 +86,9 @@ for all three kingdoms by the disc-gated test
 
 Per-cell UVs follow the retail emitter's corner orientation: U along +X/col,
 **V flipped vs +Z/row** (the low-Z corner samples the tile's bottom texel row).
-This is baked into `build_walk_heightfield`, so the viewer inherits it for free;
-it is what makes directional transition tiles (coastline sand, ridge faces) flow
-continuously instead of mirroring in place. See
+This is baked into `build_walk_heightfield`, so the viewer has it too. With it,
+directional transition tiles (coastline sand, ridge faces) continue from one tile to
+the next instead of mirroring in place. See
 [`world-map.md`](world-map.md) "Ground texturing".
 
 The heightfield's per-cell `[clut, tpage]` reference the terrain atlas
@@ -222,8 +222,8 @@ translation, while the ground bakes `-lut` into its vertices and lands at
 below the surface by `2*(lut - y_off)` (Drake's mountain cells have a LUT up
 to 288, enough to bury a cave entrance). The site viewer's full-map path
 applies the same negation. The "landmarks" checkbox toggles the layer. The
-fragment shader's PSX cutout rule (BGR555 `0` with STP `0` discards) is what
-makes the tree quads read as foliage; the `u_no_discard` silhouette fallback
+fragment shader's PSX cutout rule (BGR555 `0` with STP `0` discards) gives the tree
+quads the shape of foliage; the `u_no_discard` silhouette fallback
 is off in the assembled path, since the kingdom's real VRAM image is uploaded
 and CLUTs resolve like retail.
 
@@ -514,8 +514,8 @@ The story's Mist is not the haze. On the world map retail draws it with the
   sampling page `(448, 0)` through CLUT `(0, 473)` (`FUN_8003F3FC`,
   `FUN_8003F86C`).
 
-The region flags are the per-area Mist lifts: a region stops spawning once
-the story sets its flag, which is how an area clears. The three kingdoms'
+The region flags are the per-area Mist lifts: a region stops spawning once the story
+sets its flag, and the area is then clear. The three kingdoms'
 tables:
 
 | Kingdom | Regions | Flags |

@@ -36,7 +36,7 @@ The point form is `seru_magic_ticks::struck_seat_facing`. [The summon shadow's f
 
 **Viguro's point.** PROT 0909 measures the row first (`FUN_801DCEAC(9, sp+0x30, ..)` at `0x801F7540..0x801F7560`), and each seat it strikes turns to face that centroid. A lone foe stands on it, so it is thrown straight along heading `0x800`. The centroid is the mean of the live seats' positions. Cast on the three foes of `nilboa_lucifer_pre_cross_beam`, the sweep stores `0xF6`, `0x758` and `0x9F4` at `0x801F7734`. The headings from the seats to their mean, `(386, 521)`, are `0xF7`, `0x758` and `0x9F5`; those to the creature would be `0xFF6`, `0x95B` and `0xA9B`. Grade `disassembly` + `capture`.
 
-**Mule's point.** PROT 0929's turn reads its point off the stack, `sp+0x30` / `sp+0x34`, which on the hit arm's pass hold the prologue's zeros (`0x801F6A58..0x801F6A60`). The arm that stores the negated camera focus there (`0x801F8548..0x801F856C`) leaves through the epilogue (`j 0x801F8B0C` at `0x801F85D8`), so the hit arm, entered at `0x801F85E0`, never sees it.
+**Mule's point.** PROT 0929's turn reads its point off the stack, `sp+0x30` / `sp+0x34`, which on the hit arm's pass hold the prologue's zeros (`0x801F6A58..0x801F6A60`). The arm that stores the negated camera focus there (`0x801F8548..0x801F856C`) leaves through the epilogue (`j 0x801F8B0C` at `0x801F85D8`), so the stored value does not reach the hit arm, entered at `0x801F85E0`.
 
 ## PROT 0904 (Theeder)
 
@@ -155,7 +155,7 @@ The console skips a triangle wider than `1023`. PCSX-Redux draws it: its `checkC
 
 Port: the screen composer wraps every packet whose coordinate leaves the 11-bit field and keeps or drops the quad by the rule the frame is drawn under, the console's span limit or the emulator's test (`screen_prim::gpu_wrap_packets`, from `compose_screen_prims` in PSX mode). The overlay shader shades each half of a folded quad as the half it was rasterised for (`screen_overlay`'s `gpu_fragment`). On a console the frame shows no core on that pass; the clean frame keeps the unwrapped line.
 
-**Arm 14.** Arm 14 calls no packet routine. The port's director holds the tick body off the arm's countdown passes, so `World::theeder_draw` answers nothing past the retract's last pass, the one that leaves arm 13. That pass also takes the attack name down (`FUN_800319A8(0)` at `0x801F7FC4`).
+**Arm 14.** Arm 14 calls no packet routine. The port's director holds the tick body off the arm's countdown passes, so `World::theeder_draw` draws nothing after the retract's last pass, the one that leaves arm 13. That pass also takes the attack name down (`FUN_800319A8(0)` at `0x801F7FC4`).
 
 **Film.** On retail's steps and words the `0x82` film reads `exact` `.9993`: the first sweep frame `.991`, arm 14 `.999`. Grade `disassembly` + `capture`.
 
@@ -239,7 +239,7 @@ Arm 1's show lands on the pass of the call. Retail's record makes it inside the 
 
 **Arm 12** ends on a loop over seats `3..7` storing render flag `4`, the tint pass's blue arm, on every seat whose `+0x14C` is non-zero (`0x801F72C4..0x801F72FC`), so the row turns blue under the bubbles.
 
-**Arm 13's hits** remove the tint again: each stamps `+0x04 = 0x3FF00000`, `+0x0C = 0x1000` and `+0x21C = 0` (`0x801F7440..0x801F745C`). The stores are inside the live / targetable branch but outside the damage, so `gizam_tick` makes them even when the host folds the damage elsewhere. Without them a killed foe would enter its defeat fade from the full blue lane and hold arm 14's poll sixty ticks longer than retail's. The same branch turns the seat to face the creature (`0x801F7460..0x801F7488`, [struck seats' facing](#a-strike-turns-the-seat-it-hits)) and ends on `+0x16E |= 1` (`0x801F749C`): every seat the sweep reaches is left in Venom, whatever its roll did.
+**Arm 13's hits** remove the tint again: each stamps `+0x04 = 0x3FF00000`, `+0x0C = 0x1000` and `+0x21C = 0` (`0x801F7440..0x801F745C`). The stores are inside the live / targetable branch but outside the damage, so `gizam_tick` makes them even when the host folds the damage elsewhere. Without them a killed foe would enter its defeat fade from the full blue lane and hold arm 14's poll sixty ticks longer than retail's. The same branch turns the seat to face the creature (`0x801F7460..0x801F7488`, [struck seats' facing](#a-strike-turns-the-seat-it-hits)) and ends on `+0x16E |= 1` (`0x801F749C`): every seat the sweep reaches has Venom afterwards, whatever damage was rolled.
 
 Arm 13's leaving pass also clears the caption after its exit shot (`FUN_800319A8(0)` at `0x801F75D4`).
 

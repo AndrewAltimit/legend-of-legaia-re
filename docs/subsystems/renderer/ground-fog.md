@@ -153,7 +153,7 @@ lies `HAZE_DEPTH` below its rim at `haze_weight` - nothing next to the rim,
 thickest at `HAZE_PEAK` - and zero wherever something drawn stands above that
 plane, so it never lies on a lower roof or slope; past the field's edge it
 continues off the nearest border cell's rim. The mesh carries a haze vertex
-as a **negative** weight, which is how the shaders tell the two apart.
+as a **negative** weight, so the shaders can tell the two apart.
 
 The field also travels as a small RGBA8 texture (`FogGround::texels`:
 coverage, spill, flow), uploaded once per scene: the shaders fade the bank

@@ -130,7 +130,7 @@ Some states are left out of the table:
 
 The **`emitter`** channel (`--cue-voices`) adds the state's own cue voices to the track render,
 for scenes with a looping sound such as Rim Elm's river. The voices are resumed from the state's
-SPU: voice records owned `0x21`, here voices 16..18, and nothing else. A silenced recording cannot
+SPU: only the voice records owned `0x21`, here voices 16..18. A silenced recording cannot
 show the emitter alone, because stopping the sequences leaves their held notes ringing beside it.
 
 An offset scan between the two halves has its best residual at `0` in every window, so the river

@@ -48,7 +48,7 @@ Ozma's closing hit stages the knockdown `+0x1F1` on every living target (`0x801F
 
 Each of Mushura's and Zenoir's rolls also adds to the readout's value window `0x801F6980` through the finisher, and the module replaces the raw roll there with the amount it applied. Every Mushura roll keeps the readout flag down until arm `0xC`'s pass raises it, which opens the [value rows](../battle-hud.md).
 
-Every roll is a whole `FUN_801DD0AC`, which calls the finisher `FUN_801DDB30` on the way out (`0x801DD478`). The spell XP tail and the victim's spirit gauge therefore run on the raw roll, whatever the module then lands. The pre-hits, Mule's wave and Ozma's ladder all roll through `World::summon_module_roll`, and the band's fold credits their XP beside its own hits'.
+Every roll is a whole `FUN_801DD0AC`, which calls the finisher `FUN_801DDB30` on the way out (`0x801DD478`). The spell XP tail and the victim's spirit gauge therefore use the raw roll and not the damage the module applies afterwards. The pre-hits, Mule's wave and Ozma's ladder all roll through `World::summon_module_roll`, and the band's fold credits their XP beside its own hits'.
 
 ## Fades and waits on the creature
 
@@ -151,7 +151,7 @@ The bump is bit 0 over the playing clip's own id, so the node's first tick advan
 
 `World::apply_mushura_run` carries the creature's fall and spin down the victim's lane in arms 6..8:
 
-- **Victim.** Arm 6's pass steps it back a sixth of its body radius (`*(+0x22C)[+0x58] / 6` into `+0x38`, the `0x2AAAAAAB` divide at `0x801F6FB0..0x801F7000`: `112` on Gobu Gobu's `672`). Arm 7's pre-hit turns it down the lane (`+0x46 = 0x800` at `0x801F7254`, whatever it staged). The reaction staged there (clip 4, then 5) then slides it straight back to `z = 426` before arm 9's `+0xCA`, as a retail RAM image holds it.
+- **Victim.** Arm 6's pass steps it back a sixth of its body radius (`*(+0x22C)[+0x58] / 6` into `+0x38`, the `0x2AAAAAAB` divide at `0x801F6FB0..0x801F7000`: `112` on Gobu Gobu's `672`). Arm 7's pre-hit turns it down the lane (`+0x46 = 0x800` at `0x801F7254`, regardless of the clip it staged). The reaction staged there (clip 4, then 5) then slides it straight back to `z = 426` before arm 9's `+0xCA`, as a retail RAM image holds it.
 - **Banking.** The fall of arms 7 and 8 banks the creature, `-sin(word * 32) / 8` (`0x801F70A8..0x801F70D4`), level on arm 8's pass.
 - **Idle rate.** Arm 8's pass writes `3` into the rate byte `+0x78` of the entry the creature's cast record `0x801C9348[4]` points at from `+0x4C` (`0x801F7324..0x801F7338`), idle `0`'s. The entry is archive RAM, so every later commit keeps the byte, and from arm 9 on the idle advances `24` a pass instead of `32`, as the recording's cursors read. Its walk dust (`FUN_801DEA50`) falls with it. Without the store the cast emits seven more dust spawns in arm 9, `19` `rand()` words, and every later draw of the cast is offset from retail's.
 - **Tint.** Arm 9's pass points the creature at its target and sets the soft-red word. Arm `0xA` sets the steady red word with the additive mode word `+0x08 = 0x81000000`, cleared on arm `0xB`'s pass.

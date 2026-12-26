@@ -24,7 +24,7 @@ address onto the port's). Retail's writes are applied to one copy, and that copy
 back as `ENVX`, the input of the allocation scan. Both sides start the score from the top on an
 idle voice file.
 
-- **Key-on lead.** The port's KON falls one vsync ahead by construction, because retail flushes at
+- **Key-on lead.** The port's KON is always one vsync ahead, because retail flushes at
   the top of the next calc. The lag is measured off the first key-on.
 - **Sample clock.** The port's sample clock starts that vsync ahead as well, so each of its steps
   renders the samples of the retail vsync it pairs with. On a clock started level with retail's, a

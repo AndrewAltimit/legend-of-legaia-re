@@ -901,8 +901,7 @@ bias (`if (sum < 0) sum += 0x1fff`), shifts `>> 13` and returns `0xf - blocks`
 into `_DAT_801F01F0`. The result is **not clamped** (an over-full card returns
 a negative count), and the first argument is dead.
 
-**Classification order is load-bearing.** It is why a foreign save is never
-mistaken for a free block:
+**Classification order matters.** Because of it, a foreign save is never mistaken for a free block:
 
 1. Clear both per-slot arrays. Class `0` means "occupied by something
    unreadable".
@@ -1058,7 +1057,7 @@ file name carries a Legaia prefix (`names_a_legaia_save`).
 
 Both read a card block through `MountedCard::save_at`, which refuses a block that is not the first of a save.
 
-**Tick rate is load-bearing.** Every timer here counts 60 Hz frames (retail
+**Tick rate matters.** Every timer here counts 60 Hz frames (retail
 scales each increment by the frame-skip factor `DAT_1f800393` to the same
 end), so a host must tick the session on a real 60 Hz clock, not once per
 rendered frame or once per input. For this reason the browser page runs the menu on its own clock.
@@ -1155,8 +1154,7 @@ looks like beyond records, flags page and bag:
   from; the flag drops at the initialiser's epilogue. No facing is stored. The
   port arms the same operand before the saved scene's entry
   (`SceneHost::arm_resume_seat`) and never for a fallback landing; a `(0, 0)`
-  snapshot reads as no position. The browser page's free-roam seat heuristic
-  sits out a resume entry.
+  snapshot reads as no position. The browser page's free-roam seat heuristic does not run on a resume entry.
 - **The audio levels.** Configured level (cold reset `0xD7`) and voice / SFX
   volume (cold reset `200`). The next MAN load sets the live level to the configured one (`_DAT_8007B910 = _DAT_8008457C` in `FUN_8003AEB0`'s non-skip
   arm), the volume reduction in battle is a percentage of it, and every voice-attr key-on
@@ -1306,8 +1304,8 @@ the four-slot record array, the story-flag window, the inventory, the gold
 slot, the nine minigame words, the records tallies and the play clock - and
 restamps the checksum.
 Every byte outside those regions survives, which is right for editing an
-existing save and is the sharp edge for a new one. Write order is records,
-then flags, then inventory, which is what reclaims slot 3's aliased tail.
+existing save and is the sharp edge for a new one. Write order is records, then flags,
+then inventory, so the later writes overwrite slot 3's aliased tail.
 `engine-core/tests/save_block_checksum.rs` pins the region list.
 
 The window rides with the save. Retail's compose copies the whole
@@ -1654,8 +1652,8 @@ vertex colour is `(0xFF * b') >> 8`. The function also carries a dead
 triangle-wave pulse computation.
 
 All six records read tpage `0x0098` and CLUT `0x7AC0`: the 8bpp page at VRAM
-`(512, 256)` with its palette at `(0, 491)`, which is where the title TIM
-(PROT 0890 at `0x14228`, `legaia_ui_formats::title_pak`) uploads. In the
+`(512, 256)` with its palette at `(0, 491)`, the place where the title TIM (PROT 0890
+at `0x14228`, `legaia_ui_formats::title_pak`) uploads. In the
 `save_select_idle` state the page and the CLUT row are byte-equal to that TIM,
 and both catalogued states on this screen (`title_menu_idle`,
 `save_select_idle`) hold `_DAT_8007B820 = 1` and `_DAT_8007BB00 = 1`. These
@@ -1926,8 +1924,8 @@ multiplies split it into `f / 216000`, `f / 3600 - 60h` and
 
 **The location test.** The panel copies `0x24` bytes of the location to the
 stack and rejects the string when it is 33 bytes or longer or holds any byte
-outside `0x20..0xB0` (`0x801E0A2C..0x801E0A78`). A rejected block prints its
-badge and nothing else: no location, time, or party rows.
+outside `0x20..0xB0` (`0x801E0A2C..0x801E0A78`). A rejected block prints only its
+badge: no location, time, or party rows.
 
 Per-character columns iterate `i = 0..slot_buf[+0x28]`, column base
 `16 + i * 96` (16 / 112 / 208), row base `s3 = local_34 + 20` (158 landed):

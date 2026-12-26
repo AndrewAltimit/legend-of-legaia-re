@@ -188,9 +188,9 @@ the colour pipeline; no placement drops for a missing CLUT. Pinned by
 The rules below hold for every scene.
 
 **The mesh id is the placement record's `+0x10` field** (retail
-`FUN_80020F88`), not its position in the pack. Not `pack = obj_idx - 5`: that
-maps obj 114 to the untextured pack 109, where the record resolves it to the
-textured pack 84, which is what the live battle-scene actor list shows. The
+`FUN_80020F88`), not its position in the pack. The formula `pack = obj_idx - 5` is
+wrong: it maps obj 114 to the untextured pack 109, but the record resolves it to the
+textured pack 84, and the live battle-scene actor list shows pack 84. The
 retail binding pass - both refresh arms, the kind table, the `0x9C`-byte
 render-node allocation and the mesh-chain follow-through - is under
 [`FUN_80020F88`](../../reference/functions/renderer.md#80020f88) and ported as

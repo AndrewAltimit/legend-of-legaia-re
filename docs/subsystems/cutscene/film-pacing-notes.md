@@ -10,7 +10,7 @@ A field frame lasts as many vsyncs as its work needs. If the port prices a frame
 
 ## Films that differ
 
-Over the set the camera is off on `1185` of `194607` vsyncs on the model's own price, which is what play runs on and what the baseline holds, and on `5367` with the anchor (`--state-anchor`). On retail's own frames (`--seat step`) and `rand()` words (`--seat step,rand`) it is off on `18`, so what is left is frame length. Most field cost terms are on by default; the ones that are off are listed with their reasons in [decided defaults](../engine/decided-defaults.md). These films still differ:
+Over the set the camera is off on `1185` of `194607` vsyncs on the model's own price (used in play and in the baseline), and on `5367` with the anchor (`--state-anchor`). On retail's own frames (`--seat step`) and `rand()` words (`--seat step,rand`) it is off on `18`, so what is left is frame length. Most field cost terms are on by default; the ones that are off are listed with their reasons in [decided defaults](../engine/decided-defaults.md). These films still differ:
 
 | Film | Camera off, anchored | Unanchored | Where it differs on the model's own price |
 |---|---|---|---|
@@ -46,7 +46,7 @@ Starting from the film's own opening level instead (`cutscene-films.py --film-an
 
 ## `korb3` on its own anchor
 
-On the film's own anchor `korb3` `P2[2]` reaches vsync `495` on retail's frame: the `+4` there is the state's anchor and nothing else. The film ends on retail's vsync and parts in two places between, each on a rung of the frame step. Both sides are read off the ring samples, retail's from the recording and the port's from `LEGAIA_RC_WALK_COST=1` (`engine.cost.csv`, the re-priced sample of each frame). Grade `capture`.
+On the film's own anchor `korb3` `P2[2]` reaches vsync `495` on retail's frame: the `+4` there comes only from the state's anchor. The film ends on retail's vsync and parts in two places between, each on a rung of the frame step. Both sides are read off the ring samples, retail's from the recording and the port's from `LEGAIA_RC_WALK_COST=1` (`engine.cost.csv`, the re-priced sample of each frame). Grade `capture`.
 
 | Band | Retail's samples | The port's samples | Effect |
 |---|---|---|---|

@@ -138,8 +138,9 @@ the HUD does not appear during scenes. This arm is taken on any of four terms
 It arms the same countdown but consults the marker `_DAT_8007B5F4`, which shortens it to `0` under
 Immediate and `0x50` under Gradual.
 
-**Engaged bit.** The script runner `FUN_80039B7C` raises it on every frame it steps a spawned
-context, which is why no ending scene shows a party readout. The bit is read a frame behind: the
+**Engaged bit.** The script runner `FUN_80039B7C` raises it on every frame it steps a
+spawned context, so no ending scene shows a party readout. The bit is read a frame
+behind: the
 player node is on `_DAT_8007C34C`, the first list `FUN_80016444` walks, and the runner steps from
 `FUN_8003BC08` on the later `_DAT_8007C354` list, so the frame a record first engages the player
 still draws the readout. Port: `world_map_panel_host::field_hud_rearm_held` answers the term for

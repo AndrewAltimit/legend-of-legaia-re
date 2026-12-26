@@ -96,7 +96,7 @@ carry no per-strip records.
 
 The swirl is a radial fan of the captured screen in 16 bands. Each band samples the trig tables at
 stride `0x80`, one entry every 64 units of a 4096-entry table, so `0x21` columns span exactly half
-a turn. The other half is written as an x-negated mirror, which is why a band is `2 * 99` vertices
+a turn. The other half is written as an x-negated mirror, so a band is `2 * 99` vertices
 and not `65 * 3`. A band carries an inner radius `4 + b * 0x10` and an outer `0x14 + b * 0x10`;
 the products are clamped to `+-0xA00` (x) and `+-0x760` (y), so the outer bands stop being
 circular and become the screen rectangle.
@@ -185,8 +185,9 @@ again - accepting unless `nclip1 <= 0 && nclip2 >= 0` - a near cutoff against `0
 `AVSZ4` for a per-primitive OT slot.
 
 The accept rule is **single-sided**: a planar quad's two strip triangles wind oppositely, so the
-straight orientation passes and the reversed one rejects, which is why the packet's back face
-reverses its corner order relative to the front (each culls exactly when it faces away).
+straight orientation passes and the reversed one rejects. The packet's back face
+therefore reverses its corner order relative to the front (each culls exactly when it
+faces away).
 
 A port needs four inputs, all of them pinned:
 

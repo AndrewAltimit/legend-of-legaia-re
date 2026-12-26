@@ -120,7 +120,7 @@ The talker's own seat (`23 x z`, no target byte) lands on the talker. The talk a
 
 ## Wall-slide resolution (`FUN_80046494`)
 
-The "direction decode" is a **wall-slide resolver**. When the held direction is blocked it probes along the wall and ORs in a *perpendicular* direction, which is what makes the player skid along a wall instead of sticking. The returned mask can name an axis the pad never asked for.
+The "direction decode" is a **wall-slide resolver**. When the held direction is blocked it probes along the wall and ORs in a *perpendicular* direction, so the player slides along the wall instead of sticking. The returned mask can name an axis the pad never asked for.
 
 Two paths return the raw mask untouched: the remapped pad has bit `1` set (`mask & 2`, the no-clip bit), or the direction is one of the four pure diagonals. **Diagonals are never slide-resolved** - the per-axis step already resolves their two axes independently.
 

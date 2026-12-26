@@ -53,7 +53,7 @@ The combo cluster is the `HIT` / `TOTAL` or `DAMAGE` readout (record 80) that sl
 
 **Layout.** Its draw (`FUN_801E805C`, `0x801E89D8..0x801E91B8`) places every part off record 80's widget: the word at `x + 0x50 - 0x10 * digits` (`DAMAGE` eight further left, when the push count `ctx[+0x273]` reads `1`), the value's 16-px cells ending at `x + 0x88`, and on a count above `1` the `HIT` word and the count's 24-px cells above. The digit loops multiply by ten over the 32-bit total in `DAT_8007BD14`, so a total past `65535` draws all its digits. `crates/retail-exec/tests/value_readout.rs` (`the_combo_cluster_draws_as_retail`) compares `combo_cluster` with that draw.
 
-**Word.** One hit reads `DAMAGE`, and more than one reads `HIT` / `TOTAL`, whatever the action. The readout pass tests the action's damage-number push count `ctx[+0x273]` against `1` (`0x801E8AB0..0x801E8AB8`, and again at `0x801E8B64` ahead of the `HIT` word). A one-hit cast therefore reads `DAMAGE` (`battle_gimard_tail_fire_a`), and so does every one-swing monster strike (the Ogre's on `battle_geremi_ogre_strike`, Cort's on `battle_jou_cort_181_strike`). Port: `BattleHud::push_popup` sets the cluster's style from its hit count.
+**Word.** For every action, one hit reads `DAMAGE` and more than one reads `HIT` / `TOTAL`. The readout pass tests the action's damage-number push count `ctx[+0x273]` against `1` (`0x801E8AB0..0x801E8AB8`, and again at `0x801E8B64` ahead of the `HIT` word). A one-hit cast therefore reads `DAMAGE` (`battle_gimard_tail_fire_a`), and so does every one-swing monster strike (the Ogre's on `battle_geremi_ogre_strike`, Cort's on `battle_jou_cort_181_strike`). Port: `BattleHud::push_popup` sets the cluster's style from its hit count.
 
 #### Opening
 

@@ -109,8 +109,9 @@ When a shout's polls start depends on where the drive's head stands. The battle 
 selector `FUN_8004DA00` parks the idle drive on the acting member's long bank `(char - 1) * 2` for
 an Attack (`0x8004DAFC`), and re-parks it once each clip's read is done. The anim commit's voice
 sites (`FUN_8004AD80` into `FUN_8004C140`, then `FUN_8003D53C`) start a shout from that bank or
-from another file. PCSX-Redux answers a `CdlSeekL` to the parked sector in `21k` cycles and any
-other seek in `1827k`, whatever its distance: every clip seek of the arts and enemy `--cd-trace`
+from another file. PCSX-Redux answers a `CdlSeekL` to the parked sector in `21k` cycles
+and any other seek in `1827k`, at any distance: every clip seek of the arts and enemy
+`--cd-trace`
 recordings reads one or the other.
 
 - A parked shout loads its own pass from the start.

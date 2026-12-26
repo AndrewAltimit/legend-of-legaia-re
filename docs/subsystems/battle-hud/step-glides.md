@@ -147,7 +147,7 @@ The flee confirm's `Run` tab walking back (`04/1`, step 4) leaves the tab seat
 as the round prompt's blue `Run` chip, not as the gold tab it stood as: a
 PCSX-Redux film of `gaza2_card_first_menu` (Right, Cross, then Circle under
 `autorun_hud_glide_film.lua`) shows the record blue from its first frame at
-`(16, 12)` to its landing at `(180, 86)`, which is what the port draws.
+`(16, 12)` to its landing at `(180, 86)`. The port draws the same.
 
 The round prompt's pair leaves by halves. Step 1 sends `Run` off the right edge
 (`05/0`, `(180, 88)` to `(328, 88)`) while `Begin` walks up to the tab seat, and

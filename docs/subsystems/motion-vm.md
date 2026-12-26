@@ -178,8 +178,8 @@ the pursue VM `FUN_8003774C` (`+0x10 & 0x400`), the scripted VM
 clear, bytecode `+0x80` present, `+0x10 & 8` clear), and the animation clip driver `FUN_800204F8`
 (`+0x5C > 0` or `+0x10 & 0x1000`).
 
-The `+8` word is not a dialogue or modal-window flag, which is how it was
-first read. Its writers are two brackets that set it to `1` before a call and
+The `+8` word is not a dialogue or modal-window flag, although it was first read as
+one. Its writers are two brackets that set it to `1` before a call and
 clear it after: the scene-init bind sweep `FUN_8003AEB0` (`0x8003B73C` /
 `0x8003B928`) and the field VM around its script-context spawn calls
 (`0x801E2820` / `0x801E282C` around `FUN_8003CF7C`, `0x801E2BBC` /
@@ -633,7 +633,7 @@ and `0x20` share `0x03`'s.
 a `while (!did_work)` loop: the head at `0x800382F0` re-reads `actor+0x84`,
 jumps through the table, and the epilogue at `0x80039B44` loops back unless
 the arm executed `addiu s8, s8, 1`. An op that does not yield advances the PC
-and the **next op runs in the same frame**, which is why a stream can raise a
+and the **next op runs in the same frame**, so a stream can raise a
 story flag, swap a model and start three tweens between two frames.
 
 | op | width | yields | effect |
@@ -721,8 +721,8 @@ first is the eight-entry compass LUT the facing ops also use; the second,
 starting sixteen bytes later at `0x80073F14`, is the **axis bitmask** table
 (`1` = `+Z`, `2` = `-Z`, `4` = `+X`, `8` = `-X`) that every walk op reduces
 its heading index through before touching a coordinate. Entry `i` of the
-bitmask table is exactly entry `i` of the compass in bit form, which is why
-diagonal indices move both axes by the same per-tick step. The two tables
+bitmask table is exactly entry `i` of the compass in bit form, so diagonal indices move
+both axes by the same per-tick step. The two tables
 being adjacent is also what a `& 0xF` index overreads into.
 
 #### Ops `0x03` / `0x19` / `0x20` `[op, b1, b2]` - the directional step
@@ -765,8 +765,8 @@ actor - which is why a `0x17` write and a wander share a record:
    draw **retires the op** rather than redrawing.
 2. **Turn.** Rotate to the picked compass point at `0x1000 >> (bits + 2)`
    per tick. Skipped outright when the actor already faces that way.
-3. **Walk.** Step `0x80 >> (bits + 2)` units for `2 << bits` ticks - 64
-   units, half a tile, whatever the pace - then flip a coin: half the time
+3. **Walk.** Step `0x80 >> (bits + 2)` units for `2 << bits` ticks - 64 units, half a
+   tile, at every pace - then flip a coin: half the time
    the op retires, half the time it drops back to phase 1 and keeps going.
 
 Two things separate the wander's turn from the ambient facing ops. It takes
@@ -874,8 +874,8 @@ moves. Suppressing the ops instead would stall a stream on its first walking
 op - a blocked directional step re-runs forever without advancing its PC -
 and a `0x07`/`0x08` story-flag write further down it would then never fire.
 
-That gate distinguishes the two facings this VM writes, which is why the VM
-reports them separately (`AmbientMotion::walk_yaw`). The `0x04` / `0x0D`
+That gate treats the two facings this VM writes differently, so the VM reports them
+separately (`AmbientMotion::walk_yaw`). The `0x04` / `0x0D`
 ramps are ambient turning in their own right and mirror either way; a walk
 op's heading write is *walk-direction-implied* facing and means nothing apart
 from the step it accompanies. Publishing it while suppressing the step makes
@@ -998,8 +998,8 @@ interpolates on that raw value, so raw headings above `0x1000` are observable
 live mid-turn. Only the endpoint lands back in range, written as the LUT
 entry verbatim. Renderers consume `+0x26 & 0xFFF`, so none of this shows on
 screen - but a port that masks per tick diverges from the traced `+0x26` on
-every wrap-crossing turn. The arc measurement inside `0x04` *is* taken mod
-`0x1000`, which is why a raw out-of-range heading still feeds back correctly.
+every wrap-crossing turn. The arc measurement inside `0x04` *is* taken mod `0x1000`, so
+a raw out-of-range heading still gives the correct arc.
 
 #### Placed objects turn on their streams
 
@@ -1474,7 +1474,7 @@ site loads.
 `FUN_8001E890` sets `0x8007B6F8 = pack_count + *(u32*)0x8007B824`
 (`0x8001EB10..0x8001EB20`) - one past the player pack it has just registered.
 The store is a **word** (`sw v0,-0x4908(at)` at `0x8001EB20`); every consumer
-reads only the low halfword back, with `lhu`, which is why the base is written
+reads only the low halfword back, with `lhu`, so this page writes the base as
 `*(u16*)0x8007B6F8` everywhere it is read. `pack_count` is the pack's own
 `+0x00` word (`lw v0,0x0(a0)` at `0x8001EB10`, `a0 = *(gp+0x6BC)`), and the
 registration loop re-reads it every iteration (`0x8001EB5C..0x8001EB6C`)
@@ -1522,8 +1522,8 @@ for every authored operand in `koin3` resolving to a parseable mesh.
 `[0F, b1, b2]`, case body `0x8003944C`. The grid decode is the field VM's
 `MoveTo` decode verbatim - `(b & 0x7F) * 0x80 + 0x40`, plus a further `0x40`
 when the byte's high bit is set - and the tile numbers are **also** written to
-the anchor pair `+0x8C` / `+0x8D`, which is what makes a following `0x06`
-measure its box from where the teleport landed. The footing is then re-sampled
+the anchor pair `+0x8C` / `+0x8D`, so a following `0x06` measures its box from where
+the teleport landed. The footing is then re-sampled
 through the bilinear ground sampler `FUN_80019278` into `+0x16`, unless the
 actor carries the Y-override bit `+0x10 & 0x2000_0000`.
 
@@ -1543,9 +1543,9 @@ selects the low halfword**.
 | `0x80` | zero | `0x1F800396` | high half of the same word |
 | `0xC0` | any | *(none)* | the assert arm - see below |
 
-The bit index is `b1 & 0x0F` in every case, so only bits `0..=15` of the
-selected halfword are reachable, which is what the high-half selectors are
-for: `0x80 | n` is how a stream reaches global bits `16..=31`. The
+The bit index is `b1 & 0x0F` in every case, so only bits `0..=15` of the selected
+halfword are reachable, and the high-half selectors reach the rest: `0x80 | n` is how a
+stream reaches global bits `16..=31`. The
 `0xC0` arm stores the assert code `0x3039` at `0x8007B828` and leaves the
 pointer **null**, then reads and writes through it; no authored operand
 selects it.

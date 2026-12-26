@@ -663,9 +663,9 @@ and the leaf paths' cycles, `capture` for each film row.
 ### Cort's strike
 
 On `jou_cort_181_strike` the census at the film's gate, the same camera and world state on both
-runs, links `8` stage primitives when it is first built at the gate and `104` when it is built at
-the fight's entry, which is where it is built in play and whenever the derived pricing counts the
-lead-in; retail's dispatcher links `8` on the library state's first frames
+runs, links `8` stage primitives when it is first built at the gate and `104` when it
+is built at the fight's entry, as it is in play and whenever the derived pricing counts
+the lead-in; retail's dispatcher links `8` on the library state's first frames
 (`retail-exec battle-cost --mode parts`, linked triangles and quads `923` / `1148` against the
 census's `935` / `1150`). Built once, the opening passes price `769..811` over retail's
 `692..698`. Cort's strike reads `.9852` under the derived pricing as under the line, and the
@@ -1110,8 +1110,9 @@ Run in the retail interpreter over every `readef.DAT` entry, each sits within `4
 (`retail-exec`'s `the_archive_reader_costs_its_part_frames`). Gala's two chain arts run `520` and
 `508` an instruction a part-frame, `107` and `105` hblanks. A `--cd-trace` recording of Dragon
 Fangs puts the first art's commit pass inside the reader for its first `100` hblanks, ahead of the
-shout's `CdlSetloc`; the SpecialStarter's voice is dispatched from the banner block before the
-decode, which is why Frost Breath's seek lands `35k` cycles into its frame. The census links
+shout's `CdlSetloc`; the SpecialStarter's voice is dispatched from the banner block
+before the decode, so Frost Breath's seek starts `35k` cycles into its frame. The
+census links
 nothing for it, so the arts films' art-commit passes read `60..120` hblanks over their census
 without the term.
 
@@ -1478,8 +1479,7 @@ Hyper Elbow's five two-ghost frames are `721`, `729`, `721`, `723` and `737` hbl
 `--cd-trace` recording, one to three over `0x2D0`, and Caruban's Fire Breath runs `703..714`, six
 under it. The table reads those frames within a few hblanks (`720`, `720`, `733`, `723`, `732` on
 Hyper Elbow, `710..721` on the breath) and the film turns on which side of the rung the first of
-them lands. The fitted line parts the same way on other films, which is where the table's gains
-come from.
+them lands. The fitted line has the same error on other films, and the table's gains come from correcting it.
 
 Moves run at once: Hyper Elbow's two-ghost frames link `35_300..35_600` words, the transfer ends
 where the third seat's calls land, and the interpreter and the recording run both of its moves at
@@ -1705,8 +1705,7 @@ Frost Breath `1.1` against `15.3` and Tornado Flame `0.9` against `15.6`.
 later, and the `Pause` comes `62.3` and `58.2` vsyncs after the read: `14` past the span both
 times. The fully polled frames run eight vsyncs, `1851..1930` hblanks, where the passes beside the
 line cost `624..671`: `2.97` over the unloaded work, where the port prices `2.78`. Cost less the
-interrupt spans reads `511..577` there, under the unloaded work, because the exception exits are
-the poll's too, which is why that measure read the share low. The cue pass costs its keyframe
+interrupt spans reads `511..577` there, under the unloaded work, because the exception exits belong to the poll as well. That measure therefore understated the share. The cue pass costs its keyframe
 decode over its neighbours ([keyframe decode of an art](frame-cost-gpu.md#an-arts-keyframe-decode)): `715` against `629`, `743` against `628`.
 
 With the opt-in on, the image reads higher (`.9476` against `.9455`, Slash Kick `.976` against
@@ -2153,4 +2152,4 @@ Gimard's arm `12` runs `67` passes there and `97` in Gaza's second fight, where 
 
 On the Gobu Gobu fight the port draws retail's `rand()` words through all `677` passes of the
 film, as it did on the table read from that film. On Gaza's the cheap arms sit a few hblanks over
-the step-`2` edge where retail's sit under it, which is what is left of arms `2` and `12`.
+the step-`2` edge where retail's sit under it. This is the remaining difference on arms `2` and `12`.

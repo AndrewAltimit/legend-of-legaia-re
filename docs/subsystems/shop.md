@@ -266,8 +266,8 @@ Three of these carry the string primitive's **name escapes**, two bytes each
 and expanded at draw time (`FUN_80036888`): every recipient row opens with
 `0xC1 n`, character `n`'s record name, so a row reads as that character's
 own sentence; and the toast heading opens with `0xC2 0xFE`, item `0xFE`'s
-name. An escape's operand can be `0`, which is why a plain C-string read of
-those labels stops at the operand (`ShopLabel::read` keeps escapes whole).
+name. An escape's operand can be `0`, so a plain C-string read of those labels stops at
+the operand (`ShopLabel::read` keeps escapes whole).
 Port: `engine-menus::shop::{ShopLabel, expand_name_escapes}`;
 `legaia_engine_screens::shop::menu_name_escape` resolves the names off the
 live roster and item table.
@@ -279,9 +279,8 @@ live roster and item table.
 member, the name at the origin. A member who has not joined has no block. For
 each member, in order:
 
-1. any of the member's eight equip bytes (`+0x196..+0x19D`) equal to the
-   staged id prints the equipped note at `(WX + 0xC, Y + 0x14)` and nothing
-   else;
+1. any of the member's eight equip bytes (`+0x196..+0x19D`) equal to the staged id
+   prints only the equipped note at `(WX + 0xC, Y + 0x14)`;
 2. otherwise a non-equipment id (item record `+0 != 1`) prints the member's
    current ATK / UDF / LDF - labels at `WX + 4`, 3-cell values at `WX + 0x2C`,
    rows `0xD` apart from `Y + 0xD` - with no arrows;
@@ -486,11 +485,11 @@ the Yes / No prompt replaces it with cue `0`, which plays nothing
 (`0x801DC474`, and again on the Yes leg at `0x801DC48C`), so No is silent and Yes plays the coin jingle `0x25`, which the commit state pushes on the next frame (`0x801DC4C0`). Port: `PrizeEvent::cue`, returned to both hosts by
 `MenuRuntime::step_field_session` on the channel the shop's own screens use.
 
-**The commit is its own frame.** Yes stores state `3` (`0x801DC494`) and
-nothing else; the next frame's state 3 reads no pad, grants the copy, debits
+**The commit is its own frame.** Yes only stores state `3` (`0x801DC494`); the next
+frame's state 3 reads no pad, grants the copy, debits
 the coin bank, raises the one-shot gate and rebuilds the rows. The port's
 session answers Yes with `PrizeEvent::Committing` and the commit with
-`PrizeEvent::Redeemed` on the tick after, which is where its host applies it.
+`PrizeEvent::Redeemed` on the tick after, when its host applies it.
 The [kernel differential](../tooling/retail-kernel-differential.md) runs the
 session against `FUN_801DC1CC` frame by frame.
 
@@ -538,8 +537,8 @@ top of the list.
 The band's width is `3 - padding_len`, because a second filter decides how far
 the emit loop walks. Ids below `0x1A` are skipped, and the same test first
 *shrinks* the row count (`0x80030E10..0x80030E44`) - so the loop covers
-`count - low_ids` entries. Every item id below `0x1A` carries price `0` in the
-static item table, which is why retail's id-range filter and this page's
+`count - low_ids` entries. Every item id below `0x1A` carries price `0` in the static
+item table, so retail's id-range filter and this page's
 price-`> 0` sellable mask agree over the whole id space; it also means the
 builder **depends** on the unsellable ids being a trailing run, since it walks
 a prefix rather than filtering in place.
@@ -748,8 +747,8 @@ Two things about that arm are worth keeping straight, because both cut
 against the obvious reading:
 
 - **No item on the disc selects arm 14 through its effect descriptor.**
-  Decoding all 256 item records against the descriptor table yields classes
-  `0..8`, `11..13`, `126..131` and nothing else. The Point Card's own
+  Decoding all 256 item records against the descriptor table yields only classes
+  `0..8`, `11..13`, `126..131`. The Point Card's own
   descriptor is class `1`. So the arm is staged from the **battle** side -
   the battle-action caller passes the actor's `+0x1E8` byte as the selector,
   not a descriptor class - and the "jump table indexed by the descriptor
@@ -857,8 +856,8 @@ A record lifted from a retail card matches none of these patterns and loads
 untouched.
 
 Both prices are the **item table's** halfword (`0x80074368 + id*0xC +
-2`) - the retail item shop carries no per-shop gold price, which is
-why the sell-side proceeds derive from the same table the buy list
+2`) - the retail item shop has no per-shop gold price, so the sell-side proceeds derive
+from the same table the buy list
 shows. (The casino prize exchange's coin table at `0x801E4518` is a
 separate system with its own stock records.)
 
@@ -1002,8 +1001,8 @@ A merchant's record reaches the op through a **talk**, so the context that
 parks on it is the inline dialogue runner
 (`World::step_inline_dialogue`), not the field script. The runner holds the
 conversation on the op for as long as the shop is armed and takes the Done
-edge once the field has lifted out of black behind the closed screen, which
-is what clears the arm (`op49_clear`). A talk that ended at the op instead would leave the arm
+edge once the field has lifted out of black behind the closed screen, and that edge
+clears the arm (`op49_clear`). A talk that ended at the op instead would leave the arm
 standing with nothing to resume it, and the next talk to reach a shop op
 would spend that stale Done edge and open no shop.
 

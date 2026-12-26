@@ -97,8 +97,8 @@ whose spell-entry array is shorter than the clip the arm stages. Tables in
 
 ## Effect VM
 
-A low opcode count is not evidence of incomplete RE, and here the count is
-zero by construction. `FUN_801E0080` has no central switch on a per-slot
+This VM has no opcodes, so its count is zero. The count does not mean that the RE is
+incomplete. `FUN_801E0080` has no central switch on a per-slot
 opcode byte at all: the bytes that look like state tokens are 5.3 fixed-point
 **wait counters**, and the routine advances two cursors, each controlled by a countdown.
 Searching for its opcode table is the documented dead end.
@@ -158,8 +158,7 @@ So `title_overlay.rs` carries the `PORT:` tag and `menu.rs` a `REF:`.
 ### What of the tick runs on both hosts
 
 `TitleMenuState::step` is the executable half - the `AttractIdle` (`0x10`)
-block at `0x801DDB74..0x801DDCF4`, which is where every player-visible law of
-the title menu lives:
+block at `0x801DDB74..0x801DDCF4`, which contains every player-visible rule of the title menu:
 
 | Law | Retail | Where it is now |
 |---|---|---|
@@ -250,8 +249,7 @@ attract arm.
 
 Reading `port-catalog.py --live-audit`: `move_vm_overlay_ext`'s `step` and
 `walk` show as *live* there, and they are not. Both names collide with live
-free functions in the same crate (`motion_vm::step` among them), which is why
-neither carries a `NOT WIRED:` tag.
+free functions in the same crate (`motion_vm::step` among them), so neither has a `NOT WIRED:` tag.
 
 ## How many copies of `FUN_801D362C` exist
 

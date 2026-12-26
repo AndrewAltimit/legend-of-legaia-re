@@ -70,7 +70,7 @@ against that and three other fights:
 - A long seek hold loads the frame it ends on. A module's seek arm waits on the drive when the
   selector's seek is still in flight. One of PCSX-Redux's ordinary `1..4`-vsync seeks fits inside
   the frame's own wait and stores nothing expensive (`SEEK_HOLD_FREE_VSYNCS`); a longer one is charged
-  its length, on the summon band's states, which is where it is measured. The driver stores a
+  its length, on the summon band's states, where the cost was measured. The driver stores a
   duration of `0x2D0` or more as `0x2BC` but steps off the raw one (`0x800170F8..0x80017154`), so
   the pass behind the hold runs at `4` and the fifteen behind that at the clamp's `3`.
 
@@ -305,8 +305,8 @@ sector law puts it (`World::time_summon_line`). The share is the arts shouts' me
 (`frame_clock::ARTS_SHOUT_CENSUS_RATIO_MILLI`). The two fights are compared in the [case
 notes](frame-cost-case-notes.md#gimards-arms-in-two-fights).
 
-The creature [breaking up](frame-cost-census.md#a-body-breaking-up) is what makes arm `12` open
-expensive, and it has to be priced before the arm can leave the table.
+The creature [breaking up](frame-cost-census.md#a-body-breaking-up) makes the start of
+arm `12` expensive, and it has to be priced before the arm can leave the table.
 
 `cast_module_frame_step::OWN_COST_SUMMONS` names the modules that run this way, Gimard's alone,
 under `WorldToggles::battle_summon_own_cost` (on; `LEGAIA_BATTLE_SUMMON_OWN_COST=0` restores the

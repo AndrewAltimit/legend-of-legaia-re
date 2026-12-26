@@ -236,7 +236,7 @@ disc-wide is the fog particle update `FUN_8003F3FC`, so it never multiplies
 the frame
 ([`cutscene/tint-sepia.md`](../cutscene/tint-sepia.md#the-op-0x4c-0x12-tint-op-0x4c-0x12--the-effect-colour-op-0x34-sub-0)).
 
-## Colour space: PSX framebuffer values end to end
+## Colour space: PSX framebuffer values
 
 Every colour in the engine - texels, CLUT entries, vertex colours, menu inks,
 grade coefficients - is a **PSX framebuffer value**: display-referred,

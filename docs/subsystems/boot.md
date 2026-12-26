@@ -151,8 +151,8 @@ calls `FUN_800608F0`, whose whole body is `break 0x103` (the SN/PsyQ
 debug-station host trap), then the lseek / read / close siblings
 `FUN_80060920` / `FUN_80060944` / `FUN_80060910`, then zero-fills to the next
 2 KB boundary. On a `-1` open it bumps the failure counter at `0x8007B86E` and
-returns. It reads a **host-PC file over the debug link**, which is why its
-operands are literal `h:\…` paths; no `h:\…` string is ever resolved onto a
+returns. It reads a **host-PC file over the debug link**, so its operands are literal
+`h:\…` paths; no `h:\…` string is ever resolved onto a
 PROT entry by name. The genuine ISO9660 path is `FUN_8003D3C4`, through the CD
 stack (`FUN_8005DBB4`, `FUN_8005BEFC`, `FUN_8005E9A4`, `FUN_8005EA84`,
 `FUN_8005FB84`).
@@ -580,7 +580,7 @@ draws no `rand()` and leaves the opening's random stream as it was
 #### Title screen mode (`CARD`, 22/23)
 
 No mode-table row is named for the title: the table is a fixed 28-record array
-and its `+0x00` pointers yield the fourteen name pairs above and nothing else.
+and its `+0x00` pointers yield only the fourteen name pairs above.
 The title is still mode-table-driven:
 
 - `main()` seeds the mode before the loop. `FUN_8001D424` (called at
@@ -613,8 +613,8 @@ and `0x801CE818 + 0xEB44` reproduces the VA exactly; it is absent from SCUS. Its
 own master-mode stores are `0x801DDCF0` (`0x1A`, attract underflow into STR) and
 `0x801DFC00` / `0x801DFAFC` (`2`, into the field).
 
-PROT 0899 carries the options-menu config bundle **and** this overlay code,
-which is why the title screen, the memory-card manager and the in-field pause
+PROT 0899 carries the options-menu config bundle **and** this overlay code, so the
+title screen, the memory-card manager and the in-field pause
 menu share one mode pair and one overlay. The title *wordmark* TIM is in PROT
 0890 (see [Title art](#title-art)).
 
@@ -1154,8 +1154,8 @@ A cold `TitleSession` opens on row 0. Each host records the running title's
 `row_counter` into `ModeSeat::title_row` every frame and opens every later title
 through `TitleSession::for_front_end_at` on that row.
 
-CONTINUE is live on every front-end title, whatever the card rack holds, as in
-retail: the Continue screen is where a player reads, inserts or imports a card,
+CONTINUE is live on every front-end title, even with an empty card rack, as in retail:
+the Continue screen is where a player reads, inserts or imports a card,
 so greying the row on an empty rack locks out the player who has a card to
 bring. On the two-row menu a greyed row also turns Up / Down into a wrap back
 onto NEW GAME, which reads as dead arrow keys. `TitleSession::without_save_data`
@@ -1242,8 +1242,8 @@ buffer is empty in the `town01` opening saves.
   }
   ```
 
-  The target `"town01"` is the overlay literal at `0x801CE82C`, which is why
-  `opdeene`'s own data (MAN + event scripts) contains no `town01` string. The
+  The target `"town01"` is the overlay literal at `0x801CE82C`, so `opdeene`'s own data
+  (MAN + event scripts) contains no `town01` string. The
   pad bit `_DAT_8007B850 & 0x100` is the skip press: `0x8007B850` is the
   **held** word in the packed layout (dpad / system byte in bits 8..15, so
   Select + Start reads `0x900`), and `0x100` is Select - not Cross, and not an

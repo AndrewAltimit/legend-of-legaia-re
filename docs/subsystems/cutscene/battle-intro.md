@@ -280,8 +280,9 @@ The port steps the style on the multiples of three its clock passes (`BattleIntr
 `SCATTER_FRAME_STEP`), so the display model lands a frame's patches once every three units as
 retail's buffers do. Stepped once a unit, every patch smeared a continuous trail.
 
-A moved patch is a semi-transparent packet and adds wherever it lands, because the init ORs the
-mask bit over every pixel of its readback (`0x801CEBF8..0x801CEC30`), whatever the display held.
+A moved patch is a semi-transparent packet and adds wherever it lands, because the init
+ORs the mask bit over every pixel of its readback (`0x801CEBF8..0x801CEC30`), for any
+display contents.
 The films are in the [case notes](case-notes.md#scatter-films).
 
 #### Swirl
@@ -421,6 +422,6 @@ black or white.
 The armed wash `FUN_8004695C(rgb)` goes through the same emitter. The call itself only sets
 `gp+0x9D4 = 1` / `gp+0x9D0 = rgb` (and clears `_DAT_8007B6CC`). The drain `FUN_80046978` scales
 each channel by the scratchpad brightness byte at `0x1F800393`, clamps, clears the armed flag and
-calls `func_0x80024EE4(otlen - 1, 2, rgb)`: the farthest bucket, subtractive. The wash is
-therefore one-shot per arm, which is why style `0` arms it again every frame, and it darkens what
-the framebuffer already holds.
+calls `func_0x80024EE4(otlen - 1, 2, rgb)`: the farthest bucket, subtractive. The wash
+is therefore one-shot per arm, so style `0` arms it again every frame. It darkens what
+is already in the framebuffer.

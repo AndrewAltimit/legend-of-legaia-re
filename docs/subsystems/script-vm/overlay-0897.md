@@ -44,7 +44,7 @@ A survey of the high-reference `0x801F` VA band the field overlay shares with th
 
 ## `0x801D9D3C`
 
-The `0x801D9D3C` row above is about the field overlay (0897), where the address is a fragment. In the **battle** overlay (0898) the code at the same VA is a 388-instruction function with its own prologue and `jr ra` - the **enemy target-selection-menu builder**, documented in [`functions/battle.md`](../../reference/functions/battle.md#battle-command-block-persistence--target-menu-overlay-0898-trace-surfaced). Four dumps of it agree byte for byte (`overlay_battle_action_801d9d3c.txt`, `overlay_magic_capture_…`, `overlay_magic_level_up_…`, `overlay_muscle_dome_…`), which is what makes it a real entry rather than an alias artifact.
+The `0x801D9D3C` row above is about the field overlay (0897), where the address is a fragment. In the **battle** overlay (0898) the code at the same VA is a 388-instruction function with its own prologue and `jr ra` - the **enemy target-selection-menu builder**, documented in [`functions/battle.md`](../../reference/functions/battle.md#battle-command-block-persistence--target-menu-overlay-0898-trace-surfaced). Four dumps of it agree byte for byte (`overlay_battle_action_801d9d3c.txt`, `overlay_magic_capture_…`, `overlay_magic_level_up_…`, `overlay_muscle_dome_…`), so it is a real entry and not an alias artifact.
 
 Two structural facts about it are worth stating where the address is first met, because both invite a wrong reading:
 

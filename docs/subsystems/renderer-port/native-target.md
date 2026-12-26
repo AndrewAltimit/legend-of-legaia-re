@@ -182,8 +182,8 @@ drops a packet whose every `SX <= 0`, so a cued draw's hairline there is never s
 (`tri_past_left_edge`). Three kinds of body keep it, because no such leaf writes
 their packets: an uncued one (at cue weight `0` it draws through bank 0), one whose
 object effect is raised (the table renderer `FUN_8002735C`) and a shattered one
-(`FUN_80029888`). The last two carry `TSB_RUNTIME_PACKET_BIT`. `s9E`'s creature is
-the worked case: its triangle `(-18, 175)`, `(-12, 135)`, `(0, 117)` shows its one
+(`FUN_80029888`). The last two carry `TSB_RUNTIME_PACKET_BIT`. For example, on `s9E`'s
+creature the triangle `(-18, 175)`, `(-12, 135)`, `(0, 117)` shows its one
 pixel on column `0`. Every other polygon
 path - flat, Gouraud, textured or not, semi-transparent or not, the 15-bit
 pages, the `POLY_FT4` drawn by its outline - fills `(right >> 16) - 1`; sprites and
@@ -224,7 +224,7 @@ A margin only approximates the walk, so a battle frame does not rely on it for a
 the emulator walks as triangles. The vertex stage stretches each half until its host
 triangle holds the whole packet box (`pcsx_half_corner`, `pcsx_halves_apart`), and the
 fragment keeps the pixels of its own half's walk (`tri_span_has`). The host then offers
-every walked pixel once per half, whatever the primitive's shape: a ray closed to a
+every walked pixel once per half, for every shape of primitive: a ray closed to a
 triangle, a folded quad, a sliver a pixel wide. A blended pixel that both walks fill takes
 both layers, as the emulator's two triangles do. The margin remains for field frames.
 

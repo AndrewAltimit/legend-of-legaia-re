@@ -372,7 +372,7 @@ page through the same shape in `web-play::play_battle_fx`.
 
 `World::spawn_debug_effect` seats a synthetic marker by hand (the `F5` key in
 `play-window`). It is not a retail path; dev spawns keep a fixed budget and
-live outside the pool in `World::debug_effects`, so the walker never sees them.
+live outside the pool in `World::debug_effects`, so the walker does not process them.
 
 ### Billboard outline option
 

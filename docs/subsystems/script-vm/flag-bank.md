@@ -77,7 +77,7 @@ progress latch, but the same ops build a **continuously re-evaluated predicate**
 when the entry script's per-frame body owns them, and the two are
 indistinguishable from a single mid-visit save.
 
-`conc`'s `0x6DE` is the worked case, measured with a bank-byte write watch plus
+`conc`'s `0x6DE` is an example, measured with a bank-byte write watch plus
 exec breakpoints on the SET / CLEAR helpers armed from the memory-card load
 screen across a cold entry (`scripts/pcsx-redux/autorun_w5a_flag_watch.lua`;
 each write is placed by the dispatcher's **pc offset** in `s8` at the helper
@@ -93,9 +93,9 @@ record, not an address - matched against the record disassembly):
    `CD F8 0A 0E 33 48` player bounding-box test at `+0x0100` and runs the `56 DE` SET of the "outside" branch at `+0x010B`, once every other frame, for as long
    as the player stands outside tiles `10..=51` x `14..=72`.
 
-Forcing the player inside that box mid-run stops the SET on the next pass and
-nothing writes the flag again, which is what makes it a predicate rather than a
-latch: the flag's value is a property of where the party is standing. It is the
+Forcing the player inside that box mid-run stops the SET on the next pass and nothing
+writes the flag again. The flag is therefore a predicate and not a latch: its value
+depends on where the party is standing. It is the
 `C2` gate on `conc`'s door records, so what it really encodes is "the party is
 not in the plaza". A capture therefore cannot be read as evidence about what the
 entry *ran* - `conc`'s entry both clears and re-arms it - and the engine's own

@@ -83,7 +83,7 @@ Every dome door on the disc is in `koin1` P1[9] - three sites in one record, whi
 
 - The hub `FUN_801CF870` has no caller: it is the `+0x08` tick word of the static 24-byte actor template at `0x801D1A20`. The sub-id-5 init `FUN_801CEA6C` materialises that template and spawns an actor from it (`jal FUN_80020DE0` at `0x801CEAFC`); the per-frame pool walk reaches it through `jalr actor[+0x0C]` in `FUN_8002519C`.
 - The round driver `FUN_801D0748` is reached through the **battle** overlay's own template (`0x800767DC`, tick `FUN_80046A20`), not through the 0977 slot. It has one `jal` disc-wide - `0x80047014`, inside `FUN_80046A20`, with no test in front of it and the fall-through rejoining at `0x8004701C` - across `SCUS_942.54`, every based overlay image and every raw PROT entry. Every battle frame steps it; it is the shared round driver, not a dome-specific controller.
-- `FUN_80046A20` is also the second of only two writers of game mode 24 on the disc: with `_DAT_8007BAC0 & 0x100` set it stores `0x18` rather than the field's `0x2`, which is what returns a finished round to the arena instead of to the field.
+- `FUN_80046A20` is also the second of only two writers of game mode 24 on the disc: with `_DAT_8007BAC0 & 0x100` set it stores `0x18` rather than the field's `0x2`, so a finished round returns to the arena and not to the field.
 
 <a id="two-state-machines-not-one"></a>
 
@@ -381,7 +381,7 @@ Port: `muscle_dome::HubScreen` (`engine-minigames`, envelope literals), `muscle_
 
 ### Tally cues
 
-State `0x0A` writes the cue ring `DAT_8007B6D8 = [0x202, 0x202, 0x202, 0x203]` alongside the vsync countdown `DAT_8007C338 = [0, 0x1E, 0x3C, 0x5A]` - four "ka-ching" cues staggered 0 / 30 / 60 / 90 frames (`0x801CFCAC..0x801CFCEC`). A retail film from the decided first leg through the return to the hub reads the whole ring filled on the first vsync the hub runs arm `0x0A` in mode `0x19`, slot 0 drained at once and slots 1 and 2 thirty and sixty vsyncs on *(capture)*, which is how the port arms them.
+State `0x0A` writes the cue ring `DAT_8007B6D8 = [0x202, 0x202, 0x202, 0x203]` alongside the vsync countdown `DAT_8007C338 = [0, 0x1E, 0x3C, 0x5A]` - four "ka-ching" cues staggered 0 / 30 / 60 / 90 frames (`0x801CFCAC..0x801CFCEC`). A retail film from the decided first leg through the return to the hub reads the whole ring filled on the first vsync the hub runs arm `0x0A` in mode `0x19`, slot 0 drained at once and slots 1 and 2 thirty and sixty vsyncs on *(capture)*. The port arms them the same way.
 
 Both ids are `>= 0x200`, so the drainer resolves them against the current-bundle slot `_DAT_8007B8D0` ([`sfx-table.md`](../formats/sfx-table.md)), which the arena points at its own bundle: `FUN_801CEA6C` allocates a `0x14000` buffer, stores `buffer + 0x12800` to `_DAT_8007B8D0` (`0x801CEEDC..0x801CEEFC`) and fills it with `FUN_8003EB98(0x220, …)` at `0x801CEF14` - raw TOC `0x220`, extraction **542**, the third slot of the `koin1` block. A `minigame_muscle_dome` state parked in the hub reads those bytes at `*(0x8007B8D0)`.
 
@@ -744,7 +744,7 @@ The four command anchors run through the plate law (`plate = (rec.x - 8, rec.y -
 | Damage numerals + words | `(448,0)`; sub-pal 3 | digits 24×24 at `v=64`, `u=(d−1)*24`, `0` at `u=216`; DAMAGE `(0,224)` 52×14, HIT `(0,240)` 32×16, TOTAL `(32,240)` 48×16; hit numbers drawn 24×23, tally row 16×15 | same `etim` TIM |
 | Hub strips + digits | `(320,0)` + `(320,256)`; rows 502 / 503 | PROT 0977 sprite descriptor table at VA `0x801D170C` (file `+0x2EF4`, 17 × `0x14`-byte records): record 3 = Welcome `(0,224)` 240×18, 16 = INTERVAL `(0,192)` 192×32, 0 = ROUND `(0,0)` 144×32, 1 = the 24×32 digit strip | extraction **1220**: LZS section 0 = `[12-byte header][TIM -> (320,0), row 502][TIM -> (320,256), row 503]`, byte-identical to live VRAM |
 
-A gap TIM's 16-row CLUT block uploads **packed into one VRAM row** as 16 side-by-side sub-palettes (widget bank -> row 511, menu-atlas bank -> row 510), which is what the packets' CLUT words address (`0x7FC4` = `(64,511)`, `0x7FCC` = `(192,511)`, `0x7F8D` = `(208,510)`). Sprite-table parser: `legaia_engine_ui::muscle_dome_hud::parse_sprite_table`.
+A gap TIM's 16-row CLUT block uploads **packed into one VRAM row** as 16 side-by-side sub-palettes (widget bank -> row 511, menu-atlas bank -> row 510), and the packets' CLUT words address them there (`0x7FC4` = `(64,511)`, `0x7FCC` = `(192,511)`, `0x7F8D` = `(208,510)`). Sprite-table parser: `legaia_engine_ui::muscle_dome_hud::parse_sprite_table`.
 
 The AP meter has no source rect. Retail draws it as two untextured 3-px gouraud strips - the `FUN_8002C0B0` fill the status screen's AP gauge uses, dark `(0x80,0x20,0x10)` to gold `(0xC0,0xA0,0x40)` and back. Only the value is art: the 6-px digit strip has no 3-digit seat, so the sheet carries one baked "100" tile for the end box. That tile is not a fill tile. Both callers of the plate (command menu, direction entry) take their fill from `legaia_engine_ui::arts_input`'s span + gouraud endpoints.
 
@@ -802,7 +802,7 @@ The per-frame walker `FUN_80031D00` dispatches kind `0xC` to the list renderer `
 
 `FUN_80034358` draws `h / 28` rows (five) from the row offset, row `n` on the pen `(x, 36 + 30n)`, out of the arts-name table record `[character, id]` for each learned id (record `+0x186..`, count `+0x185`; [`art-data.md`](../formats/art-data.md#arts-name-table-dat_80075ec4)). Each sprite draws under CLUT word `ink + 0x7F86`, a sub-palette of CLUT row 510.
 
-- **Name** (`+0xC`) through `FUN_80036888` in ink `7`. A `0xCF 09` escape restages ink `9` for the rest of the string, which is how a Miracle Art's name reads orange.
+- **Name** (`+0xC`) through `FUN_80036888` in ink `7`. A `0xCF 09` escape restages ink `9` for the rest of the string, so a Miracle Art's name is orange.
 - **AP** (`+2`, halved under the character record's `+0xF8` bit `0x800`) in ink `9`: three 8x12 numeral cells from `x + 0x72`, leading zeros blank (`FUN_8003C11C`, `uv = (d * 8, 0xD0)`).
 - **Arrows** (the `+8` glyph string) on `y + 14`, one 12x12 cell each (`FUN_8003C310`, `uv = (0xD0 + 12 * dir, 0xD0)`, `dir` up / down / right / left), right-aligned to end at `x + 0x8A`. They start in ink `1`; a `0xFF XX` entry restages ink `XX` and takes no cell. Regular arts carry `0xFF 06`, so the arrows after it read gold; Miracle Arts carry `0xFF 09`.
 
@@ -859,7 +859,7 @@ Port: `engine-ui::arts_input` (`ArtsInputFrame::chip_anchor` / `chip_w` / `penna
 Auto is not a picker. The string the review screen shows was already in the actor's queue, copied out of the character's save record; the pick skips the editing screen and sets a per-fighter mode flag that makes the round rebuild the queue.
 
 - **Load.** `FUN_801DA34C`, called at `0x801D15C8` on the phase-`0x28` Attack confirm (beside the `actor+0x1DE = 3` stamp at `0x801D15CC`). Gated on `_DAT_8007BD04`, it copies **16 bytes** from the acting character's record (`0x80084140 + 0x414*(char-1)`) into `actor+0x1DF..+0x1EE`: field **`+0x1A7`** when `actor+0x156 < actor+0x154`, **`+0x1B7`** otherwise, falling back from `+0x1A7` to `+0x1B7` when the first byte is zero and zero-filling when neither is set (`0x801DA3CC` / `0x801DA41C` / `0x801DA4C4` / `0x801DA51C`).
-- **Two AP bands.** `FUN_801D88CC` writes `actor+0x154 = (7 * actor+0x156) / 10 + 8` (clamped at `0x120`) on the restricted arm and `= actor+0x156` on the other (`0x801D8954..0x801D89BC`), which is why two slots exist.
+- **Two AP bands.** `FUN_801D88CC` writes `actor+0x154 = (7 * actor+0x156) / 10 + 8` (clamped at `0x120`) on the restricted arm and `= actor+0x156` on the other (`0x801D8954..0x801D89BC`), so two slots exist.
 - **Save.** `FUN_801DA59C(fighter)` at `0x801D22BC`, on the review confirm (phase `0x5A`), copies the queue back into the same field by the same test, for a live actor whose `+0x1DE == 3` (`0x801DA638` / `0x801DA69C`).
 - **Empty confirm.** Confirming the entry screen with nothing entered accepts the reloaded string: `0x801D1FA0` checks `_DAT_8007BD04`, `ctx+0x19 == 0` and a non-zero `actor[+0x1DF]`, measures the string into `ctx+0x19` and jumps to phase `0x5A`.
 - **The `0x78` arm.** Command (`s2 & 0x2000`) calls `FUN_801DA34C` again, sets phase `0x50`, writes `ctx[+0x266 + ctx[+0x13]] = 0` and opens the entry screen (`FUN_801DBB8C`). Auto (`s2 & 0x8000`, or the confirm mask `*(0x800846D0)`) sets phase `0x5A` and writes the flag `1`.

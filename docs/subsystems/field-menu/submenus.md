@@ -301,7 +301,7 @@ command focus, list focus and 60 vsyncs of browsing -
 | Confirm (`0x800846D0 & _DAT_8007B874`) | disabled row (`entry & 0x800`, `80032d04`) buzzes (cue `0x23`); else mode = 2 + cue `0x20` (`80032d34`) | `80032ccc..` |
 | Cancel (`0x800846D4`) | cue `0x37`, mode = 3 | `80032dcc` |
 
-Up / Down never scroll, which is why the lists read as fixed 12-row pages.
+Up / Down never scroll, so the lists look like fixed 12-row pages.
 Move cues (`0x21`) enqueue into the 4-slot UI ring at `0x8007B6D8`.
 
 **PAGE header** (`80032e18..80032f20`, drawn while the count is non-zero).

@@ -203,8 +203,8 @@ hands the result to the GPU as the packet colour. What the GPU does with it
 is [`shading.md` step 4](../shading.md#step-4-the-colour-word---why-raw-textures-look-darker-or-brighter).
 
 Across the field scenes' environment packs about 79% of colour components
-sit below `0x80`, 12% at it and 10% above, which is why retail's field has
-more contrast than a render without the colour stream.
+sit below `0x80`, 12% at it and 10% above, so retail's field has more contrast than a
+render without the colour stream.
 
 `DPCS` blends the colour toward the far colour (`RFC` / `GFC` / `BFC`,
 cr21-23) by `IR0`. Both are staged per drawn object: `FUN_80029888` writes

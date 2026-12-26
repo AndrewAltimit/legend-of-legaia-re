@@ -9,8 +9,7 @@ what ends an engagement. When the op it just executed is a raw `0x21`
 (`0x80039E20`), it clears `0x100` and decrements the frame count at
 `*(0x801C6EA4)+0xA` (`0x80039E68..0x80039EE4`); when that count reaches zero
 it clears the player's `+0x10 & 0x80000` again. On every frame it steps a
-context it raises that player bit (`0x80039DB8..0x80039DD4`), which is what
-stops the pad while a script runs.
+context it raises that player bit (`0x80039DB8..0x80039DD4`), which stops the pad while a script runs.
 
 So a placement's script is a sequence of **interactions**, each running
 from where the last one's `0x21` left the PC to the next executed `0x21`.
@@ -152,8 +151,7 @@ The **scene system script** (ctx `0xFB`, MAN `P1[0]`) is also an ordinary contex
   script's zone shot lands a game frame later). Port:
   `FieldVmState::engaged_ahead_of_records`.
 
-A scene's system loop therefore sits out an NPC beat, a spawned record or a
-cutscene. In `town0c`, `P1[0]`'s loop tests `0x5C0` and spawns the bee
+A scene's system loop therefore does not run during an NPC's script, a spawned record or a cutscene. In `town0c`, `P1[0]`'s loop tests `0x5C0` and spawns the bee
 fight's outcome record `P2[29]` (a flag-1 test at its head); `P1[21]` sets
 `0x5C0` eight frames before its `3E`, and the loop reads it only on the post-battle pass, when flag 1 contains the outcome of that fight.
 

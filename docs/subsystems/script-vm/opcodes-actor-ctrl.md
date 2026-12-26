@@ -329,8 +329,8 @@ camera descriptor whose ten fields are the retail camera globals:
 | `_DAT_8007B614` | 4 | `0x801DAF3C` | eye-space Z (eye-back depth); sign picks the orbit side | `0x4000` |
 | `_DAT_8007B618` | 3 | `0x801DAFEC` | GTE `H` (`_DAT_8007B6F4`) | `0x300` |
 
-The pitch default is the same `0x1B8` `FUN_80025C24` seeds at field entry,
-which is what identifies the register. Every decoded on-disc site is sub-3,
+The pitch default is the same `0x1B8` `FUN_80025C24` seeds at field entry, and that
+identifies the register. Every decoded on-disc site is sub-3,
 i.e. a **projection ramp** - the field of view opens or closes as the player
 crosses the zone. Ports: `engine-field::register_ramp` (spawn + record) +
 `World::tick_register_ramps` (the handler) + `Camera::tick_globals` (the

@@ -103,7 +103,7 @@ arm runs at, ten when a streaming clip runs each pass a vsync past its step.
 Genocidal Cannon's arm 6 runs at that span, and read at a fixed eight its white
 decayed off a page one frame newer than retail's, a frame ahead of the
 recording: the mid-cast film's arm 6 reads `.975` at eight and `.993` at two
-spans. The page flips once a battle frame, whatever the frame spans: the frame-end pass
+spans. The page flips once a battle frame, however many vsyncs the frame spans: the frame-end pass
 `FUN_80016B6C` waits its `VSync` (`0x800171C0`), puts the display and draw environments of
 page `gp+0x434` (`PutDispEnv` at `0x80017230`, `PutDrawEnv` at `0x80017254`), toggles the
 page (`0x8001727C..0x80017284`) and draws the table (`0x80017288`). So the page two back is

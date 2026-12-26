@@ -164,9 +164,9 @@ the builder filters on):
 | `2` weapon | `+1 + FUN_801DD0C0(char, id, 0)` |
 | `3` footwear | `+1 + +3` |
 
-The weapon's favour check runs in group `0` here where Best Equipment uses
-group `1`, which is why the Astral Sword (mask `0x01`) leads Vahn's list and
-Best Equipment never picks it. The sort is a selection sort over rows `1..n`,
+The weapon's favour check runs in group `0` here, but Best Equipment uses group `1`.
+The Astral Sword (mask `0x01`) therefore leads Vahn's list, and Best Equipment never
+picks it. The sort is a selection sort over rows `1..n`,
 swap and strict `>` included, so ties land where the swaps leave them.
 
 The step opens with the selection on row `1`, below Remove (`0x801D9D20`);

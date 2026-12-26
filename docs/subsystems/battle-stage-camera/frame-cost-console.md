@@ -279,8 +279,8 @@ Grade `capture` for the passes, the emulator's source for the model.
 
 #### Passes of a battle's end
 
-The voice banks' install and the results frame work `31` and `33` hblanks over the passes beside them on this
-clock, the decode left out, which is what PCSX-Redux's traces read
+The voice banks' install and the results frame work `31` and `33` hblanks over the
+passes beside them on this clock, without the decode. PCSX-Redux's traces read the same
 (`frame_clock::VICTORY_BANK_PASS_WORK`). The interpreter runs them with `--cd-ack`, which answers
 the drive and the SPU. Mednafen's own frames hold about `110` hblanks more on each. Both passes
 install a sound bank, a `4864`-word SPU transfer the game waits out, and the first also sends a

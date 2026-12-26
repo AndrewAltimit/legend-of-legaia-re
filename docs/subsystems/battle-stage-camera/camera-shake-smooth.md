@@ -210,8 +210,9 @@ at every orbit angle. It is a base, not the composed rotation; the composed view
 GTE scratch `0x1F8003C8`. The actor render `FUN_80048A08` multiplies that camera matrix per actor
 (`FUN_8005B3A8(&DAT_1f8003c8, ...)` with the actor's `+0x24` rotation trio, GTE TR from the
 actor's `+0x2C` view-translation trio). The actors and their stage translations therefore draw at
-4× under the same camera. That is what makes the small battle meshes (party 134–284 units,
-monsters 77–368) read at retail size against the deep translation: `256 * 4*370 / 7680` ≈ 49 px
+4× under the same camera. The small battle meshes (party 134–284 units, monsters
+77–368) therefore appear at retail size against the deep translation: `256 * 4*370 /
+7680` ≈ 49 px
 for a 370-unit monster.
 
 The 4× comes from the base matrix, not from the actor field `+0x78`, which

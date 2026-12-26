@@ -173,8 +173,8 @@ P1[4]'s) depends on runtime state.
 #### Fan-out and loops
 
 Installer records fan out with move-VM op `0x25` (spawn child from the
-prescript bundle); each child is also first-run inside the parent's spawn op,
-which is what sequences the self-modifying fan-outs below. The child's
+prescript bundle); each child is also first-run inside the parent's spawn op, and the
+self-modifying fan-outs below depend on that order. The child's
 `rand()` draws land between the parent's, and the parent's later ops read the
 bundle words the child wrote. `uru2`'s rain record `0x6A2` spawns a splash
 (`25 0C`), then draws three picks (`2F 30`) that choose the system flag its
@@ -466,8 +466,8 @@ buffers grey where the grey parts' read the disc colours (`(13, 10, 9)` became
 `(13, 13, 13)`), and the uploads on `opstati`'s game frames 1, 3 and 4 and
 `opurud`'s 1, 2, 4 and 5 (grade: capture).
 
-Each wide upload converts `4066` non-zero texels and costs `1150..1316`
-hblanks, which is what makes those frames run past their step
+Each wide upload converts `4066` non-zero texels and costs `1150..1316` hblanks, so
+those frames run past their step
 ([engine](engine/field-frame-cost.md#the-field-frame-cost-model)).
 
 The tint parts' frames also show that the walk reaches a child on the pass
@@ -540,7 +540,7 @@ The battle repoints the stager-bundle word `0x8007B8D0` at its own bundle (`0x80
 
 Mode 4 is the sibling of the CLUT-cell cycler, and it animates **texels in
 place**: an authored VRAM rect is rotated under whatever meshes sample it,
-with no vertex, UV or CLUT touched. It is what makes waterfalls fall.
+with no vertex, UV or CLUT touched. Waterfalls move this way.
 
 Move-VM op `0x1E` seats it in one instruction - `+0x5A = 4` then seven
 operands into `+0xC4` (period reload), `+0xCC` / `+0xCE` (per-period
@@ -754,9 +754,9 @@ envelope step short of its rest pose.
 The substitution belongs to the part's own draw, not to every mesh of its
 pack slot: `FUN_8001ADA4` copies the drawn actor's `+0x10` to the scratchpad
 (`0x8001ADF4..0x8001ADFC`) and tests that copy per group. So a mesh-bearing
-stager part draws its own staged vertices (`World::part_morphed_tmd`, which
-both hosts' field-FX passes take), whatever the placed objects sharing its
-slot draw.
+stager part draws its own staged vertices (`World::part_morphed_tmd`, used by both
+hosts' field-FX passes), independently of what the placed objects sharing its slot
+draw.
 
 **rikuroa's rockfall rocks** are an example in which that is all that is drawn.
 The two rockfall records install effect trees (`P2[44]` and `P2[45]`, both
@@ -897,9 +897,9 @@ and its `+0xA0` weight (`0x8001C6C4..0x8001C734`, `FUN_8005B038`). So every
 actor draws its own lanes on its own draw, and an envelope's trough (every
 weight `0`) draws the rest pose.
 
-The port's draws of one pack slot share one mesh, which carries the lanes of
-the first armed object in record order (`World::object_morph_lanes_for`),
-whatever its weights: at its trough the slot draws the rest pose. A placed
+The port's draws of one pack slot share one mesh, which has the lanes of the first
+armed object in record order (`World::object_morph_lanes_for`), even when all its
+weights are `0`: at its trough the slot draws the rest pose. A placed
 object whose own lanes part from that owner's draws a mesh of its own
 (`World::object_morph_splits`, `object_own_morph_lanes`); objects on equal
 lanes (`town01`'s tide, `jou`'s four slot-`8` mounds) keep the shared mesh.
@@ -1429,8 +1429,8 @@ depth.
 #### Closing the draw order: flat per-primitive terrain depth
 
 Retail compares the fog and the ground once per *primitive*, by
-ordering-table bucket: a continent cell in a nearer bucket covers every sheet
-linked behind it wherever the two overlap, whatever the per-pixel depths.
+ordering-table bucket: a continent cell in a nearer bucket covers every sheet linked
+behind it wherever the two overlap. The per-pixel depths do not matter.
 
 **The continent's key.** The walk-view ground is not drawn through the
 overworld mesh leaves: it is `FUN_801F89B8` (PROT 0901), `jal`'d from

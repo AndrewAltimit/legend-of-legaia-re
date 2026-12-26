@@ -401,8 +401,8 @@ how one move program spawns another as a sub-actor. Port:
 `0x2C` is `[op, x, y, w, h]`: `+0xA0..+0xA6 = ops[1..4]`. If `w >= 0x11` it
 allocates `w * h * 2` bytes via `FUN_80017888` into `+0xA8`; otherwise it uses
 the inline buffer at `+0xAC`. `FUN_8005842C` then fills the buffer from the
-descriptor at `+0xA0` - the operands are a VRAM rect and the call captures it,
-which is what the mode-3 CLUT-cell cycler recolours every frame
+descriptor at `+0xA0` - the operands are a VRAM rect and the call captures it. The
+mode-3 CLUT-cell cycler recolours that copy every frame
 (`engine-field::clut_cell_fx`). The cycler's integrate sits ahead of the
 part's VM call in `FUN_80021DF4` (`0x800226D8..0x80022868` before the `jal`
 at `0x80022BA4`), so a rate an op stores takes effect on the next pass: a

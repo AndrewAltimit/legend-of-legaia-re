@@ -152,8 +152,9 @@ notes](frame-cost-case-notes.md#arms-kept-on-the-table)).
 ### Effect ticks
 
 The effects cost their ticks as well as their links. Every live move-VM part runs its node tick
-`FUN_80021DF4` and every live child of the effect pool `_DAT_8007BD30` its walker step, whatever
-it links, and the census counts only the link (a spark's one or two primitives). Priced on its
+`FUN_80021DF4` and every live child of the effect pool `_DAT_8007BD30` its walker step,
+including those that link nothing, and the census counts only the link (a spark's one
+or two primitives). Priced on its
 own, the tick is the action-state table's measured load (`World::battle_frame_tick_cost`:
 `EFFECT_PART_COST`, `2` hblanks a part, and the effect walker's own branches,
 [below](#the-effect-walkers-price)), added over the census line. The film scores are in the [case

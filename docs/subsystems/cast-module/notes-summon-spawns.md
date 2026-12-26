@@ -6,7 +6,7 @@ A module runs as a chain of numbered **arms**, each a gate on a countdown word p
 
 ## Spawns
 
-Each module's `FUN_80021B04` / `FUN_80050ED4` calls are seated on the pass their arm makes them (`cast_module_camera::creature_arm_spawns`, `ModuleProfile::stages_spawns`), with the record its `a2` names and the point, angles and scale its `a0` / `a1` / `a3` carry. The table comes from each image's disassembly: a straight-line walk of every arm from its entry (the stack trios the prologue zeroes, the halfword stores into them, the `lui` / `addiu` of the record), with the loops (Gilium's rings, Meta's ten steps, Ozma's columns, Horn's party loop) and the seat-relative points read by hand. A few calls run on every pass of their arm, held or not: Mushura's rampage, Jedo's sparks, Ozma's flames.
+Each module's `FUN_80021B04` / `FUN_80050ED4` calls are seated on the pass their arm makes them (`cast_module_camera::creature_arm_spawns`, `ModuleProfile::stages_spawns`), with the record its `a2` names and the point, angles and scale its `a0` / `a1` / `a3` carry. The table comes from each image's disassembly: a straight-line walk of every arm from its entry (the stack trios the prologue zeroes, the halfword stores into them, the `lui` / `addiu` of the record), with the loops (Gilium's rings, Meta's ten steps, Ozma's columns, Horn's party loop) and the seat-relative points read by hand. A few calls run on every pass of their arm, including held ones: Mushura's rampage, Jedo's sparks, Ozma's flames.
 
 **Points not carried.** Two kinds are approximated: a `rand()` spread, seated at the spread's centre, and a height off the victim's `+0x3E` (Barra arm `0xB`, seated at `z = 0`).
 
@@ -189,7 +189,7 @@ The epilogue reads the camera after the pass's whole `k * delta` of moves, so th
 | Arm | Writes |
 |---:|---|
 | 0 | Parks each living seat's ground trio and facing (`0x801FA0A8` / `0x801FA0C8`) and pulls its ground pair to an eighth (`sra 3` into `+0x34` / `+0x38`, `0x801F6C44..0x801F6CF0`) |
-| 1, every pass | Shows every living monster, held or not (`+0x21C = 0`, `+0x04 = 0x20080200`, `0x801F6CFC..0x801F6D48`), ahead of the side-band token gate, so `palma_summon_mid_cast` frames the row while the stream fills |
+| 1, every pass | Shows every living monster, also on held passes (`+0x21C = 0`, `+0x04 = 0x20080200`, `0x801F6CFC..0x801F6D48`), ahead of the side-band token gate, so `palma_summon_mid_cast` frames the row while the stream fills |
 | 4, leaving | Hides the row (`0x801F73BC..0x801F73FC`) as it seats the creature |
 | `0xE`, leaving | Shows the living row on the far plane (`+0x38 = -0x4000`, facing `0`) and marks a dead seat by bumping a zero facing to `1` (`0x801F7F3C..0x801F7FD0`) |
 | `0xF` | Holds the living row on that plane every pass and hides every seat once its word is under `0x1C1` (after the pre-hit). On its leaving pass lights each unmarked seat with the colour word `0x3C0` under the soft-red tint state `7`, at `+0x38 = \|+0x34\| / 4 - 0x400` (`0x801F82CC..0x801F8370`) |
@@ -210,7 +210,7 @@ Mule swims past underwater, and its wave lifts, rolls and strikes each monster i
 | Arm | Writes |
 |---:|---|
 | 0 | Re-seats the row on the alternate-family seat at half `x` and half `z` less `0x226`, facing `0x800`; the last arm puts it back (`World::mule_row_seat`) |
-| 1, every pass | Shows every living monster, held or not (`0x801F6D04`, ahead of the stream-token gate) |
+| 1, every pass | Shows every living monster, also on held passes (`0x801F6D04`, ahead of the stream-token gate) |
 | 5, leaving | Hides the row |
 | 11, leaving | Shows it turned to the party at half its render scale and half its rate (node `+0x72 >>= 1`, `+0x21D >>= 1`, `0x801F75BC..0x801F75E0`) |
 | 16 | The wave; on its leaving pass hides the row and doubles the scale back (`0x801F842C..0x801F8460`; arm 17 opens at `0x801F8488`) |

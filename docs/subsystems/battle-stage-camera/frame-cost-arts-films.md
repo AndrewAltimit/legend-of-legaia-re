@@ -100,4 +100,4 @@ All graded `capture`.
 
 ## Next step
 
-Remove the strikes' [per-fight offset](frame-cost-fight-offset.md), which is what keeps the HUD and list-walk terms from being on by default. The passes left after that are within a few hblanks of a threshold and have no term of their own.
+Remove the strikes' [per-fight offset](frame-cost-fight-offset.md). Until then the HUD and list-walk terms cannot be on by default. The passes left after that are within a few hblanks of a threshold and have no term of their own.

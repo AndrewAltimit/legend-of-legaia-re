@@ -334,8 +334,9 @@ mode `0`.
 
 ### Depth cue without curvature
 
-The map display removes the curvature bend but keeps the distance haze. `FUN_800271A8(0, 0)`
-empties the curvature table and nothing else: the continent still goes through the overworld
+The map display removes the curvature bend but keeps the distance haze.
+`FUN_800271A8(0, 0)` only empties the curvature table: the continent still goes through
+the overworld
 leaves, so its depth cue and sort bucket read `SZ` as they do on the walk view, and at the survey
 camera's `SZ` the cue lifts the ground to about `0xC4`.
 

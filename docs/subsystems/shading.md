@@ -354,8 +354,8 @@ credits panels stand with it down: the draw environment's `E1` word of `edbylon`
 undithered whatever the word says, from the draw-mode packet in its farthest
 bucket ([sky band](world-map/terrain-placing.md#sky-band-fun_801f73e4)). `World::toggles.draw_dither` carries the word,
 and both hosts gate PSX mode's dither on it. With dither on, a 4x4 ordered offset is added before each
-channel is cut to 5 bits, which is where the fine cross-hatch on gradients
-comes from. The offsets run `-4..3`, so a dithered channel averages half a
+channel is cut to 5 bits, and this produces the fine cross-hatch on gradients. The
+offsets run `-4..3`, so a dithered channel averages half a
 step under its 8-bit value, the same mean a plain floor gives; an emulator
 whose table runs `0..7` (PCSX-Redux) averages half a step brighter
 ([`retail-compare.md`](../tooling/retail-compare/divergence.md#a-pcsx-redux-frame-keeps-what-the-console-floors)).
@@ -473,7 +473,7 @@ and [`textures-and-fonts.md`](../tooling/translation/textures-and-fonts.md).
 | Dither | `psx_dither` (`Renderer::set_psx_mode`, default off - the one step the port does not apply by default) |
 
 Colours stay PSX framebuffer values end to end - no sRGB conversion anywhere
-on the path ([`renderer.md`](renderer/vram-passes.md#colour-space-psx-framebuffer-values-end-to-end)).
+on the path ([`renderer.md`](renderer/vram-passes.md#colour-space-psx-framebuffer-values)).
 The enhancement layer (enhanced lighting, the occlusion fade, volumetric fog)
 sits on top of this chain and is pixel-identical when off
 ([`renderer.md`](renderer.md#rendering-knobs-what-is-faithful-what-is-a-choice)).

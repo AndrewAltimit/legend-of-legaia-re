@@ -438,7 +438,7 @@ the frames over the GL view paced by `play_fmv_due_frame` (the shared
 `play_fmv_finish` applies the same post-movie scene hand-off.
 The retail skip rule is engine-side (`fmv_id 0` only, on the packed
 face-button mask). A page that never declares support still auto-finishes the
-beat with the hand-off applied, which is what a cached bundle does. Disc-gated
+beat with the hand-off applied; a cached bundle does this. Disc-gated
 oracle: `crates/web-play/tests/play_fmv_real.rs`.
 
 Two things the browser host has to do that the native one gets for free:
@@ -470,8 +470,8 @@ the frame through the shared `engine-world-views::camera_view::resolve_field_cam
 the retail field follow view, an op-`0x45` cutscene shot with its between-beat
 glide, the overworld walk view, or the world map's top-view debug camera - and
 returns the column-major view-projection the play page's script uploads.
-`play_camera_eye` is the same frame's world-space lens, which is what the
-occlusion fade ray-casts from; `play_camera_orbit_by` / `play_camera_tilt_by`
+`play_camera_eye` is the same frame's world-space lens, and the occlusion fade casts
+its rays from it; `play_camera_orbit_by` / `play_camera_tilt_by`
 / `play_camera_zoom_by` steer the user's three follow-camera knobs
 (`Camera::manual_orbit` / `manual_tilt` / `manual_zoom`) through the engine's
 cutscene-gated setters - the same fields the native window's left-mouse drag
@@ -551,8 +551,8 @@ oracle, which walks the whole card flow.
 
 ## Settling a frame's draws
 
-A frame's cost on a weak CPU is mostly work whose answer nothing reads: at a
-town's camera most bodies are off screen. Each saving below keeps the picture
+On a weak CPU most of a frame's cost is work whose result is never used: at a town's
+camera most bodies are off screen. Each saving below keeps the picture
 the unconditional work gives, and the [frame-hash oracle](../tooling/frame-hash.md)
 pins that in both modes.
 
@@ -585,8 +585,8 @@ new per-vertex input has to ride an existing one. Should the full program still
 fail to link, `TmdRenderer` relinks it under `LEGAIA_NO_INSTANCING`, without
 the instance columns, and every placement draws on its own.
 `LEGAIA_DIAG_CHROMIUM=<chrome>` puts another Chromium build under the browser
-drivers ([`browser-session.mjs`](../../scripts/ci/browser-session.mjs)), which
-is how an ANGLE that counts the built-ins is tested.
+drivers ([`browser-session.mjs`](../../scripts/ci/browser-session.mjs)), so an ANGLE
+that counts the built-ins can be tested.
 
 The pose and morph decisions wait for `renderer.settleHook`, a one-shot that
 `renderAssembled` calls once `vp` and `lightFrame` are this frame's: the lights
@@ -942,8 +942,7 @@ and applies what it names.
 
 MSAA is not a rung: a context's MSAA is fixed at creation, so stepping it would mean rebuilding
 every GL resource. It is also the smallest of the measured costs, so the context keeps it.
-The workbench's embedded preview does not arm the ladder, and `?autoquality=0` leaves it
-unarmed, which is how `frame-bench-web.mjs` runs unless asked (`--auto-quality`).
+The workbench's embedded preview does not arm the ladder, and `?autoquality=0` leaves it unarmed; `frame-bench-web.mjs` runs that way unless given `--auto-quality`.
 `scripts/ci/quality-ladder-web.mjs` tests the decision on synthetic gaps and, with a disc, the
 page's wiring: the exemptions, the choices and `localStorage` byte for byte. The native window has the same rules in Rust ([Automatic quality](engine/knobs-picture.md#automatic-quality)).
 
@@ -960,7 +959,7 @@ one engine, and the failure mode that costs the most is quiet: a wave adds a
 screen, wires it natively, and the web host drifts a release behind with nothing
 in any diff to say so.
 
-`crates/engine-ui` is what makes that checkable. Every screen's geometry is a
+`crates/engine-ui` makes that checkable. Every screen's geometry is a
 `pub fn ..._draws_for(...) -> Vec<TextDraw>` there, and a host *has* that screen
 exactly when it calls the builder - so the set of engine-ui draw builders is a
 feature surface that can be derived from source rather than maintained by hand.
@@ -1098,8 +1097,9 @@ The renderer is built before the logos (`prepareRenderer`), from the moment a di
 picked. A panel over the picture says so (`play-preparing`), with a bar that counts the
 finished programs and a note that the first visit is the long one. A driver compiles the scene programs for
 five to ten seconds on a first visit, and while it does the browser's graphics process
-answers nothing: a title or a rules screen over that work stands still with the pad dead,
-though the page's own thread is free. Nothing is built over a screen that takes presses.
+does not respond. A title or a rules screen shown during that time freezes and ignores
+the pad, although the page's own thread is free. Nothing is built over a screen that
+takes presses.
 The *Prepare graphics before the title* box (**on**) moves the work behind the loading
 window instead. A second visit finds the programs in the browser's cache.
 
@@ -1232,8 +1232,7 @@ prim by its primitive's mean corner `w` every frame (`semiPrimKey`: a split quad
 equal key later-submitted first (`orderSemiPrims`, the mirror of
 `psx_blend::sort_blend_list`), as the window's scene pass and retail's
 ordering table do; `renderAssembled` still blends a draw's prims by mode
-bucket. This is what makes fountain water (Hunter's Spring) and house
-window light read translucent instead of opaque grey. Disc-gated pin:
+bucket. Fountain water (Hunter's Spring) and house window light are therefore translucent instead of opaque grey. Disc-gated pin:
 `crates/web-viewer/tests/field_scene_blend.rs`.
 
 Two site pages drive it through the shared `site/js/field-scene-view.js`
@@ -1286,8 +1285,8 @@ room (from the entry room each time) and records what the scene's own script
 installed and the oscillators it spawned, which then step on
 `world::step_floor_ladder`, the world's own kernel. Terrain cells, the walk
 ground (`field_ground::live_render_positions_by_cell`, per cell) and
-window-owned placed objects take their room's ladder; the live player's room
-reads the live world, which is what the play page shows.
+window-owned placed objects take their room's ladder; the live player's room reads the
+live world, as the play page does.
 
 The actor layer is the play page's own: `FieldActors` is the type
 `LegaiaRuntime` holds for its `play_npc_*` exports, and `site/js/field-actors.js`
@@ -1322,7 +1321,7 @@ indices,object_ids,flat_rgba,bounds}`. The mesh is the field-hybrid build
 (`tmd_to_vram_mesh_field_hybrid`), so it carries per-vertex object ids *and*
 flat colours in one stream.
 
-**The pose is load-bearing.** A multi-object character TMD ships its
+**The mesh has to be posed.** A multi-object character TMD ships its
 vertices in object-local space, so drawn raw its parts collapse onto the
 origin; the figure only assembles as `v_world = R_bone . v_object_local +
 T_bone` from frame 0 of the placement's clip (the page composes this via the
@@ -1457,7 +1456,7 @@ The characters, arts, magic, NPC and shop pages pose one body at a time through
 **The rate.** The battle anim tick `FUN_80047430` advances a body's 12.4
 cursor by `(step * actor[+0x21D] * entry[+0x78]) >> 1` a battle frame of `step`
 vsyncs ([battle-actor-rendering.md](battle-actor-rendering.md#the-animation-rate-byte-actor0x21d)):
-`1.875 * scale * rate` keyframes a second, whatever the frame step. At the
+`1.875 * scale * rate` keyframes a second for every frame step. At the
 normal scale `8` that is `15 * rate`, which the idle, the walk and the weapon
 swings play at; a retail film holds it (Vahn's rate-`1` idle, 9 keyframes, steps
 its cursor `8` sixteenths every 2-vsync frame and loops in 36 vsyncs in
@@ -1876,8 +1875,8 @@ A view's canvas listeners are removed with it.
 
 ## Memory-card rack (`cards`)
 
-The two card ports the in-canvas Load / Save screens read and write - the
-console has two, which is why retail's save screen has exactly two SLOT pills.
+The two card ports the in-canvas Load / Save screens read and write - the console has
+two, so retail's save screen has two SLOT pills.
 The page fills them from the card images the player already imported
 (`insert_card(slot, bytes, label)` / `eject_card` / `card_slots_json`), and
 `export_card(slot)` hands the image back for download.
@@ -2002,7 +2001,7 @@ RGBA, and how a row resolves to a write - and `scan_textures` /
 `preview_texture_replace` / `apply_texture_replacements` iterate the registry
 rather than branching on a family. Adding a family is adding a `Tier`.
 
-Families are not all the same shape, which is why the registry exists. Two are
+The registry exists because families differ in shape. Two are
 standard PSX TIMs (raw in a PROT entry, or inside an LZS section) and share one
 writer. Save-slot portraits are tiles of a shared sheet addressed by slot, with
 their own writer. The summon / readef pages (PROT 893/894) are not TIMs at all -
@@ -2022,11 +2021,11 @@ read-only cannot resolve a write.
 A row carries derived metadata only: coordinates, dimensions, palette count,
 byte length, VRAM placement, a label, and an FNV-1a-64 fingerprint of the
 stored bytes. A label is either curated - [`tim_labels`](../../crates/asset/README.md),
-keyed by fingerprint - or composed per row from disc data, which is why it is a
-`Cow`: the battle-art tier joins each block to the equipment it dresses, so
+keyed by fingerprint - or composed per row from disc data, so it is a `Cow`: the
+battle-art tier joins each block to the equipment it dresses, so
 `ScanCtx` carries the disc's `SCUS_942.54` item-name table alongside
-`PROT.DAT`. That join is what makes the family searchable by the word a person
-would actually type. The monster tier composes its label the same way and adds
+`PROT.DAT`. With that join, the family can be searched by the word a person would type.
+The monster tier composes its label the same way and adds
 the id - `"Songi #179"` - because retail reuses monster names freely, so the
 name alone would produce rows a person cannot tell apart. The scan is a streaming pass into a caller sink -
 full-size pixels for every texture on the disc would not fit in 32-bit WASM

@@ -71,8 +71,8 @@ a far-bucket ground cell is painted over by every other primitive in the
 frame, nearer or not. A depth buffer agrees for a **flat** cell but not for a
 **sloped** one: where a cell's corner tiers are a cliff apart it is a
 near-vertical sheet of ground texture that retail never shows, because the
-cliff mesh in front paints over it. `town01`'s cell `(30, 38)` is the worked
-case: three corners on the town floor, one on the plateau 384 units up.
+cliff mesh in front paints over it. `town01`'s cell `(30, 38)` is an example: three
+corners on the town floor, one on the plateau 384 units up.
 
 The port keeps the bit as `WalkHeightfield::far_bucket`
 (`legaia_scene_formats::field_objects::CELL_GROUND_DEPTH_SORTED`, field ground only;

@@ -35,14 +35,14 @@ Ported writers, one engine tick standing for one vsync of the frame product:
 | Writer | Port | Note |
 |---|---|---|
 | Zenoir arm 12 | `zenoir_shatter_pass`, run by `World::zenoir_shatter` on every pass of the arm; `zenoir_direct` seeds and drains the arm's countdown | the scalar a tick; an empty engine seat counts as a zero colour word |
-| Gimard settle | `World::run_cast_module_code`, `GIMARD_SHATTER_STEP_PER_TICK` on seat 7 | on every pass, held or not |
+| Gimard settle | `World::run_cast_module_code`, `GIMARD_SHATTER_STEP_PER_TICK` on seat 7 | on every pass, including held ones |
 | Swordie arms 2 / 3 | `swordie_tick` | the zero stores |
 | Freed arms 7..9 | `freed_tick` (`FREED_SHATTER_START`, `FREED_SHATTER_DRAIN_PHASE`, `FREED_ASSEMBLE_PHASE`) | arm 8 drains the word beside its countdown, arm 9 until it is spent |
 | Jette hook | `jette_shatter_hook`, `World::tick_jette_shatter_hook` | |
 | Aluru arms 4..6 and `0x13` | `aluru_direct` (`ModuleCamState::creature_shatter`, `victim_shatter_step`), applied by `World::apply_summon_body_writes` | the creature assembled; a killed victim broken up |
 | Gola Gola arm `0xE` | `gola_gola_direct`, the same store | `delta << 7` a tick, capped at `0x7530` |
 | Jedo arm 30 | `World::apply_summon_body_writes` (`JEDO_SHATTER_STEP_PER_TICK`) | every living monster, on a fight that is not scripted; the arm's exit kills them |
-| Spikefish arm 8 | `World::run_cast_module_code` (`SPIKEFISH_SHATTER_STEP_PER_TICK`) on the creature seat | on every pass, held or not, while the arm's countdown holds it |
+| Spikefish arm 8 | `World::run_cast_module_code` (`SPIKEFISH_SHATTER_STEP_PER_TICK`) on the creature seat | on every pass, including held ones, while the arm's countdown holds it |
 
 ## Caster clips
 
@@ -406,7 +406,7 @@ the budget and reports each window store; `World::tick_battle_animations`
 and the commit mirror the counter into the creature seat's `+0x21B`
 (`BattleActor::hit_count_bound`, `World::mirrors_loop_counter`). The
 summon record's clips keep their whole entry head (`summon_readef`'s part
-entries, `+0x00..+0x88`), which is where the window lives. The module views
+entries, `+0x00..+0x88`), which contains the window. The module views
 carry the pair as `CastActorState::loop_count` / `loop_timer`; Theeder's
 tick body and Nighto's director read the counter, and the Seru-band stores
 above are ported (Vera's through `ModuleCamState::creature_loop_release`,

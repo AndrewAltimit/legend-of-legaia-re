@@ -104,7 +104,7 @@ Only the frame driver’s other work (`4` hblanks) is still a fitted value.
 
 The model counts come from the scene. They are each placement’s spawn mesh, the party and savepoint heads (`model >= 0xF0`) from the PROT 0874 §0 pool that the field keeps (`World::field_head_pool`), and the player’s own head (`0`), which has no placement but is drawn by the actor passes every frame. On the ten profiled states the engine's model primitives then land on what retail's actor lists draw (`retail-exec actor-draws`, one row per list entry): `son` `2284` against `2142`, `kor3` `1779` against `1743`, `stone` `424` against `388`.
 
-Against the fitted model on the frame-cost gates (`scripts/ci/field-cost-films.py`, the fitted column under `LEGAIA_DERIVED_FRAME_COST=0` on the same tree), which is why it is the default:
+Against the fitted model on the frame-cost gates (`scripts/ci/field-cost-films.py`, the fitted column under `LEGAIA_DERIVED_FRAME_COST=0` on the same tree), it scores better and is therefore the default:
 
 | Gate | Fitted | Derived (default) |
 |---|---:|---:|
