@@ -153,7 +153,7 @@ child sets the columns to the capture's own level on that frame
 whose table the CPU is rebuilding, and the rebuild had not yet reached the columns' packets: 36 of
 the additive layer's 40 `POLY_GT4`s and the subtractive layer's are there unlinked, with the
 displayed frame's corners and colours ([reading a retired
-table](../pixel-reasons.md#packets-a-rebuild-has-not-reached)). Retail's corners are `0.73%`
+table](../pixel-reasons.md#packets-that-remain-after-a-partial-rebuild)). Retail's corners are `0.73%`
 farther from the screen's centre than the engine's on both axes (a similarity fit over 292 corners
 with a residue of a third of a pixel). The camera's depth is not the cause: the pose stepped
 `0.73%` in scores `.689`.

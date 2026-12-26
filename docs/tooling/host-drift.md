@@ -77,16 +77,16 @@ hosts](#runs-of-both-hosts) cover part of what the tiers cannot see.
 | 5 input | does a page carry its own keyboard table? | derived over `site/` | - |
 | 6 diagnostics | is an additive debug draw default-off on both hosts? | `DIAG_GATES` | un-gated debug draws under another name |
 | 7 render kernels | does every surface assembling a draw list name its kernel? | `RENDER_KERNEL_RULES` | arguments, a kernel with no rule |
-| 8 ownership | does each host hold the engine type, or only read it? | `OWNED_TYPES` | how the type is driven |
+| 8 ownership | does each host create the engine type, or only read it? | `OWNED_TYPES` | how the type is driven |
 | 9 variant coverage | does each host answer every enum variant? | `ENUM_COVERAGE` | whether the arm draws |
-| 10 entry symmetry | is a phase armed only from a debug key? | `HOTKEY_SOURCES` | data a launcher decodes beside the phase |
+| 10 entry symmetry | can a phase be started only with a debug key? | `HOTKEY_SOURCES` | data a launcher decodes beside the phase |
 | 11 frame path | does an early exit skip a kernel the frame still draws? | `FRAME_PATHS`, `[[frame_arm]]` | whether paired kernels do the same work |
 | 12 content | do two paired frame kernels reach the same engine calls? | `[[frame_content]]` | arguments, order, guards, std-named calls |
 | 13 boot installs | does the page's boot make every `world.install_*` / `set_*` call the native boot makes? | derived, `[[boot_install]]` | tables written as field assignments |
 | 14 save routing | does every save / load go through the retail screen's applier? | `SAVE_IO_ROUTES` | the page's save-bar import |
 | 15 engine environment | does an engine crate read a switch from the process environment? | `ENV_KERNEL_ROOTS`, `ENV_ALLOWED_*` | an env read in a crate no browser host links |
 | 16 page cues | does the minigames page play a cue as decoded PCM instead of keying the live SPU? | `MINIGAME_PAGE_SOURCES`, `BGM_BUFFER_HOST` | whether the id it keys is the right one |
-| 17 page state | does the play page keep the GL state and frame order a measured defect left wrong? | `PAGE_STATE_RULES` | any state no row names; the pixels |
+| 17 page state | does the play page keep the GL state and frame order that earlier defects had wrong? | `PAGE_STATE_RULES` | any state no row names; the pixels |
 
 Tiers 1-3 and 5-17 live in
 [`scripts/ci/check-ui-host-drift.py`](../../scripts/ci/check-ui-host-drift.py)
@@ -135,7 +135,7 @@ The pages under `docs/tooling/host-drift/`:
 
 | Page | Covers |
 |---|---|
-| [Where the rows live and where the gates run](host-drift/gates.md) | The row files each tier reads and the hooks and CI jobs that run them. |
+| [Files, and where the gates run](host-drift/gates.md) | The row files each tier reads and the hooks and CI jobs that run them. |
 | [Tiers 1 to 6](host-drift/tiers-1-6.md) | Reachability, paired constants, simulation pairs, trait overrides, input tables and diagnostics. |
 | [Tier 7, render kernels](host-drift/tier-7.md) | The render-kernel rules, their kinds, `blocked_on` and `exempt`. |
 | [Tiers 8 to 17](host-drift/tiers-8-17.md) | Ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state. |
@@ -159,7 +159,7 @@ describes the kinds that have occurred.
 [Open differences](host-drift/open-differences.md) lists the differences between
 the hosts that are not resolved.
 
-## Where each shared decision lives
+## Shared decisions
 
 When both hosts need the same decision, the code is one function in an engine
 crate that both call. These pages list the functions by area.

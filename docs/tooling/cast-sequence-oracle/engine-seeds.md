@@ -81,7 +81,7 @@ sphere, would be a few lines off retail's.
 
 The seed's texels are taken back by one frame from the state's VRAM. A state's VRAM already holds
 the roll of the pass that its CPU is building. Drawn by
-[`ot-soft`](../pixel-reasons.md#drawing-a-states-own-table), the table the GPU has just filled
+[`ot-soft`](../pixel-reasons.md#drawing-the-ordering-table-of-a-state), the table the GPU has just filled
 reproduces its frame only with the dome page taken back by one roll (`4` rows at step `4` on a
 Mystic Circle state at vsync `488`). The displayed frame is the older buffer and is two rolls
 back.

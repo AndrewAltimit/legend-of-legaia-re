@@ -1,8 +1,8 @@
 # The register of pixel reasons
 
 A still or a film frame matches retail when every pixel is the same 15-bit colour.
-This register records why each remaining pixel differs, and reports the share of them
-that is explained.
+This register records why the remaining pixels differ, and reports what share of them has a
+known cause.
 
 | Piece | Holds |
 |---|---|
@@ -16,17 +16,17 @@ nothing itself and changes no score.
 
 ## Contents
 
-- [A cause and its claims](#a-cause-and-its-claims)
-- [The split of a loss](#the-split-of-a-loss)
+- [Causes and claims](#causes-and-claims)
+- [Types of difference](#types-of-difference)
 - [Adding a reason](#adding-a-reason)
-- [Drawing a state's own table](#drawing-a-states-own-table)
+- [Drawing the ordering table of a state](#drawing-the-ordering-table-of-a-state)
 - [Outdated claims](#outdated-claims)
 - [Checks](#checks)
 - [Limits](#limits)
 
-## A cause and its claims
+## Causes and claims
 
-A row of the register names one cause:
+A row of the register describes one cause:
 
 | Field | Content |
 |---|---|
@@ -37,53 +37,55 @@ A row of the register names one cause:
 | `how` | The setting, seat or change that corrected it, so it can be run again |
 | `evidence` | What ties the pixels to the cause: an address, a packet, a section of these docs |
 
-The kinds say whose difference it is:
+The kinds say where the difference comes from:
 
 - `engine-gap`: the engine draws it wrong;
-- `test-setup`: the harness stands the engine somewhere the capture does not;
-- `other-emulator`: the capture's emulator draws what the rule in use does not;
-- `unrecoverable`: the capture does not hold what decides the pixels.
+- `test-setup`: the test puts the engine in a different state from the capture;
+- `other-emulator`: the emulator that made the capture draws differently from the rule that
+  the port uses;
+- `unrecoverable`: the capture does not contain the data that decides the pixels.
 
-A cause of either of the last two kinds can be closed by the capture rather than the engine.
-When the values that decide the pixels are words a later pass overwrote, a recapture that
-records them is seated on retail's own values instead of a fitted one ([the displayed frame's
+A cause of either of the last two kinds can be removed with a new capture. If a later pass
+overwrote the values that decide the pixels, a new capture can record them, and the engine is
+then given retail's values instead of fitted ones ([the displayed frame's
 sidecar](retail-compare/seeding.md#the-displayed-frames-sidecar)). The recapture is a new still
 beside the old one, and the old still keeps its claim.
 
-A row is not a reason by itself. The tool measures which pixels the cause accounts for
-and files a **claim** for each still or film stretch, and a row with no claim fails the
-check. A claim on a still records:
+The tool measures which pixels a cause explains, and records a **claim** for each still or
+section of film. A row without a claim fails the check. A claim on a still records:
 
 - `differing`: the still's differing pixels when it was measured;
-- `explained`: how many of them are retail's once the cause is corrected, or lie in the mask;
-- `broken`: pixels that were retail's and are not in the corrected frame. They come off
-  the credit, so a change that trades pixels earns only what it nets;
-- `left`: what still differs in the corrected frame. At `0` the cause is the whole reason;
-- `px` and `digest`: which pixels, and a hash of their places and both sides' colours.
+- `explained`: how many of them match retail once the cause is corrected, or are inside the
+  mask;
+- `broken`: pixels that were retail's and are not in the corrected frame. These are
+  subtracted, so only the net improvement counts;
+- `left`: what still differs in the corrected frame. `0` means that the cause explains
+  everything;
+- `px` and `digest`: which pixels they are, with a hash of their positions and the colours on
+  both sides.
 
-A pixel has one reason. A claim takes only the pixels no other cause holds, so two causes
-on one still add up and never overlap. If a pixel needs two corrections at once, run the
+Each pixel has only one cause. A claim leaves out pixels that another cause already explains,
+so the claims on one still never overlap and can be added. If a pixel needs two corrections at once, run the
 second cause's corrected frame with the first corrected too.
 
-Films keep counts per pair and no pictures, so a film claim covers a range of vsyncs: what
-it lost, what it loses corrected (or outside its mask), and a hash of the per-pair counts.
-A change to any frame of the stretch moves a count and makes the claim stale.
+Films keep counts per pair and no pictures, so a film claim covers a range of vsyncs: how many
+pixels differed, how many differ after the correction (or outside the mask), and a hash of the
+counts per pair. A change to any frame of the range changes a count and makes the claim stale.
 
-The file holds places, counts and hashes, never a picture.
+The file contains positions, counts and hashes, but no pictures.
 
-## The split of a loss
+## Types of difference
 
-Stills and films split their loss the same three ways, and each differing pixel is in one
-part:
+For stills and films, every differing pixel is put in one of three groups:
 
 | Part | Test | Usually |
 |---|---|---|
 | `colour` | every channel within one 5-bit step (`step - exact`) | colour arithmetic, a light level |
-| `moved` | further off, but retail's colour is on a neighbouring engine pixel | an edge or a texel out of place |
-| `rest` | further off, and not next door | something the engine does not draw there |
+| `moved` | a larger difference, but a neighbouring engine pixel has retail's colour | an edge or a texel out of place |
+| `rest` | a larger difference, and no neighbour has the colour | something the engine does not draw there |
 
-`moved` is an upper bound, since a flat area has matching neighbours by chance. The split
-sorts a loss and is not a reason for it.
+`moved` is an upper bound, because in a flat area a neighbour can match by chance. The groups
+describe the difference and do not explain it.
 
 ## Adding a reason
 
@@ -111,40 +113,40 @@ scripts/ci/pixel-reasons.py --films FILMS/enemy --claim my-cause --frames KEPT \
     --mask-film 'FILM:LO..HI=x,y,w,h'
 ```
 
-`--claim` files a claim for every still whose picture the correction changed and prints the
-ones that net nothing.
+`--claim` records a claim for every still whose picture the correction changed, and prints the
+ones without a net improvement.
 
-A film's correction is the gate's film run again with the cause's setting:
-`film-strict.py --gate --only` films the named films the gate's way and `--engine-env` hands
-the setting to the engine. Such a film is strict but for that setting, which the claim reads
-and the gate never does. A film mask needs the pictures the gate deletes, so it reads a run
-of the same film that kept them (`--frames`): that run must lose what the gate's run loses on
-every pair of the stretch, or the claim is refused. The claim records the region and its
-area, and the check holds it by the gate's per-pair counts as any film claim. A region of
-`@parts:DIR` is each pair's footprint of the cast parts a run in `DIR` left out of the draw
-(`LEGAIA_DIAG_CAST_HIDE`): the pixels where the engine's frame changes without them. A
-region of `@prims:DIR:tpage=T,clut=C` is what the engine's own census of each frame
-(`LEGAIA_DIAG_BATTLE_PRIMS=DIR/{tick}.txt`, written by the kept-frame run) covers with the
-packets of those fields: the pixels a named primitive set draws over, whoever drew it. The committed figures take in whatever the run measured, so a
+To correct a film, record the gate's film again with the setting for the cause:
+`film-strict.py --gate --only` records the named films as the gate does, and `--engine-env`
+passes the setting to the engine. The claim uses this film; the gate does not. A film mask
+needs the pictures, which the gate deletes, so it uses a run of the same film that kept them
+(`--frames`). That run must differ from retail by the same counts as the gate's run on every
+pair of the range, or the claim is refused. The claim records the region and its area, and is
+checked with the gate's counts per pair, as any film claim is. A region can also come from the
+engine. `@parts:DIR` is the area of the cast parts that a run in `DIR` did not draw
+(`LEGAIA_DIAG_CAST_HIDE`), which means the pixels that change without them.
+`@prims:DIR:tpage=T,clut=C` is the area covered by the packets with those fields in the
+engine's list of each frame (`LEGAIA_DIAG_BATTLE_PRIMS=DIR/{tick}.txt`, written by the
+kept-frame run). The committed figures include whatever the run measured, so a
 filtered run is enough.
 
-Prefer a correction. A mask shows where the pixels are and leaves the why to `evidence`;
-its claim records the region's area, so a wide mask over a few pixels can be seen. A
+Use a correction if possible. A mask only shows where the pixels are, and the cause then
+depends on `evidence`. Its claim records the area of the region, so a large mask over a few
+pixels is noticed. A
 region computed from the state (`@` a `.npy` of `224` rows by the still's width of
 booleans) says in `how` how it was computed, so it can be computed again.
 
-A still is as wide as the display it compares: `320`, or `640` for the slot machine's
-hi-res mode, whose two displays are compared pixel for pixel; and as tall: `224` rows, or
-`480` for the boot logo pass's 640x480 display. Its row in the baseline
-then carries its pixel count (`pixels`), and its masks and claims are in its own pixels.
+A still has the size of the display it compares. The width is `320`, or `640` for the slot
+machine's hi-res mode. The height is `224` rows, or `480` for the 640x480 display of the boot
+logos. For other sizes the baseline row includes the pixel count (`pixels`), and the masks and
+claims use the still's own pixels.
 
-An `engine-gap` row is work, not an excuse. It stays until the engine is fixed, and then
-its claims read `[resolved]`.
+An `engine-gap` row stays until the engine is fixed. Its claims are then reported as
+`[resolved]`.
 
-## Drawing a state's own table
+## Drawing the ordering table of a state
 
-A pixel's reason starts with the packet retail drew it with. For a PCSX-Redux
-state, [`ot-soft`](../../scripts/pcsx-redux/ot-soft/ot-soft.cpp) draws one of the
+To explain a pixel, first find the packet that retail drew it with. For a PCSX-Redux state, [`ot-soft`](../../scripts/pcsx-redux/ot-soft/ot-soft.cpp) draws one of the
 state's two ordering-table records with that emulator's own software GPU, compiled
 from a local checkout (`scripts/pcsx-redux/ot-soft/build.sh`), and writes the frame
 with a map of the packet that last changed each pixel.
@@ -163,8 +165,8 @@ What it shows depends on when the state was saved:
   previous frame's, whose table the CPU is already rebuilding. Where nothing moves
   between the two frames the drawn record is still an exact picture of the capture,
   and its packets are the capture's.
-- On a field state the record often is the displayed frame: `dolk2_field_door_hop`
-  and `town0d_house_interior` read to the pixel.
+- On a field state the record is often the displayed frame: `dolk2_field_door_hop` and
+  `town0d_house_interior` match exactly.
 
 Where the record matches the capture at a differing pixel, its packet is the one
 retail drew there, with its corners, texels and colours. Running the port's rule on
@@ -182,7 +184,7 @@ image's draw area and pass `keep`; without it the older ghosts and numerals are
 missing. Put the port's older frame there instead and the result holds the errors
 carried over from it, which separates them from the pass's own.
 
-Where no state holds the packet, the port's own census does: `LEGAIA_DIAG_BATTLE_PRIMS`
+If no state contains the packet, use the port's list of primitives: `LEGAIA_DIAG_BATTLE_PRIMS`
 writes each primitive's screen corners and UVs. `build.sh` also builds
 [`quad-probe`](../../scripts/pcsx-redux/ot-soft/quad-probe.cpp), which draws one such
 quad with the same GPU on a synthetic page whose texels encode their own `U`/`V`, and
@@ -195,12 +197,11 @@ whatever texel rule paints it.
 target/quad-probe 0 35 130 224 224  20 130 224 255  36 129 255 224  22 129 255 255
 ```
 
-It draws the quad as a `POLY_GT4`, two triangles. A `POLY_FT4` takes another routine,
-which walks the quad's outline whole, so `FLAT=1` probes that one: on a quad whose
-corners do not lie on one UV plane the two give different texels, and a flat packet's
-texels are only read on the flat walk.
+It draws the quad as a `POLY_GT4`, two triangles. A `POLY_FT4` uses another routine, which
+draws the quad as one shape; `FLAT=1` tests that one. If the corners of a quad are not on one
+UV plane, the two routines give different texels, so use `FLAT=1` for a flat packet.
 
-### Packets a rebuild has not reached
+### Packets that remain after a partial rebuild
 
 The capture of a battle state is the buffer whose table the CPU is already
 rebuilding, so `ot-soft` cannot draw it. Its packets are not all gone, though:
@@ -213,7 +214,7 @@ colours. `cort_evolved_card_first_menu` holds its crystal columns that way, and
 they placed the still's one-step residue on the columns' cue level, not on a
 raster rule ([the arrival's columns](retail-compare/battle-phase.md)).
 
-### A film frame's table
+### The ordering table of a film frame
 
 A film carries no RAM, but its recording can: `LEGAIA_RAM_AT=<vsyncs past the
 cast begin>` on `cast-sequence.py --retail-only` writes main RAM and the whole
@@ -270,48 +271,49 @@ Each check compares a claim's digest with the fresh frame:
 | Verdict | Meaning | Check |
 |---|---|---|
 | held | the same pixels differ by the same colours | counts |
-| `[resolved]` | all its pixels are retail's now | passes; `--bless` drops the claim |
-| `[stale]` | some differ, and not as measured | fails |
+| `[resolved]` | all its pixels now match retail | passes; `--bless` drops the claim |
+| `[stale]` | some still differ, but not as measured | fails |
 
-A change elsewhere in the same still leaves a claim alone: its digest covers its own
-pixels. The exception is a claim on every differing pixel (`px: "all"`), which any new
-difference in the still makes stale. A stale claim is measured again with `--claim`, or
-dropped with `--bless`, which puts its pixels back among the unexplained. A cause whose
-last claim goes leaves the register with it.
+A change elsewhere in the same still does not affect a claim, because its digest covers only
+its own pixels. The exception is a claim on every differing pixel (`px: "all"`), which any new
+difference in the still makes stale. A stale claim must be measured again with `--claim` or
+removed with `--bless`. If it is removed, its pixels count as unexplained again. A cause
+without any claims left is removed from the register.
 
 <a id="what-is-checked"></a>
 
 ## Checks
 
 **Full gate** (`pixel-reasons` in [`full-gate.py`](../../scripts/ci/full-gate.py)), after
-the stills and the strict films, from the output they leave. It fails on a stale claim, and
-on a set whose share fell while its unexplained pixels rose. The second condition matters:
-fixing a cause that was in the register lowers the share and is no loss. Stills and films
+the stills and the strict films, from the output they leave. It fails on a stale claim, and on
+a set whose share fell while its unexplained pixels rose. A lower share alone does not fail,
+because fixing a cause that was in the register also lowers it. Stills and films
 that this machine has no data for keep their committed figures.
 
 **Disc-free** (`--check-files`, in the pre-commit hook and the Repo Gates job), from the
 committed files alone:
 
 - every row is complete and has a claim, and every claim has a row;
-- no pixel is claimed twice, and no still or film claims more than it loses;
-- every still and film of the two pixel ratchets is here, and loses no more than its
+- no pixel is claimed twice, and no still or film claims more pixels than differ;
+- every still and film of the two pixel ratchets is listed, and differs by no more than its
   ratchet allows. A bless of either ratchet that improves a still by more than its margin
   therefore asks for a bless here;
-- no set's floor fails against what its rows add up to.
+- the sum of each set's rows is not below its floor.
 
-The [loosening gate](ratchet-integrity.md#a-baseline-may-not-loosen-silently) holds each
-set's `unexplained` count. A bless keeps a set's old floor where the check passed it, so
-only a rise the check failed moves the count, and that needs its ledger entry.
+The [loosening gate](ratchet-integrity.md#a-baseline-may-not-loosen-silently) watches each
+set's `unexplained` count. `--bless` does not change a floor that passed the check, so the
+count changes only after a rise that failed it, and this needs a ledger entry.
 
 <a id="what-it-cannot-see"></a>
 
 ## Limits
 
-- **Whether the reason is right.** The tool proves that a correction makes pixels retail's,
-  not that the sentence beside it is true. That is what `evidence` is for.
-- **A coincidence.** A correction that moves a whole picture lands on some pixels by chance.
-  `broken` takes back as many as it spoils, so the net is near zero for noise.
-- **Frames nobody captured.** The share is of the stills and films in the corpus.
+- **Limits of the evidence.** The tool shows that a correction makes pixels match retail. It
+  does not show that the description of the cause is true; that depends on `evidence`.
+- **Coincidence.** A correction that moves a whole picture makes some pixels match by chance.
+  The pixels it makes worse (`broken`) are subtracted, so the net result of chance matches is
+  near zero.
+- **Frames that were not captured.** The share covers only the stills and films in the corpus.
 
 ## See also
 

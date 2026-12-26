@@ -370,7 +370,7 @@ The strip across the top of the machine reads `0 x 0 x 0` at the start of a roun
 
   State 1 clears all three with the bet charge. The `+ 1` makes "unclaimed" (`0`) distinguishable from a landed value of `0`.
 
-- Order: `FUN_801cfff0` is called at the head of the frame routine (`jal 0x801cfff0` at `0x801CF114`), ahead of the state dispatch, so it uses the state word, the caption clock and the claims of the previous frame. A payout's caption therefore starts to move one frame after its clock starts. The hosts draw `SlotMachine::frame_marquee`, the inputs latched as the frame opened; drawn off the live state, the caption dropped a frame early, which the [film's picture channel](../tooling/minigame-film.md#the-picture-channel) read as its one low frame.
+- Order: `FUN_801cfff0` is called at the head of the frame routine (`jal 0x801cfff0` at `0x801CF114`), ahead of the state dispatch, so it uses the state word, the caption clock and the claims of the previous frame. A payout's caption therefore starts to move one frame after its clock starts. The hosts draw `SlotMachine::frame_marquee`, the inputs latched as the frame opened; drawn off the live state, the caption dropped a frame early, which the [film's picture channel](../tooling/minigame-film.md#comparing-pictures) read as its one low frame.
 - Display: `FUN_801cfff0`, in feature modes 4..=6 and reel states 3 / 4, blits one message per reel at dot columns `reel << 5` (`0`, `0x20`, `0x40`) with the multiplication glyph between them (`0x10`, `0x30`):
 
   ```c
