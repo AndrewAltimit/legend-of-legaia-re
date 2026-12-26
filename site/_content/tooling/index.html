@@ -117,7 +117,7 @@
     </li>
     <li><a href="randomizer-internals.html">Randomizer: internals</a><p>How an edit becomes a rewritten disc sector, the techniques the features use, and where added MIPS code is placed.</p>
       <ul>
-        <li><a href="randomizer-code-hooks.html">Code hooks and free space</a> <span class="subject-kind">In depth</span> How a feature that adds machine code gets control, where its code is placed, and the common errors.</li>
+        <li><a href="randomizer-code-hooks.html">Code hooks and free space</a> <span class="subject-kind">In depth</span> How the game is made to call a feature&rsquo;s added machine code, where that code is placed, and the common errors.</li>
       </ul>
     </li>
     <li><a href="randomizer-delilas.html">Delilas Challenge and party swap</a><p>How the two Delilas mods work: the Muscle Dome course and its reward, and the swap that puts the Delilas siblings in the party.</p>
@@ -170,7 +170,7 @@
 
 <section class="doc-section" id="measure">
   <h2>Measure the port</h2>
-  <p>The port contains none of the original's code, so its behaviour has to be measured against the original game. The tools below do that at several scales, and also count how much of the game is understood and ported.</p>
+  <p>The port contains none of the original&rsquo;s code, so its behaviour has to be measured against the original game. Some of the tools below compare the two, from a single routine up to a whole stretch of play. Others count how much of the game is understood and ported.</p>
   <h3 id="measure-map">Start here</h3>
   <p>Read the first two pages before any of the tools below. The third lists every check in order.</p>
   <ul class="subject-list">
@@ -198,7 +198,7 @@
     </li>
     <li><a href="byte-accounting.html">Byte accounting</a><p>For each archive entry, which bytes a parser reads and what the rest looks like (<code>asset account</code>).</p>
       <ul>
-        <li><a href="byte-accounting-residue.html">What the residue was</a> <span class="subject-kind">Case notes</span> How the overall percentage can mislead, and what each large unclaimed run turned out to be.</li>
+        <li><a href="byte-accounting-residue.html">What the residue was</a> <span class="subject-kind">Case notes</span> How the overall percentage can mislead, and what each large block of unread bytes contains.</li>
       </ul>
     </li>
     <li><a href="field-op-census.html">Field-op census</a><p>Which opcodes of the field script language the disc uses, and in which scenes. It also shows which opcodes no scene uses.</p>
@@ -234,7 +234,7 @@
     </li>
   </ul>
   <h3 id="measure-stretch">A stretch of play</h3>
-  <p>Runs both sides over time and compares them frame by frame, or finds where they part.</p>
+  <p>Runs both sides over time and compares them frame by frame, or finds where they first differ.</p>
   <ul class="subject-list">
     <li><a href="cast-sequence-oracle.html">Cast-sequence oracle</a><p>Records one spell, summon or monster attack on both sides and scores it frame by frame.</p>
       <ul>
@@ -249,11 +249,11 @@
         <li><a href="walk-film-sound.html">Sound and menus</a> <span class="subject-kind">In depth</span> The music&rsquo;s columns, the sound set, and how menu and shop states are filmed.</li>
         <li><a href="walk-film-state.html">State from the save</a> <span class="subject-kind">Reference</span> What the engine side copies out of a save state, and the switch for each value.</li>
         <li><a href="walk-film-phase.html">Frame phase and cost</a> <span class="subject-kind">Reference</span> The values that make both sides open a game frame on the same vsync.</li>
-        <li><a href="walk-film-findings.html">Camera and placements</a> <span class="subject-kind">Case notes</span> What the films settled about the camera, movement and townspeople.</li>
-        <li><a href="walk-film-findings-scripts.html">Talks and scripts</a> <span class="subject-kind">Case notes</span> What the films settled about talks, moving scripts, random draws and the battle intro.</li>
+        <li><a href="walk-film-findings.html">Camera and placements</a> <span class="subject-kind">Case notes</span> What the films showed about the camera, movement and townspeople.</li>
+        <li><a href="walk-film-findings-scripts.html">Talks and scripts</a> <span class="subject-kind">Case notes</span> What the films showed about talks, moving scripts, random draws and the battle intro.</li>
       </ul>
     </li>
-    <li><a href="minigame-film.html">Minigame film</a><p>Does the same for a minigame, on its own clock: the dance, the Muscle Dome hub, fishing and Baka Fighter.</p>
+    <li><a href="minigame-film.html">Minigame film</a><p>Compares a minigame in the same way, timed by the minigame&rsquo;s own clock. Covers the dance, the Muscle Dome hub, fishing and Baka Fighter.</p>
     </li>
     <li><a href="gate-replay.html">Gate replay</a><p>Plays the port's button presses on the original game, realigned at each change of game state, and reports the differences in timing, position and random numbers.</p>
     </li>
@@ -281,9 +281,9 @@
 <section class="doc-section" id="ship">
   <h2>Upkeep and releases</h2>
   <span id="measure-upkeep"></span>
-  <p>The baselines that the checks compare with, the cost of a frame, how long the checks take, and the downloads. A download is built from a pushed tag, one archive per platform, and contains the programs and licenses and no game data.</p>
+  <p>These pages cover the baselines that the checks compare with, the cost of a frame, how long the checks take, and the downloads. Pushing a version tag builds one archive per platform. Each archive contains the programs and licenses, and no game data.</p>
   <ul class="subject-list">
-    <li><a href="ratchet-integrity.html">Ratchet integrity</a><p>Checks on the checks: a baseline that moved the wrong way needs a recorded reason, and a skipped disc test is counted as skipped.</p>
+    <li><a href="ratchet-integrity.html">Ratchet integrity</a><p>Two rules that keep the checks honest: a baseline that moved the wrong way needs a recorded reason, and a skipped disc test is counted as skipped.</p>
     </li>
     <li><a href="frame-bench.html">Frame benchmark</a><p>Frame time, memory allocations and scene loading time on a fixed set of scenes, native and in the browser. It prints tables and has no pass or fail.</p>
     </li>
@@ -320,7 +320,7 @@
   </ul>
   <h3 id="beyond-cost">Costs</h3>
   <ul class="bullets">
-    <li>Accuracy takes continuing work. Each difference has to be found, understood and fixed, and anything the save states do not show is not measured.</li>
+    <li>Accuracy takes continuing work. Each difference has to be found, understood and fixed. Anything that the save states do not show is not measured.</li>
     <li>Every routine the port depends on has to be read accurately from the disassembly. It does not have to be decompiled to matching source.</li>
     <li>The measuring tools are a large part of the project.</li>
   </ul>
@@ -360,7 +360,7 @@
     </a>
     <a class="card" href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/live-audit-triage.md" target="_blank" rel="noopener">
       <div class="card-title">Live-audit triage</div>
-      <div class="card-body">How a row in the "undisclosed inert port" audit is settled, with the verdict for each address.</div>
+      <div class="card-body">How each row in the "undisclosed inert port" audit is decided, with the verdict for each address.</div>
     </a>
     <a class="card" href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/stale-not-wired-triage.md" target="_blank" rel="noopener">
       <div class="card-title">Stale NOT-WIRED triage</div>

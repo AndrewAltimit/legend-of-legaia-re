@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; measuring against retail</div>
   <h1>Measuring against retail</h1>
-  <p class="lede">How do we know the port behaves like the original game? We play the same moment on both and compare what happens. This page shows one such comparison in full, then the four kinds of comparison the project uses, what each can and cannot see, and which one to reach for. The original is called <em>retail</em> here, as in the rest of these pages.</p>
+  <p class="lede">To check that the port behaves like the original game, the project plays the same moment on both and compares what happens. This page shows one such comparison in full. It then describes the four kinds of comparison the project uses, what each can and cannot see, and when to use which. The original is called <em>retail</em> here, as in the rest of these pages.</p>
 </header>
 
 <section class="doc-section" id="example">
@@ -69,16 +69,16 @@
     <figcaption>One talk in Rim Elm, on the original in an emulator and on the port, from the same saved moment and the same button press. The thick line is the original and the thin line is the port. On these three rows they agree at every one of the 520 refreshes.</figcaption>
   </figure>
   <div class="dg-alt-narrow"><table class="data-table compact stack"><thead><tr><th>What happens</th><th>Original</th><th>Port</th></tr></thead><tbody><tr><td>The villager turns to the player</td><td data-label="Original">52</td><td data-label="Port">52</td></tr><tr><td>The box closes and the villager turns back</td><td data-label="Original">410</td><td data-label="Port">410</td></tr><tr><td>The villager starts to turn away in steps</td><td data-label="Original">440</td><td data-label="Port">440</td></tr><tr><td>The villager starts to walk</td><td data-label="Original">464</td><td data-label="Port">464</td></tr><tr><td>Random numbers drawn</td><td data-label="Original">10, last at 472</td><td data-label="Port">10, last at 472</td></tr></tbody></table><p>Times are in screen refreshes from the start of the recording; the player presses Cross at 50.</p></div>
-  <p>Three things in the picture are worth noticing:</p>
+  <p>The figure shows three things:</p>
   <ul class="bullets">
-    <li><strong>The times match, not only the actions.</strong> On both, the villager turns on refresh 52, two after the press, and starts to walk on refresh 464.</li>
-    <li><strong>The random numbers match.</strong> The game draws its chance from one stream of numbers. If the port drew one too many, the next villager to pick a random step could pick another one.</li>
+    <li><strong>The times match as well as the actions.</strong> On both, the villager turns on refresh 52, two after the press, and starts to walk on refresh 464.</li>
+    <li><strong>The random numbers match.</strong> The game takes all its random numbers from one sequence. If the port took one too many, the next villager to pick a random step could pick a different one.</li>
     <li><strong>Only what was recorded is compared.</strong> This says nothing about any other villager. The project&rsquo;s set of talks therefore presses Cross at one placed character after another, town by town (<a href="walk-film.html#npc-talks">NPC talks</a>).</li>
   </ul>
   <p>To repeat it, with a disc image and the recordings:</p>
 <pre><code>scripts/ci/npc-talks.py --only town01_field_card_boot:52</code></pre>
-  <h3 id="four-views">The same talk through each comparison</h3>
-  <p>A recording is one of four kinds of comparison. Each sees a different part of this talk, and each is blind to something the others catch:</p>
+  <h3 id="four-views">What each comparison sees of this talk</h3>
+  <p>A recording is one of four kinds of comparison. Each sees a different part of this talk and misses something that another one finds:</p>
   <div class="table-wrap">
   <table class="data-table compact stack">
     <thead><tr><th>Comparison</th><th>What it sees here</th><th>What it cannot see here</th></tr></thead>
@@ -103,8 +103,8 @@
       <tr><td>Why do these pixels differ?</td><td><a href="pixel-reasons.html">Register of pixel reasons</a></td><td>Nothing: it is a page</td></tr>
       <tr><td>Does this spell run in the right order and length?</td><td><a href="cast-sequence-oracle.html">Cast-sequence oracle</a></td><td>A recording</td></tr>
       <tr><td>Does this character walk, turn or talk as in the original?</td><td><a href="walk-film.html">Walk film</a></td><td>A recording</td></tr>
-      <tr><td>Does this minigame keep time?</td><td><a href="minigame-film.html">Minigame film</a></td><td>A recording</td></tr>
-      <tr><td>Do two long runs drift apart, and where?</td><td><a href="gate-replay.html">Gate replay</a></td><td>A disc and an emulator</td></tr>
+      <tr><td>Does this minigame run at the original&rsquo;s speed?</td><td><a href="minigame-film.html">Minigame film</a></td><td>A recording</td></tr>
+      <tr><td>Do two long runs drift apart, and where does it start?</td><td><a href="gate-replay.html">Gate replay</a></td><td>A disc and an emulator</td></tr>
       <tr><td>Does the music or a sound effect match?</td><td><a href="../subsystems/audio-internals.html">Audio oracles</a></td><td>A save state; a recording for waveforms</td></tr>
       <tr><td>Can the game be finished?</td><td><a href="full-game-ladder.html">Full-game ladder</a></td><td>A disc; it compares nothing with the original</td></tr>
       <tr><td>Do the desktop and the browser behave alike?</td><td><a href="host-drift.html">Host drift</a></td><td>Nothing for the source check</td></tr>
@@ -116,9 +116,9 @@
   <p>When something looks wrong, follow these steps:</p>
   <ol class="steps steps-vertical">
     <li><b>Reproduce the difference.</b><span>Run the comparison that shows it on that one state or cast, and keep the number. The <a href="../reference/re-do-not-re-walk.html">falsified register</a> lists explanations that seemed right before they were measured.</span></li>
-    <li><b>Narrow to a routine.</b><span>If the gap points at one piece of arithmetic, put the routine in the kernel differential: it runs in seconds and shows which side is wrong.</span></li>
-    <li><b>Check the time axis.</b><span>If single frames agree and the sequence looks wrong, record a film. It shows late phases and missing camera moves between the save states.</span></li>
-    <li><b>Re-measure the same way.</b><span>Report a fix with the numbers before and after, from the same command, and keep changes to the game separate from harness seats.</span></li>
+    <li><b>Narrow to a routine.</b><span>If the difference points at one calculation, put the routine in the kernel differential. It runs in seconds and shows which side is wrong.</span></li>
+    <li><b>Check the time axis.</b><span>If single frames agree and the sequence looks wrong, record a film. A film shows late phases and missing camera moves that fall between save states.</span></li>
+    <li><b>Re-measure the same way.</b><span>Report a fix with the numbers before and after, from the same command. Keep changes to the game separate from <a href="#instant">harness seats</a>.</span></li>
   </ol>
   <p><a href="retail-oracle-method.html">Checking a port against the original</a> describes the method for other projects: states, seeding, channels, baselines and grades of evidence. <a href="capture-coverage.html">Capture coverage</a> lists what the corpus does not cover yet.</p>
 </section>
@@ -140,14 +140,14 @@
 </section>
 
 <section class="doc-section" id="the-picture">
-  <h2>Sources of retail's side</h2>
+  <h2>Where the original&rsquo;s data comes from</h2>
   <p>Each comparison reads something from the original, puts the engine in the same situation, and scores the two. They differ in where retail's side comes from.</p>
   <figure class="diagram">
     <table class="fig-table">
       <thead><tr><th scope="col">Comparison</th><th scope="col">Retail's side</th><th scope="col">Engine's side</th><th scope="col">Scored</th></tr></thead>
       <tbody>
         <tr><th scope="row">Kernel differential<small>from the disc</small></th><td data-label="Retail's side">The routine in an R3000 interpreter, with <code>rand()</code> hooked</td><td data-label="Engine's side">The Rust kernel on the same inputs</td><td class="is-ok" data-label="Scored">The written regions, byte for byte</td></tr>
-        <tr><th scope="row">Comparison corpus<small>from a save state</small></th><td data-label="Retail's side">The state read offline: values from its RAM and the picture in its VRAM</td><td data-label="Engine's side">Seeded and settled, in PSX mode at <code>320 x 240</code> with <code>--retail</code></td><td class="is-ok" data-label="Scored">The corpus channels, at one instant</td></tr>
+        <tr><th scope="row">Comparison corpus<small>from a save state</small></th><td data-label="Retail's side">The state read offline: values from its RAM and the picture in its VRAM</td><td data-label="Engine's side">Set up from the state and run until it is steady, in PSX mode at <code>320 x 240</code> with <code>--retail</code></td><td class="is-ok" data-label="Scored">The corpus channels, at one instant</td></tr>
         <tr><th scope="row">Films<small>from a save state</small></th><td data-label="Retail's side">A PCSX-Redux run with a cast injected or a pad schedule, recorded every vsync</td><td data-label="Engine's side">The seeded <code>play-window</code> on the same input, every tick</td><td class="is-ok" data-label="Scored">Pairs of frames, on the action state or the module phase</td></tr>
         <tr><th scope="row">Recorded audio<small>from a save state</small></th><td data-label="Retail's side">A mednafen run, its own output recorded as WAV</td><td data-label="Engine's side">The SPU set to the state's; the track, the cues, the cast</td><td class="is-ok" data-label="Scored">Waveforms: correlation, level, residual</td></tr>
       </tbody>
@@ -160,9 +160,9 @@
   <h2>Kernel differential: one routine</h2>
   <p>The <a href="retail-kernel-differential.html">kernel differential</a> checks that a Rust kernel writes the same data as the original routine for the same inputs. It runs the original code in <code>crates/retail-exec</code>, a user-mode R3000 interpreter. Each test needs the user's disc, and skips without it. A test has four steps:</p>
   <ol class="steps steps-vertical">
-    <li><b>Load.</b><span>The test loads the executable and the overlay a routine lives in off the user's disc.</span></li>
+    <li><b>Load.</b><span>The test loads the executable and the overlay that contains the routine from the user&rsquo;s disc.</span></li>
     <li><b>Seed.</b><span>It seeds RAM with generated inputs in the shapes the game reaches, caps and empty cases included.</span></li>
-    <li><b>Run.</b><span>It runs the routine. <code>rand()</code> is hooked so both sides draw one stream, and the run asserts it reached the arms (the branch directions) it claims to test.</span></li>
+    <li><b>Run.</b><span>It runs the routine. <code>rand()</code> is hooked so both sides draw one stream, and the test fails if the run did not reach the branch directions it is meant to test.</span></li>
     <li><b>Compare.</b><span>It compares whole regions of what the routine wrote with what the Rust kernel produces.</span></li>
   </ol>
   <p>The test compares every byte the routine writes, so it also finds writes that the port does not make at all.</p>
@@ -187,12 +187,12 @@
     <li>in any state: scene, mode, position, camera, facing, placements, BGM track word, visible-tile window, party, story flags, bag;</li>
     <li>in a battle, also: the enemies, HP and the action phase.</li>
   </ul>
-  <p>The <code>image</code> channel compares the picture. It renders the frame the way the GPU does (<code>--retail --psx-render</code> on the native <code>320 x 240</code>) and compares it with the part of VRAM that was displayed, under the raster rules of the emulator that made the state: the console's, or those of PCSX-Redux's software GPU. It has two scores. <code>exact</code> is the share of pixels identical to retail's, and only a frame at 1.000 is a match. <code>image</code> is the share of <code>8 x 8</code> blocks whose mean colour is within a tolerance of retail's, and shows when a frame is visibly wrong (<a href="retail-compare.html#image">the image channel</a>).</p>
+  <p>The <code>image</code> channel compares the picture. It renders the frame the way the GPU does (<code>--retail --psx-render</code> on the native <code>320 x 240</code>) and compares it with the part of VRAM that was displayed, using the drawing rules of the emulator that made the state, which are either the console&rsquo;s or those of PCSX-Redux&rsquo;s software GPU. It has two scores. <code>exact</code> is the share of pixels identical to retail's, and only a frame at 1.000 is a match. <code>image</code> is the share of <code>8 x 8</code> blocks whose mean colour is within a tolerance of retail's, and shows when a frame is visibly wrong (<a href="retail-compare.html#image">the image channel</a>).</p>
   <h3 id="instant-ratchet">Baselines</h3>
   <p>A committed baseline holds each state's channels and each frame's <code>exact</code>. A run fails when a channel falls below it, when a frame's <code>exact</code> falls by more than a small cross-GPU margin, or when an identical frame loses a pixel. The causes of the remaining differences are in <a href="pixel-reasons.html">the register of pixel reasons</a>. A rise is added to the baseline after review, and a deliberate fall needs a ledger entry (<code>check-baseline-loosening.py</code>).</p>
   <div class="callout callout-trap">
     <div class="callout-title">Harness seats</div>
-    <p>A save state does not record some of the history that led to it: how far an idle animation had run, which arm of a region selector last fired, or how long a monster walked before its strike. The test sets such values in the engine from the state. A value set this way is called a <em>harness seat</em>. It changes the comparison and not the game, and the corpus page marks each one. If adding a seat raises a score, the engine was being compared from the wrong starting point. Only a change to the engine's own code fixes an error in the engine.</p>
+    <p>A save state does not record some of the history that led to it: how far an idle animation had run, which branch of a region selector last ran, or how long a monster walked before its strike. The test sets such values in the engine from the state. A value set this way is called a <em>harness seat</em>. It changes the comparison and not the game, and the corpus page marks each one. If adding a seat raises a score, the engine was being compared from the wrong starting point. Only a change to the engine's own code fixes an error in the engine.</p>
   </div>
   <aside class="callout callout-limit">
     <p class="callout-title">Limits</p>
@@ -205,11 +205,11 @@
   <p>A film records the same stretch of play on retail and on the port, and pairs the two recordings frame by frame.</p>
   <h3 id="time-kinds">Kinds of film</h3>
   <ul class="bullets">
-    <li>The <a href="cast-sequence-oracle.html">cast-sequence oracle</a> records one spell, summon or monster cast on both sides, from cast begin to past its Done band. On retail, a PCSX-Redux probe injects the cast into a retail state and dumps the displayed frame and per-vsync metadata. On the port, the seeded <code>play-window</code> writes the same per tick.</li>
+    <li>The <a href="cast-sequence-oracle.html">cast-sequence oracle</a> records one spell, summon or monster cast on both sides, from the start of the cast until after its Done phase. On retail, a PCSX-Redux probe injects the cast into a retail state and dumps the displayed frame and per-vsync metadata. On the port, the seeded <code>play-window</code> writes the same per tick.</li>
     <li>The <a href="walk-film.html">walk film</a> does the same for a field walk under a fixed pad schedule: player, follow camera, staging pose and placements, <a href="../reference/glossary.html#t-pass">pass</a> by pass (a pass is one run of the game's per-frame logic).</li>
   </ul>
   <h3 id="time-pairing">Pairing frames</h3>
-  <p>Frames are paired on the game's own clock and not on real time. The rows of a cast are grouped by one key: the <a href="../subsystems/battle-action.html">action state</a>, or inside a cast module the module's own phase byte. The two lists of keys are then aligned by longest common subsequence. A phase that one side skips therefore appears as a row with one side empty, and the rows after it stay aligned.</p>
+  <p>Frames are paired on the game's own clock and not on real time. The rows of a cast are grouped by one key: the <a href="../subsystems/battle-action.html">action state</a>, or inside a cast module the module's own phase byte. The two lists of keys are then aligned by longest common subsequence. If one side skips a phase, its row is empty on that side and the rows after it stay aligned.</p>
   <p>A retail screenshot shows the frame built two passes earlier, counted in the ends of the game's own vsync waits. Two things make simpler counts wrong. A pass that takes longer than its frame step keeps its image on screen for as long as it runs, and a pass's state can be in RAM a vsync before its frame counter changes. So a count of vsyncs or of frame-counter steps is not enough to place a screenshot. <a href="../subsystems/cast-pipeline.html">How a spell is cast</a> follows the same two clocks through the battle code.</p>
   <h3 id="time-reading">Film scores</h3>
   <p>Two retail recordings of one cast are not byte-identical, so a difference smaller than that is noise. A film's block score is therefore only reported, before and after a change, against a committed table (<a href="cast-sequence-oracle-scores.html#image-table">the image table</a>).</p>
@@ -227,9 +227,9 @@
   <h2>Sound</h2>
   <p>Sound is compared at four levels, each stricter than the one before:</p>
   <ul class="bullets">
-    <li>Registers: the audio trace compares what the SPU voices are doing; per-voice programming (pitch, envelope words, volume, reverb send) is exact per library state, and the key-on census counts every note a score keys.</li>
-    <li>State: the audio sweep reads libsnd's own records out of each state's RAM and asks whether the seeded engine is playing the same sequence, from the same place.</li>
-    <li>Scores and cues: the keying differential runs retail's sequencer off a state's RAM in the R3000 interpreter beside the port's, comparing every sounding voice at every vsync; the cue differential keys every sound-effect row both ways in one state per scene.</li>
+    <li>Registers: the audio trace compares the state of the SPU voices. The settings of each voice (pitch, envelope words, volume, reverb send) match exactly in every library state. The key-on census counts every note that a piece of music plays.</li>
+    <li>State: the audio sweep reads libsnd's own records out of each state's RAM and checks that the engine, set up from the same state, is playing the same sequence from the same place.</li>
+    <li>Music and cues: the keying differential runs retail&rsquo;s sequencer from a state&rsquo;s RAM in the R3000 interpreter beside the port&rsquo;s, and compares every sounding voice at every vsync. The cue differential plays every sound-effect row on both sides in one state per scene.</li>
     <li>Waveforms: Mednafen's own audio output, recorded while it plays on from a state, is compared with the engine's mix of the same bars.</li>
   </ul>
   <aside class="callout callout-limit">
@@ -246,8 +246,8 @@
       <tr><td><code>track</code></td><td>Sequencer and SPU</td></tr>
       <tr><td><code>emitter</code></td><td>The state's own ambient cue voices</td></tr>
       <tr><td><code>cast</code></td><td>A mid-cast state's voice, cue ring and reaction cues rendered by the engine itself</td></tr>
-      <tr><td><code>cast_steps</code></td><td>The same cast replayed on the recording's own frame steps, which takes the two emulators' frame costs out of the score</td></tr>
-      <tr><td><code>cast_core</code></td><td>The cast against a recording of the state with its score stopped, which takes the score's reconstruction out from under it</td></tr>
+      <tr><td><code>cast_steps</code></td><td>The same cast replayed on the recording's own frame steps, so that the difference in frame cost between the two emulators does not affect the score</td></tr>
+      <tr><td><code>cast_core</code></td><td>The cast against a recording of the state with its music stopped, so that errors in rebuilding the music do not affect the result</td></tr>
     </tbody>
   </table>
   </div>
@@ -277,7 +277,7 @@
   <p>The <a href="../reference/glossary.html">glossary</a> has the full list.</p>
   <dl class="kv terms">
     <dt>Save state</dt><dd>An emulator's snapshot of the running retail game: its RAM and its video memory (VRAM). The project keeps a library of them.</dd>
-    <dt>Kernel</dt><dd>A Rust function that holds one of the game's rules on its own, so a test can call it directly beside the retail routine it ports.</dd>
+    <dt>Kernel</dt><dd>A Rust function that contains one of the game&rsquo;s rules and nothing else, so a test can call it directly beside the retail routine it ports.</dd>
     <dt>R3000</dt><dd>The PlayStation's CPU. The interpreter executes retail's machine code directly.</dd>
     <dt>Vsync</dt><dd>One refresh of the display. Recordings take one row per vsync.</dd>
     <dt>libsnd, SPU</dt><dd>Sony's sound library, which the game links, and the PlayStation's sound chip.</dd>

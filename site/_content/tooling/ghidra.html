@@ -17,7 +17,7 @@
     <li><b>-postScript</b><span>One query per <code>docker compose exec</code>.</span></li>
     <li><b>funcs/&lt;addr&gt;.txt</b><span>Disassembly + C on the host, cited by docs and <code>// PORT:</code> tags.</span></li>
   </ol>
-  <p class="hint">Bring the service up once; every later question is one <code>docker compose exec</code>.</p>
+  <p class="hint">Start the service once. Every later query is one <code>docker compose exec</code>.</p>
 </section>
 
 <section class="doc-section" id="at-a-glance">
@@ -32,8 +32,8 @@
   <aside class="callout callout-limit">
     <p class="callout-title">Limits of static analysis</p>
     <ul>
-      <li>Most game logic lives in <a href="../reference/glossary.html#t-overlay">overlays</a>, code the game loads into RAM on demand, not in the executable. A function with zero static callers is not dead. See <a href="overlay-capture.html">overlay capture</a> and the <a href="static-overlay-pipeline.html">static overlay pipeline</a>.</li>
-      <li>Runtime-computed indexing (<code>lw r4, 0x18(r3)</code> where <code>r3</code> came from a table) stays invisible to any static scan. That is the point at which a <a href="pcsx-redux-automation.html">live watchpoint</a> takes over.</li>
+      <li>Most game logic is in <a href="../reference/glossary.html#t-overlay">overlays</a>, which the game loads into RAM on demand, and not in the executable. A function with no static callers may still be in use. See <a href="overlay-capture.html">overlay capture</a> and the <a href="static-overlay-pipeline.html">static overlay pipeline</a>.</li>
+      <li>A static scan cannot see an address that is computed at run time (<code>lw r4, 0x18(r3)</code> where <code>r3</code> came from a table). Use a <a href="pcsx-redux-automation.html">live watchpoint</a> for those.</li>
     </ul>
   </aside>
 </section>
@@ -42,10 +42,10 @@
   <h2>Quick start</h2>
   <ol class="steps steps-vertical">
     <li><b>Start the service, once</b><span><div class="cli"><code>docker compose up -d ghidra</code></div></span></li>
-    <li><b>Ask one question per <code>exec</code></b><span>Leave the container running. This query dumps the functions listed in <code>dump_funcs.py</code>:
+    <li><b>Run one query per <code>exec</code></b><span>Leave the container running. This query dumps the functions listed in <code>dump_funcs.py</code>:
       <div class="cli"><code>docker compose exec ghidra /ghidra/support/analyzeHeadless /projects legaia -process SCUS_942.54 -noanalysis -postScript /scripts/dump/dump_funcs.py</code></div>
       <code>-noanalysis</code> skips re-analysis on an already-analysed program.</span></li>
-    <li><b>Read the answer on the host</b><span>The script's output lands under <code>ghidra/scripts/</code>.</span></li>
+    <li><b>Read the output on the host</b><span>The script's output lands under <code>ghidra/scripts/</code>.</span></li>
   </ol>
   <p>The container sees three host folders:</p>
   <table>
@@ -60,8 +60,8 @@
 
 <section class="doc-section" id="importing-scus-942-54">
   <h2>Importing the executable</h2>
-  <p>This is done once. A PlayStation executable (a PSX-EXE) is a <code>0x800</code>-byte header followed by the text section (the code), which the header places at <code>0x80010000</code>. Basing the <strong>whole file</strong> at <code>0x8000F800</code> reproduces that mapping with no extra loader option: the header occupies the first <code>0x800</code> bytes and the first text byte lands on <code>0x80010000</code>.</p>
-  <p>Two commands: the first imports the file, the second analyses it.</p>
+  <p>This is done once. A PlayStation executable (a PSX-EXE) is a <code>0x800</code>-byte header followed by the text section (the code), which the header places at <code>0x80010000</code>. Loading the <strong>whole file</strong> at <code>0x8000F800</code> gives the same mapping with no extra loader option, because the header takes up the first <code>0x800</code> bytes and the first text byte falls on <code>0x80010000</code>.</p>
+  <p>The first command imports the file and the second analyses it.</p>
   <div class="cli"><code>docker compose exec ghidra /ghidra/support/analyzeHeadless /projects legaia -import /data/SCUS_942.54 -loader BinaryLoader -loader-baseAddr 0x8000F800 -processor MIPS:LE:32:default</code></div>
   <div class="cli"><code>docker compose exec ghidra /ghidra/support/analyzeHeadless /projects legaia -process SCUS_942.54</code></div>
   <table>
@@ -74,15 +74,15 @@
   </table>
   <div class="notice warn">
     <div class="notice-title">A base of <code>0x80010000</code> shifts every address by <code>0x800</code></div>
-    <p>It reads as the natural choice - it is the text address - but it loads the header there too. Every printed entry point comes out <code>0x800</code> high while the instruction text stays plausible. Check before dumping: the TMD renderer at <code>0x8002735C</code> must open on <code>addiu sp,sp,-0x158</code>. The whole defect class is on <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/dump-corpus-integrity.md">dump-corpus-integrity</a>.</p>
+    <p><code>0x80010000</code> is the address of the text section, so it looks like the right base, but with it the header is loaded there too. Every printed entry point is then <code>0x800</code> too high, while the instructions still look plausible. Check the base before dumping: the TMD renderer at <code>0x8002735C</code> must start with <code>addiu sp,sp,-0x158</code>. <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/dump-corpus-integrity.md">dump-corpus-integrity</a> describes this kind of error.</p>
   </div>
 </section>
 
 <section class="doc-section" id="the-lui-addiu-gotcha">
   <h2>LUI+ADDIU pairs</h2>
   <p>MIPS builds a 32-bit constant from two 16-bit halves: a <code>lui</code> instruction loads the upper half and a later <code>addiu</code> adds the lower. Ghidra's reference manager does not join them across instructions.</p>
-  <p>So a direct "who references <code>0x801C70F0</code>" query returns nothing even when the address is used everywhere. Every "find writers" script on this page exists to close that gap by tracking per-register <code>lui</code> immediates itself.</p>
-  <p>A store that Ghidra never attributes to its target looks like this:</p>
+  <p>A direct "who references <code>0x801C70F0</code>" query therefore returns nothing even when the address is used in many places. The "find writers" scripts on this page find these uses by tracking the <code>lui</code> value in each register.</p>
+  <p>This is a store that Ghidra does not connect to its target:</p>
 <pre><code>lui   v0, 0x8008
 lw    v1, -0x488c(v1)     ; index counter
 addiu v0, v0, -0x3fe8     ; v0 = 0x8007C018  &lt;- the materializer site
@@ -94,40 +94,40 @@ sw    a0, 0(v1)           ; the store Ghidra never attributes</code></pre>
     <thead><tr><th>Question</th><th>Script</th><th>Notes</th></tr></thead>
     <tbody>
       <tr><td>What writes / reads this global?</td><td><code>find_lui_writers.py</code></td><td>Edit <code>LO</code> / <code>HI</code> to the target range</td></tr>
-      <tr><td>Nothing writes it, but something must</td><td><code>find_addr_materializers.py 0x8007C018 ...</code></td><td>Reports each <code>addiu</code> that lands on the target plus the next six instructions, so the role (store base, load base, argument) is visible. Addresses via args or <code>-e GHIDRA_FIND_ADDRS</code></td></tr>
-      <tr><td>Who calls this function?</td><td><code>find_callers_of.py</code>, <code>find_addr_data.py</code></td><td>Direct <code>jal</code>s, then the address as data (function-pointer tables). Zero hits in both bounds where the caller <em>can</em> live; it does not prove dead code</td></tr>
-      <tr><td>Does <em>anything</em> reference this address?</td><td><a href="address-reference-scan.html">address reference scan</a></td><td>Host-side, over SCUS + every overlay image + raw PROT, in all five reference forms</td></tr>
-      <tr><td>What format is this PROT entry?</td><td><code>asset categorize</code>, <code>asset stream</code>, <code>lzs-decode raw</code></td><td>Try the parsers first; reverse the loading call site only if none matches</td></tr>
+      <tr><td>Which code writes it, when that script finds none?</td><td><code>find_addr_materializers.py 0x8007C018 ...</code></td><td>Reports each <code>addiu</code> that produces the target address, with the next six instructions, which show how it is used (store base, load base, argument). Addresses via args or <code>-e GHIDRA_FIND_ADDRS</code></td></tr>
+      <tr><td>Who calls this function?</td><td><code>find_callers_of.py</code>, <code>find_addr_data.py</code></td><td>Direct <code>jal</code>s, then the address as data (function-pointer tables). Zero hits in both limits where the caller <em>can</em> be; it does not prove that the code is unused</td></tr>
+      <tr><td>Does any code or data reference this address?</td><td><a href="address-reference-scan.html">address reference scan</a></td><td>Host-side, over SCUS + every overlay image + raw PROT, in all five reference forms</td></tr>
+      <tr><td>What format is this PROT entry?</td><td><code>asset categorize</code>, <code>asset stream</code>, <code>lzs-decode raw</code></td><td>Try the parsers first. Read the code that loads the entry only if none matches</td></tr>
     </tbody>
   </table>
 </section>
 
 <section class="doc-section" id="adding-a-new-function-dump">
   <h2>Adding a function dump</h2>
-  <p>Four steps take an address to a dump the docs can cite.</p>
+  <p>To produce a dump that the docs can cite:</p>
   <ol class="steps steps-vertical">
     <li><b>Add the entry point</b><span>Append the address to <code>TARGETS</code> in <code>dump_funcs.py</code>. That list takes addresses in the executable only; an overlay address (<code>&gt;= 0x801C0000</code>) goes in a per-overlay script instead (below).</span></li>
-    <li><b>Dump just that one</b><span><code>docker compose exec -e DUMP_ONLY=8002735c ghidra ... -postScript /scripts/dump/dump_funcs.py</code>. Without <code>DUMP_ONLY</code> the whole catalogue re-dumps. The variable is read inside the container, so it must travel via <code>exec -e</code>.</span></li>
-    <li><b>Read the disassembly</b><span>Open <code>funcs/&lt;addr&gt;.txt</code>. Port and document from the instruction stream; the C is a hint about where to look (see <a href="#decompiler-artifacts">artifacts</a>).</span></li>
-    <li><b>Record it</b><span>Notable entry points join the <a href="../reference/functions.html">function directory</a>; a port carries a <code>// PORT: FUN_&lt;addr&gt;</code> tag the <a href="port-catalog.html">catalog</a> reads.</span></li>
+    <li><b>Dump just that one</b><span><code>docker compose exec -e DUMP_ONLY=8002735c ghidra ... -postScript /scripts/dump/dump_funcs.py</code>. Without <code>DUMP_ONLY</code> every function in the list is dumped again. The variable is read inside the container, so pass it with <code>exec -e</code>.</span></li>
+    <li><b>Read the disassembly</b><span>Open <code>funcs/&lt;addr&gt;.txt</code>. Port and document from the instructions. Use the C only to find where to look (see <a href="#decompiler-artifacts">artifacts</a>).</span></li>
+    <li><b>Record it</b><span>Add important entry points to the <a href="../reference/functions.html">function directory</a>. A port has a <code>// PORT: FUN_&lt;addr&gt;</code> tag, which the <a href="port-catalog.html">catalog</a> reads.</span></li>
   </ol>
   <h3 id="overlay-dumps">Dumping an overlay function</h3>
-  <p>Overlays that share a load base hold different code at the same address, so each overlay is imported as a separate Ghidra <em>program</em> and dumped against that program.</p>
+  <p>Overlays that share a load base have different code at the same address, so each overlay is imported as a separate Ghidra <em>program</em> and dumped against that program.</p>
   <ul class="bullets">
     <li>The address goes in a per-overlay <code>dump_&lt;label&gt;_overlay.py</code>, run with <code>-process overlay_&lt;label&gt;.bin -noanalysis</code>.</li>
     <li>Each such script is a header, a <code>TARGETS</code> list and one <code>dump_targets(currentProgram, TARGETS)</code> call into the shared <code>lib_dump.py</code>.</li>
-    <li><code>lib_dump.py</code> skips addresses the program does not hold and prefixes output <code>overlay_&lt;label&gt;_</code>, so aliased addresses cannot collide.</li>
+    <li><code>lib_dump.py</code> skips addresses that are not in the program, and starts each output filename with <code>overlay_&lt;label&gt;_</code> so that two overlays' dumps of the same address do not overwrite each other.</li>
     <li><code>list_programs.py</code> names the programs, and <code>report_program_bases.py</code> says where each is based. Check it before trusting printed addresses.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="script-catalogue">
   <h2>Script catalogue</h2>
-  <p>The scripts sit in bucket subdirectories of <code>ghidra/scripts/</code>: <code>dump/</code>, <code>find/</code>, <code>inventory/</code>, <code>repair/</code>, <code>symbols/</code>, <code>import/</code>, shared modules in <code>lib/</code>, one-offs in <code>archive/</code>. Outputs and the <code>funcs/</code> corpus stay at the top level.</p>
+  <p>The scripts are sorted into subdirectories of <code>ghidra/scripts/</code>: <code>dump/</code>, <code>find/</code>, <code>inventory/</code>, <code>repair/</code>, <code>symbols/</code>, <code>import/</code>, shared modules in <code>lib/</code>, one-offs in <code>archive/</code>. Outputs and the <code>funcs/</code> corpus stay at the top level.</p>
   <p>Three rules apply to every script:</p>
   <ul class="bullets">
     <li><strong>Run it by its absolute container path,</strong> <code>-postScript /scripts/dump/dump_funcs.py</code>. Headless Ghidra neither searches <code>-scriptPath</code> recursively nor puts a script's own directory on the Jython path, so a script importing from <code>lib/</code> adds <code>/scripts/lib</code> itself.</li>
-    <li><strong>Aim it by editing the constants at its top.</strong> All of them are Jython, run inside the container with <code>-postScript</code>.</li>
+    <li><strong>Set its targets by editing the constants at its top.</strong> All of them are Jython, run inside the container with <code>-postScript</code>.</li>
     <li><strong>Keep the <code># @runtime Jython</code> header.</strong> Without it the analyzer routes a <code>.py</code> to the PyGhidra provider the image does not enable.</li>
   </ul>
   <p>The catalogue is grouped by what a script is for. Each entry gives the script, then what it does.</p>
@@ -175,7 +175,7 @@ sw    a0, 0(v1)           ; the store Ghidra never attributes</code></pre>
     <dt><code>import/import_overlay.sh</code>, <code>import/dump_overlay.lua</code></dt><dd>Import a captured RAM window as raw binary; the PCSX-Redux dumper that captures it.</dd>
     <dt><code>find/find_overlay_calls.py</code>, <code>find/find_overlay_asset_loads.py</code></dt><dd>Every call into the overlay region; every <code>jal</code> to a known asset loader with its constant PROT index.</dd>
     <dt><code>inventory/inventory_overlay.py</code>, <code>inventory/list_overlay_functions.py</code></dt><dd>Per-program function inventory CSV; size-sorted listing.</dd>
-    <dt><code>inventory/list_programs.py</code>, <code>inventory/report_program_bases.py</code></dt><dd>What is imported, and where each program thinks it lives - the fact that decides whether its dumps are usable.</dd>
+    <dt><code>inventory/list_programs.py</code>, <code>inventory/report_program_bases.py</code></dt><dd>What is imported, and the load base of each program. A dump is usable only if this base is right.</dd>
   </dl>
   <h3 id="cat-modes">Game modes</h3>
   <p>The mode register, the mode table and the dispatcher.</p>
@@ -209,34 +209,34 @@ sw    a0, 0(v1)           ; the store Ghidra never attributes</code></pre>
   <details class="disclosure">
     <summary>Known dev paths in the binary</summary>
     <div class="disclosure-body">
-      <p>The executable carries leftover Windows paths from the developers' build machine (<code>h:\PROT\FIELD\</code>, <code>data\field\player.lzs</code>, <code>h:\prot\battle\etim.dat</code>, <code>\move.mdt</code>, ...). Retail never opens them - there is no <code>h:</code> drive on a PlayStation - but each one names where a subsystem's data lives inside PROT, which makes them a good first guess at a format family. <code>find/find_string_xrefs.py</code> resolves them to the code that references them.</p>
+      <p>The executable still contains Windows paths from the developers' build machine (<code>h:\PROT\FIELD\</code>, <code>data\field\player.lzs</code>, <code>h:\prot\battle\etim.dat</code>, <code>\move.mdt</code>, ...). The retail game never opens them, because a PlayStation has no <code>h:</code> drive. Each one shows where a subsystem's data is inside PROT, which gives a good first guess at the format family. <code>find/find_string_xrefs.py</code> resolves them to the code that references them.</p>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="decompiler-artifacts" data-doc-sub="decompiler-artifacts-that-have-produced-false-claims">
   <h2>Decompiler artifacts that produce false claims</h2>
-  <p>Ghidra's C is a <em>rendering</em> of the instruction stream, and a rendering can be wrong where the instructions are not. Each row below has already put a wrong statement into this project's docs. Port and document from the disassembly; treat the C as a pointer to where to look.</p>
+  <p>Ghidra generates its C from the instructions, and the C can be wrong where the instructions are right. Each row below has already caused a wrong statement in this project's docs. Port and document from the disassembly, and use the C only to find where to look.</p>
   <table>
     <thead><tr><th>Artifact</th><th>Looks like</th><th>How to check</th></tr></thead>
     <tbody>
       <tr><td>Dropped register arguments</td><td><code>f(1)</code> where the callee reads three arguments - the signature is inferred from one call site</td><td>Check whether <code>a1</code>/<code>a2</code> are written before the <code>jal</code></td></tr>
       <tr><td><code>||</code> as nested <code>if</code>s</td><td>Two siblings sharing one branch pair look like different operators</td><td>Compare the branch pairs; De Morgan makes them the same predicate</td></tr>
       <tr><td>Reordered or dropped stores</td><td>"Only three of four slots are written"</td><td>Take store order and count from the instructions</td></tr>
-      <tr><td>Hand-written annotations</td><td>A label such as <code>path_opener</code> read as fact; it is someone's earlier guess</td><td>Read the body - that one is a dev-station host trap, not a filesystem</td></tr>
-      <tr><td><code>0 instructions</code> dumps</td><td>C with an empty disassembly section - nothing to cross-check</td><td>Disassemble from the extracted image directly</td></tr>
-      <tr><td>Dump-sweep negatives</td><td>"No dump references X" - but instruction-less dumps contribute nothing to the sweep</td><td>Sweep <strong>bytes</strong> (capstone over the images), and state coverage</td></tr>
+      <tr><td>Hand-written annotations</td><td>A label such as <code>path_opener</code> read as fact; it is someone's earlier guess</td><td>Read the body. That one is a call to the development station's host, not to a filesystem</td></tr>
+      <tr><td><code>0 instructions</code> dumps</td><td>C with an empty disassembly section, so there is nothing to check it against</td><td>Disassemble from the extracted image directly</td></tr>
+      <tr><td>Dump-sweep negatives</td><td>"No dump references X", although dumps without instructions were not searched</td><td>Sweep <strong>bytes</strong> (capstone over the images), and state coverage</td></tr>
       <tr><td>Mis-based dumps</td><td>Every address off by a constant (often exactly <code>0xE818</code>) with plausible text</td><td>Verify against the extracted image; filename prefixes prove nothing</td></tr>
       <tr><td><code>unaff_*</code> / <code>in_stack_*</code></td><td>Read as proof of a mid-function fragment</td><td>A fragment needs a missing <code>addiu sp,sp,-N</code> plus unsaved callee-saved reads</td></tr>
-      <tr><td>Absolute-only sweeps</td><td>"No static writers" from a scan of the <code>lui</code>+offset form only</td><td>The gp-relative form carries a different immediate; <code>0x8007B8C2</code>'s writer is <code>sh v0,0x5aa(gp)</code>, and three gp-relative reads bring its read total to 43 where an absolute scan finds 40. Hold a "no writers" negative to the same bar as a positive - the executable's header has <code>b_size = 0</code>, so no BSS zero-init stands in for a missing writer</td></tr>
-      <tr><td>Label-calls</td><td><code>iVar = FUN_801xxxxx(); return iVar;</code> inside a big dispatcher</td><td>If the address is a <code>j</code> target in the same function, it is a label - catalogued on <a href="../subsystems/script-vm.html#dispatch">script VM</a></td></tr>
+      <tr><td>Absolute-only sweeps</td><td>"No static writers" from a scan of the <code>lui</code>+offset form only</td><td>The gp-relative form carries a different immediate; <code>0x8007B8C2</code>'s writer is <code>sh v0,0x5aa(gp)</code>, and three gp-relative reads bring its read total to 43 where an absolute scan finds 40. Check a "no writers" result as carefully as a positive one. The executable's header has <code>b_size = 0</code>, so a missing writer cannot be explained by BSS zero-initialisation</td></tr>
+      <tr><td>Label-calls</td><td><code>iVar = FUN_801xxxxx(); return iVar;</code> inside a big dispatcher</td><td>If the address is a <code>j</code> target in the same function, it is a label. The <a href="../subsystems/script-vm.html#dispatch">script VM</a> page lists them</td></tr>
     </tbody>
   </table>
   <details class="disclosure">
-    <summary>Transcription hazard: <code>lui</code> plus a negative displacement</summary>
+    <summary><code>lui</code> with a negative displacement</summary>
     <div class="disclosure-body">
       <p>A <code>lui a0,0x8008</code> several instructions above <code>sw v0,-0x454c(a0)</code> writes <code>0x8007BAB4</code>, not a <code>0x8008xxxx</code> address.</p>
-      <p>Transcribing the halves separately lands the name a whole 64 KiB page high, and the wrong name is plausible because <code>0x8008xxxx</code> is real RAM.</p>
+      <p>Copying the two halves separately gives an address one 64 KiB page too high. The wrong address looks plausible because <code>0x8008xxxx</code> is real RAM.</p>
       <p>Resolve the pair, <code>(lui_imm &lt;&lt; 16) + sign_extend(disp)</code>, before naming a global. Suspect any <code>0x8008xxxx</code> global whose cited site uses a negative displacement.</p>
     </div>
   </details>
@@ -244,8 +244,8 @@ sw    a0, 0(v1)           ; the store Ghidra never attributes</code></pre>
     <summary>Two rules for any negative result</summary>
     <div class="disclosure-body">
       <ul class="bullets">
-        <li><strong>A negative needs a positive control.</strong> Run the same scanner and validator over a corpus where the thing is known present and show it finds exactly the known instances. The <code>"ME"</code> archive sweep on <a href="../formats/battle-data-pack-animations.html#the-me-footprint-sweep">battle-data pack</a> is the worked example: 0 validating hits in the player files is licensed by 8 of 151 raw hits validating in <code>readef.DAT</code>, one per documented slot.</li>
-        <li><strong>Structural fit is not validation.</strong> Sizes that fit and counts that look plausible survive a shallow check. Byte <code>0x48</code> of the monster record agrees with the steal item for 31 of 185 ids - because it is <code>drop_item</code> and both draw from the same 39-item pool. A rate above chance is a prompt to explain the mechanism, not a hit.</li>
+        <li><strong>A negative needs a positive control.</strong> Run the same scanner and validator over data where the thing is known to be present, and show that it finds the known instances and no others. The <code>"ME"</code> archive sweep on <a href="../formats/battle-data-pack-animations.html#the-me-footprint-sweep">battle-data pack</a> is an example. It found 0 valid hits in the player files. That result can be trusted because the same sweep validated 8 of 151 raw hits in <code>readef.DAT</code>, one per documented slot.</li>
+        <li><strong>Structural fit is not validation.</strong> Wrong readings can still have sizes that fit and counts that look plausible. For example, byte <code>0x48</code> of the monster record agrees with the steal item for 31 of 185 ids, but it is <code>drop_item</code>; the two agree because both come from the same 39-item pool. When a match rate is above chance, find out why before accepting it.</li>
       </ul>
     </div>
   </details>
@@ -257,10 +257,10 @@ sw    a0, 0(v1)           ; the store Ghidra never attributes</code></pre>
   <table>
     <thead><tr><th>Item</th><th>Address / source</th><th>What it proves</th></tr></thead>
     <tbody>
-      <tr><td>Import base check</td><td><code>FUN_8002735C</code> opens on <code>addiu sp,sp,-0x158</code></td><td>The whole-file base <code>0x8000F800</code> puts text at <code>0x80010000</code></td></tr>
+      <tr><td>Import base check</td><td><code>FUN_8002735C</code> opens on <code>addiu sp,sp,-0x158</code></td><td>Loading the whole file at <code>0x8000F800</code> puts text at <code>0x80010000</code></td></tr>
       <tr><td>Missed writer example</td><td><code>FUN_80026B4C</code> storing into <code>DAT_8007C018</code> via <code>addu</code></td><td>Why the reference manager needs the materializer scripts</td></tr>
       <tr><td>gp-relative blind spot</td><td><code>0x80015F08 sh v0,0x5aa(gp)</code> writes <code>0x8007B8C2</code></td><td>Absolute-only sweeps miss real writers</td></tr>
-      <tr><td>Dev host trap</td><td><code>FUN_8003E6BC</code>: <code>strcpy</code> then <code>break 0x103</code></td><td>A plausible label can hide an unservable dev-station call</td></tr>
+      <tr><td>Development-station call</td><td><code>FUN_8003E6BC</code>: <code>strcpy</code> then <code>break 0x103</code></td><td>A plausible label can hide a call that only a development station can serve</td></tr>
       <tr><td>Field loader dual mode</td><td><code>FUN_8001f7c0</code>, PROT index at <code>0x80084540</code>, resolver <code>FUN_8003e8a8</code></td><td>Retail resolves scene files by PROT index; the <code>fopen</code> path is dev-only (<code>trace_field_loader.py</code>)</td></tr>
     </tbody>
   </table>

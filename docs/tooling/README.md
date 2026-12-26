@@ -55,7 +55,7 @@ full-game ladder's automated player.
 | [`retail-kernel-differential.md`](retail-kernel-differential.md) | Runs a routine from your disc in an R3000 interpreter beside its Rust port, on generated inputs, and compares what each wrote. |
 | [`cast-sequence-oracle.md`](cast-sequence-oracle.md) | Records one spell, summon or monster attack on both sides and scores it frame by frame. |
 | [`walk-film.md`](walk-film.md) | Plays one field state with the same button presses on both sides and compares the player, camera, characters, frame time and music; also NPC talks, one press at a time. |
-| [`minigame-film.md`](minigame-film.md) | Does the same for a minigame, on its own clock: the dance, the Muscle Dome hub, fishing and Baka Fighter. |
+| [`minigame-film.md`](minigame-film.md) | Compares a minigame in the same way, timed by the minigame's own clock. Covers the dance, the Muscle Dome hub, fishing and Baka Fighter. |
 | [`npc-casts.md`](npc-casts.md) | Enters every scene on every story the save library holds, on the original game and in the port, and compares where each NPC stands, which way it faces and what it plays. |
 | [`gate-replay.md`](gate-replay.md) | Plays the port's button presses on the original game, realigned at each change of game state, and reports the differences in timing, position and random numbers. |
 | [`free-run.md`](free-run.md) | Plays one pad stream on the original game and the port for minutes from a cold start, never realigned, and reports where they first differ and how their clocks drift apart. |
@@ -75,7 +75,7 @@ full-game ladder's automated player.
 | [`host-drift.md`](host-drift.md) | Finds features that work in only one of the three hosts (native window, browser play page, browser minigames page). |
 | [`widescreen-sweep.md`](widescreen-sweep.md) | Draws each frame at 4:3, 16:9 and wider, and looks for defects that only the wider view has. |
 | [`frame-bench.md`](frame-bench.md) | Frame time, memory allocations and scene loading time on a fixed set of scenes, native and in the browser. It prints tables and has no pass or fail. |
-| [`ratchet-integrity.md`](ratchet-integrity.md) | Checks on the checks: a baseline that moved the wrong way needs a recorded reason, and a skipped disc test is counted as skipped. |
+| [`ratchet-integrity.md`](ratchet-integrity.md) | Two rules that keep the checks honest: a baseline that moved the wrong way needs a recorded reason, and a skipped disc test is counted as skipped. |
 | [`lane-guards.md`](lane-guards.md) | Which gates a change needs (`affected-gates.py`), the drivers' refusals of unfiltered, patched-disc and non-`oracles` runs, and the tests that hold decided defaults and identical frames. |
 
 ## Coverage and audits
@@ -92,7 +92,7 @@ These count what is understood and ported, and check the dumps and tags that the
 | [`field-op-census.md`](field-op-census.md) | Which opcodes of the field script language the disc uses, and in which scenes. It also shows which opcodes no scene uses. The code is `legaia_scene_formats::field_disasm::census`. |
 | [`capture-coverage.md`](capture-coverage.md) | Which scenes, monsters, attacks, spells and screens appear in some retail save state, and a ranked list of what to capture next. |
 | [`worklist-classification.md`](worklist-classification.md) | Whether each address on the missing-port list is a function that can be ported (`REAL`, `INTERIOR`, `SHARED_TAIL`, `DUPLICATE`, `VA_ALIASED` and others). |
-| [`live-audit-triage.md`](live-audit-triage.md) | How a row in the "undisclosed inert port" audit is settled, with the verdict for each address. |
+| [`live-audit-triage.md`](live-audit-triage.md) | How each row in the "undisclosed inert port" audit is decided, with the verdict for each address. |
 | [`stale-not-wired-triage.md`](stale-not-wired-triage.md) | Ports tagged `NOT WIRED` that the audit finds in use: whether the tag or the audit is wrong, and the fix. |
 | [`reach-triage.md`](reach-triage.md) | Verdicts for ports that the code can reach but that no replayed playthrough has entered. |
 | [`call-target-integrity.md`](call-target-integrity.md) | Why a decoded `jal` target does not depend on the load address, and the one dump whose targets cannot be trusted. |
