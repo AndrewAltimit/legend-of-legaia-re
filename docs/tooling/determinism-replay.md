@@ -217,7 +217,7 @@ stream is keyed on ticks.
 ## Determinism gate
 
 [`crates/engine-shell/tests/determinism_j2.rs`](../../crates/engine-shell/tests/determinism_j2.rs)
-is the load-bearing regression check. It drives a synthetic `World`
+is the main regression check. It drives a synthetic `World`
 twice through the same `ReplayFile` and asserts the per-frame state
 trace bytes are bit-identical between runs.
 
@@ -363,8 +363,8 @@ this per mouth and needs no ladder), from the `(58, 24)` arrival:
 | 1,114 | the same, seat tile dropped (89 tiles: one chamber) |
 | 25,939 | the arrival record's band, and only that |
 
-The four mouths behave identically, which is what rules the arrival seat and
-the mouth choice out as causes. Both middle rows are seals in their own right:
+The four mouths behave identically, so neither the arrival seat nor the mouth choice is
+the cause. Both middle rows are seals in their own right:
 the self-block, and a radius that cannot tell a door from the corridor onward.
 
 <a id="scoring-a-dungeon-leg-the-door-not-the-event"></a>
@@ -489,8 +489,7 @@ through `cutscene::fmv_post_play_handoff`). Three of the ladder's own caps had
 to go first, none of them a property of the disc: the tile sweep stopped at 48
 deduplicated tiles while `uru`'s exit band is at positions 63..66 of its own
 118; the post-step budget was 24 ticks while `urudre1`'s record alone waits
-240 + 60 + 60 frames before its `0x3F`; and watching only for a scene change
-could never see an FMV tail.
+240 + 60 + 60 frames before its `0x3F`; and watching only for a scene change could not detect an FMV tail.
 
 `urudre2` was the last to fall, and what held it was a **field-VM** defect
 rather than a cap. Its only gate-1 record is the 4703-byte King Nebular dream

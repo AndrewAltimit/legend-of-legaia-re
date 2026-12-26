@@ -17,7 +17,7 @@ the function; no emulator source is copied here.
 
 | Part | Rule | Where |
 |---|---|---|
-| Instruction | `2` cycles each (`Emulator::BIAS`), whatever it is | `psxinterpreter.cc`, the interpreter's step; `psxemulator.h` |
+| Instruction | `2` cycles for every instruction (`Emulator::BIAS`) | `psxinterpreter.cc`, the interpreter's step; `psxemulator.h` |
 | Data access | `+1` a read or write through the memory map, in every region (scratchpad included) | `psxmem.cc`, `Memory::read8/16/32` (data reads only), `write8/16/32` |
 | Instruction cache, load delay, `MULT` / `DIV`, GTE | no cycle cost | `psxinterpreter.cc`; `gte-instructions.cc` keeps no count |
 | GPU | free: the chain DMA completes a cycle a word, the raster is instantaneous, the status reads idle | `gpu.cc`, `GPU::dma`; `src/gpu/soft` |
@@ -55,8 +55,7 @@ GTE command latencies (`psx/gte.cpp`, each command's return value): `RTPS` `15`,
 The GPU keeps a time budget, `DrawTimeAvail`, in units of half a CPU cycle: `GPU_Update`
 adds two a CPU cycle and caps it at `256`, every drawing command spends from it, and
 `ProcessFIFO` will not start a command while it is negative. The GPU's idle bit reads set
-only with the budget at or above zero, the FIFO empty and no command half-done, which is
-what `DrawSync` waits for.
+only with the budget at or above zero, the FIFO empty and no command half-done. `DrawSync` waits for this bit.
 
 | Command | Units spent | Where |
 |---|---|---|

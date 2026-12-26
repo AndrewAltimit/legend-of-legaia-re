@@ -43,7 +43,7 @@ The census reads all three, and each contains scripts that the others do not:
 |---|---|
 | `bundle` | the scene bundle's MAN - the `type 0x03` descriptor, LZS-packed |
 | `stream` | a `type 0x03` chunk inside a DATA_FIELD stream: the per-scene **variant** MAN, which carries cutscene records the bundle MAN does not |
-| `event` | a raw event-script carrier (`scene_event_scripts`), which is where a `.PCH` scene's prescript records live - the prescript is the PROT entry *after* the `.PCH` table, not a field inside it |
+| `event` | a raw event-script carrier (`scene_event_scripts`), which contains a `.PCH` scene's prescript records - the prescript is the PROT entry *after* the `.PCH` table, not a field inside it |
 
 Inside a MAN, every record of all three partitions is walked, each from the
 first-opcode offset its **own** partition's header shape gives. The three

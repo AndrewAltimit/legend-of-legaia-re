@@ -161,8 +161,8 @@ over the region-type mask `_DAT_8007B8F4`, and on a region whose bit is not the 
 clears the band, sets that region's bit, and applies its view window (op `0x46`) and camera region
 again.
 
-The bit therefore records the mask that the system loop last read, which is where the player last
-landed and not the tile underfoot
+The bit therefore records the mask that the system loop last read. That is the tile
+where the player last landed and not the tile underfoot
 ([field-locomotion](../../subsystems/field-locomotion/trigger-block.md#the-region-type-mask-is-a-latch)).
 The system state machine `FUN_801DA51C` runs no pass while a record holds the player
 ([script-vm](../../subsystems/script-vm/engagement.md)).
@@ -368,9 +368,9 @@ against `.996`.
 A latch cannot hold back a loop that the fight's record parked. The three captures of the arrival
 fight (`battle_gimard_tail_fire_a` / `_b`, `battle_melee_hit_spark`) hold no selector bit at all:
 `town0b`'s first pass set `0x528`, reached `44 79` at `+0x452`, spawned `P2[26]` and yielded, and
-the record held the player from there to its `3E 00 02`. Holding `0x307` back on its own would
-replay the whole cutscene inside the settle window, which is why the settle stops on the parked
-PC.
+the record held the player from there to its `3E 00 02`. Holding `0x307` back on its
+own would replay the whole cutscene inside the settle window, so the settle stops on
+the parked PC.
 
 If a capture's formation cell matches no registered row, there is no row by which the
 latches could be found.

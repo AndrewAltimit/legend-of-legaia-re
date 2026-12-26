@@ -238,8 +238,8 @@ with the opposite sign, because Z is reversed in the export frame.
 The baker takes [`SceneInstance`](../../crates/actor-formats/src/scene_gltf.rs)
 in the site pages' **render frame** (world Y negated, nothing else) and maps it
 over in one place (`scene_gltf::render_to_export_position` /
-`render_to_export_rotation`), which is why the page downloads, the Explorer's
-model export and `export-glb` agree. `glb_export::export_translation` and
+`render_to_export_rotation`), so the page downloads, the Explorer's model export and
+`export-glb` agree. `glb_export::export_translation` and
 `export_rotation` are the same maps for the manifest.
 
 `conventions.world_frame: "psx_rx180"` marks this frame. A manifest without it

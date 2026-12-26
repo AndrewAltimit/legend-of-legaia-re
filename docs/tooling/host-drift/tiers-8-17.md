@@ -18,8 +18,9 @@ the page did not hold one, which caused a projection difference, a simulation di
 missing screens.
 
 A host owns a type if its shipped source declares a field of it or constructs it. Holding the
-session (`BootSession`, as a field, a construction or a type alias) owns every type that the
-session's fields hold, which is how both hosts own the scene host and the camera. A `use` line, a
+session (`BootSession`, as a field, a construction or a type alias) owns every type
+that the session's fields hold. Both hosts own the scene host and the camera this way.
+A `use` line, a
 match arm and a borrowed parameter do not count. Neither do `-> Camera {`, which is a return type,
 and `impl Trait for Camera {`. The control tests cover each of these.
 

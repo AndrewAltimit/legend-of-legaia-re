@@ -30,7 +30,7 @@ The cast begin skips its facing store for a self target (`beq v0,t2` at `0x801E4
 that casts on itself keeps the heading that its last turn left, and its module frames from it. The
 seed puts the caster on the capture's heading (`RetailBattle::seeded_facing`). Example:
 `battle_nilboa_neo_grude_power_up_mid_cast` has heading `0` on the Power Up shot's yaw
-`0x800 - facing`, where the replay's heading is `2048` and the shot is half a turn round.
+`0x800 - facing`, where the replay's heading is `2048` and the shot is from the opposite side.
 
 <a id="a-casts-target-keeps-the-heading-its-last-turn-left"></a>
 

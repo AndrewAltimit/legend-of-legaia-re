@@ -56,8 +56,9 @@ An unwired kernel's reading is never exercised, so a misreading survives:
   a signature the SCUS cue drainer `FUN_80016B6C` pins by filling the same
   eight slots from a cue descriptor.
 - **`dance_hit_sting_voices`** passes `level = 2`, `program = 1` to that same
-  primitive; the program is what makes the browser page's `tones[1]` bank
-  lookup a read of the retail argument ([`minigame-dance.md`](../../subsystems/minigame-dance.md)).
+  primitive; because of that program number, the browser page's `tones[1]` bank lookup
+  reads the retail argument
+  ([`minigame-dance.md`](../../subsystems/minigame-dance.md)).
 - **`minigame_slot_scene::sin_4096` / `cos_4096`** reproduce the two SCUS
   quadrature tables as `trunc(0x1000 * sin)`: truncation matches all 4096
   entries, rounding only 2088. The effect VM's spawn-leg rotation and the reel

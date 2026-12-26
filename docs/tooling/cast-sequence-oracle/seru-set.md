@@ -187,8 +187,8 @@ voice](../../subsystems/cast-module/notes-seru.md#prot-0905-vera)).
 - **Gizam's hole (arm 5)** is not a 256-vsync clock. The module's own record reduces its waits by
   the pass's step, and run off the record's calls the arm takes retail's count ([PROT
   0906](../../subsystems/cast-module/notes-seru.md#prot-0906-gizam)).
-- **Vera's poll arm** runs `2` passes on retail. The engine runs `1` unless the seek is issued at
-  the seek arm's exit, which is where retail's call is.
+- **Vera's poll arm** runs `2` passes on retail. The engine runs `1` unless the seek is
+  issued at the seek arm's exit, as retail does.
 - **Ozma's arm 9** makes its eight ribbon calls and two rumble words behind its countdown gate
   (`bgtz` at `0x801F772C`), so the pass on which the countdown ends draws neither. A host that
   holds a pass on its first tick and completes it on its last has to keep this gate, or it draws a

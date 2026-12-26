@@ -37,8 +37,9 @@ drive answered sooner (`DriveHold`) count in neither. A pair inside a screen fad
 A pair that is one pass off looks like an engine fault, so each pair is checked in two ways.
 
 - The battle frame driver draws `rand()` at the start of every pass, so two passes that end
-  with the same seed word are the same pass of the same fight (`same_word`). On a forced run the opening
-  words agree by construction, and the check covers only the pass's own draws.
+  with the same seed word are the same pass of the same fight (`same_word`). On a
+  forced run the opening words always agree, and the check covers only the pass's own
+  draws.
 - The engine's two passes either side are scored too (`near`). Where one beats the pair by `.02`
   of `exact`, the pair is marked `shift`, which means a clock offset.
 

@@ -87,8 +87,8 @@ right class. The figure to distrust is the byte *count*; the figure to distrust
 *slightly* is the share.
 
 Two habits follow. Quote the shares, not the totals, unless you have checked
-which view the total came from. And when a single entry's byte weight is what
-makes some residue look significant, check its footprint first - a large
+which view the total came from. And when some residue looks significant only because of
+one entry's byte weight, check its footprint first - a large
 "unexplained" entry is quite often a small entry with a long tail of somebody
 else's data.
 
@@ -119,8 +119,8 @@ So when reading the per-class table:
 - The placeholder column depends on the detectors that ran first. A format with no detector is invisible to it in exactly
   the way an uncited subsystem is invisible to `port-catalog.py`.
 - Entries of an **identical, exact size** are the cheapest lead in the table: a
-  size that repeats across a hundred entries is a fixed-layout format, whatever
-  its byte statistics look like. Grouping the unclaimed entries by size, and by
+  size that repeats across a hundred entries is a fixed-layout format, even if its byte
+  statistics suggest otherwise. Grouping the unclaimed entries by size, and by
   their slot position within the CDNAME block, finds those clusters faster than
   reading any one of them.
 - A **detector-named** class is not a verdict either, and it fails in the
@@ -188,7 +188,7 @@ had made this page's own numbers wrong. See
 #### Wrong extents in dumps
 
 The interval is only as good as the `size=` line, and Ghidra's body walk stops
-at an indirect jump it cannot resolve. `FUN_801DD9D4` is the worked case: every
+at an indirect jump it cannot resolve. `FUN_801DD9D4` is an example: every
 one of its seven dumps states 276 bytes, because the walk hit the unrecovered
 jump table behind `jr v0` at `0x801DDA88` - while the routine's own
 `beq v0,zero,0x801DDBC8` four words earlier branches past that end, and the body
@@ -546,7 +546,7 @@ the ranked worklist.
 
 #### `no_boundary`
 
-`no_exit` tests one word, which is why it needs a length floor. A MIPS I body is
+`no_exit` tests one word, so it needs a length floor. A MIPS I body is
 bounded by two: it opens with `addiu $sp, $sp, -F` (or is a frameless leaf)
 and every one of them closes with `jr ra`. A run holding neither carries no
 function entry - the only thing a dump can be keyed on - and no exit for
@@ -643,8 +643,8 @@ module's own code computes. The image's highest record has no pointer above it
 and is bounded by its own move-VM program's terminator instead
 (`slot_b_band.move_program_end`, mirroring
 `legaia_overlay_images::slot_b_module::move_program_end`); where that walk does
-not terminate the record is left unclaimed. Four filters keep a spurious pointer
-out, and the load-bearing one is that the call site must lie inside a framed
+not terminate the record is left unclaimed. Four filters keep a spurious pointer out.
+The most important one is that the call site must lie inside a framed
 body of this image: a band image's tail is a byte-identical, same-offset copy of
 another image's bytes, so an inherited fragment's own spawn calls name the
 sibling's records (PROT 0909's three inherited calls name 484 bytes of PROT
@@ -780,8 +780,8 @@ The extent count stays on the table as its own column, because the divergence
 between the two is itself the signal that a row's residue is fragments.
 
 A second defect sat underneath it. An extent that only ONE measured span
-contains needs no attribution - address arithmetic already answers it, which is
-why the attribution sweep writes no row for it - but the floor read "absent from
+contains needs no attribution - address arithmetic already answers it, so the
+attribution sweep writes no row for it - but the floor read "absent from
 the CSV" as "unplaced" and left it out. Every extent past the end of an image's
 VA-alias siblings was therefore counted against the image that unambiguously
 owns it. `battle_action`'s floor was 93.0% for that reason and is 99.7% once
@@ -836,7 +836,7 @@ tie. With the sweep cutting each image at its own content (see
 [the inherited tail](#content_bytes-is-longer-than-the-images-own-code-the-inherited-tail)),
 a dump whose extent lies wholly in one image's residue has exactly one owner
 left, and the class holds 7 extents where the uncut sweep holds 45, the
-difference landing in `unique`. `overlay_cast_curse_0943_801f7d34` is the worked case: PROT 0943's
+difference landing in `unique`. `overlay_cast_curse_0943_801f7d34` is an example: PROT 0943's
 own content ends at file `0x1037` (VA `0x801F7A0F`) and the dump opens `0x32D`
 bytes past that, in PROT 0942's residue - the two images agree there because one
 of them wrote it.
@@ -856,11 +856,11 @@ a dump is added, renamed, or made again at the same address.
 Two consequences worth stating plainly, the second of which never goes away:
 
 - Most of what was being counted against a given overlay belongs to one of its
-  VA-alias siblings. Those extents leave the row entirely rather than inflating
-  it, which is what makes the outer of two nested spans reportable.
+  VA-alias siblings. Those extents leave the row entirely rather than inflating it, so
+  the outer of two nested spans can be reported.
 - The inner of two nested spans starts at total ambiguity. The menu overlay's
-  span lies wholly inside the battle overlay's, so every extent in it falls in
-  both by construction and no address arithmetic will ever separate them. That
+  span lies wholly inside the battle overlay's, so every extent in it falls in both and
+  address arithmetic cannot separate them. That
   much is structural, and it is the reason this row is the harder one.
 
 The second point does not mean the inner span can never be measured, or that no
@@ -1001,8 +1001,8 @@ lengths:
 
 - **at a VA**: does *this* image's own content reproduce this window at *this*
   address? A fixed-offset test between a handful of candidates.
-- **anywhere**: do these bytes appear at any offset in any image? A search over
-  millions of positions, which is how a mis-based print is identified.
+- **anywhere**: do these bytes appear at any offset in any image? This searches
+  millions of positions and identifies a mis-based print.
 
 One shared floor of eight instructions was applied to both, and for the first
 question that is far too strict - a short window at a fixed VA has no
@@ -1136,8 +1136,8 @@ at `0x801D1878`, and the span from there to `0x801F1A00` - 131 464 bytes, 88% of
 the image - is 32 793 zero words out of 32 866, a reserved `.bss`-shaped
 hole the loader never fills from disc. `undumped-runs.csv` accounts for it
 honestly (123 796 B `padding`, 3 492 B `mostly_padding`, 5 156 B `data`,
-1 872 B `no_exit`, against 1 336 B of `code`), which is why the ranked worklist
-shows barely a kilobyte for an image whose gap figure reads six figures. The
+1 872 B `no_exit`, against 1 336 B of `code`), so the ranked worklist shows barely a
+kilobyte for an image whose gap figure reads six figures. The
 populated remainder is two regions: everything below `0x801D1878` (7.4% zero -
 the real code and rodata), and a second small block at
 `0x801F1A00..0x801F3018` that scores 32.8% zero and classifies as `data` +
@@ -1172,8 +1172,8 @@ matters because each would be an instruction to skip real work.
   leg. See `ghidra/scripts/funcs/overlay_arena_init_0977_801d1ef0.txt`.
 - `0x80045CB4` is interior to a routine that starts 256 bytes earlier, not 11
   KB. `FUN_80045BB4` is a 1272-byte frameless GTE primitive emitter that ends in
-  `j 0x80045E54` rather than `jr ra`, which is why the gap classifier reported
-  its middle as two runs with a hole between them. It is also **referenced**:
+  `j 0x80045E54` rather than `jr ra`, so the gap classifier reported its middle as two
+  runs with a hole between them. It is also **referenced**:
   its address is the twelfth word of the function-pointer table at `0x8007668C`
   (`0x800766B8`), whose other eleven slots are the already-dumped
   `0x8004409C`..`0x800453BC` emitters. Dumped as

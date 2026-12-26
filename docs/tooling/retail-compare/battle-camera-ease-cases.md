@@ -187,8 +187,9 @@ start of the cast (`4038` retail against `3983`). This cannot be seeded.
 
 Inside a party seat's attack band, `ctx[+0x274]` names the monster whose swing a counter answers;
 on a member's own turn it reads the member's own seat. Every combatant that still has a live
-initiative key ranks behind that monster's turn and had not acted by the capture. A counter
-capture therefore sits out every living combatant but the counterer
+initiative key ranks behind that monster's turn and had not acted by the capture. For a
+counter capture the seed therefore treats every living combatant except the counterer
+as not yet having acted
 (`RetailBattle::counter_capture`).
 
 `battle_vahn_tri_somersault_super` is Vahn's Super Art played as a counterattack. The third
@@ -263,8 +264,9 @@ the trio that the previous pass's decode stored. A PCSX-Redux film of `rim_elm_g
 decodes.
 
 A capture saved after its pass's readout therefore drew, on the frame on screen, the timer less
-the display lag and the pass's own step. The image child seats the newest popup's age off the ring
-(`popup_age_seat`, `LEGAIA_SEAT_POPUP_AGE`) and nothing else. The renderer reads the struck body's
+the display lag and the pass's own step. The image child seats the newest popup's age
+off the ring (`popup_age_seat`, `LEGAIA_SEAT_POPUP_AGE`), and no other value. The
+renderer reads the struck body's
 trio on every draw, so the anchor is the frame's own.
 
 Example: `battle_melee_hit_spark`'s `15` has timer `288 - 16 * (6 + 3) = 144`, age `9`. In

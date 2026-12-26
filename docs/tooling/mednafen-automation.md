@@ -217,8 +217,8 @@ scene-tagged `snap_*` files. The sweep answers it from the bytes instead -
 both `mednafen-state identify` and `pcsxr-state identify` read the same
 anchors (`psx_ram_image::game_anchors`: scene name `0x8007050C`, game mode
 `0x8007B83C`, player position off `*0x8007C364`), so the two emulators' corpora
-index into **one** table. "Is there a state inside scene X?" becomes a lookup
-rather than a play session, which is what gates every display-list read.
+index into **one** table. "Is there a state inside scene X?" becomes a lookup rather
+than a play session, and every display-list read depends on having such a state.
 
 Two distinctions the sweep makes that are easy to get wrong by hand:
 
@@ -309,13 +309,13 @@ them left. No mask bit, and dither only under `--rule` and while the carried
 dither bit is up. `--buckets`, `--clut` and `--skip-clut` isolate one body or
 layer.
 
-It is a second renderer that shares no code with the engine, which is what
-it is for. Neither table is the displayed frame (that one is two passes
+It is a second renderer that shares no code with the engine, so the two can be checked
+against each other. Neither table is the displayed frame (that one is two passes
 back, and its packets are gone), but an engine frame seated on the inputs a
 table was built from must match that table's raster: if it does, a residual
 against the displayed frame is a question of which inputs the screen stood
 on, not of rasterisation, draw order or a missing primitive.
-`zeto_big_wave_mid_cast` is the worked case: the port matches both of its
+`zeto_big_wave_mid_cast` is an example: the port matches both of its
 tables at `1.000` ([do not re-walk](../reference/re-do-not-re-walk/rendering-camera.md#zetos-big-wave-idle-is-not-a-pass-older)).
 The output is a picture of retail's frame and stays out of the repository.
 
@@ -634,8 +634,8 @@ against trusting a drifted slot:
   oracle tests (`mode_trace_e3`, `v0_1_playthrough`) gate the live-slot fallback
   on this digest: a slot that no longer matches the catalogued value is
   **skipped, not failed** - comparing the engine against an arbitrary save
-  proves nothing. A scenario with a `backup_fingerprint` resolves to the stable
-  library copy and passes the gate by construction.
+  proves nothing. A scenario with a `backup_fingerprint` resolves to the stable library
+  copy and always passes the gate.
 
 ## Adding a new scenario
 

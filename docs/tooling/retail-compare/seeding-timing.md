@@ -153,8 +153,9 @@ back two ticks:
   restored from the program's previous op of the kind; and each tick's integration is undone with
   the velocity in force on it. What a set overwrote is the previous set's value with the adds and
   the velocities' ticks since replayed onto it. Example: the dance hall's lamp cell
-  `(96, 506, 64, 1)` ramps its V from `-96` by `36` a tick and then sets it to `0`. On the tick of
-  that set the ramp stood at `+12`, which is what VRAM holds, and the frame on screen is at `-60`.
+  `(96, 506, 64, 1)` ramps its V from `-96` by `36` a tick and then sets it to `0`. On
+  the tick of that set the ramp was at `+12`. VRAM has that value, and the frame on
+  screen is at `-60`.
 - **Extension ops** (`cycler_displayed_adds_flagged`). `0x2F 0x1E`, which adds to one of the
   program's own later operands, is undone on a copy of the program words, so a set restores the
   operand that its last run read. `0x2F 0x13` / `0x14`, the system-flag branches, do nothing when
@@ -212,7 +213,7 @@ back, is at `-12` again: the walk undoes tick `N` (`+6`), the `+2` velocity run,
 |---|---|
 | casino | `1.000` |
 | dance hall | `0.942` |
-| `baka_fighter_entry_pretransition` (its hue rows sit out long waits) | `1.000` |
+| `baka_fighter_entry_pretransition` (its hue rows wait for long periods) | `1.000` |
 | `rugi_field_card_boot` (retail) | `1.000` |
 
 No field state with a cycler scores lower. The casino, dance and Baka states run on a

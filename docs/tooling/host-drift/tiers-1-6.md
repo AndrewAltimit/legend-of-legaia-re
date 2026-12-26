@@ -185,8 +185,7 @@ and the player can save in a scene whose header forbids it (see
 #### Menu-open precondition
 
 Every host that opens the menu on Start must ask `World::field_menu_open_allowed`. It tests the
-scene mode and the locomotion controller's engaged bit, which is why Start does nothing while the
-player is talking (see
+scene mode and the locomotion controller's engaged bit, so Start does nothing while the player is talking (see
 [`field-menu/pause-and-status.md`](../../subsystems/field-menu/pause-and-status.md#the-menu-does-not-open-at-all-while-a-dialogue-is-up)).
 A test written in the host is easily wrong: the port splits retail's one locomotion mode into
 `Field` and `WorldMap`, so a host that tests `mode == Field` has no pause menu on the overworld.
@@ -217,8 +216,8 @@ error.
 
 The rule is that for every `engine-core` trait with default bodies that more than one host
 implements, the set of overridden methods must match. It reads syntax only. Every pair of
-implementers is compared, including two in the same host, which is how the missing owned-VAB hooks
-of the `audio-trace` parity oracle were found.
+implementers is compared, including two in the same host. This comparison found the
+missing owned-VAB hooks of the `audio-trace` parity oracle.
 
 The tier shows that a hook overridden by one implementer is overridden by all. It does not show
 that the overrides do the same thing. A hook that every host leaves at its default is a question

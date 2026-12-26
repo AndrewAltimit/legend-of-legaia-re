@@ -53,8 +53,9 @@ a slow frame.
 
 `LEGAIA_PROFILE_ALLOC_SITES=1` on a `bench-alloc` binary samples allocation call
 stacks past the skip and prints the heaviest at the end, as `[alloc-site]` lines.
-`LEGAIA_DIAG_ALLOC_SITE_EVERY=1` keeps every stack, which is what diffing two builds a few
-allocations a frame apart needs, and `LEGAIA_DIAG_ALLOC_SITE_MIN_BYTES=N` keeps only
+`LEGAIA_DIAG_ALLOC_SITE_EVERY=1` keeps every stack (needed to compare two builds that
+differ by a few allocations a frame), and `LEGAIA_DIAG_ALLOC_SITE_MIN_BYTES=N` keeps
+only
 allocations of `N` bytes or more, for a rise in bytes rather than in count.
 
 ### Entry
@@ -116,7 +117,7 @@ function says the main thread is what limits it; one well above says the GPU is 
 Where the driver has no timer query the output says so, and cadence is the only reading.
 
 **Cadence needs `--vsync` to mean a display.** By default the driver runs with the
-browser's frame limit off, which is what the frame table wants: requestAnimationFrame
+browser's frame limit off, as the frame table needs: requestAnimationFrame
 then runs as fast as the page gets through it, so the cadence row reads throughput.
 `--vsync` leaves the limit on, and the row reads whether the page holds the rate. The limit
 moves the frame function too: uncapped, the main thread outruns the GPU and blocks on it inside

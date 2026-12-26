@@ -228,7 +228,7 @@ docker compose exec ghidra /ghidra/support/analyzeHeadless \
     -postScript dump_title_overlay.py
 ```
 
-`-readOnly` opens the program without saving changes back to the project - the right flag for a query that should not touch the database. The `lib_dump` dumpers write into `LEGAIA_DUMP_OUT_DIR` (set via `exec -e`) instead of `/scripts/funcs` when that variable is set, which is how to compare a fresh dump against the corpus without overwriting it.
+`-readOnly` opens the program without saving changes back to the project - the right flag for a query that should not touch the database. The `lib_dump` dumpers write into `LEGAIA_DUMP_OUT_DIR` (set via `exec -e`) instead of `/scripts/funcs` when that variable is set. Use it to compare a fresh dump against the corpus without overwriting the corpus.
 
 ## Script catalogue
 
@@ -428,7 +428,7 @@ The `h:\` prefix indicates a Windows dev box. The runtime doesn't actually open 
 
 ## Decompiler artifacts that have produced false claims
 
-Ghidra's C output is a *rendering* of the instruction stream. Each artifact below has put a wrong statement into this repo's docs at least once, which is why the rule is: **port and document from the disassembly; treat the C as a hint that tells you where to look.** The table gives, for each artifact, how to recognise it and what counts as evidence instead.
+Ghidra's C output is a *rendering* of the instruction stream. Each artifact below has put a wrong statement into this repo's docs at least once, so the rule is: **port and document from the disassembly; treat the C as a hint that tells you where to look.** The table gives, for each artifact, how to recognise it and what counts as evidence instead.
 
 A dump can also be defective *as a file*, independently of how anyone reads it: truncated bodies, missing headers, addresses printed at the wrong base, slices of a larger function, and filenames that name an address the content does not start at. That is a separate axis with its own sweep, `scripts/ghidra-analysis/check-dump-base-integrity.py --shape` - see [`dump-corpus-integrity.md`](dump-corpus-integrity.md).
 

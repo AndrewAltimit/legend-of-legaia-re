@@ -103,7 +103,7 @@ native surfaces read the pad outside the tick's word:
 ## Camera
 
 Both hosts use one camera. A host with a camera of its own would differ in projection, in
-simulation and in the screens it can show, which is what tier 8 checks.
+simulation and in the screens it can show. Tier 8 checks this.
 
 | Decision | Kernel |
 |---|---|

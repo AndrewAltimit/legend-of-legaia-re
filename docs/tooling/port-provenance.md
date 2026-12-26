@@ -211,8 +211,8 @@ of 1/7. Each defect was in the reader, not the corpus, and each is now fixed:
   citing one as unsupported.
 
 A fourth defect came out of `module-orphan` triage: **calling a sibling was not
-counted as corroboration**. The feature-set intersection could never see it,
-because the callee is the sibling's own address rather than a shared third
+counted as corroboration**. The feature-set intersection could not detect it, because
+the callee is the sibling's own address rather than a shared third
 party, and `save_select.rs` read as having an orphan that calls four of its own
 siblings. Fixing it retired a large fraction of the class in one change.
 
@@ -268,8 +268,8 @@ reading as evidence:
   unioning their formed addresses attributes one routine's tables to another.
   Dumps are grouped by body fingerprint and only the plurality is read; a tie
   means the corpus cannot say which body the port implements, and the address
-  contributes nothing rather than the wrong thing. `0x801F8E6C` is the worked
-  case - six dumps agree at 47 instructions with a real prologue, and one
+  contributes nothing rather than the wrong thing. `0x801F8E6C` is an example - six
+  dumps agree at 47 instructions with a real prologue, and one
   48-instruction window opens on a bare `jal` mid-routine.
 
 ## Where the code and the rows live
@@ -536,7 +536,7 @@ whose states already match retail's key-on census exactly.
 | `801DB124` module-orphan | waived, full | the battle image's bytes: `+0x1DD < 8`, HP `+0x14C`, the spell-tier gate through `0x800754C8` (`sltiu 0xa` at `0x801DB1C8`), item ids `0xFE` / `0x98`, two `rand` rerolls |
 | `801F12D0` module-orphan (summon.rs) | waived, partial | the stage-4 `0x36` / sign test and stage-6 `sltiu 0xcb` are `sideband_slot_count`; the uploads are not this module's |
 | `801F12D0` module-orphan (loop_driver.rs) | `REF` | `tick_sideband_token` counts down a measured read cost; it models the stage byte's lifetime, not the routine's code |
-| `801F76C4`, `801F7F34` module-orphans | waived, full | each stager's seats and `rand` stores match its own image (PROT 0946, PROT 0915); slot-B records are image-local by construction |
+| `801F76C4`, `801F7F34` module-orphans | waived, full | each stager's seats and `rand` stores match its own image (PROT 0946, PROT 0915); slot-B records are always local to one image |
 | `801D5DE0` module-orphan | waived, partial | the casino prize list's renderer; the shop module ports two scoped slices, the cursor decode `0x801D5E40..0x801D5E9C` and the row ink |
 | `801CECD0` dual-label | resolved | both pages describe the boot asset-load machine; the functions table now links the boot page |
 | `801F69F8` non-entry | image-qualified | PROT 0940 opens `addiu sp,sp,-0x58` there; the tag names `overlay_cast_glare_divide_0940_801f69f8` |
@@ -566,8 +566,8 @@ for `module-orphan`, check which image contains the routine, and not only what i
 `absent-citation` and `doc-citation` ask whether a row cites an address its
 routine does not touch, and they ask the dump corpus. The corpus can only ever
 answer half of that, because a dump holds the **callee's** bytes. A row saying
-"called from the `jal` at `0x801E4B1C`" is citing evidence that by construction
-lives in somebody else's body, and it read as unsupported every time. Nineteen
+"called from the `jal` at `0x801E4B1C`" is citing evidence that is always in another
+routine's body, and it read as unsupported every time. Nineteen
 such rows carried a waiver each, and the reasons were the same paragraph in
 different words: *this is a caller site, so of course no dump of the callee
 carries it*.
@@ -596,10 +596,10 @@ one instruction. The window is capped at four words and confined to the
 citation's own `jr ra`-delimited body, so a coincidence has to be a call to the
 exact subject a handful of instructions away.
 
-A body is delimited by `jr ra` and its delay slot, inclusive on both ends -
-which is what makes "this address is interior to that body" and "this is the
-nearest boundary above it" checkable claims rather than prose, and what makes
-two consecutive bodies overlap by exactly the boundary they share. The walk is
+A body is delimited by `jr ra` and its delay slot, inclusive on both ends. With that
+definition, "this address is interior to that body" and "this is the nearest boundary
+above it" can be checked, and two consecutive bodies overlap by exactly the boundary
+they share. The walk is
 capped, because nothing stops a `jr ra` being absent for the length of a
 `.rodata` block and an unbounded walk would call every address in the image
 adjacent to every other.
@@ -755,8 +755,8 @@ kind: `check-port-tags.py` once printed "0 warnings across 0 file(s)", which
 reads as a pass and meant it had scanned nothing.
 
 Saying so was not enough on its own. The message printed and the run **exited
-zero**, so a reader working where the corpus is absent by construction rather
-than by accident could take a green exit status for a checked tree. A
+zero**, so a reader working where the corpus is always absent, and not only by
+accident, could take a green exit status for a checked tree. A
 corpus-blind run now exits **2**, and the message names the directory it looked
 in and the `--funcs` flag that fixes it. `--allow-vacuous` restores the old exit
 0 for a caller that genuinely wants the no-op. The gate's own mode, `--check`,
@@ -782,7 +782,7 @@ as cited when its answer cell, or the `###` section its `[details ↓]` link
 names, holds at least one instruction-shaped address. It is a worklist and
 always exits zero, because many of the rows it prints are not code claims at
 all - a disc census, a tool's behaviour, a capture graded beside the listing -
-and need a different grade instead of an address. `--summary` prints the
-per-page counts, which is what makes the unchecked bucket a number rather than
-an impression. A row with an address is not necessarily correct: the tool answers
+and need a different grade instead of an address. `--summary` prints the per-page
+counts, including the size of the unchecked bucket. A row with an address is not
+necessarily correct: the tool answers
 whether a claim can be re-read, and re-reading it is still the work.

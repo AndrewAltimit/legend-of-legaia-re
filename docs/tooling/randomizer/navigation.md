@@ -185,8 +185,9 @@ this is also where the door randomizer runs.
 The `location_name_real` and `place_names_real` disc oracles check that the SCUS names decode at
 their coordinates (idx 3/4 are the element caves at `0x64378`/`0x64398`), that the three kingdom
 MANs hold one identical 29-record table, and that `town01`'s section 2 is `"Rim Elm"` at
-`strlen + 1` bytes. A two-place rename changes 1 landmark cell, 6 world-map records and 20 banners
-in 23 bundles and nothing else, keeps every sector EDC/ECC-valid and changes nothing when
+`strlen + 1` bytes. A two-place rename changes only 1 landmark cell, 6 world-map
+records and 20 banners in 23 bundles, keeps every sector EDC/ECC-valid and changes
+nothing when
 re-applied. A name that is too long, not ASCII or out of range is refused without a write. The
 banner and world-map halves are also verified at runtime on a patched disc under PCSX-Redux
 (`autorun_location_banner_source.lua`): the entry banner draws the new name, and the live table

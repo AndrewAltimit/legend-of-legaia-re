@@ -705,7 +705,7 @@ that writes that state and then runs the ordinary engine path.
 | `world/battle/capture.rs` + `battle_formulas/victory.rs` | `801e70bc` | `seru_cast_magic_xp_ladder` seeds the spell |
 | `magic_xp.rs` | `801e92dc` | `seru_capture_ladder` ([Seru capture](#seru-capture)) |
 | `magic_xp.rs` | `801f452c` | `seru_cast_magic_xp_ladder`: round prompt to spell submenu to the threshold cross and the level-up banner |
-| `field_actor_program.rs` | `801d4a60` `801d5a24` | `scripted_scene_program_gate` sets system flag `0x17` / `0x0C` (the `MAN_LOAD_RESUME` flags) and loads a scene, which is what the flag means in retail (an opener ran and its closer did not), then steps the program that the loader seats |
+| `field_actor_program.rs` | `801d4a60` `801d5a24` | `scripted_scene_program_gate` sets system flag `0x17` / `0x0C` (the `MAN_LOAD_RESUME` flags) and loads a scene. In retail the flag means the same (an opener ran and its closer did not). It then steps the program that the loader seats |
 | `world/vm_hosts/field_host/talk.rs` | `801d2d38` | the three-actor talk. Its one shipped carrier is a `43 02` in `nilboa`; `gated_field_arms_disc` finds it by disassembling the scene corpus and executes that record ([below](#three-actor-talk)) |
 | `world/battle/monster_ai.rs` | `801e7320` | the confuse-class target resolver. `confused_monster_target_gate` lands Confuse on a monster and drives the fight, against an unconfused monster in the same battle |
 | `world/field_movement/locomotion.rs` | `801d2404` | the ledge hop: `field_ledge_hop_disc`, promoted, walks the player into a real `town01` ledge and checks the whole arc |

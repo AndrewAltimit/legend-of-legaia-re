@@ -97,7 +97,7 @@ states that look alike in a diff and in a directory listing:
 
 | What you see | Could mean | Or could mean |
 |---|---|---|
-| CSV with a header row and nothing else | the open worklist is empty and every row is classified | the instrument has not been run since the worklist last changed |
+| CSV with only a header row | the open worklist is empty and every row is classified | the instrument has not been run since the worklist last changed |
 | proposal TOML with only its comment header | every proposal has been reviewed and merged | the same |
 
 The two are told apart by re-running, not by reading. Before citing either
@@ -287,8 +287,8 @@ reports two independent signals per image: a stack-frame prologue
 (`addiu sp, sp, -N`) within the first few instructions, and the number of
 `jal <va>` sites elsewhere in that same image.
 
-A frame in exactly one image names the body to port from. Neither signal is
-sufficient alone, which is why the tool prints both instead of a verdict:
+A frame in exactly one image names the body to port from. Neither signal is sufficient
+alone, so the tool prints both instead of a verdict:
 
 - A **leaf** function has no frame. `0x801F6D48` is a real entry in PROT 0900
   that opens `lui t6, 0x1f80` and never touches `sp`.
@@ -398,8 +398,8 @@ smaller than it looks":
   hide inside `INTERIOR`. Treat an alias verdict as a claim to check, not a
   conclusion, and never ignore the row.
 
-  The contamination is the common case rather than the exception, which is why
-  [static-image arbitration](#static-image-arbitration) exists: read against
+  The contamination is the common case, and [static-image
+  arbitration](#static-image-arbitration) exists to handle it: read against
   the extracted images, the overwhelming majority of alias verdicts resolve to
   one overlay's routine plus a mis-based or non-testifying dump. Almost every
   such row's "other image" turns out to be a capture program at the documented
@@ -512,8 +512,8 @@ finding a routine where the row says there is none. Against a scope claim it has
 no purchase at all: such a row already describes the body, instruction by
 instruction, so "an image starts a routine at this VA" is what the row says
 rather than a contradiction of it. Filing a scope row under a `worklist_*` name
-therefore guarantees a re-raise on every run, which is how the audit's exit code
-stops meaning anything. A scope claim is checked by re-reading the body against
+therefore guarantees a re-raise on every run, and the audit's exit code then has no
+meaning. A scope claim is checked by re-reading the body against
 the engine's own implementation - a human task the reason exists to make cheap -
 so scope sections stay unprefixed however they were arrived at.
 
@@ -563,8 +563,8 @@ one of them:
 | scope | the port covers this another way | re-reading the body against the engine's implementation |
 | reachability | nothing on the disc reaches this entry | finding any reference form for the address |
 
-The reachability row is the one to prefer over a port. A port of a routine the
-runtime cannot enter is inert by construction, so it lands in the audit's
+The reachability row is the one to prefer over a port. A port of a routine the runtime
+cannot enter is always inert, so it lands in the audit's
 disclosed-inert section and stays there forever - a wiring worklist entry no
 wiring pass can close. Settling it as a documented negative keeps the worklist
 honest in both directions.
@@ -648,8 +648,8 @@ Three signatures, read from each image at its mapped base, any one sufficient:
 - the word at the VA decodes `addiu sp,sp,-N`, a non-leaf prologue, which occurs
   nowhere else in this codebase, **and** no routine opened earlier in the window;
 - the words before the VA carry the `$zero`-absolute data signature and the
-  words at it do not - a code region opening after a header or string blob,
-  which is how an overlay's first routine looks.
+  words at it do not - a code region opening after a header or string blob, as an
+  overlay's first routine does.
 
 All three are needed. A **leaf** has no prologue, so requiring one calls every
 frameless routine a fragment; a leaf sited immediately after the overlay's data
@@ -702,7 +702,7 @@ nobody has extracted can hold an entry at a VA every extracted sibling uses as
 interior code. That is the direction in which the audit stays silent about a
 wrong row, and it is closed by extracting overlays, not by tuning the test.
 
-The same corpus growth is what makes the audit worth re-running rather than trusted once. Extracting an overlay can *refute* a merged row as readily as it can support one. `0x801D84B4` is the worked case: in the minigame images the VA really is a `nop` run (inter-function padding), while the field overlay begins a six-instruction leaf there that stores master game mode `0x16` (CARD INIT) and raises the entry-context word - the overlay-local twin of the SCUS scripted game-over trigger. A "padding" reason true of four images would delete that routine.
+The audit has to be re-run as the corpus grows. Extracting an overlay can *refute* a merged row as readily as it can support one. `0x801D84B4` is an example: in the minigame images the VA really is a `nop` run (inter-function padding), while the field overlay begins a six-instruction leaf there that stores master game mode `0x16` (CARD INIT) and raises the entry-context word - the overlay-local twin of the SCUS scripted game-over trigger. A "padding" reason true of four images would delete that routine.
 
 A recovered **base** does the same. With PROT 0896 based, the foreign-build options image is in the arbiter's corpus, and it begins a routine at several VAs that are interior code or a cited instruction in other images. None of those is port work - the image is never loaded on this disc - so such rows sit in the `jp_options_status_overlay` scope section with both facts in the reason, rather than under an address claim the image refutes.
 
@@ -771,7 +771,7 @@ decode every word of it into something. The output is a dump of ordinary
 appearance, and every word that decodes as a `jal` becomes a citation of an
 address nothing ever called. Applied to a known data window - a module's link
 base, a jump table, a string blob - a single pass can mint a worklist row per
-fabricated call. PROT 0900's head window is the worked case: it is data ([`dump-corpus-integrity.md`](dump-corpus-integrity.md)), and walked as code it yields a 1692-byte "body" whose lone decoded call target, `0x80040000`, enters the dump worklist as if it were undumped code. Nothing calls it: at that VA `SCUS_942.54` holds an ordinary `j` in the middle of
+fabricated call. PROT 0900's head window is an example: it is data ([`dump-corpus-integrity.md`](dump-corpus-integrity.md)), and walked as code it yields a 1692-byte "body" whose lone decoded call target, `0x80040000`, enters the dump worklist as if it were undumped code. Nothing calls it: at that VA `SCUS_942.54` holds an ordinary `j` in the middle of
 `FUN_8003FB10`, and the roundness of the address is the first hint that no
 linker put a function there.
 

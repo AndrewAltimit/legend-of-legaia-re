@@ -252,7 +252,8 @@ last-button latch on a match.
 
 In the waiting arm of `FUN_801D26CC` (`0x801D3198..0x801D382C`) the recogniser is called only from
 inside the band body, so its ring does not change while the band is held. The port ran it every
-frame. The strike draw is taken every frame, held or not, and with a short line the countdown
+frame. The strike draw is taken every frame, whether or not the band is held, and with
+a short line the countdown
 continues below zero.
 
 ### Power meter

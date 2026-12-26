@@ -62,8 +62,8 @@ produce engine extras. A `--physical` recording's window opens on the state's fi
 closes at the end of its first `0x51` band.
 
 The score is `2 * matched / (retail cues + engine cues)`, once each id's pairs are put back in
-time order, because repeats play in order and the nearest-free pick can cross them. `id score` is
-the same over the ids alone, whatever their time.
+time order, because repeats play in order and the nearest-free pick can cross them. `id
+score` is the same over the ids alone and ignores their times.
 
 <a id="a-cues-offset-on-the-plain-seat-is-the-frame-step"></a>
 

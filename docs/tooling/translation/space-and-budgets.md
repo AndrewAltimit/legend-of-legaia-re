@@ -31,9 +31,8 @@ shorter translation is re-terminated, and bytes past the NUL are never read.
 
 The SCUS name pools are 4-byte aligned, so each string's `budget` also claims
 the 0..3 bytes of zero padding after its terminator. The padding is verified
-zero per string, and never claimed past another pointed-to string. That is
-about 1.5 extra bytes on average, which is what lets the tightest name tables
-translate at all.
+zero per string, and never claimed past another pointed-to string. That is about 1.5
+extra bytes on average. The tightest name tables could not be translated without it.
 
 So the room a name has depends on how long the English happens to be:
 `Potion` has one spare byte, `Antidote` three, `Medicine` none. A translation a

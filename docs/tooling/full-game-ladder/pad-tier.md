@@ -177,5 +177,5 @@ The story reaches P2[18] through P2[17]'s spawn (`44 62`), after the vision P2[1
 `pad_hop` tests each door band for this (`past_an_exit`). When the plan ends short, it plans again
 from that cell with no doors avoided. A route that then reaches the tile, runs sixteen tiles or
 more and crosses a tile that the first plan avoided shows that the band is outside. If that is the
-best band left, the hop fails without a walk and the scene's beats are played, which is how the
-story reaches the record.
+best band left, the hop fails without a walk and the scene's beats are played, and the
+story reaches the record through them.

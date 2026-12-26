@@ -80,8 +80,8 @@ This is the class most likely to be over-discarded, so state it plainly: a
 images that were extracted statically from `PROT.DAT`. Much of the corpus was
 dumped from *live RAM captures* - mednafen and PCSX-Redux save states - of
 overlays that have never been statically extracted, or of runtime-mutated
-memory that no longer matches its on-disc form. Those dumps have no source
-image to resolve against and land here by construction.
+memory that no longer matches its on-disc form. Those dumps have no source image to
+resolve against, so they are all listed here.
 
 Some of them carry `base=0x801C0000` in their own header tag, which is the same
 suspect base as the `+0xE818` cluster below - so a fraction of `NOT_FOUND` is
@@ -294,9 +294,9 @@ the check reports `SKIPPED` and passes where they are absent.
 `--emit-base-csv` is the form a re-dump pass needs: per dump, the printed VA,
 the VA the bytes resolve to, the delta, and the image. A re-dump has to be
 told which program to run against, and the filename is not evidence of that -
-this is. Feeding a phantom printed VA back into Ghidra dumps whatever
-unrelated routine sits there, which is how a mis-based citation acquires a
-second, freshly-generated dump backing it up.
+this is. Feeding a phantom printed VA back into Ghidra dumps whatever unrelated routine
+sits there, and the mis-based citation then has a second, freshly generated dump that
+seems to support it.
 
 Exit status is non-zero when any dump is `SHIFTED`. It needs `extracted/`
 populated ([extraction.md](extraction.md)) and `capstone`; it reads only
@@ -398,7 +398,7 @@ Confirmed instruction-by-instruction against `overlay_field_0897.bin` at base
 
 ## Printed VAs resolved against the extracted images
 
-Each row is resolved by taking the dump's opening instruction stream, finding those exact words in an extracted overlay image, and reporting the VA the bytes occupy. Every row is a **printed** VA that has a dump but no function entry behind it, which is why each reads as unported work in a worklist.
+Each row is resolved by taking the dump's opening instruction stream, finding those exact words in an extracted overlay image, and reporting the VA the bytes occupy. Every row is a **printed** VA that has a dump but no function entry behind it, so each looks like unported work in a worklist.
 
 In general, a mis-based print and a genuine interior fragment are
 indistinguishable from the dump alone, and both are common enough that "there
@@ -585,8 +585,7 @@ Several overlays load at one base, so a dump extent can fall inside more than
 one image's mapped span. Address arithmetic cannot separate those cases and it
 is not a close call: the two spans [`disc-coverage.py`](disc-coverage.md)
 measures are nested, one wholly inside the other, so every extent in the overlap
-belongs to both by construction and the inner image is 100% ambiguous however
-good the corpus is.
+belongs to both, and the inner image stays 100% ambiguous however good the corpus is.
 
 [`attribute-dump-extents.py`](../../scripts/ghidra-analysis/attribute-dump-extents.py)
 asks the bytes instead: it canonicalises each dump's opening window and reports
@@ -655,9 +654,9 @@ The cut matters more than the comparison. An extraction is the entry's
 `read_entry` footprint and runs into its neighbours' sectors, so a raw file
 answers for VAs its overlay never loads - with a neighbour's code. Two cuts are
 available and they are not equally good: a cited `clean_copy_bytes` length, and
-the sector-aligned offset at which another image's head appears. Where both
-exist they agree, which is what licenses the second where the first is absent -
-and most rows have only the second, so the artifact records which one each image
+the sector-aligned offset at which another image's head appears. Where both exist they
+agree, so the second can be used where the first is absent. Most rows have only the
+second, so the artifact records which one each image
 used.
 
 <a id="the-residue-is-the-finding"></a>
@@ -912,5 +911,5 @@ unfixable list on every run is how a gate teaches people to skip its output.
 
 - [`phantom-print-index.md`](phantom-print-index.md) - this page's findings applied address-by-address to the `0x801C…` / `0x801D…` printed band.
 - [`call-target-integrity.md`](call-target-integrity.md) - the sibling failure: what a decoded `jal` target does and does not prove.
-- [`static-overlay-pipeline.md`](static-overlay-pipeline.md) - how an overlay's base is recovered and what makes a recovery load-bearing.
+- [`static-overlay-pipeline.md`](static-overlay-pipeline.md) - how an overlay's base is recovered and when a recovery can be relied on.
 - [`ghidra.md`](ghidra.md) - the dump scripts, and the decompiler artifacts that have produced false claims.

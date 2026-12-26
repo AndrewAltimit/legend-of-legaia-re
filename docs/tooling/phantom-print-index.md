@@ -118,8 +118,8 @@ whole corpus, and it holds for base-correct dumps too - a mis-based print and a
 genuine interior are different causes with the same symptom, and the second is
 the more common of the two.
 
-The right repair differs by cause, which is why the distinction is worth
-keeping. A mis-based print is re-keyed: the routine exists, at another VA. An
+The distinction matters because the right repair differs by cause. A mis-based print is
+re-keyed: the routine exists, at another VA. An
 interior is retired: no routine begins there, and re-dumping the address only
 manufactures a second file asserting the same non-existent entry.
 
@@ -326,13 +326,13 @@ now re-key at `+0xA018` into the field-battle-intro overlay 0979
 The six `overlay_0896` rows were long the only ones in the band that could not
 be re-keyed to a VA even in principle. The byte-level sweep attributes each to
 a PROT 0896 **file offset** (the sweep also separates the family's two import
-programs - untagged `0x801C0000` and tagged `base=0x801C5818`, which is how
-`0x801C6534` and `0x801C0D1C` print the same function; see
+programs - untagged `0x801C0000` and tagged `base=0x801C5818`, so `0x801C6534` and
+`0x801C0D1C` print the same function; see
 [`overlay-va-aliases.md`](../reference/overlay-va-aliases.md#prot-0896-two-programs-one-law-each)).
 The file offset is now enough: PROT 0896 links at `0x801D4DF0`
 ([`static-overlay-pipeline.md`](static-overlay-pipeline.md#a-resolution-ratio-is-not-a-base-test)),
-so each own-content row's link-time VA is that base plus its file offset, which
-is what the two deltas in the table above encode.
+so each own-content row's link-time VA is that base plus its file offset, and the two
+deltas in the table above follow from this.
 
 What those VAs are **not** is addresses this disc's runtime ever holds. The
 image calls no function entry of this `SCUS_942.54`, so its link-time VAs name

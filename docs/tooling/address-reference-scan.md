@@ -150,8 +150,7 @@ Before accepting a "nothing found" result, run the scan on addresses whose answe
   reports this as a pass/fail exit status.
 - **Known call target.** `800195a8` (the billboard projector) reports its `jal`
   sites across SCUS and five overlays and no word hits at all.
-- **Known branch target.** `80051308`, an intra-function `bne` target, reports
-  one `BR` site and nothing else.
+- **Known branch target.** `80051308`, an intra-function `bne` target, reports only one `BR` site.
 - **Known dispatch table.** `--range` over the menu overlay's sub-screen
   pointer array at `0x801E4F40` finds the one place that builds its address
   ([`save-screen.md`](../subsystems/save-screen.md)).
@@ -319,7 +318,7 @@ the only sweep available could not see a `0xd4(a0)`.
 ## Readers without an address
 
 Some globals have no reader either sweep can find, because the consumer never
-names them. The GTE's light matrix is the worked case: a render routine stages
+names them. The GTE's light matrix is an example: a render routine stages
 control registers 8..12 with `ctc2`, and the *reader* is the coprocessor
 itself - the `NCS` / `NCT` / `NCDS` / `NCDT` / `NCCS` / `NCCT` commands, and
 `MVMVA` when its `mx` field selects matrix 1, all multiply an input normal by
@@ -399,7 +398,7 @@ are ruled out by name in the script, each with its reason:
 |---|---|---|
 | `0x80025054` (elixir arm) | `+0x08` word of template `0x80070614` | nothing materialises that template record |
 | `0x801F5B64` (records 37 / 38) | prototype table `0x801F6324` ids 37, 38 | every reader indexes with a data-borne byte, and no carrier selects either id |
-| libspu zero buffer | `lui` pair at `0x8006B7C0`; PROT 0896 | the reverb clear retail never asks for; an image nothing loads |
+| libspu zero buffer | `lui` pair at `0x8006B7C0`; PROT 0896 | the reverb clear that retail does not request; an image nothing loads |
 | reverb preset 0 | `lui` pairs in `SpuSetReverbModeParam` | retail sets mode 4 only |
 
 It finds no references to any other cave. The regions are rows of

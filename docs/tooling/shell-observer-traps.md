@@ -142,7 +142,7 @@ source "$(git rev-parse --show-toplevel)/scripts/lib/proc.sh"
 ## Scope limit
 
 The gate covers **committed** scripts. It does nothing about ad-hoc shell typed
-directly into a terminal or a tool call, which is where every recorded incident
-actually happened. Preventing that class needs enforcement at the point of
+directly into a terminal or a tool call, and every recorded incident happened there.
+Preventing that class needs enforcement at the point of
 execution — a command-blocking hook — not a library the author has to remember
 to reach for.

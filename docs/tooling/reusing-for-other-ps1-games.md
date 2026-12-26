@@ -261,8 +261,7 @@ data is pulled out, so it is a real ISO9660 volume, not one only this reader
 accepts. The test `tests/bring_your_own_game.rs` runs the same code in CI.
 
 The SEQ step is the one to read closely. It builds the shape `psx-seq`
-parses (a 13-byte header with a `u16` version, meta events without a length
-byte), which is what libsnd's reader in Legaia's executable consumes. No
+parses (a 13-byte header with a `u16` version, meta events without a length byte), the shape that libsnd's reader in Legaia's executable expects. No
 other title's SEQ file is tested in this repository, so the step is not
 evidence that a second game ships this shape. It also shows a common error: an SMF-style tempo event (`FF 51 03 tt tt tt`) does not read as the right
 tempo, so check one tempo event of your own files by hand first.

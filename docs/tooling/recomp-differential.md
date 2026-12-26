@@ -264,9 +264,8 @@ Two capture engines (`--engine auto|ring|poll`):
 
 - **ring** - frame-exact. Configures per-frame snapshot regions and reads
   them back per frame from the ring after the window elapses. Every sample
-  sits on the same frame boundary. Budget: 4 regions x 128 bytes - the
-  `camera` map alone uses all 4, which is why `camera`+`player` together
-  fall back to polling.
+  sits on the same frame boundary. Budget: 4 regions x 128 bytes - the `camera` map
+  alone uses all 4, so `camera`+`player` together fall back to polling.
 - **poll** - best-effort live loop tagged with the frame counter. Skipped
   frames are absent lines (the diff aligns on frame numbers, not indices);
   a sample can straddle a frame boundary. Required for actor sweeps
@@ -479,7 +478,7 @@ window, because that needs no alignment.
 artifact.** The engine originally emitted its runtime
 camera's world-space `eye` / `look_at` on channels whose retail side is the
 eye-space translation trio and the negated focus globals ([above](#canonical-trace-shape)).
-Those value sets are disjoint by construction, so the reading "the engine's
+Those value sets have nothing in common, so the reading "the engine's
 camera never leaves a fixed height" (`cam.eye.y` constant at 80) was
 measuring `follow_height`, not a camera that refused to move.
 

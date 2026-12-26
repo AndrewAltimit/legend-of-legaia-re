@@ -205,8 +205,8 @@ of that range, then the re-arm's share as usual (`landed_first_pass`).
 Over the retail films' magic and strike bands no set increment on a zero gap had
 landed earlier than that pass, and the middle lands within a unit or two of the
 recording. On `battle_balden_devil_pump_multi_cutter_mid_cast` the pitch reads
-`64` on increment `1`; its recording stood at `59` two passes back, which is
-where the walk lands, and the frame scores `.996`
+`64` on increment `1`; its recording stood at `59` two passes back. The walk lands on
+the same value, and the frame scores `.996`
 (`battle_noaru_barra_v2_multi_cutter_mid_cast` `1.000`; no battle state falls).
 
 The rule covers only the magic band, and only a table that some other component
@@ -315,7 +315,7 @@ Each task was armed on the builder's `ceil(|gap| / d)` over the halfwords
 | Pin (`walker_tasks::pinned_word`) | One value is left from which every chained task, so armed and so walked, leaves the RAM's word, and from which the oldest task could have set out | That value |
 | Displayed source (`walker_tasks::fill_from_displayed_source`) | The scenario's `displayed_source` names a state of the same run on the displayed pass, and its angles and every word the chain gives agree | The word in that state |
 | Endpoint (`walker_tasks::stand_open_words_on_endpoint`) | No arm's divisor is known, and the bounds admit the endpoint of the task that walked the displayed pass. All the open words or none | That endpoint |
-| Middle (`walker_tasks::stand_open_words_mid_range`) | The live task landed the word on its own pass inside the lag, armed off its endpoint, and the chain's arms bound a divisor. All of those or none, whatever the words an older task landed do | The middle of the admitted run. An even run has two middles, and the one further from the endpoint is used |
+| Middle (`walker_tasks::stand_open_words_mid_range`) | The live task landed the word on its own pass inside the lag, armed off its endpoint, and the chain's arms bound a divisor. All of those or none, independently of the words an older task landed | The middle of the admitted run. An even run has two middles, and the one further from the endpoint is used |
 | None | Otherwise | The walk-back's value |
 
 **Pin.** The arcs alone leave the divisor a range (Scythe Wind's arm 3 chain:
@@ -528,7 +528,7 @@ halted before the walker runs it, so the pool holds two dead tasks standing on
 the same angles: the one the pass before walked there, and this one, armed from
 it with its whole gap still in its arc. The arcs alone do not tell them apart.
 The task that walked set out from where a third task stood, and the halted one
-has no such predecessor at the arc it holds, which is how the chain picks
+has no such predecessor at the arc it holds, and the chain picks between them on that
 (`walker_tasks::displayed_raw_pose_on`); a wipe's results capture runs the chain
 across the whole display lag for it.
 
@@ -656,8 +656,8 @@ and the slot-B part seeds take the history's per-pass steps unconfirmed
 
 The anim tick keeps each body's cursor in a ring
 of one slot a pass (`+0x17A`), and a pass moves it `(step * speed * rate) >> 1`
-(the entry's `+0x78`, the body's `+0x21D`). Slot `k` less slot `k + 1` is
-therefore the step of that pass, whatever the duration history says: it stores
+(the entry's `+0x78`, the body's `+0x21D`). Slot `k` less slot `k + 1` is therefore the
+step of that pass, even where the duration history differs: the history stores
 a step-`4` pass as the clamp `0x2BC`, under the `3` rung. In a battle the display lag in vsyncs
 (`display_lag_vsyncs`) is the sum of the two newest (`body_ring_steps`), and two
 of the history's step where no ring answers: a slot that changed clip, wrapped
@@ -737,7 +737,7 @@ read `1.000`.
 A walk-in body's walk that began inside the display lag crosses two
 arms of this kind. The walk-in bodies store the yaw counter's `0x200` rung on arm 0 and
 frame case 6 there on a style arm 0 rolls (`ctx[+0xD] = rand() % 4`), where
-every later `0x70` pass stores `1` and frames half a turn round
+every later `0x70` pass stores `1` and frames from the opposite side
 ([cast-module](../../subsystems/cast-module/camera-capture-band-arms.md#capture-walk-in-bodies)). 
 If a capture's counter is within one step of `0x200`, the capture is one pass past arm 0,
 and its frame on screen was drawn on the band entry's table. The walk back undoes the
@@ -762,8 +762,8 @@ nearest its own pose, the ghost bits read on it as well
 (`RetailBattle::walk_entry_displayed`, `LEGAIA_BATTLE_CAM_WALK_ENTRY`,
 `camera_align::pick_walk_entry`). The twin's own pose reads pitch `16`, yaw
 `3095`, so arm 0 rolled a tilted style there (pitch `12`, TR y `1250`), and the
-replay's focus stood `76` units of x short of the walk-back's, which is where
-Xain stood off retail's in its frame.
+replay's focus stood `76` units of x short of the walk-back's. In its frame Xain was
+off retail's position by the same amount.
 
 <a id="the-latch-the-tint-pass-read"></a>
 

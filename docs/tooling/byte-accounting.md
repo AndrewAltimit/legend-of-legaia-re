@@ -179,8 +179,7 @@ now tests for the pack anchor first, and those payloads walk structurally.
 
 ## Residue shapes
 
-Each uncovered run gets exactly one shape. The tests run in the order below and the order is
-load-bearing.
+Each uncovered run gets exactly one shape. The tests run in the order below, and the order matters.
 
 | Shape | Test |
 |---|---|
@@ -1064,7 +1063,7 @@ the `0971` count is the loop's, and the `0972` count is the species table's.
 
 The last non-slack run in `0898` was six small tables in a row, every one of
 them already read by a port or a parser and none of them bound. Their extents
-come from three different sources, which is why no single rule sized them:
+come from three different sources, so no single rule gave their sizes:
 
 | Table | Base, stride, count | Where the count comes from |
 |---|---|---|
@@ -1106,7 +1105,7 @@ a text buffer it hands to `FUN_8003E7F0` - a writer over the Baka Fighter's
 per-fighter move table, whose seventeen name tags sit in the sixteen-byte pool
 at `0x801DB7A8`. `FUN_801D57BC` is the
 runtime reader: fighter `a0`, move `a1 * 0x60`, and `+0x1C` bounded below eight
-(`slti v0,a0,8`), which is what makes a record `0x20 + 8 * 8 = 0x60` bytes.
+(`slti v0,a0,8`), so a record is `0x20 + 8 * 8 = 0x60` bytes.
 The seventeen blocks tile `0x801D7E28..0x801DB788` exactly, and the three
 `0x20`-byte camera records at `0x801D7DC8` below them are sized by the
 runtime-index rule against the first block's claim.
@@ -1149,8 +1148,8 @@ The field interpreter is the menu one's sibling - the same `sltiu opcode-1,
 0xd` thirteen-arm dispatch - over a different instruction width, and its
 window halfword indexes the field overlay's own 27-record descriptor table at
 `0x801F2B98` (`((w << 3) - w) << 2`, `0x801E9B80`). The program pointer is
-resolved the way a spawn record's is, `switch` arms included, which is what
-reaches most of the pause menu's programs: their `lui`/`addiu` sits in the
+resolved the way a spawn record's is, `switch` arms included. Most of the pause menu's
+programs are reached this way: their `lui`/`addiu` sits in the
 delay slot of a `j` to one shared call, outside the eight-word window
 [`widget_script::scan`](../../crates/game-tables/src/widget_script.rs) reads. Each
 interpreter is image-local, so each row applies to its own entry alone - at any
@@ -1326,8 +1325,8 @@ six as if they had no head table. As a result, `0967`'s 408-byte table of in-win
 | spawn record `i`, *chained* | `record` | a record above the highest pointer-credited one, its start taken from the record below it and its end from its own program |
 
 The first two rest on addresses the module's own code computes and hands to
-`FUN_80021B04` / `FUN_80050ED4` in `$a2`, which is why they are structural claims
-and not `scan` ones. The third rests on the move-VM width walk instead - the
+`FUN_80021B04` / `FUN_80050ED4` in `$a2`, so they are structural claims and not `scan`
+ones. The third rests on the move-VM width walk instead - the
 reason line says so per claim, so the two kinds of evidence never blur. The
 image's highest record is bounded by its own program's terminator, and on
 retail every image that has one is bounded; where a walk does not terminate the
@@ -1458,8 +1457,7 @@ single digits, and every unclaimed byte across all of them is `zero_pad`. The
 [walk-on trigger sidecar](../formats/scene-v12-table.md) is one `0x800` sector
 whose records occupy a small head and whose rest is padding the format declares.
 Nothing is owed there, and ranking a worklist by accounted share alone would put
-all 97 of them near the top. Rank by *non-slack* residue instead, which is what
-the rollup's own ordering does.
+all 97 of them near the top. Rank by *non-slack* residue instead, as the rollup's own ordering does.
 
 A high percentage that walked nothing. Entry `0891` (`vab_multi_bank`) used to
 account for almost all of its bytes and structurally for none of them: every
@@ -1496,8 +1494,9 @@ that parses at the offset the host uses answers it, and this sweep cannot.
 
 ### The pochi corroboration
 
-`pochi_filler` is 266 entries and every one is exactly one 2048-byte sector, which is what
-[`pochi.md`](../formats/pochi.md) establishes from the other direction. The sweep adds a shape:
+`pochi_filler` is 266 entries and every one is exactly one 2048-byte sector.
+[`pochi.md`](../formats/pochi.md) establishes the same from the format side. The sweep
+adds a shape:
 the fill classifies as `ascii_text`, and `repeated_fill` is tested *first*, so the sector is not a
 pattern of period 1, 2, 4, 8 or 16 - it is text-shaped. That is a second, independent reason none of
 these slots carries a parseable asset.
@@ -1578,8 +1577,9 @@ is a stale *instrument*, not a finding about the disc.
 ### Outdated input
 
 The sweep needs the disc, the `asset` binary and the dump corpus, so the gate does not run it - it
-consumes the CSV, and with no CSV it SKIPS and exits 0, which is what keeps CI green without disc
-data. The failure mode that leaves is the one the categorize cache has: a CSV swept on an older
+consumes the CSV, and with no CSV it SKIPS and exits 0, so CI passes without disc data.
+The failure mode that leaves is the one the categorize cache has: a CSV swept on an
+older
 tree reports *that* tree's parsers through a passing gate. Re-run the sweep after a parser change
 and before taking a baseline; `--max-age-days` is the guard for any automated use.
 

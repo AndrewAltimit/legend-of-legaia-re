@@ -59,7 +59,7 @@ what decides the fix.
 against every in-tree method called `name` and never infers a receiver type, so
 one `session.tick(...)` in the browser title driver links to all in-tree `tick`
 methods, and one `new(` links to every in-tree `new`. This is the documented
-over-approximation, and it is what makes `--not-live` a floor - but it means a
+over-approximation. It makes `--not-live` a floor, but it also means a
 `NOT WIRED` port whose entry point is called `new`, `tick`, `add`, `len`,
 `is_empty`, `default`, `normalize`, `from_byte` or `to_le_bytes` reads live no
 matter how inert it is. Two of these edges can chain: the browser's
@@ -94,13 +94,13 @@ Baka round chrome, and in `crates/engine-minigames/src/dance_tutorial.rs`, calle
 nothing - and the one bare call linked to both.
 
 **A bare identifier matching a free function.** The `IDENT_RE` pass links a bare
-identifier to any free function of that name, which is how a function value
-reaches `map` / `sort_by_key`. It does not distinguish a function value from a
+identifier to any free function of that name. A function value passed to `map` /
+`sort_by_key` is found this way. It does not distinguish a function value from a
 **struct field** of the same name: the field `stat_deltas` in
 `crates/engine-battle/src/seru_stats.rs` links to the free `stat_deltas` in
 `crates/engine-dev-menu/src/dev_menu_leaves.rs`. Nor from a **local binding**: a
 free function called `gate` collects an in-edge from every reachable function
-that merely names a local `gate`, which is why the whole of
+that merely names a local `gate`, and for this reason the whole of
 `battle_attack_camera.rs` read live from six unrelated callers. A short,
 English-word free-function name is the worst case for this pass, because the
 name is short precisely where it is also common.
@@ -124,7 +124,7 @@ reads like a precise anchor unless the line is opened.
 Some are analysis defects and are fixed in the tool - those rows read
 *Implemented*. The rest are properties of the *names and anchors in source*, and
 the fix belongs there. Sharpening the shared permissive graph is the wrong move:
-its over-approximation is what makes `--not-live` a floor.
+`--not-live` is a floor because of its over-approximation.
 
 | Mechanism | Fix |
 |---|---|
@@ -164,10 +164,10 @@ refactor undoes it and the false accusation returns. `anim_cue.rs`,
 
 ### The two-graph split (implemented)
 
-Sharpening the single shared graph would be wrong. The over-approximation is
-load-bearing for `--not-live`:
-biasing every ambiguity toward "reachable" is what makes the not-live list a
-hard floor. It is only *this* question - is a disclosure stale - where a
+Sharpening the single shared graph would be wrong. `--not-live` depends on the
+over-approximation: the not-live list is a hard floor because every ambiguity is
+resolved toward "reachable". It is only *this* question - is a disclosure stale - where
+a
 spurious edge does damage, by manufacturing a false accusation against a correct
 tag.
 
@@ -222,7 +222,7 @@ fix is to write it at item level:
 - Converting a blanket to `//! REPLACED-BY:` has the mirror-image hazard: the
   new blanket covers only anchors whose own block stays silent about its class,
   so an item that is still a genuine wiring gap needs its own `NOT WIRED:` line
-  or it silently leaves the worklist. `fishing_actors` is the worked case: one
+  or it silently leaves the worklist. `fishing_actors` is an example: one
   wired item made a module blanket assert something false about it, and the
   file now carries a line per genuinely inert item instead.
   [`port-catalog.md`](port-catalog.md#replaced-by) has the precedence rules.
@@ -319,8 +319,8 @@ you" lesson `live-audit-triage.md` records for `build_camera_angle_tween`.
 **An invented enum arm outlives the reading that produced it.** `SkipMainSprite`
 existed because the `== 3` arm stores no width, which is true; "therefore it
 skips the emit" was the inference, and once it was a named variant with a test
-asserting it, it read like a finding. The tests asserted the defect, which is
-why they all passed. Keep such a decode as provenance if it is real, but keep it
+asserting it, it read like a finding. The tests asserted the defect, so they all
+passed. Keep such a decode as provenance if it is real, but keep it
 *out* of the call it does not control.
 
 **The tests move with the fix.** Six of the file's sprite tests encoded the

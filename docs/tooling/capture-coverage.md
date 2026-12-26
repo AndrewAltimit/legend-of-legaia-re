@@ -121,8 +121,8 @@ test, and how many settings of those flags the corpus holds.
 [cast-module](../subsystems/cast-module.md) page:
 
 - the summon band `0x81..=0xA0` pages `FUN_8003EC70(id - 0x79)`, extraction
-  entry `id - 0x79 + 0x37F` (`0903..=0934`) - by id, whatever the record's
-  class byte, so the ally-side Vera (`0x83`) and Orb (`0x89`), whose class is
+  entry `id - 0x79 + 0x37F` (`0903..=0934`) - by id and not by the record's class byte,
+  so the ally-side Vera (`0x83`) and Orb (`0x89`), whose class is
   not the summon class, still land on their own module;
 - a capture-class record (`+0 == 0x63`) pages `record[+1] + 0x28 + 0x37F`
   (`0935..=0966`).

@@ -222,7 +222,7 @@ on every state to the cycle; the rest vary by what the path computes:
 | model actor | `148 + 1297` | `0.67` | each NPC / skinned actor drawn |
 | model object | `919` / `1252` on the morph stage | `0.43` / `0.58` | each object of a drawn model; by its path `429`, `+400` blended, `+125..141` a non-zero posed angle ([engine](../subsystems/engine/derived-frame-cost.md)) |
 | morph stage | `235..404` + `22` a vertex copied | `0.11..0.19` | each object of an actor whose `+0x10 & 0x1000` is up (`FUN_8001C604`), its vertices |
-| morph vertex | `61` | `0.028` | each vertex of an armed lane's VDF records (`FUN_8005B038`), whatever the lane's weight |
+| morph vertex | `61` | `0.028` | each vertex of an armed lane's VDF records (`FUN_8005B038`), at any lane weight |
 | placed actor | `1202` | `0.56` | each placed object drawn |
 | placed mesh | `75` | `0.035` | each of its meshes |
 | fog record | `635..677` | `0.30` | each live fog record |
@@ -331,7 +331,7 @@ Two kinds of actor are tested against the screen before they are drawn:
 - A move-VM part on draw kind `4` (the sprite emitter) costs `3300` cycles drawn and `705` off
   screen.
 
-The morph stage runs on every object of a gated actor, whatever the weights of its lanes.
+The morph stage runs on every object of a gated actor, at any lane weights.
 `FUN_8001C604` copies the object's vertices to scratch, then for each armed lane (`+0x6C`) walks
 the lane's VDF entry and blends each record that names the object (`FUN_8005B038`), with no test
 of the weight (`0x8001C680..0x8001C730`). `rim_elm_zoom_intro_pcsx`'s four tide meshes copy `448`
@@ -665,7 +665,7 @@ Three calls that it makes are priced separately:
   rms `117`).
 - **The clip-morph pair** (`FUN_800495C8` before the draw, `FUN_80049858` after) costs `228` on an
   entry that names no lane. On one that names lanes it costs `247`, `122` a lane, `117` a record
-  and `173` a vertex, whatever the lane's weight: the blend saves and blends every vertex and the
+  and `173` a vertex, at any lane weight: the blend saves and blends every vertex and the
   restore copies each back. A morphing body is `1` to `18` hblanks of a frame (`286` morphing
   draws, rms `17` cycles; Noa's battle form `10.8`, Caruban `3.3`, Mush Mush `2.9`, Gala `3.3`).
 - **The shadow's build** is the ring builder's shape-`0` call on `24`

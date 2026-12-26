@@ -576,8 +576,9 @@ finished queue, and its match branch at `0x801EFBCC` (the `sw 1 -> 0x801F696C` "
 flag) runs with `t5` = the character and `t2` = the matched trigger-table row `* 16`. (`a1` holds
 the finisher constant at that point, because the copy loop reuses it.) A two-word detour there
 sets bit `row` in the character record's `+0x75D` byte (save-record `+0x195`) and keeps a count in
-its top three bits. That byte is the sixteenth learned-id slot, which fifteen arts per character
-never reach and nothing else references. It is saved with the record, so the rows survive a save
+its top three bits. That byte is the sixteenth learned-id slot, which fifteen arts per
+character never reach and which has no other reference. It is saved with the record, so
+the rows survive a save
 and an old save starts with none. The routine is in the tail of the replaced pager.
 
 ### Arrows

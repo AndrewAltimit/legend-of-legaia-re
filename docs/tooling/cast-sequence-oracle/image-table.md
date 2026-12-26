@@ -91,7 +91,7 @@ side. On the recording's steps the return's effect parts are retail's part for p
 `--retail-parts` recording lists the same hit flashes (`0x801F54B4`) and the column pair
 (`0x801F59C8`, `0x801F5B28`) on the same passes, at the same points, levels and program
 timers, and a `--prim-calls` recording of the film shows the flash dispatched at
-`3072` and `3840` and never at the `4608` it halts on, which is where the port drops it. A
+`3072` and `3840` and never at the `4608` it halts on. The port drops it at the same point. A
 flash `--retail-parts` still lists for two walks past its halt (flag `0x8`, then
 `0x2000000`) is not drawn on either. On `0x20` the spark rays of the hits stay low. Their draws come from
 the `rand()` stream, which `--rand-track` does not set outside a module band.

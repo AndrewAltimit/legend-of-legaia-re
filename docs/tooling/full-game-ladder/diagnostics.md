@@ -174,4 +174,4 @@ x 10552 before the pickup and at 10522 after it. The way to `jouind` is the pad 
 
 ### Bodies outside the region box
 
-West of `rugi`'s P2[40] a walk can come to rest at (10754, 7038) with all four wall probes walled; a plan that routes round the bodies outside the latched region box leads there on the way to P1[33], which is why those bodies are not planned round.
+West of `rugi`'s P2[40] a walk can come to rest at (10754, 7038) with all four wall probes walled; a plan that routes round the bodies outside the latched region box leads there on the way to P1[33], so the planner does not route round those bodies.

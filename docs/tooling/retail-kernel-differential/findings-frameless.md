@@ -120,8 +120,8 @@ was off on three cases in four, by up to four units of 4.12. `camera_view_rotati
 hosts' radians back to the 12-bit angle and builds from the LUT (`GteMat3::rot_x_psx` and its
 siblings), and matches.
 
-The routine's `0x400` arm leaves the node at the base block times its `+0x14`, which is where
-`camera_relative_part` puts it under any host camera.
+The routine's `0x400` arm leaves the node at the base block times its `+0x14`.
+`camera_relative_part` puts it at the same place under any host camera.
 
 ### Register-file GTE
 

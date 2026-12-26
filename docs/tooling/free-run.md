@@ -33,8 +33,7 @@ holds numbers only.
    from the engine's state; the digest records the word it pressed on each tick.
 2. The script starts the digest at the anchor, the moment where the two sides are aligned, and
    writes the pad word as rows of vsyncs counted from there, one vsync ahead of the engine tick
-   (`--lead`). Two rules change what retail gets, and
-   nothing else does:
+   (`--lead`). Only two rules change what retail gets:
    - A press shorter than two vsyncs is held for two (`--min-press`), since retail samples the
      pad once a game frame and a one-vsync press can fall between two samples; a pulse that
      lands inside a widened press is absorbed, as in the gate replay.

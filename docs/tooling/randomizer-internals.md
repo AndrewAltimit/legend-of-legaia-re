@@ -597,8 +597,8 @@ The code follows these constraints:
   undefined, so the percentage math keeps four instructions between them.
 - Branch reach is checked against the 16-bit word offset at assembly.
 - The routine opens its own `0x50`-byte frame under the popup's caller. This
-  render pass runs with the stack in the scratchpad, which is why the plate
-  geometry probe reads the routine's frame through the scratchpad reader.
+  render pass runs with the stack in the scratchpad, so the plate geometry probe reads
+  the routine's frame through the scratchpad reader.
 
 **Verified by** the module's interpreter tests
 ([`legaia_code_hooks::enemy_hp_bar`](../../crates/code-hooks/src/enemy_hp_bar.rs));
@@ -1656,8 +1656,8 @@ Three pieces are new:
   dead there and every caller-saved register free. The routine calls retail's
   `rand` veneer `FUN_80056798` sixteen times and stores the low byte of each
   draw into the side table, the loop counter kept in a scratch word because the
-  BIOS clobbers the temporaries. Sixteen extra draws per battle shift the RNG
-  stream and nothing else.
+  BIOS clobbers the temporaries. The only side effect is that sixteen extra draws per
+  battle shift the RNG stream.
 - Damage scale. At the hook, `s0 - s1` is the strike's final damage. The
   kernel does not know which art it is executing; it is handed one action
   entry (`a1`, spilled at `[sp+0x54]` by its own `sw a1,0x54(sp)`) and walks

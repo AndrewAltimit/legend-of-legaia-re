@@ -128,7 +128,7 @@ The pass parses every Rust file in the workspace, so it is markedly slower than 
 
 ### Roots
 
-The search starts from these and nothing else. A `pub fn` that no host reaches is exactly the inert-port case the axis exists to find, so being public is not a root.
+The search starts only from these. A `pub fn` that no host reaches is exactly the inert-port case the axis exists to find, so being public is not a root.
 
 | Root family | What it covers |
 |---|---|
@@ -180,7 +180,7 @@ An own-block `NOT WIRED` takes precedence over an own-block `WIRED:`.
 
 #### `REPLACED-BY`
 
-`live` and inert-with-`NOT WIRED:` are not the whole space. A third kind of port exists: one whose *job* the engine performs by construction through a different mechanism, so no host will ever call it and none is owed. Counting those as "implemented but not yet hosted" states a gap that will never close.
+`live` and inert-with-`NOT WIRED:` are not the whole space. A third kind of port exists: one whose *job* the engine already performs through a different mechanism, so no host will ever call it and none is owed. Counting those as "implemented but not yet hosted" states a gap that will never close.
 
 `REPLACED-BY: <mechanism>` opening a comment line in a tag's own block moves that anchor into the `replaced` column: neither live nor a wiring gap, listed by `--live-audit` in its own section, and excluded from the wiring denominator. A `//! REPLACED-BY:` opening the module doc is the blanket form, resolved like the `NOT WIRED` blanket. Precedence at one granularity is `REPLACED-BY:` > `NOT WIRED` > `WIRED:`.
 
@@ -198,7 +198,7 @@ The test is not "no caller exists" - that is what `NOT WIRED:` says. It is that 
 | Shape | Retail | The port instead |
 |---|---|---|
 | Device / BIOS layer the port does not model | libcd sector DMA, MDEC channel status, the PSX kernel `bu` memory-card device | reads the disc image synchronously, decodes MDEC in software, patches card blocks in place |
-| Retail memory management the Rust types do by construction | fixed-arena node pools, free-stack allocators, `0x20`-block copiers | `Vec`, slices, ownership, borrow-in-place walks |
+| Retail memory management that the Rust types already do | fixed-arena node pools, free-stack allocators, `0x20`-block copiers | `Vec`, slices, ownership, borrow-in-place walks |
 | Retail residency / representation the port replaced | mode-table overlay cache pairs, GPU packet queues, the `gp+0x148` drawable node list | on-demand PROT resolution, typed draw lists, per-screen window models |
 | Routine retail itself never reaches | a real prologue entry point with **zero** references in all five forms across SCUS, every based overlay image and every raw PROT entry | nothing - retail runs no pass that asks the question either |
 
@@ -293,7 +293,7 @@ python3 scripts/ci/check-port-tags.py --backfill-refs  # insert missing REF bloc
 
 - **Modes.** `--staged` checks only lines being added in the staging area; `--scan-all` audits every line of every engine-crate file; `--strict` turns warnings into a nonzero exit. CI runs `--scan-all --strict` as a gate.
 - **Scope rule.** Only files that already carry a `// PORT:` tag are checked. Files with no port tag are reference-only and skipped.
-- **Settled addresses.** A citation never warns when its address already has a home: a `// PORT:` tag in any file under `crates/` (the same set the catalog credits as ported), or a row in `port-catalog-ignore.toml`. Such a mention is a cross-reference by construction, so the checker's question - "is this a port nobody tagged?" - is closed for it. Whether the tag sits on the right item is the [reachability](#reachability-the-live-axis) check's and [`check-port-provenance.py`](port-provenance.md)'s concern. What remains is a citation of a dumped routine that nothing ports and nothing ignores.
+- **Settled addresses.** A citation never warns when its address already has a home: a `// PORT:` tag in any file under `crates/` (the same set the catalog credits as ported), or a row in `port-catalog-ignore.toml`. Such a mention is always a cross-reference, so the checker's question - "is this a port nobody tagged?" - is closed for it. Whether the tag sits on the right item is the [reachability](#reachability-the-live-axis) check's and [`check-port-provenance.py`](port-provenance.md)'s concern. What remains is a citation of a dumped routine that nothing ports and nothing ignores.
 - **Dump filter.** Only addresses with a dump under `ghidra/scripts/funcs/` count. That corpus is gitignored, so a checkout without it (CI) drops the filter and treats every code-range citation as a candidate; `--ignore-dumps` reproduces that locally. A `FUN_` name on an interior address (an instruction inside another routine) is what this mode catches, and the fix is to cite the containing routine. `PTR_FUN_<addr>` is a data table and never counts.
 - **Backfill.** `--backfill-refs` rewrites in place: for each port-bearing file with untagged citations it inserts a `//! REF: ...` block after the last `//!` line of the leading module doc (or at the top of the file).
 - **Pre-commit.** `scripts/git-hooks/pre-commit` runs `check-port-tags.py --staged --quiet` after `cargo clippy`. It is **warn-only** there - drift prints but never blocks the commit.
@@ -525,7 +525,7 @@ done
 scripts/ci/replay-port-coverage.py
 ```
 
-Each step of that recipe is load-bearing:
+Every step of that recipe is needed:
 
 | Step | Why |
 |---|---|
@@ -544,7 +544,7 @@ The script **names any canonical ladder whose export is absent**, on stdout and 
 The `engine-shell` ladders drive the headless `BootSession`, which constructs no renderer and no draw list, so they cannot execute the draw-list builders in `engine-ui` however far they walk. Two ladders cover that, from opposite sides:
 
 - **`crates/web-play/tests/play_compose_ladder.rs`** drives `LegaiaRuntime` - the object `site/js/play-app.js` constructs - with pad words per tick and calls the browser play page's per-frame read surface (`play_overlay_draws_json`, the menu / battle / fishing / dev-menu / name-entry overlays, the screen-prim route, the battle 3D + FX exports) across a ratchet in `scripts/replays/play_compose_baseline.toml`. Still pad-only, but every frame is composed. It cannot carry a wgpu link, so `engine-render` stays outside it.
-- **`crates/engine-shell/tests/native_minigame_ladder.rs`** spawns `legaia-engine play-window` per rung. `cargo llvm-cov --test` links only the crate's *library*, which bounds what a test can **call** but not what it can **measure**: `LLVM_PROFILE_FILE` is inherited, so the spawned binary's profile merges into the export. The native window's composition layer - the `engine-shell` `bin/` tree and the `engine-render` link under it - executes here and nowhere else in the union. It needs a display as well as a disc, and it asserts on the captured frame rather than the child's exit status, because an empty draw list would pass "did it run". Almost all of its yield lands in crates other than the one `-p` names, which is what the build/report split above is for.
+- **`crates/engine-shell/tests/native_minigame_ladder.rs`** spawns `legaia-engine play-window` per rung. `cargo llvm-cov --test` links only the crate's *library*, which bounds what a test can **call** but not what it can **measure**: `LLVM_PROFILE_FILE` is inherited, so the spawned binary's profile merges into the export. The native window's composition layer - the `engine-shell` `bin/` tree and the `engine-render` link under it - executes here and nowhere else in the union. It needs a display as well as a disc, and it asserts on the captured frame rather than the child's exit status, because an empty draw list would pass "did it run". Almost all of its yield lands in crates other than the one `-p` names. The build/report split above handles this.
 
 <a id="why-this-stays-a-manual-step"></a>
 

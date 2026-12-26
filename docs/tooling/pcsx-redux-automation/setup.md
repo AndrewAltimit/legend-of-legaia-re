@@ -107,8 +107,7 @@ The wrapper:
 4. On exit, prints the CSV row count and the probe's own `=== probe hits ===` banner from the log,
    as a `=== probe summary ===` block.
 
-The `-stdout` flag is what makes the autorun's `PCSX.log(...)`
-calls visible to the parent shell.
+The `-stdout` flag makes the autorun's `PCSX.log(...)` calls visible to the parent shell.
 
 If `luajit` is installed, the runner first compiles the probe with `luajit -bl`. It stops the
 emulator if the log shows that the probe failed to load. Lua's cap of 60

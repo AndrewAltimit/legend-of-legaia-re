@@ -67,8 +67,8 @@ Three fields shape what a reader sees:
   is the reader-facing name (`subsystems` reads "How the game works").
 - **`{ heading: '...' }` rows open a group.** They render as a
   `.sidebar-subhead` button inside a long section and are not pages: every walker of
-  `NAV` items skips a row with no `key`, which is what keeps them out of
-  prev / next and the explore groups. The sidebar wraps each title and the
+  `NAV` items skips a row with no `key`, so they do not appear in prev / next or the
+  explore groups. The sidebar wraps each title and the
   items up to the next one in a `.sidebar-group`: the title folds and opens the
   items, which hang off a guide rail (`.sidebar-group-items`). The fold is kept
   between pages, and the group of the current page is always open.
@@ -99,8 +99,7 @@ List companions in that order. The shell does two things with them:
 
 - **The sidebar folds them.** The parent's row gets a button with the number of
   companions (`openFamily()`), and the list opens when the reader is on one of
-  the subject's pages. Rows with `indent` and no `kind` stay visible, which is
-  what the guides use.
+  the subject's pages. Rows with `indent` and no `kind` stay visible; the guides use these.
 - **Each page gets a series box** (`buildSeriesBox()`, `.series-box`): under the
   header of a companion, at the foot of the subject's main page. It lists the
   subject's pages by kind, so a page does not carry its own table of siblings.
@@ -148,8 +147,7 @@ Two things the shell derives from `NAV` instead of trusting the page:
 Dark is the default; light is opt-in through the top-bar toggle
 (`buildThemeToggle`), which stores `site-theme` and sets `data-theme="light"`
 on the root element. The page template's head carries a one-line script that
-applies a stored choice before the stylesheet loads, so a light-theme reader
-never sees a dark first paint.
+applies a stored choice before the stylesheet loads, so a light-theme reader never sees a dark first paint.
 
 The whole light palette is one block, `:root[data-theme="light"]`, restating
 the custom properties declared on `:root`. That only works while components
@@ -262,8 +260,8 @@ each has a way to steer it.
 - **Unbreakable inline code.** A line may break after any hyphen, so
   `_gen.py`'s `mark_unbreakable_code` puts `class="nb"` on an inline `<code>`
   that is one hyphenated token of at most 32 characters (a CLI flag, a crate
-  name, a file name). Longer spans keep their break opportunities, which is
-  what stops one running wider than a phone. Write the class by hand on a span
+  name, a file name). Longer spans keep their break opportunities, so they do not run
+  wider than a phone's screen. Write the class by hand on a span
   the rule misses.
 - **Glossary links.** `autolink_glossary` links the first prose use per page
   of each term in `GLOSSARY_AUTOLINK` to its entry on the glossary page, as
@@ -594,9 +592,8 @@ A breakout spans its grid cell, and in the docs zone that cell sits between
 the sidebar and the TOC rail: at a 1440px viewport it is no wider than the
 docs column, so widening the page's `max-width` alone gives the exhibit
 nothing. A `.prose-page` therefore drops the TOC rail's column until the
-viewport is wide enough to hold both (the `Responsive shell` block, 1400px to
-1679px), which is what lets a ten-column table sit unscrolled on a 1440px
-desktop.
+viewport is wide enough to hold both (the `Responsive shell` block, 1400px to 1679px),
+so a ten-column table fits on a 1440px desktop without scrolling.
 
 The policy is one custom property, so it holds only while every prose cap is
 spelled `max-width: var(--measure)`. A literal `72ch` on a new component is

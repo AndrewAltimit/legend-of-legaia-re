@@ -287,8 +287,8 @@ drift, the turn), which the one-pass walk back does not model. `battle_cave01_th
 (history `2`) has an older table that fits the step-`2` walk back (focus z `466`) at `0.73` px on
 a yaw `4` units short of the RAM's, and `1.27` px on the RAM's yaw, where step `3` gave
 `1.21`, so the shift was not applied. Once the step is confirmed, its two passes walk back
-with a shift of `56` to focus z `520`, which is where a sweep of the displayed focus z
-scores best (`518..=522`). `battle_cave01_theeder_strike`,
+with a shift of `56` to focus z `520`. A sweep of the displayed focus z scores best at
+the same place (`518..=522`). `battle_cave01_theeder_strike`,
 `battle_nilboa_lucifer_strike` and `battle_noaru_songi_strike` read `image` `1.000`, and no state
 falls.
 

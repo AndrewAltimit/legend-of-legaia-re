@@ -66,8 +66,9 @@ The trigger is anything that moves the pointer or presses a key on the shared di
 child is inside those few hundred microseconds, such as a person at the desktop or a
 remote-desktop input device. Processes started together therefore fail together. On a private
 `Xvfb` with pointer motion flooded through XTest, about half of all launches fail; with no input
-on the display, none do. Flooding `XI_HierarchyChanged` does not reproduce it, because the
-hierarchy converter never asks for the version. Every frame of the chain is in the backtrace of a
+on the display, none do. Flooding `XI_HierarchyChanged` does not reproduce it, because
+the hierarchy converter does not request the version. Every frame of the chain is in
+the backtrace of a
 caught crash, and the libXi offsets resolve by disassembly to the `malloc` in `_XiCheckExtInit`
 and the `_XiCheckVersion` call in the raw-event converter.
 
@@ -102,7 +103,7 @@ launch opens its event loop.
 
 The launchers that wait on `play-window` also relaunch it once, for a child built without the
 guard or one that has used up its starts. The child writes `play-window: event loop open` to stderr
-as soon as `EventLoop::new` returns, whatever the log level, so a `SIGSEGV` without that line is
+as soon as `EventLoop::new` returns, at every log level, so a `SIGSEGV` without that line is
 this fault, and a `SIGSEGV` after it is a different crash and is never relaunched. The line was
 once a log record, and the retail-compare driver runs its children under `RUST_LOG=error`, so
 every later crash there was relaunched as this one.
@@ -192,8 +193,8 @@ is built in tier order and the other one last, so a switch of *PlayStation pixel
 ready, or waits behind the loading picture. The PCSX-Redux set is built only when drawn with.
 
 The logos and the title need only the first tier. With several threads queueing on an ordinary
-mutex its last pipeline came up after 15 seconds, behind 3D ones, which is why the lock serves
-a frame first and one thread builds in order.
+mutex its last pipeline came up after 15 seconds, behind 3D ones. The lock therefore
+serves a frame first, and one thread builds in order.
 
 `LEGAIA_DIAG_PIPELINE_SALT=<number>` makes a cold start on demand: the number goes into every
 shader, so no driver cache holds it, and the engine's own cache is neither read nor written. A

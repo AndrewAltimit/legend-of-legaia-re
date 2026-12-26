@@ -560,7 +560,7 @@ Notes:
   (flat `35`) leaves `P2[0]` on `C7 23 61 0A 33` facing `1024` and is parked there; a load past
   the beat lands his record's `38 84 05` on `2048`. With the seat `urudre1_p2_1`'s cast is off
   retail's heading on `2` rows where it was on `6`.
-- The dance lesson runs over the suspended hall, which is why Noa stays on the leg's landing.
+- The dance lesson runs while the hall is suspended, so Noa stays where the leg ended.
   The endpoint of a leg is copied only for a placement that its record head spawns off the
   map. One that the entry puts on the map walks there on its own (`bylon` `P2[14]`,
   `geremi` `P2[1]`), and copying the position would cut that walk short.
