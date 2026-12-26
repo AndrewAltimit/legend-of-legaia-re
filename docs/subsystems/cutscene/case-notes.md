@@ -400,14 +400,14 @@ ahead of the poll. Grade `disassembly` + `capture`.
 
 | Fight | Retail vsyncs | Model |
 |---|---|---|
-| `garmel` | `307` | `307` |
+| `garmel` | `307` | `306` |
 | `gaza2` (`korb3`) | `281` | `283` |
-| `jou` | `324` | `323` |
+| `jou` | `324` | `324` |
 | `map01` | `346` | `346` |
-| `rugi` | `354` | `351` |
+| `rugi` | `354` | `354` |
 | `town0b` | `424` | `425` |
 | `rikuroa` | `424` | `423` |
-| `ropeway` | `429` | `429` |
+| `ropeway` | `429` | `431` |
 
 `garmel`'s boss and `gaza2` read one track block; the three with a streamed pack (`town0b`,
 `rikuroa`, `ropeway`) are the longest.
