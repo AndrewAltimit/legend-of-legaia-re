@@ -280,14 +280,16 @@ block (two more hold none and draw nothing), eight slots each, less four off scr
 in the OT paints over the lower part of the band, so what remains is along the far ridge, most of
 it under the party HUD.
 
-**Port.** Both hosts draw the kind-4 list on the overworld (`World::active_effect_kind4_draws`),
-one quad per posed part (`engine-effects::effect_sprite_arm::sprite_arm_draws`). The ambient tick
-runs the part tick's motion block (`engine-effects::part_motion`, `FUN_80021DF4`
-`0x800228A0..0x80022B90`), which reproduces the population: six to eight live sprite-arm nodes,
-half of them drifting. Pin: `crates/engine-core/tests/overworld_puff_column_disc.rs`. The hosts'
-other FX passes (effect-pool billboards, effect models, summon and stager parts) stay off on the
-overworld. That is a port gate with no retail counterpart in this dispatcher, kept until an
-overworld state carrying one of them is measured.
+**Port.** Both hosts draw the kind-4 list on the overworld
+(`World::active_effect_kind4_draws`), one quad per posed part
+(`engine-effects::effect_sprite_arm::sprite_arm_draws`). The ambient tick runs the part
+tick's motion block (`engine-effects::part_motion`, `FUN_80021DF4`
+`0x800228A0..0x80022B90`), which reproduces the population: six to eight live sprite-arm
+nodes, half of them drifting. The test
+`crates/engine-core/tests/overworld_puff_column_disc.rs` pins this. The hosts' other FX
+passes (effect-pool billboards, effect models, summon and stager parts) stay off on the
+overworld. The dispatcher has no such restriction in retail. The port keeps it until an
+overworld state with one of those effects is measured.
 
 <a id="case-4-on-the-overworld-the-genesis-trees-revival-rings"></a>
 

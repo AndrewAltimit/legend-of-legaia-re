@@ -112,10 +112,10 @@ and leaving darkens in the same steps.
 
 ### Frame rate
 
-The survey view draws the whole kingdom, and the drawing decides how long a frame takes. The frame
-time sits at its `0x2BC` cap, so every frame but the first reads a frame step of `4`, but the
-frame itself lasts longer than four vsyncs. In walk films of the three overworlds the pacer's ring
-cursor `0x8007B758` holds for:
+The survey view draws the whole kingdom, and the drawing time sets the length of a
+frame. The measured frame time is at its `0x2BC` cap, so every frame but the first reads
+a frame step of `4`, but the frame itself lasts longer than four vsyncs. In walk films
+of the three overworlds the pacer's ring cursor `0x8007B758` keeps one value for:
 
 | Kingdom | Opening frames | Interactive frames |
 |---|---|---|
@@ -130,25 +130,28 @@ pointer, lasts one vsync more than its neighbours. The port takes the lengths fr
 `engine-core::world::config`. No film records the closing frames; the port gives them the opening's
 length.
 
-The pan moves one tile a frame and the timer `0x801CF778` steps once a frame, so both are slower on
-the kingdoms with longer frames. The pad is read once a frame, on the word the frame before latched
-as its body ended, so a press shorter than a frame can fall between two reads and do nothing.
-Before the first frame, game mode `0x0C` loads PROT 0981 on the black the ramp ended on. The port
-waits `25` vsyncs. The films show `25` on `map01` and about `18` on `map02` and `map03`; the time
-depends on where the drive's head stands.
+The pan moves one tile a frame and the timer `0x801CF778` steps once a frame, so both
+are slower on the kingdoms with longer frames. The pad is read once a frame, from the
+word latched as the previous frame's body ended, so a press shorter than a frame can
+fall between two reads and do nothing. Before the first frame, game mode `0x0C` loads
+PROT 0981 while the screen is still black from the ramp. The port waits `25` vsyncs. The
+films show `25` on `map01` and about `18` on `map02` and `map03`; the time depends on
+the position of the drive's head.
 
 ### What moves under the display
 
-The mode handler `FUN_80025F2C` calls the render tick `FUN_80016444` with `a0 = 0`, which branches
-past every actor-list walk (`beq s0,zero` at `0x8001657C`). The actors, the ambient parts and their
-scripts stand still while the display is up, and are drawn where the walk left them: `map01`'s mist
-sheets keep their pose, and the scripted emitters draw no `rand()`.
+The mode handler `FUN_80025F2C` calls the render tick `FUN_80016444` with `a0 = 0`,
+which branches past every actor-list walk (`beq s0,zero` at `0x8001657C`). The actors,
+the ambient parts and their scripts do not advance while the display is open, and are
+drawn where they were when it opened: `map01`'s mist sheets keep their pose, and the
+scripted emitters draw no `rand()`.
 
 The palette walkers step in the draw walk ([CLUT walk](ground-texturing.md#port-of-the-clut-walk)),
 so the sea keeps moving, one step a display frame. The pointer turns because the display's own tick
 calls its handler.
 
-The port gates the lists on `World::field_lists_walk` and the same test in `World::tick`.
+The port skips the lists with `World::field_lists_walk` and the same test in
+`World::tick`.
 
 ### Smooth display
 
@@ -165,8 +168,8 @@ and runs the interactive mode every vsync between those frames:
   (`MapDisplay::fade_grey_between`).
 - An exit press restarts the frame clock, so the fade-out runs its five frames from the press.
 
-With the toggle off the display matches retail bit for bit. The retail comparison, the films and
-the ladder all run it off.
+With the toggle off the display matches retail bit for bit. The retail comparison, the
+films and the scripted full-game playthrough all run with it off.
 
 ### Camera
 
@@ -246,17 +249,19 @@ kingdom MANs at once. See
 ### Port
 
 - **State machine.** The stepper, the clamp and the panel geometry are
-  `legaia_engine_field::map_display`. `World::pace_map_display` runs it on its own frame clock, a
-  frame every `map_display_frame_vsyncs` vsyncs with the edge word taken against the last frame's
-  pad. The smooth default adds the interactive mode's per-vsync steps between frames, and the
-  retail-faithful mode (`WorldToggles::skip_load_holds` off) holds `MAP_DISPLAY_LOAD_VSYNCS` of
-  black for the load first.
-- **Entry.** `World::tick_world_map` opens the display when the ramp completes, and while it is up
-  `World::tick` runs `tick_map_display` in place of the whole overworld arm.
-- **Actors.** The entry ramp's word stays at `0xFF` under the display, and the actor cull
-  `FUN_801D79E8` passes every actor while it is set. The draw walk's near reject reads the survey
-  camera (`World::draw_walk_camera`). Measured by the walk camera behind the display, Zora's
-  Floating Castle stands too near the eye and is lost from the map.
+  `legaia_engine_field::map_display`. `World::pace_map_display` runs it on its own frame
+  clock: one frame every `map_display_frame_vsyncs` vsyncs, with the edge word taken
+  against the last frame's pad. The smooth default adds the interactive mode's per-vsync
+  steps between frames. The retail-faithful mode (`WorldToggles::skip_load_holds` off)
+  first keeps the screen black for `MAP_DISPLAY_LOAD_VSYNCS` while the load would run.
+- **Entry.** `World::tick_world_map` opens the display when the ramp completes, and
+  while it is open `World::tick` runs `tick_map_display` in place of all the overworld
+  ticks.
+- **Actors.** The entry ramp's word stays at `0xFF` under the display, and the actor
+  cull `FUN_801D79E8` passes every actor while it is set. The draw walk's near reject
+  reads the survey camera (`World::draw_walk_camera`). If it read the walk camera behind
+  the display, Zora's Floating Castle would be too near the eye and would be missing
+  from the map.
 - **Camera.** It is a `FieldCameraFrame::WorldMapDisplay` (`camera_view::map_display_frame`): the
   walk frame's composition under the survey pose, with the curvature bend off. Both curvature
   rebuilds run under the frame's `OFY = 114`, so from mode `1` on the overworld draws six rows
@@ -302,14 +307,15 @@ frame (`lw a0,-0x878(v0)` / `jalr` at `0x801CEC2C..0x801CEC44`), and mode `4` ra
 (`ori v0,v0,0x8` at `0x801CEBB8`).
 
 In the port the scene host reads the record off PROT 0981 on a kingdom map
-(`map_display::pointer_record`, `World::install_map_pointer_source`). `World::tick_map_display`
-spawns it when `MapDisplay::pointer_alive` rises, ticks it after the display's own tick, and drops
-it at mode `4`. The port keeps the leader's heading half a turn from retail's `+0x26`, so the
-spawn takes the half turn off. The pointer draws as a field part (`World::map_pointer_part_draws`, chained into
-`active_field_fx_part_draws`), which both play hosts draw on the overworld too: the render
-dispatcher's case-5 arm (`0x8001B1A8` in `FUN_8001ADA4`) reads no overworld bit. Its mesh is all
-`F*` / `G*` packets, so it draws through the field part pass's colour half. Disc pins:
-`engine-scene-host/tests/map_display_pointer_disc.rs` and the page's
+(`map_display::pointer_record`, `World::install_map_pointer_source`).
+`World::tick_map_display` spawns it when `MapDisplay::pointer_alive` rises, ticks it
+after the display's own tick, and drops it at mode `4`. The port stores the leader's
+heading half a turn away from retail's `+0x26`, so the spawn subtracts that half turn.
+The pointer draws as a field part (`World::map_pointer_part_draws`, chained into
+`active_field_fx_part_draws`), which both play hosts draw on the overworld too: case 5
+of the render dispatcher (`0x8001B1A8` in `FUN_8001ADA4`) reads no overworld bit. Its
+mesh is all `F*` / `G*` packets, so it draws through the field part pass's colour half.
+Disc tests: `engine-scene-host/tests/map_display_pointer_disc.rs` and the page's
 `web-play/tests/map_display_pointer_page.rs`.
 
 <a id="the-pointers-ink"></a>
@@ -335,10 +341,9 @@ mode `0`.
 ### Depth cue without curvature
 
 The map display removes the curvature bend but keeps the distance haze.
-`FUN_800271A8(0, 0)` only empties the curvature table: the continent still goes through
-the overworld
-leaves, so its depth cue and sort bucket read `SZ` as they do on the walk view, and at the survey
-camera's `SZ` the cue lifts the ground to about `0xC4`.
+`FUN_800271A8(0, 0)` only empties the curvature table. The continent still goes through
+the overworld leaves, so its depth cue and sort bucket read `SZ` as they do on the walk
+view, and at the survey camera's `SZ` the cue lifts the ground to about `0xC4`.
 
 The port's frame scale carries a flag for this (`overworld_curvature::FLAT_TABLE_SCALE`), since a
 scale of `0` would also make each ground cell a field cell that paints over the decorations and

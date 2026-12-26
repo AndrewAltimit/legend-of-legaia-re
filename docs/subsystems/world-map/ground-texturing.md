@@ -14,22 +14,24 @@ sheets link into
 
 ### Which cells are drawn
 
-On the overworld every cell of the window draws, its record taken from `cell & 0x1FF`
-(`0x801F8BA0`); unlike PROT 0900's field pair the emitter tests no `0x1000` bit. The port builds
-the overworld ground with that gate (`GroundCellGate::TerrainRecord`, chosen by
-`Scene::walk_heightfield` for the three `mapNN` scenes and by the world-overview viewer), which
-adds the cells lacking the bit whose record carries a terrain page - two on `map01`, one each on
-`map02` and `map03`. A cell whose record has no terrain page would texture from VRAM page
-`(0, 0)`, the display area; the port skips those (`map01`'s zero-word border row and a handful of
-decoration cells per kingdom).
+On the overworld every cell of the window is drawn, with its record taken from
+`cell & 0x1FF` (`0x801F8BA0`). Unlike PROT 0900's pair of field emitters, this emitter
+does not test the `0x1000` bit. The port selects overworld ground cells by the same rule
+(`GroundCellGate::TerrainRecord`, chosen by `Scene::walk_heightfield` for the three
+`mapNN` scenes and by the world-overview viewer). This adds the cells that lack the bit
+but whose record has a terrain page: two on `map01`, one each on `map02` and `map03`. A
+cell whose record has no terrain page would texture from VRAM page `(0, 0)`, the display
+area; the port skips those (`map01`'s zero-word border row and a handful of decoration
+cells per kingdom).
 
-In a town the gate is the object grid. In a Rim Elm field capture every on-screen `0x1000` cell
-has a ground quad, no on-screen `objcell == 0` cell has one, and all quads carry their record's
-`+0x14` / `+0x15` / `+0x16`. A floor cell with no object record has no ground quad in retail; its
-surface is an **env mesh** (the pack meshes the `+0x10` records place over it). Widening the
-ground gate to the collision grid emits quads retail never draws, which sample empty atlas space
-and are discarded. A missing mesh over such cells shows as the clear colour; see the mesh-id rule
-in [`field-locomotion/engine-port.md`](../field-locomotion/engine-port.md#environment-geometry).
+In a town the object grid decides. In a Rim Elm field capture every on-screen `0x1000`
+cell has a ground quad, no on-screen `objcell == 0` cell has one, and all quads use
+their record's `+0x14` / `+0x15` / `+0x16`. A floor cell with no object record has no
+ground quad in retail; its surface is an **env mesh** (the pack meshes the `+0x10`
+records place over it). A port that selects ground cells from the collision grid emits
+quads retail never draws; they sample empty atlas space and are discarded. A missing
+mesh over such cells shows as the clear colour; see the mesh-id rule in
+[`field-locomotion/engine-port.md`](../field-locomotion/engine-port.md#environment-geometry).
 
 ### Texture selection
 
@@ -201,10 +203,11 @@ scene bundle's type-6 table on a field scene), loads the source rows, and adds t
 scene's own bundle lacks. All eight entries run as independent accumulators with the retail
 semantics, and each fire is a CPU-VRAM 16x1 `move_image` and re-upload.
 
-The walkers step in retail's draw walk, once per drawn frame by that frame's step. The world banks
-one step for each frame it draws (`World::clock_clut_walk`, and `World::pace_map_display` under the
-map display), and each play host spends them with `World::take_clut_walk_steps`. The sea therefore
-stops with the frames and keeps moving under the
+The walkers step in retail's draw walk, once per drawn frame by that frame's step. The
+world counts one step for each frame it draws (`World::clock_clut_walk`, and
+`World::pace_map_display` under the map display), and each play host collects the
+counted steps with `World::take_clut_walk_steps`. The sea therefore stops when no frames
+are drawn, and keeps moving under the
 [map display](map-display.md#what-moves-under-the-display).
 
 A single-cell ocean-head cycle (`legaia_scene_formats::ocean`) is the fallback for a bundle
@@ -289,13 +292,12 @@ The entity markers are off by default (`WorldToggles::overworld_marker_overlay`;
 `LEGAIA_WORLD_MAP_MARKERS=1` on the native window), because retail draws nothing over a town
 entrance. The player's stand-in marker does not depend on the toggle.
 
-Under the walk camera each marker quad carries its corners' scene depth
-(`MarkerQuad::depth`, sampled `DEPTH_PULL` units toward the eye) and both
-hosts depth-test it against the terrain: `screen_prim::FLAG_DEPTH_TESTED`
-marks the vertex, the native overlay maps its depth through the scene pass's
-reversed-Z remap and the page writes it to `gl_Position.z`. The overworld fog
-sheets carry the same flag. The top-view debug camera draws markers over
-everything.
+Under the walk camera each marker quad stores the scene depth of its corners
+(`MarkerQuad::depth`, sampled `DEPTH_PULL` units toward the eye), and both hosts
+depth-test it against the terrain. `screen_prim::FLAG_DEPTH_TESTED` marks the vertex.
+The native overlay maps its depth through the scene pass's reversed-Z remap, and the
+page writes it to `gl_Position.z`. The overworld fog sheets use the same flag. The
+top-view debug camera draws markers over everything.
 
 <a id="slot-4-inspection-overlay"></a>
 

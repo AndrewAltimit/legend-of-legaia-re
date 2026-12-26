@@ -53,16 +53,17 @@ stateDiagram-v2
     Map --> Walk: exit restores the 0897 head
 ```
 
-- **Arm.** In the locomotion controller `FUN_801D01B0` (`0x801D01F8..0x801D0238`): when the
-  per-scene byte `_DAT_8007B6A8` is set (the three kingdom maps) and the newly-pressed word
-  `_DAT_8007B874 & 0x4` (packed L1) is up, it cues SFX `0x20` (`FUN_80035B50`) and stores `1` to
-  the ramp `_DAT_8007BAF4`. Only L1 arms it; no other shoulder button does anything on the walk
-  frame.
-- **Cases where L1 does nothing.** The controller's first test (`0x801D01E4..0x801D01F0`) jumps
-  past the arm while the player's engaged bit `player+0x10 & 0x80000` is up (a running script
-  record, a committed fight, a door crossing). `FUN_801D1344` does not call the controller at all
-  under the scene load's post-warp hold `_DAT_8007B6B4` (`0x801D16C8..0x801D16E4`). An L1 edge
-  then plays no cue and starts no ramp. The arm reads no debug flag.
+- **Start.** In the locomotion controller `FUN_801D01B0` (`0x801D01F8..0x801D0238`):
+  when the per-scene byte `_DAT_8007B6A8` is set (the three kingdom maps) and the
+  newly-pressed word has `_DAT_8007B874 & 0x4` (packed L1), it cues SFX `0x20`
+  (`FUN_80035B50`) and stores `1` to the ramp `_DAT_8007BAF4`. Only L1 starts it; no
+  other shoulder button does anything on the walk frame.
+- **Cases where L1 does nothing.** The controller's first test
+  (`0x801D01E4..0x801D01F0`) jumps past this code while the player's engaged bit
+  `player+0x10 & 0x80000` is set (a running script record, a committed fight, a door
+  crossing). `FUN_801D1344` does not call the controller at all under the scene load's
+  post-warp hold `_DAT_8007B6B4` (`0x801D16C8..0x801D16E4`). An L1 edge then plays no
+  cue and starts no ramp. The code reads no debug flag.
 - **Ramp.** While the ramp is non-zero `FUN_801D1344` suppresses locomotion
   (`player+0x10 |= 0x80000`) and ticks `FUN_800196A4` instead. That routine adds
   `DAT_1F800393 << 5` per frame and draws a full-screen grey quad
@@ -74,21 +75,24 @@ stateDiagram-v2
 
 ### Port of the entry
 
-`WorldMapController` models the arm and the ramp (`WorldMapEntryFade`, port of `FUN_800196A4`) and
-raises `map_display_requested` when the ramp completes; `World::tick_world_map` opens [the map
-display](map-display.md#the-map-display---prot-0981) on it. The ramp's quad reaches both hosts as
-a `FUN_80024EE4` push (`World::map_display_fade_push_args`). The ramp adds a whole game frame's step
-on the frame's first vsync and holds until the next, as retail's does; the smooth map display
-(`WorldToggles::smooth_map_display`) adds one vsync's share on each instead.
+`WorldMapController` models the start and the ramp (`WorldMapEntryFade`, port of
+`FUN_800196A4`) and raises `map_display_requested` when the ramp completes;
+`World::tick_world_map` then opens
+[the map display](map-display.md#the-map-display---prot-0981). The ramp's quad reaches
+both hosts as a `FUN_80024EE4` push (`World::map_display_fade_push_args`). As in retail,
+the ramp adds a whole game frame's step on the frame's first vsync and then waits for
+the next frame. The smooth map display (`WorldToggles::smooth_map_display`) adds one
+vsync's share on each vsync instead.
 
 - The engaged-bit test is `World::world_map_player_engaged`.
 - While the ramp is live `World::step_world_map_locomotion` stops the player, as the head of
   `FUN_801D1344` does (`0x801D1368..0x801D1388`), so a held d-pad cannot walk the party into a
   door or an encounter tile in the eight frames before the display opens.
-- The arm fires in walk view whatever the top-view camera's `debug_enabled` says. The port's
-  [developer panel chords](panel-actors.md#the-chords-that-install-an-actor) also bind L1, to the
-  FadeFlash actor, and take the press from the map display while they are on. They are an explicit
-  opt-in.
+- L1 starts the ramp in walk view even when the top-view camera's `debug_enabled` is
+  set. The port's
+  [developer panel chords](panel-actors.md#the-chords-that-install-an-actor) also bind
+  L1, to the FadeFlash actor, and take the press from the map display while they are on.
+  The chords are an explicit opt-in.
 
 The overworld is a field-run scene, so the pause menu opens there through the field path too. The
 Save row is legal only on the three kingdom scenes
@@ -137,14 +141,15 @@ The image holds **one framed function and three frameless leaves**:
 
 | Entry | Bytes | What it is |
 |---|---|---|
-| `0x801CE850` | 3164 | The display tick, and the prologue the table above names. A six-arm mode dispatcher: `sltiu a0, 6` against the mode word `0x801CF76C`, table at `0x801CE838`. All six arms are `jr $v0` targets inside this one body - `0x801CE9C4` is an arm, not a function head. |
+| `0x801CE850` | 3164 | The display tick, and the prologue the table above names. It dispatches on six modes: `sltiu a0, 6` against the mode word `0x801CF76C`, table at `0x801CE838`. All six cases are `jr $v0` targets inside this one body, so `0x801CE9C4` is a case and not a function head. |
 | `0x801CF4AC` | 316 | Enter / reset. Zeroes the mode word, sets the record cursor `0x801CF77C` and its neighbour to `-1`, and snapshots the live world-map state - the `0x800840B8` quad, the scroll trio `0x8007B790`, the camera pair `0x80089118`, the projection word `0x8007B6F4` and four scratchpad bytes - into the image's own zeroed block at `0x801CF70C..0x801CF790`. Sets the game-mode word `0x8007B83C = 0x0D`. |
-| `0x801CF5E8` | 144 | The location-record stepper. Walks the `DAT_80073EE0` table (count byte at `[0]`, `0x20` stride) backward (`a0 != 0`, wrapping from below zero to the last record) or forward (running off the end parks it on `-1`) until a record's `region` matches `uRam8007b970`, and stores the index back. |
+| `0x801CF5E8` | 144 | The location-record stepper. Walks the `DAT_80073EE0` table (count byte at `[0]`, `0x20` stride) backward (`a0 != 0`, wrapping from below zero to the last record) or forward (running off the end sets it to `-1`) until a record's `region` matches `uRam8007b970`, and stores the index back. |
 | `0x801CF678` | 112 | The camera clamp: bounds `_DAT_80089118` to `[-0x3380, -0xD00]` and `_DAT_80089120` to `[-0x3580, -0xC00]`. |
 
 All four are ported in `legaia_engine_field::map_display`; [the map
 display](map-display.md#the-map-display---prot-0981) describes what they do.
 
-PROT 0981 and PROT 0897's head never coexist, because both load into slot A. The mode-12 handler
-swaps 0981 in over 0897's first `0x4000` bytes and restores them on exit ([per-frame
-dispatch](render-dispatch.md#per-frame-dispatch-scus-resident)).
+PROT 0981 and the head of PROT 0897 are never in memory together, because both load into
+slot A. The mode-12 handler swaps 0981 in over 0897's first `0x4000` bytes and restores
+them on exit
+([per-frame dispatch](render-dispatch.md#per-frame-dispatch-scus-resident)).

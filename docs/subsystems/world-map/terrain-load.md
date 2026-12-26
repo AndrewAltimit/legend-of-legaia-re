@@ -143,16 +143,18 @@ actor+0x64 = *(s16*)(_DAT_1f8003ec + (actor+0x60)*0x20 + 0x10) + DAT_8007b6f8
            = .MAP_record[obj_idx].+0x10 (model) + prefix          (prefix = 5)
 ```
 
-`FUN_80020F88` computes it, inside the allocator. `FUN_80020DE0` fills the actor from its spawn
-descriptor (`actor+0x60 = desc[+0x04]` (`0x80020E7C`), `actor+0x64 = desc[+0x04]` (`0x80020E70`),
-`actor+0x10 = desc[+0x0C] | 2` (`0x80020EDC`)), zeroes the mesh chain at `0x80020F04`
-(`sw zero,0x44(s0)`) and `jal`s `FUN_80020F88` at `0x80020F18`:
+`FUN_80020F88` computes it, inside the allocator. `FUN_80020DE0` fills the actor from
+its spawn descriptor (`actor+0x60 = desc[+0x04]` (`0x80020E7C`),
+`actor+0x64 = desc[+0x04]` (`0x80020E70`), `actor+0x10 = desc[+0x0C] | 2`
+(`0x80020EDC`)), zeroes the mesh chain at `0x80020F04` (`sw zero,0x44(s0)`) and calls
+`FUN_80020F88` with the `jal` at `0x80020F18`.
 
-In the port `legaia_scene_formats::field_objects::pack_mesh_index` plus `FIELD_ACTOR_PACK_BIAS` is
-that rule. A live `map01` render-list walk (head `*(0x8007C354) = 0x80083BCC`, live `.MAP` buffer
-`_DAT_1F8003EC = 0x80139530`) matches 14 of 14 actors: records `414 / 430 / 349 / 411 / 474` carry
-`+0x10 = 31 / 29 / 6 / 14 / 16` and `+0x64 = 36 / 34 / 11 / 19 / 21` (also `409 -> 7`). The chain
-writer was located with `ghidra/scripts/find/find_mesh_chain_writer.py`.
+In the port, `legaia_scene_formats::field_objects::pack_mesh_index` plus
+`FIELD_ACTOR_PACK_BIAS` implements that rule. A live `map01` render-list walk (head
+`*(0x8007C354) = 0x80083BCC`, live `.MAP` buffer `_DAT_1F8003EC = 0x80139530`) matches
+14 of 14 actors: records `414 / 430 / 349 / 411 / 474` have
+`+0x10 = 31 / 29 / 6 / 14 / 16` and `+0x64 = 36 / 34 / 11 / 19 / 21` (also `409 -> 7`).
+The chain writer was located with `ghidra/scripts/find/find_mesh_chain_writer.py`.
 
 ### Records and scripts
 
@@ -177,14 +179,16 @@ Record flags set actor status bits: flag `0x800` -> actor `+0x74 |= 0x10000000`,
 
 ### Landmarks hidden by their script
 
-A landmark whose script starts by moving it to the off-map hide box draws nothing while it stands
-there. The port runs the scripts' opening ops at scene entry (`World::hidden_object_records`;
-`map01` hides partition-0 records 9 and 11). Both play hosts keep the landmark's draw and skip it
-frame by frame, since a later record can seat it: the credits' walk out of Rim Elm puts record 11,
-the second golden bridge, on the river (`A3 0B 53 A9`). The static map assembly drops the record
-(`legaia_engine_scene::field_env::retain_visible_landmark_placements`). The decoration sweep runs
-no script and is never filtered. `map02` and `map03` park no landmark on a cold entry. The two
-cases on `map01` are in the [case notes](case-notes.md#hidden-landmarks-on-map01).
+A landmark whose script starts by moving it to the off-map hide box draws nothing while
+it is there. The port runs the scripts' opening ops at scene entry
+(`World::hidden_object_records`; `map01` hides partition-0 records 9 and 11). Both play
+hosts keep the landmark's draw and skip it on each frame it is hidden, because a later
+record can move it back onto the map: the credits' walk out of Rim Elm puts record 11,
+the second golden bridge, on the river (`A3 0B 53 A9`). The static map assembly drops
+the record (`legaia_engine_scene::field_env::retain_visible_landmark_placements`). The
+decoration sweep runs no script, so this never affects decorations. `map02` and `map03`
+hide no landmark on a cold entry. The two cases on `map01` are in the
+[case notes](case-notes.md#hidden-landmarks-on-map01).
 
 ### Landmarks moved or changed by a script
 
@@ -205,25 +209,26 @@ base of `5`).
 
 ### Posed landmarks
 
-A landmark whose bind names an animation clip is drawn posed at its clip frame. The init sweep
-copies the bind header's anim byte into `+0x5C` on the overworld as in a town, so a multi-object
-landmark draws through `FUN_8001B964` (draw kind `1`)
+A landmark whose bind names an animation clip is drawn posed at its clip frame. The init
+sweep copies the bind header's anim byte into `+0x5C` on the overworld as in a town, so
+a multi-object landmark draws through `FUN_8001B964` (draw kind `1`)
 ([`field-locomotion/object-records.md`](../field-locomotion/object-records.md#the-object-bind-which-sweep-owns-the-object-and-its-rest-pose)).
-The kingdom maps carry four, and their scripts pick the frame on a story flag ([case
-notes](case-notes.md#posed-landmarks)).
+The kingdom maps have four of them, and their scripts pick the frame from a story flag
+([case notes](case-notes.md#posed-landmarks)).
 
-Both hosts draw these landmarks posed: the native window through the posed-prop pass the field's
-doors use (`resolve_world_map_draws` leaves them out of the static stamps), the page by carrying
-the bind's clip id on the landmark (`build_field_render`). The world-overview page poses them
-through the same bank under a chosen flag set
+Both hosts draw these landmarks posed. The native window uses the posed-prop pass that
+also draws the field's doors (`resolve_world_map_draws` leaves the landmarks out of the
+static stamps). The browser page stores the bind's clip id on the landmark
+(`build_field_render`). The world-overview page poses them through the same bank under a
+chosen flag set
 ([`world-overview-viewer.md`](../world-overview-viewer.md#posed-landmarks-and-the-story-toggle)).
 
 ## Height of scripted actors
 
-An overworld MAN actor gets its height from the same actor driver as in a field. `FUN_8003BC08`
-runs its height arm (`0x8003BC3C..0x8003BCF4`) on every mode-3 actor with no world-map gate: a
-culled actor (`+0x10 & 2`) keeps its Y, one carrying `0x20000000` takes `+0x16 = -(+0x8E)`, and
-the rest snap or glide to the floor sample `FUN_80019278`. The port runs
-`World::tick_field_npc_heights` on the world-map tick as the field tick does. Zora's Floating
-Castle and the Karisto cart use the fixed height ([case
-notes](case-notes.md#floating-castle-and-cart)).
+An overworld MAN actor gets its height from the same actor driver as in a field.
+`FUN_8003BC08` runs its height code (`0x8003BC3C..0x8003BCF4`) on every mode-3 actor
+without testing for the world map. A culled actor (`+0x10 & 2`) keeps its Y, one with
+bit `0x20000000` takes `+0x16 = -(+0x8E)`, and the rest snap or glide to the floor
+sample `FUN_80019278`. The port runs `World::tick_field_npc_heights` on the world-map
+tick as the field tick does. Zora's Floating Castle and the Karisto cart use the fixed
+height ([case notes](case-notes.md#floating-castle-and-cart)).

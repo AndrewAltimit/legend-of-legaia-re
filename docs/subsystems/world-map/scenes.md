@@ -125,33 +125,34 @@ the entrance again at once.
 capture the retail player is at world `(3264, 5824)` in `town0c`, which is
 `seat_player_at_tile(25, 45)`.
 
-The field walk uses world axes (`decode_field_direction`); the overworld walk
-is camera-relative. The overworld entrance at `(96, 24)` is reached by holding
-Right from the arrival seat.
+The field walk uses world axes (`decode_field_direction`), and the overworld walk is
+camera-relative. From the arrival tile, the player reaches the overworld entrance at
+`(96, 24)` by holding Right.
 
 ### Rim Elm's south gate
 
-The south gate is closed on a fresh New Game by walls written into the collision grid, and a story
-flag opens it. The record that carries the **collision delta** differs per Rim Elm variant.
-`town0c` holds the sequence twice: in its entry script `P1[0]` and in `P0[20]`, the gate object's
-own record (bound by the `.MAP` gate-0 kind-1 trigger at tile `(23, 43)`, run by the scene-init
-bind prologue `FUN_8003A55C`). **`town01` holds it only in `P0[20]`**, so a port has to apply
-nibble-7 deltas from object records too.
+The south gate is closed on a fresh New Game by walls written into the collision grid,
+and a story flag opens it. The record with the **collision delta** (the script ops that
+repaint the grid) differs per Rim Elm variant. `town0c` has the sequence twice: in its
+entry script `P1[0]` and in `P0[20]`, the gate object's own record (bound by the `.MAP`
+gate-0 kind-1 trigger at tile `(23, 43)`, run by the scene-init bind prologue
+`FUN_8003A55C`). **`town01` has it only in `P0[20]`**, so a port has to apply nibble-7
+deltas from object records too.
 
 The record first clears the approach band (three `0x4C` nibble-7 sub-0 paints), then branches on
 system flags `327` and `321`:
 
 | `327` | `321` | Effect |
 |---|---|---|
-| clear | any | Both arms skipped; the base map's wall stands. |
-| set | clear | Re-blocks the band (`sub-1` `x=23..29 z=44..45` and friends). |
-| set | set | Open-gate arm: `sub-1 x=26..27 z=45..46`, `sub-0 x=24..25 z=45..46` (the opening), `sub-1 x=21..22 z=45..45` (the side wall). |
+| clear | any | Both branches are skipped and the base map's wall remains. |
+| set | clear | Blocks the band again (`sub-1` `x=23..29 z=44..45` and similar paints). |
+| set | set | Opens the gate: `sub-1 x=26..27 z=45..46`, `sub-0 x=24..25 z=45..46` (the opening), `sub-1 x=21..22 z=45..45` (the side wall). |
 
-Only the last arm clears grid row 47 cols 24-25, the cells that block the
-walk. The resulting grid is byte-identical to the retail live grid in the
-`door_warp_town01_to_map01` capture's `*(_DAT_1F8003EC) + 0x4000` region.
-(The paints need the nibble-7 per-sub widths to disassemble;
-[`script-vm.md`](../script-vm.md).)
+Only the last branch clears grid row 47 cols 24-25, the cells that block the walk. The
+resulting grid is byte-identical to the retail live grid in the
+`door_warp_town01_to_map01` capture's `*(_DAT_1F8003EC) + 0x4000` region. The paints
+disassemble correctly only with the nibble-7 per-sub widths
+([`script-vm.md`](../script-vm.md)).
 
 <a id="chapter-1-story-flag-writers"></a>
 
@@ -164,15 +165,18 @@ clears, flag = `operand[1] | operand[2] << 8`; carrier = MAN tail-section 1,
 [`motion-vm.md`](../motion-vm.md)), and `--motion-flag-census` sweeps it. A flag in neither census
 would have to be set by a direct call to the SET helper `FUN_8003CE08` from overlay code.
 
-- **`549` (`0x225`)**, the `town01` opening one-shot. `town01` `P2[3]` sets it itself, with a
-  `52 25` at body `+0x3` in the record its own C1 gates, so it runs once. No motion-VM op-7 site
-  carries it. See [re-settled-threads.md](../../reference/re-settled-threads.md).
-- **`0x142`** (the Caruban fight, and the `dolk`-`dolk2` switch). A plain field-VM `51 42` in the
-  rikuroa streaming-carrier MAN (extraction 157), record `P2[50]` (C1 = `0x142` itself), sets it,
-  and dolk2's carrier `P1[0]` sets it again on entry. Rikuroa `P1[10..12]`, dolk2 `P1[1]` and dolk
-  `P1[26]` also carry the op, as arms of a developer flag menu
+- **`549` (`0x225`)** marks the `town01` opening as played. `town01` `P2[3]` sets it
+  itself, with a `52 25` at body `+0x3`. The same record is gated on that flag by its C1
+  condition, so it runs once. No motion-VM op-7 site sets the flag. See
+  [re-settled-threads.md](../../reference/re-settled-threads.md).
+- **`0x142`** marks the Caruban fight and switches `dolk` to `dolk2`. A plain field-VM
+  `51 42` in the rikuroa streaming-carrier MAN (extraction 157), record `P2[50]` (C1 =
+  `0x142` itself), sets it, and dolk2's carrier `P1[0]` sets it again on entry. Rikuroa
+  `P1[10..12]`, dolk2 `P1[1]` and dolk `P1[26]` also contain the op, as entries of a
+  developer flag menu
   ([script-vm.md](../script-vm/flag-bank.md#shipped-scene-scripts-carry-developer-flag-setting-menus)).
-  A capture caught the write live (`ra 0x801E3598`, the dispatcher's `0x5x` SET arm).
+  A capture caught the write live (`ra 0x801E3598`, the dispatcher's `0x5x` SET
+  handler).
 
   In the engine the records run as on retail. Approaching the rikuroa boss-stager placement
   `P1[3]` runs the record (`World::install_boss_stagers_from_man` / `run_boss_stager_record`; park

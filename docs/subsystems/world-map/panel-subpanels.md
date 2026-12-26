@@ -72,14 +72,15 @@ projects each onto world state (`World::submode_equip_env`):
 | `_DAT_8007BB9C`, the class word | `World::set_hub_equip_mode` |
 | `DAT_80074F68[row].+6/+7` mask + slot byte | `World::install_hub_equip_restrictions` |
 
-The last two rows are **supplied by the host**. The class word is a menu-list global the list
-machinery publishes ([`field-menu.md`](../field-menu.md)). The engine's list ports carry no mirror
-of it, so a hub screen opened without a list up sees `0`, retail's no-candidate arm. The mask and
-slot bytes are the two equipment-row columns the boot-time modifier-only view drops; they are kept
-on the `DiscEquipInfo` a host builds for its menu runtime. A mode set without them is ignored,
-because a zero mask would paint the reject line over every entry. `aggregate_slot_stats` therefore
-runs on every painted frame, and `can_equip`, `resolve_equip_slot` and `stat_deltas` run once a
-host supplies both.
+The host has to **supply the last two rows**. The class word is a menu-list global the
+list code publishes ([`field-menu.md`](../field-menu.md)). The engine's list ports do
+not copy it, so a hub screen opened with no list open sees `0`, for which retail shows
+no candidate. The mask and slot bytes are the two equipment-row columns the boot-time
+modifier-only view drops; they are kept on the `DiscEquipInfo` a host builds for its
+menu runtime. A mode set without them is ignored, because a zero mask would paint the
+reject line over every entry. `aggregate_slot_stats` therefore runs on every painted
+frame, and `can_equip`, `resolve_equip_slot` and `stat_deltas` run once a host supplies
+both.
 
 <a id="the-five-slots-are-not-in-the-engines-order"></a>
 
@@ -93,12 +94,13 @@ the equip screen's row map `DAT_801E43E8` = `00 01 00 04 05 06 07` (weapon,
 overridden per character; helmet `1`; body armour `0`; footwear `4`; three
 Goods slots).
 
-The roster record holds those bytes as retail does, so `field_submode_screen::hub_panel_slots`
-gives the kernel the first five verbatim. The walk at `0x801E5BE0..0x801E5C74` sums bytes `0..5`,
-the per-character Ra-Seru byte among them. The equip session's own array is weapon-first with a
-hand-guard slot retail has no row for (`equip_session::ARMAMENT_ENGINE_SLOTS`), and that order
-must not be used here. The aggregation does not depend on order, but the trial-equip destination
-does, and a record read through the session's indices swaps the body byte with the weapon byte.
+The roster record stores those bytes as retail does, so
+`field_submode_screen::hub_panel_slots` gives the kernel the first five unchanged. The
+walk at `0x801E5BE0..0x801E5C74` sums bytes `0..5`, including the per-character Ra-Seru
+byte. The equip session's own array is weapon-first with a hand-guard slot retail has no
+row for (`equip_session::ARMAMENT_ENGINE_SLOTS`), and that order must not be used here.
+The aggregation does not depend on order, but the trial-equip destination does, and a
+record read through the session's indices swaps the body byte with the weapon byte.
 
 An empty slot holds id `0`, whose item-table `+1` byte names bonus row `0x6A`,
 eight zero bytes. Retail looks id `0` up like any other and adds zero; the
@@ -108,13 +110,14 @@ port does the same.
 
 ## Save-screen hand-off
 
-Opening the save screen from the field swaps the overlay behind a brightness fade, and the same
-exchange carries the Door items' warps. `FUN_801D841C` spawns the in-field save/load screen. Its
-`jal` target `FUN_80020DE0` is the actor allocator, and the following `sh 1,0x5c(v0)` uses the
-allocator's return value as its base, so the `1` is stored in the new actor's `+0x5C`. Descriptor
-`0x800706BC`'s `+0x8` handler word is `0x80024190`, the [in-field save/load screen
-driver](../../reference/functions/game-modes.md), whose `+0x5C` is the save-vs-load discriminator:
-`1` is save.
+Opening the save screen from the field swaps the overlay behind a brightness fade, and
+the Door items' warps use the same exchange. `FUN_801D841C` spawns the in-field
+save/load screen. Its `jal` target `FUN_80020DE0` is the actor allocator, and the
+following `sh 1,0x5c(v0)` uses the allocator's return value as its base, so the `1` is
+stored in the new actor's `+0x5C`. Descriptor `0x800706BC`'s `+0x8` handler word is
+`0x80024190`, the
+[in-field save/load screen driver](../../reference/functions/game-modes.md), whose
+`+0x5C` selects save or load: `1` is save.
 
 `FUN_801EE5D4` (the fill fade) spawns the same descriptor at `0x801EE6D8` from the same pool and
 never writes `+0x5C`, which is the load side. Both then do the same tint capture. The two
@@ -131,9 +134,10 @@ writers in any based image are `FUN_801ED308` and the menu overlay's save/load s
 
 ### Door of Light and Door of Wind
 
-The seed the menu leaves in the counter is a **return value**: `FUN_801DC6B4`'s epilogue returns
-`counter >= 6`, the threshold the hold phase waits on, and the ramp-down arm reads
-`phase = counter - 1`. The two seeds that reach the terminal arms are the Door items' Use screens:
+The seed the menu leaves in the counter is a **return value**. `FUN_801DC6B4`'s epilogue
+returns `counter >= 6`, the threshold the hold phase waits on, and the ramp-down case
+reads `phase = counter - 1`. The two seeds that reach the terminal cases come from the
+Door items' Use screens:
 
 - `FUN_801D8A58` consumes a Door of Light (`addiu a0,zero,0x88` into
   `jal 0x80042310` at `0x801D8B20..0x801D8B24`) and stores `4` (`0x801D8B6C`).
@@ -143,17 +147,17 @@ The seed the menu leaves in the counter is a **return value**: `FUN_801DC6B4`'s 
 The menu's close adds `3`, so `7` selects phase 6 and handler `0x29` (Riremito) and `8` selects
 phase 7 and handler `0x2B` (Rula). See [field-locomotion.md](../field-locomotion.md) for the arts.
 
-The seed also ends the menu. `FUN_801DC6B4` dispatches its screens only from state `2` (jump table
-`0x801CEEB0`), and the `3..5` arm at `0x801DC9A4..0x801DC9E4` waits for the brightness, adds `3`
-and returns done. A Door pick therefore closes the whole menu and does not return to the root
-list, and the art never runs under an open menu.
+The seed also ends the menu. `FUN_801DC6B4` dispatches its screens only from state `2`
+(jump table `0x801CEEB0`), and the `3..5` case at `0x801DC9A4..0x801DC9E4` waits for the
+brightness, adds `3` and returns done. A Door pick therefore closes the whole menu and
+does not return to the root list, and the art never runs under an open menu.
 
-In the engine `World::tick_pause_session` runs this hand-off for the two items on both play hosts,
-on the vsyncs the field's actor pass fires, once a game frame, as the session and the art are
-nodes of those lists. Closing the menu is `FinishedSubsession::close_menu`, which every host
-passes to the root's `resume`. The panel host mirrors the counter in
-`PanelActorHost::release_flash_with`, which refuses to write it unless a hand-off is outstanding,
-as only the menu writes it in retail.
+In the engine `World::tick_pause_session` runs this hand-off for the two items on both
+play hosts. It runs once a game frame, on the vsyncs when the field's actor lists are
+ticked, because the session and the art are nodes of those lists. Closing the menu is
+`FinishedSubsession::close_menu`, which every host passes to the root's `resume`. The
+panel host mirrors the counter in `PanelActorHost::release_flash_with`, which refuses to
+write it unless a hand-off is outstanding, because in retail only the menu writes it.
 
 <a id="dev-menu-sub-panel-renderers-and-the-value-adjust-input-sm"></a>
 

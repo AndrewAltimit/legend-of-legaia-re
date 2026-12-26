@@ -77,23 +77,25 @@ Every kernel reads the **packed** pad words `FUN_8001822C` builds and not the ra
 confirm mask is packed `0x40` where the raw Cross bit is `0x4000`, and the party HUD's suppress
 mask is the packed d-pad. The port's host converts once, in `packed_pad`.
 
-The scripted panels (the coin counter, the lift's floor list, the prize counter) move their cursor on
-a second word, `_DAT_8007BB84`, which the window walk `FUN_80031D00` builds after the panel's handler
-has run. It holds the edges, and a held direction again after `0x14` frames and every third frame
-from then on. The handler therefore reads the word of the pass before, while confirm and cancel read
-the edge word at once. `PanelRepeat` is the port's copy: a held direction repeats on both hosts, and
-the one-pass delay is kept only where the pad is retail's (`WorldToggles::immediate_pad` off).
-`_DAT_8007BB80` counts the windows still sliding, and holds the floor list's input until they rest
-(`0x801EF18C..0x801EF198`).
+The scripted panels (the coin counter, the lift's floor list, the prize counter) move
+their cursor on a second word, `_DAT_8007BB84`, which the window walk `FUN_80031D00`
+builds after the panel's handler has run. It contains the edges, and repeats a held
+direction after `0x14` frames and every third frame from then on. The handler therefore
+reads the word built on the previous frame, while confirm and cancel read the edge word
+at once. `PanelRepeat` is the port's copy: a held direction repeats on both hosts, and
+the one-frame delay is kept only where the pad is retail's
+(`WorldToggles::immediate_pad` off). `_DAT_8007BB80` counts the windows still sliding,
+and blocks the floor list's input until they stop (`0x801EF18C..0x801EF198`).
 
 ### Writes to game state
 
-Two arms write game state. `FUN_801EE90C`'s confirm arm is a **full party HP/MP restore**:
-save-block stores `+0x6CC -> +0x6CE` and `+0x6D0 -> +0x6D2`, which rebase (less the `0x5C8`
-block-to-record distance) onto record `+0x104 -> +0x106` and `+0x108 -> +0x10A`, i.e.
-`hp_max -> hp_cur` and `mp_max -> mp_cur` in `legaia_save`. The travel art's resolve phase warps
-the party to the tile stored for the current map. The engine records that tile every frame no
-panel actor is up, so opening the screen freezes the return point.
+Two of the actors write game state. `FUN_801EE90C`'s confirm case is a
+**full party HP/MP restore**: save-block stores `+0x6CC -> +0x6CE` and
+`+0x6D0 -> +0x6D2`, which rebase (less the `0x5C8` block-to-record distance) onto record
+`+0x104 -> +0x106` and `+0x108 -> +0x10A`, i.e. `hp_max -> hp_cur` and
+`mp_max -> mp_cur` in `legaia_save`. The travel art's resolve phase warps the party to
+the tile stored for the current map. The engine records that tile on every frame with no
+panel actor active, so opening the screen freezes the return point.
 
 <a id="fun_801d0d38---the-field-party-hud"></a>
 
@@ -125,9 +127,9 @@ panel is built once it reaches zero.
 
 ### Scripts and scene entry
 
-While a script holds the player, or just after a scene load, the countdown keeps restarting, so
-the HUD does not appear during scenes. This arm is taken on any of four terms
-(`0x801D0DC0..0x801D0E0C`):
+While a script controls the player, or just after a scene load, the countdown keeps
+restarting, so the HUD does not appear during scenes. The restart happens when any of
+four conditions is true (`0x801D0DC0..0x801D0E0C`):
 
 - the player's engaged bit `+0x10 & 0x80000` (`lw a1,0x1c(s0)` off `0x8007C348` is
   `_DAT_8007C364`);
@@ -135,40 +137,45 @@ the HUD does not appear during scenes. This arm is taken on any of four terms
 - `_DAT_8007B6B4 != 0`;
 - `_DAT_8007B6B0 != 0`.
 
-It arms the same countdown but consults the marker `_DAT_8007B5F4`, which shortens it to `0` under
-Immediate and `0x50` under Gradual.
+It starts the same countdown but reads the marker `_DAT_8007B5F4`, which shortens it to
+`0` under Immediate and `0x50` under Gradual.
 
-**Engaged bit.** The script runner `FUN_80039B7C` raises it on every frame it steps a
-spawned context, so no ending scene shows a party readout. The bit is read a frame
-behind: the
-player node is on `_DAT_8007C34C`, the first list `FUN_80016444` walks, and the runner steps from
-`FUN_8003BC08` on the later `_DAT_8007C354` list, so the frame a record first engages the player
-still draws the readout. Port: `world_map_panel_host::field_hud_rearm_held` answers the term for
-both hosts and `FieldPartyHud::rearm_term` delays it the same frame.
+**Engaged bit.** The script runner `FUN_80039B7C` sets it on every frame it steps a
+spawned context, so no ending scene shows a party readout. The HUD sees the bit a frame
+late. The player node is on `_DAT_8007C34C`, the first list `FUN_80016444` walks, and
+the runner steps from `FUN_8003BC08` on the later `_DAT_8007C354` list, so the frame a
+record first engages the player still draws the readout. In the port,
+`world_map_panel_host::field_hud_rearm_held` evaluates this condition for both hosts and
+`FieldPartyHud::rearm_term` delays it by the same frame.
 
-**Load hold.** The last two terms read the current frame: the player tick `FUN_801D1344` drains
-`_DAT_8007B6B4` at `0x801D1618` before it calls the HUD at `0x801D1660`. Every map install leaves
-that word at `0x28` (`FUN_8003ADAC`, the tail call of the MAN installer `FUN_8003AEB0` at
-`0x8003BAE0`), so the countdown starts only once the post-load hold has drained. On an ordinary
-scene entry the readout comes up `0x28` frames after the pad comes back. The drain takes the whole
-frame step once a game frame, and `World::drain_player_holds` pays it on the vsync that opens the
-frame: paid a vsync at a time, a hold armed inside a frame ended a frame early.
+**Load hold.** The last two conditions read the current frame: the player tick
+`FUN_801D1344` counts `_DAT_8007B6B4` down at `0x801D1618` before it calls the HUD at
+`0x801D1660`. Every map install leaves that word at `0x28` (`FUN_8003ADAC`, the tail
+call of the MAN installer `FUN_8003AEB0` at `0x8003BAE0`), so the countdown starts only
+once the post-load hold has reached zero. On an ordinary scene entry the readout appears
+`0x28` frames after the pad starts working again. The hold loses the whole frame step
+once a game frame. `World::drain_player_holds` therefore subtracts it on the vsync that
+opens the frame, because subtracting it a vsync at a time ended a hold a frame early
+when it was set inside a frame.
 
-**After a fight** the readout comes up on the first frame the pad does. The marker `_DAT_8007B5F4`
-has one non-zero writer, the encounter hand-off in `FUN_801DA51C` (`0x801DA704`, beside the
-game-mode `8` store and the rumble), which every field fight passes, a boss included. The HUD
-clears it on every pass that is not the entry arm (the suppress exit's delay slot at `0x801D0DBC`,
-the position compare's at `0x801D0EAC`). A battle and the intro replace slot A, so the marker
-survives to the load after the fight, whose hold keeps the HUD in the entry arm at a countdown of
-`0`. A retail capture of a `vell` random encounter left by Run reads exactly that: the hold at
-`0x28` from the load, the marker at `1` and the countdown at `0` through the drain, the marker
-cleared on the frame the hold reaches `0`.
+**After a fight** the readout appears on the first frame the pad works. The marker
+`_DAT_8007B5F4` has one non-zero writer, the encounter hand-off in `FUN_801DA51C`
+(`0x801DA704`, beside the game-mode `8` store and the rumble), which every field fight
+passes, a boss included. The HUD clears it on every frame that does not take the restart
+branch (the suppress exit's delay slot at `0x801D0DBC`, the position compare's at
+`0x801D0EAC`). A battle and the intro replace slot A, so the marker survives to the load
+after the fight, whose hold keeps the HUD in the restart branch at a countdown of `0`. A
+retail capture of a `vell` random encounter left by Run shows this: the hold starts at
+`0x28` from the load, the marker is `1` and the countdown `0` while the hold runs, and
+the marker is cleared on the frame the hold reaches `0`.
 
 Port: `world_map_panel_host::field_hud_warp_rearm` (the two words) and
-`FieldPartyHud::tick_marked` (the marker, raised from `EncounterState::hud_short_idle_raises`).
-The scratchpad word's two terms are the engine's `story_flags`: the menu lock `0x0800_0000`
-suppresses the readout (`0x801D0D98..0x801D0DAC`), so the scenes whose script raises it (`2E 1B`,
-`town0e` and `urudre1`) show none, and the system lock `0x400` holds the entry arm (`0x801D0DE0`).
+`FieldPartyHud::tick_marked` (the marker, raised from
+`EncounterState::hud_short_idle_raises`). The scratchpad word's two bits are in the
+engine's `story_flags`. The menu lock `0x0800_0000` suppresses the readout
+(`0x801D0D98..0x801D0DAC`), so the scenes whose script raises it (`2E 1B`, `town0e` and
+`urudre1`) show none. The system lock `0x400` keeps the HUD in the restart branch
+(`0x801D0DE0`).
 
 ### Layout
 
@@ -203,8 +210,8 @@ Three machines stop in a phase and do not exit on their own, so a host has to re
 - `FUN_801EE90C` entered at phase 0 jumps to the fill-fade block at phase 10,
   walks 11..13, and settles on phase **14**, whose body is
   `scene[+0x3E] = 0`.
-- `FUN_801ED308` parks at phase 3 until the save-screen hand-off answers on
-  the flash counter.
+- `FUN_801ED308` parks at phase 3 until the save-screen hand-off writes the flash
+  counter.
 - `FUN_801EDF00`'s phase 3 only redraws.
 
 Retail releases them from outside: the scene manager watching `scene[+0x3E]`, the menu overlay's
