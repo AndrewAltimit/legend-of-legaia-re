@@ -17,7 +17,7 @@ pass directly. Four things in the RAM still constrain it:
 
 ## Floor of the older ordering table
 
-The state holds two finished ordering tables, each named by its display record
+The state has two finished ordering tables, each named by its display record
 (`0x8007BF30 + n * 0x74`, `+0x70`): the RAM's own pass, and the pass before it.
 The battle floor is static ground, so a table's floor quads record the camera
 they were drawn under.
@@ -83,7 +83,7 @@ Grade `disassembly` for the grid and the builder, `capture` for the two rules.
 ## Tables armed only once
 
 A framing re-armed every pass leaves increment `0` on a word already on its
-endpoint (`ceil(|gap| / d)`, `0x801D8438..0x801D8474`). A table that still carries
+endpoint (`ceil(|gap| / d)`, `0x801D8438..0x801D8474`). A table that still has
 an increment for a word that the older floor shows landed has therefore not been
 armed since. It is walked back on its own increments and not on the re-arm's
 widening share (`camera_align::table_holds_a_landed_word`).

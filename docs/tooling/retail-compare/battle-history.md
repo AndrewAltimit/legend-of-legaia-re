@@ -75,7 +75,7 @@ reaction channel. The reaction starts on the hit, which the replay lands at its 
 knockdown moves the whole body in the two frames of the lag. `battle_gimard_tail_fire_b`'s Vahn
 reads knockdown cursor `72` in the RAM and `56` on the displayed frame. Retail's RAM-frame
 ordering table already draws him on the ground (packets at screen rows `126..174`), and the
-displayed frame shows him upright mid-fall. On `56` the frame reads `.809` against `.782`. A
+displayed frame shows him upright mid-fall. On `56` the frame scores `.809` against `.782`. A
 displayed cursor below zero predates the hit and is left alone.
 
 A monster target is set on one reaction only: the get-up that a killed monster rises on for the
@@ -88,7 +88,7 @@ get-up commit) and sets the get-up's cursor, with the fade's additive draw
 (`+0x1D9 = +0x1DA = 4`, `+0x1DC = 4`, the history ring at `+0x17A` showing the knockdown's last
 keyframe seventeen frames back), where the replay's knockdown had two keyframes left. In
 a party member's strike loop (`0x1E`) the struck monster is also set on its hit reaction, clip `2`:
-the hit fell on the replay's pass, not on retail's, and the ring names the keyframe on screen
+the hit fell on the replay's pass, not on retail's, and the ring gives the keyframe on screen
 (`battle_garmel_party_gala_flying_knee_mid`, ring `72, 48, 24`: `1.0000` from `.9859`;
 `battle_jou_party_vahn_chain_late` `.9992` from `.9897`). The knockdown `3` stays on the replay's
 clock: set on it, `rim_elm_gimard_victory` loses
@@ -100,7 +100,7 @@ The shield's sphere follows Cort's body one pass late. The shield arm copies its
 `+0x3C..+0x43` in the actor pass (`FUN_8004CE2C`, `0x8004D578..0x8004D5A8`), and the pose decode
 `FUN_8004998C` stores that trio later in the frame, inside the battle draw `FUN_80048A08`. Every
 pass therefore draws the sphere on the trio that the pass before decoded:
-`cort_guilty_cross_mid_cast`'s RAM holds the sphere node's `+0x14` at `(6, -424, 827)` beside
+`cort_guilty_cross_mid_cast`'s RAM has the sphere node's `+0x14` at `(6, -424, 827)` beside
 Cort's trio `(4, -423, 829)`. When Cort's clip is set, the sphere is put on the pair that his clip
 held one pass's cursor advance earlier (`World::settle_mystic_shield_a_pass_back`). On the same
 pair as Cort it was one pass ahead of retail's, and its scrolled texture was
@@ -267,7 +267,7 @@ takes the grant back first.
 
 | Grant | How the capture shows it | Take-back |
 |---|---|---|
-| EXP + level-up | every living member holds the share `gp+0xA04`; a levelled member carries its level-up byte `ctx[+0xE + k]` (the level-up window's mask) and a record stat window `+0x11C..+0x12D` apart from the live window it is mirrored into one phase later | `retail_compare_battle::ungrant_results_rewards`: remove the share; on a member with its byte raised, restore the live values and lower the level byte by one (`noa_levelup_banner`) |
+| EXP + level-up | every living member holds the share `gp+0xA04`; a levelled member has its level-up byte `ctx[+0xE + k]` (the level-up window's mask) and a record stat window `+0x11C..+0x12D` apart from the live window it is mirrored into one phase later | `retail_compare_battle::ungrant_results_rewards`: remove the share; on a member with its byte raised, restore the live values and lower the level byte by one (`noa_levelup_banner`) |
 | Magic level-up | the summon return's level check `FUN_801E70BC` bumps the cast spell's level byte and stores the banner element `0x65` on `ctx[+0x26]` (`0x801E723C`), which the next action seed clears | `retail_compare_battle::ungrant_magic_level_up`: lower that spell's level on the acting member's record by one, leave its XP so the replayed cast levels it again (`shiny_refactor_gimard_levelup`) |
 
 Without this the replay grants nothing the second time, and the engine frame shows no "level
@@ -313,7 +313,7 @@ row that retail's report does not have. With the level-up rule the two finisher 
     zeroes them in that round, and the capture's live keys gave each member a swing that retail's
     ambush never runs (Vahn's took Lapis `144` below the capture's `64800`, `enemy_hp` `.750`).
 - **The harvest probe's restores.** A capture whose party maximum the probe raised
-  (`LEGAIA_TOUGH=2`, `RetailBattle::party_seat_pool_raised`) carries the probe's HP, restored at
+  (`LEGAIA_TOUGH=2`, `RetailBattle::party_seat_pool_raised`) has the probe's HP, restored at
   every round prompt. A drive that runs rounds before the capture's own makes the same writes at
   its round prompts (`ActionSteer::tough`, `tough_round_restore`); otherwise the monsters' swings
   in those rounds would lower the capture's party.

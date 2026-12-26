@@ -25,7 +25,7 @@ The image child therefore takes the state's live parts of those records
 of them) as `LEGAIA_SEAT_CAST_PARTS` and writes each over the replay's part of the same record on
 the capture frame (`SummonScene::install_part_snapshot`): position, rotation banks, wait `+0x54`
 and the `+0x9C..+0xCC` channel block. Surplus parts are removed, and a shortfall clones a live
-one. No record is invented. The frame reads `.809` with the seat and `.580` without.
+one. No record is invented. The frame scores `.809` with the seat and `.580` without.
 
 With this seat the score does not measure the per-pass spawn pattern: how many rays the engine
 keeps alive, how far apart in age, and at which angles. The engine's own pattern (47 rays, `64`
@@ -43,7 +43,7 @@ snapshot covers only these:
 | PROT 0930's sparkles: the stager spawns a volley on every op-`0x20` call of its looping record `0x801F857C`, each at a `rand()` spoke | the number of volleys is the side-band wait's length; `horn_summon_mid_cast` `1.000` |
 | Ultra Charge's camera-locked discs (`0x801F87F4` / `0x801F884C` / `0x801F88A4`, `ULTRA_CHARGE_SHOT_DISCS`) | from the raw RAM they drew larger than retail's (`992` against the engine's `972` on their growth channel) and lowered the score to `.736`; taken back they match. The module's rings, treated the same way, measured no better and stay the replay's |
 | Void Accessories' records (`VOID_RECORDS`) | the star turns `+0x84 = -256` a step from arm 0, and the replay's passes do not fall on the capture's steps |
-| parts that a capture-cell stager spawns with `rand()` rolls (`ROLLED_STAGER_RECORDS`): Call Wave's rays (`0x801F7970`: wait, lean rate `+0x84`, spread, length and roll each a draw), Final Crisis's shards (`0x801F7E80`), the Rogue strikes' rays (`0x801F9008`) | their rolls; the lean rate is copied beside the usual words. `zeto_call_wave_mid_cast` holds two volleys of eight, and with the seat the whole fan is on retail's rays, the lower half over the floor that both sides paint first ([battle-stage-camera](../../subsystems/battle-stage-camera/background.md#where-the-grid-sorts)) |
+| parts that a capture-cell stager spawns with `rand()` rolls (`ROLLED_STAGER_RECORDS`): Call Wave's rays (`0x801F7970`: wait, lean rate `+0x84`, spread, length and roll each a draw), Final Crisis's shards (`0x801F7E80`), the Rogue strikes' rays (`0x801F9008`) | their rolls; the lean rate is copied beside the usual words. `zeto_call_wave_mid_cast` has two volleys of eight, and with the seat the whole fan is on retail's rays, the lower half over the floor that both sides paint first ([battle-stage-camera](../../subsystems/battle-stage-camera/background.md#where-the-grid-sorts)) |
 | the Rogue strikes' two glows, while a PROT 0964 id (`0xAF..=0xB2`) is acting | see [below](#glows-of-the-rogue-strikes) |
 | Big Wave's waves | see [below](#waves-of-big-wave) |
 
@@ -67,7 +67,7 @@ RAM, the sparkles were a volley's drift further in (`.967`), and
   actor and the newest table drew them at the RAM's words. `horn_summon_mid_cast`'s newest table
   draws each sparkle at its RAM depth-cue level (the middle volley's `0x100` as `0xEFEFEF`, the
   youngest's `0xD00` as `0x2F2F2F`, `scripts/mednafen/ot-raster.py`). Taken back two step-`3`
-  passes the frame read `.988`; one pass back it reads `1.000`.
+  passes the frame read `.988`; one pass back it scores `1.000`.
 
 - **Depth-cue level.** A part under a ramp (rate `+0x90`, `(+0x90 * 8) >> 6` a vsync) is copied
   with its level `+0x78`. Horn's sparkles open black (op `0x0C`, level `0x1000`) and fade in at
@@ -95,7 +95,7 @@ A bank rate that is not a multiple of eight therefore turns less than `rate / 8`
 units off the displayed roll two step-`4` passes back, and a ray under a pixel wide breaks into
 other dashes on so small a turn: `exact` `.9916` (`600` pixels on three rays), `.9998` per pass.
 The Rogue strikes' rays (`0x801F9008`, `+0x84` between `-15` and `15`) turn the same way: a ray at
-`+0x84 = 6` turns `3` in a step-`4` pass (`delta = 8 * step`). Rogue Flame reads `.9907` from `.9310`, Rogue Thunder `.8980`
+`+0x84 = 6` turns `3` in a step-`4` pass (`delta = 8 * step`). Rogue Flame scores `.9907` from `.9310`, Rogue Thunder `.8980`
 from `.8008`, Rogue Wind `.9438` from `.8661`, and no other battle still changes. Taking the
 channel block and position back per pass moves five battle stills by under `.0004` (Lizard Tail
 up, `rim_elm_gimard_victory` down).
@@ -139,7 +139,7 @@ the first word after the load is the driver's: the state stands behind its newes
 The displayed pass, two back, dealt its star `2 + 3 * 96` words before the seed word. The
 generator is a bijection on its word, so the image child deals the capture frame's rings from
 the word that many steps back (`ram_read::displayed_draw_rand`, `LEGAIA_SEAT_DRAW_RAND`),
-and the still reads `.9997`. Grade `disassembly` + `capture`. A module arm that draws from the
+and the still scores `.9997`. Grade `disassembly` + `capture`. A module arm that draws from the
 stream in its own tick adds words the RAM does not count, and the seat does not cover it.
 
 Three paths of the resident executable draw from the stream on every pass of a battle frame:
@@ -241,7 +241,7 @@ Two kinds of program keep the single rate:
 Arm 0 spawns the white glow `0x801F9058` and the element's coloured one once
 (`ELEMENT_STRIKE_FLUSH_SPARES`). Each opens its radius `+0xB6` at `+0xC2` a vsync on one long
 wait, so the radius is `(set - +0x54) / 8` times the rate. The replay's step-`4` passes never fall
-on retail's wait: `battle_rugi_rogue_rogue_thunder_mid_cast` holds the blue glow at wait `880`,
+on retail's wait: `battle_rugi_rogue_rogue_thunder_mid_cast` has the blue glow at wait `880`,
 radius `290`, and the replay drew its frame from wait `952`, one vsync short of the displayed
 frame, a step of blue dimmer across the whole disc. Both glows are copied with the rays, a display
 lag back. Thunder and Wind rise; Flame and Element Change are unchanged.
@@ -319,7 +319,7 @@ at `256` a vsync, so it drew at `0x900` eight vsyncs earlier, the wide faint rin
   fire
   ([settled](../../reference/re-settled-threads/battle/actions.md#a-walk-that-arrives-on-its-crossing-stomps-once)).
   Placed on distance alone, the replay's cycle crossed a pass short of the arrival and stomped
-  gates `13` and `1` together. A capture past its arrival therefore carries the walk's cursor on
+  gates `13` and `1` together. A capture past its arrival therefore has the walk's cursor on
   the arrival pass, read off the history rings (`ram_read::arrival_walk_cursor`: Cort's
   `.., 176, 188`, then the idle at `0`, so `200`), and the replay's walk starts on the phase that
   crosses on its own arrival pass (`CaptureApproach::arrival_walk`,
@@ -328,12 +328,12 @@ at `256` a vsync, so it drew at `0x900` eight vsyncs earlier, the wide faint rin
 - **Too many rings.** The snapshot writes the capture's rings over the replay's first ones and
   marks the rest finished, for a capture that holds a ring at all.
 
-- **Missing rings** are spawned. The seed carries the ring's scale `+0x72` beside its ground
+- **Missing rings** are spawned. The seed has the ring's scale `+0x72` beside its ground
   point, and each ring past the replay's count is spawned through
   `World::spawn_battle_record_posed`, with the seed's words written over it. PROT 0962's charge
   bodies walk Koru in on his run clip, whose effect script stomps code `0x83` at frames `1`, `5`,
   `9` and `13`, but a `0x70` capture puts him on the walked ground, so the replay's walk takes no
-  steps. The three `koru_*_mid_cast` states hold three of those rings under him, the flat gold
+  steps. The three `koru_*_mid_cast` states have three of those rings under him, the flat gold
   ellipse of nested bands (radii `224`, `448`, `672`, scale `3072`), and read `image` `1.000` with
   the seat. The engine's own walk stomps the same rings (a cast-sequence film of
   `koru_pre_gigaton_press` shows them from arm 2 on).
@@ -349,14 +349,14 @@ ramps the level to `0` (`+0x90 = -2048`) and waits `472` before fading out.
 replay opens on the prompt and spawns none. The seed therefore carries it whole: position, banks,
 wait and channel block, with the program counter `+0x70`, scale, colour word `+0x74`, level, turn
 and ramp rates and counters (`HEAL_CUE_RECORDS`, `HEAL_CUE_PROGRAM_OFFSETS`).
-`battle_menu_rugi_barra_retail` holds four (`pc 25`, wait `192`) on Vahn and Gala, beside the
+`battle_menu_rugi_barra_retail` has four (`pc 25`, wait `192`) on Vahn and Gala, beside the
 HUD's `1595` still rolling to `1614`.
 
 **Width.** The ring's width is the first morph lane `+0xA0`, which grows by its up rate `+0xB8`
 (`91`) a vsync through the whole wait. A `--retail-parts` film of the cue
 (`battle_rugi_barra_strike` played on to the round-end regen) steps it `0x111` a step-`3` pass, so
 the RAM's `0xC71` is two passes ahead of the rings on screen. The lane is taken back by the lag
-(`HEAL_CUE_LANE` through `displayed_morph_halfword`): the still reads `.978`, from `.954` at the
+(`HEAL_CUE_LANE` through `displayed_morph_halfword`): the still scores `.978`, from `.954` at the
 RAM's lane ([settled](../../reference/re-settled-threads/rendering-camera.md)).
 
 **Yaw in the port.** The pair spawns on the cue actor's rotation blob `+0x44..+0x4A` with
@@ -410,7 +410,7 @@ table's `138..240, 101..203`.
 The walker sweeps the pool once a vsync, and the children are taken back one sweep at a time
 (`rewind_effect_child`):
 
-- a child whose wait still holds its frame's whole delay entered that frame on the sweep, and
+- a child whose wait still has its frame's whole delay entered that frame on the sweep, and
   steps back onto the previous one at wait `0`; any other gains `8`;
 - each takes back one motion step;
 - a child on its first frame within `8` of its first delay was seeded inside the window and is
@@ -421,7 +421,7 @@ The masters stay the replay's, because a frame draws only children (`effect_chil
 The number of sweeps depends on where in the frame the state was saved. Retail keeps two records
 at `0x8007BF30` (`0x74` bytes each, `FUN_8001DAF8`): a display environment, a draw environment and
 the ordering table at `+0x70`. The frame-end flip (`0x800171E4..0x80017288` in `FUN_80016E4C`)
-puts the current record (`gp+0x434`), flips the index and hands the GPU the table just built, and
+puts the current record (`gp+0x434`), flips the index and gives the GPU the table just built, and
 the screen shows the buffer that the GPU drew the pass before.
 
 | State saved | Newest table | The screen is |
@@ -455,7 +455,7 @@ than the oldest live group, a dead age that has retired, and children that do no
 of the frame's difference is the creature and camera, which the image gate places two passes back,
 as it should ([below](#the-double-buffers-phase-is-a-draw-tick-phase)).
 
-**Otherwise** the older ordering table shows the retired child while it still holds its pass.
+**Otherwise** the older ordering table shows the retired child while it still has its pass.
 Retirement zeroes only the slot's frame count: the mirror, the position and the batch survive,
 with the anim cursor run past the batch end (the frame loop keeps striding while the delay byte it
 reaches is zero). A dead slot whose frame `k` quad (atlas rect, CLUT, page, brightness, mirror
@@ -478,7 +478,7 @@ further back, still drew it on its last frames, a red haze of one to four 5-bit 
 the slot and no table drew it, so the state does not hold where it stood.
 
 **An empty pool** is copied too (`RetailBattle::effect_children` is `None` only when the state
-holds no pool), because a replay that reaches the capture behind retail's clock still carries
+has no pool), because a replay that reaches the capture behind retail's clock still carries
 children that retail's walker has retired. In `rim_elm_gimard_seru_capture_before` the replayed
 Gimard is still on its approach clip, and that clip's eight dust puffs drew a glow at its feet,
 while retail's pool held only the spent master.
@@ -495,7 +495,7 @@ Only the effect children use it, because only state that the draw tick writes is
 the screen on an after-flip capture. The render dispatcher runs the tick pass (the actors' anim
 ticks, the camera walker, the module ticks, the HUD glides) before the draw tick, and an
 after-flip state is saved inside the next pass's draw: `gimard_burning_attack`'s current table
-holds 242 packets of the next pass, while its pool still holds the pass that the screen follows.
+holds 242 packets of the next pass, while its pool still has the pass that the screen follows.
 The logic words of such a capture already belong to the next pass, so they are two passes past the
 displayed frame, as on a capture saved mid-pass.
 
@@ -525,4 +525,4 @@ into the history ring `+0x17A` a pass, and the seat reads the displayed cursor t
 it; on a state saved after the flip the screen shows the pass just before the newest, one slot
 down (`ram_read::displayed_clip_cursor`). `horn_summon_mid_cast`'s Noa and Gala hold rings
 `72, 60, 48` and `124, 112, 100` (twelve a pass) and stand on `60` and `112` on screen: `.9361`
-to `.9999`. `palma_summon_mid_cast` reads `.9922` to `.9951`. Grade `capture`.
+to `.9999`. `palma_summon_mid_cast` scores `.9922` to `.9951`. Grade `capture`.

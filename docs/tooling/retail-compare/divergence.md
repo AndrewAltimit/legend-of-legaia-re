@@ -23,7 +23,7 @@ cases whose explanation does not fit in a row; field and arrival shapes are on
 | `view_window` at `0` beside that selector pair | the same pass: each branch of the selector applies its own op `0x46` window, and keeping the captured bit also restores the window ([the region selector band and the entry order](divergence-field.md#the-region-selector-band-and-the-entry-order)) |
 | a room or selector bit down in the engine only, the system script's PC never moving off its loop head | the system context halted, or a record holding the player from the landing: a pre-fight flag ([pre-fight flags](divergence-field.md#a-pre-fight-flag-runs-the-entrys-post-battle-branch)), or a halt nothing clears |
 | `fog_gate` and flag `0x01F` up in the engine only (`rikuroa_post_genesis_tree`) | script progress a card load undoes; the seed lowers what the entry head raised and retail holds down ([flags raised on every load](divergence-field.md#a-flag-the-entry-raises-on-every-load)) |
-| retail's camera focus thousands of units off its player (`kor5_post_43a_checkpoint`: player Z `5312`, focus Z `11840`) | a focus that stayed where it was, after a probe poke or while a script carries a movement-locked player; the seed uses retail's focus ([focus after a position poke](divergence-arrival.md#a-poked-player-keeps-the-arrival-focus)) |
+| retail's camera focus thousands of units off its player (`kor5_post_43a_checkpoint`: player Z `5312`, focus Z `11840`) | a focus that stayed where it was, after a probe poke or while a script has a movement-locked player; the seed uses retail's focus ([focus after a position poke](divergence-arrival.md#a-poked-player-keeps-the-arrival-focus)) |
 | a town label over the overworld's `H`, word `2000` and fog gate | a door captured before the town's field init ran; scored as the overworld given by `0x80084540` ([town arrival states](divergence-arrival.md#arrival-states-are-captured-before-the-town-runs)) |
 | retail word held by a flag the entry script already consumed (`garmel`'s `0x196`) | script progress: the track was started by a beat that has since cleared its trigger flag, so a card load would not restart it |
 | camera depth and position off on an ending vignette (`ending_vignette_rimelm_walkaway`) | the timing of the credits walk against the camera glide; one frame of difference remains ([ending vignettes](divergence-arrival.md#ending-vignettes-are-mid-script)) |
@@ -33,7 +33,7 @@ cases whose explanation does not fit in a row; field and arrival shapes are on
 
 ## The other framebuffer
 
-A state holds two finished pictures: the buffer on screen, and the one the GPU
+A state has two finished pictures: the buffer on screen, and the one the GPU
 drew last. `scripts/ci/retail-compare-buffers.py --report DIR` scores a report's
 engine frames against both, offline. This separates two causes that a single
 score cannot:
@@ -58,7 +58,7 @@ undisplayed buffer's pass. The screen is a pass older still, on the strike band'
 case-7 table. The two buffers are as far apart as the engine was from the screen,
 because the framing swings between the two passes.
 
-The RAM holds no case-7 endpoint, but it holds that endpoint's inputs, and the
+The RAM has no case-7 endpoint, but it holds that endpoint's inputs, and the
 return state's exit pass re-arms nothing. The step back is therefore that table's
 last increment ([the Done arm's pass](battle-camera-ease.md)). Walked that way the
 four read `.904` / `.996` against the displayed buffer. Two further corrections
@@ -67,7 +67,7 @@ bring them to `1.000`.
 **Backdrop weight.** Lightning Storm's latch `ctx[+0x243]` is down in the Done
 band, so the depth-cue pass takes `step << 6` off the weight each pass
 (`0x800506C4..0x80050714`). The screen, two step-`3` passes back, drew `1280`
-where the RAM holds `896`. The child seats the weight that the displayed frame
+where the RAM has `896`. The child seats the weight that the displayed frame
 drew (`RetailBattle::displayed_backdrop_cue`, `64` a vsync of the two lagging
 passes added back). A sweep of the weight on `koru_pre_*` peaks there, and the
 three stills read `.991`:
@@ -127,7 +127,7 @@ The gate meets the record's PC on the bind pass, a pass after the displayed one.
 Gated on Noa's latch cursor instead
 ([captures waiting on an end latch](divergence-arrival.md#a-capture-parked-on-an-end-latch-gates-on-the-clip-cursor)),
 the engine meets it a pass after the bind, and the frame is taken the lag back, on
-the displayed pass. It reads `.999`, the same as `LEGAIA_DIAG_CAPTURE_TICK` four
+the displayed pass. It scores `.999`, the same as `LEGAIA_DIAG_CAPTURE_TICK` four
 ticks before the PC gate's tick.
 
 <a id="a-pcsx-redux-frame-keeps-what-the-console-floors"></a>
@@ -199,7 +199,7 @@ levels darker in the engine without this rule.
 **Flat or Gouraud.** The packet colour's screen derivative is zero across a flat
 polygon, but it is also zero across a Gouraud polygon whose corners agree. The
 packet kind is therefore carried on the vertex. A TMD group whose packet shape is
-Gouraud carries `TSB_GOURAUD_BIT` (`legaia_tmd::mesh::prim_tsb_word`), as the
+Gouraud has `TSB_GOURAUD_BIT` (`legaia_tmd::mesh::prim_tsb_word`), as the
 draw-time Gouraud packets do, and dithers whatever its corners hold. A body drawn
 through handler bank 2 drops the tag again (`battle_body_blend::apply_flat_bank`):
 the near-camera ghost and the after-images, whose leaves write flat packets. Most
@@ -272,7 +272,7 @@ The displayed pass's table is the `vsync-81` state of a run from
 engine's `LEGAIA_DIAG_DANCE_TRIS` dump.
 
 The beams' vertices match retail's on the pass that a table keeps. The state's older
-table holds them on the clip's frame `18`, a pass before the RAM's cursor `312`.
+table has them on the clip's frame `18`, a pass before the RAM's cursor `312`.
 Seated on that cursor, the engine's beams cover the table's beams rasterised alone on
 `7420` of their `7807` pixels in the stage's middle, with `334` of their own outside
 them, all on the dither fringe. The clip does not blend (its record's byte `+1` bit 0
@@ -301,7 +301,7 @@ deeper than its corners' mean puts it. The floor's records carry flag `0x800`
 (`FUN_80045194`). The shadow's slot (`(sum SZ + 0xA0) >> 4 >> 2`) reads the engine's
 own `SZ` to the slot. A hall record with that flag therefore draws at its farthest
 corner, as the field pass does per draw, and a prop takes its own record's flag. With this
-order every retail dance still reads `1.000` within tolerance except
+order every retail dance still scores `1.000` within tolerance except
 `minigame_dance_retail_dancing` (`.989`).
 
 <a id="the-dance-halls-record-registers"></a>
@@ -327,13 +327,13 @@ Both hosts draw the hall, the marker tiles and the props record by record:
 
 | Host | How |
 |---|---|
-| Native window | Each record is drawn under its placement matrix (`VenuePlace`), from which PSX mode's vertex stage rebuilds the whole registers (`GteDrawCamera::draw_registers`; a cell carries `DRAW_ORDER_CELL`). The clean frame keeps the coplanar lift |
+| Native window | Each record is drawn under its placement matrix (`VenuePlace`), from which PSX mode's vertex stage rebuilds the whole registers (`GteDrawCamera::draw_registers`; a cell has `DRAW_ORDER_CELL`). The clean frame keeps the coplanar lift |
 | Play page | One mesh carries each hall record's and each marker span's object-local corners (`play_mg_dance_env_local_positions`, `play_mg_dance_marker_local_positions`), drawn as one run per record (`TmdRenderer.singleDraws`) under that record's model matrix (`play_mg_dance_env_records`, `play_mg_dance_marker_records`) |
 
 Both take the matrix from `VenueDraw::placement` and draw a record at
 `VenuePlacement::psx` under PSX mode; its lifted twin `clean` is the clean frame's.
 On the page, under the GTE draw camera, each run asks `play_gte_draw_matrix` for its
-own whole registers, a cell's under the eye words. Each run carries its record's link
+own whole registers, a cell's under the eye words. Each run has its record's link
 word under the PSX look (`TmdRenderer.singlePrimLink`; `2` at the farthest corner),
 and the span cut keeps its per-frame subsets. The bodies stay one draw in raw world
 space after the hall, and the semi-transparent pass keys every primitive at its mean
@@ -430,15 +430,15 @@ left. With every pose component aligned it reads the ghost pose (one pass
 older than the displayed frame, `RetailBattle::displayed_ghost_pose`); in the
 capture band it reads that pose whatever the alignment took.
 
-Where the walker tasks name the displayed pose
+Where the walker tasks give the displayed pose
 ([the walker tasks](displayed-frame.md#the-walker-tasks-name-the-root)), the ghost pose is their
 chain walked one pass further, not the RAM's tween table walked one pass past
-the displayed pose: under a follow re-armed every pass that table names a pose
+the displayed pose: under a follow re-armed every pass that table gives a pose
 the camera never stood on. `battle_tunnelc_xain_bloody_horns_mid_cast`'s table
 walk reads yaw `2578`, where Noa clears the radius and draws solid; the chain
 reads `3090`, ten units off the displayed `3100`, where she ghosts as retail
 draws her (`exact` `.9991`, the `_2` twin `.9966`).
-`battle_jou_party_noa_super_tempest_open` reads `1.000`: the chain's
+`battle_jou_party_noa_super_tempest_open` scores `1.000`: the chain's
 pass ghosts Vahn, standing beside the camera, where the table walk drew him
 solid across the right of the frame.
 

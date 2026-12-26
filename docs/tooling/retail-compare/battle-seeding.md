@@ -9,7 +9,7 @@ the action state machine at which the state was saved. A *seat* below is either 
 in the fight or, as a verb, writing a captured value over the engine's. All of these writes belong
 to the harness.
 
-A battle capture carries its encounter in RAM, all of it resident while the
+A battle capture has its encounter in RAM, all of it resident while the
 fight runs ([battle](../../subsystems/battle.md)):
 
 | Observable | Address |
@@ -31,7 +31,7 @@ the port:
 | [Enter the fight](#seeding-the-fight) | formation cell, present party, stage variant, keep-object-1 byte | `World::force_encounter`, `LEGAIA_BATTLE_STAGE=variant,keep` |
 | [Hold a rolling HP readout](#a-rolling-readout-on-the-displayed-frame) | a prompt capture's party readout `+0x172` and bar-step accumulator `+0x10`, where they stand off the live HP | walked back to the displayed frame and stood on at the capture tick, `LEGAIA_BATTLE_READOUT=slot:word:acc` |
 | [Seat the capture's order](#the-seat-order-is-the-captures) | formation cells `0x8007BD0C[0..4]` as battle init left them | `EncounterState::seat_pin`, `LEGAIA_BATTLE_SEATS` |
-| [Pin the stream](#the-stream-at-the-entry) | nothing - the capture holds the stream at the capture, not at the entry | `LEGAIA_BATTLE_RNG_SEED`, `BATTLE_RNG_SEEDS`, `EncounterState::rng_hold` |
+| [Pin the stream](#the-stream-at-the-entry) | nothing - the capture has the stream at the capture, not at the entry | `LEGAIA_BATTLE_RNG_SEED`, `BATTLE_RNG_SEEDS`, `EncounterState::rng_hold` |
 | [Match the image child](#the-image-child-plays-the-same-fight) | - | `LEGAIA_BATTLE_SETTLE`, `LEGAIA_BATTLE_BARS`, `BootSession::fog_render_tick` |
 | [Stand the combatants](battle-standing.md#where-the-combatants-stand) | live ground `+0x34` / `+0x38`, heading `+0x46`, tint lanes `+0x04`, a draining blend `+0x0C` | `RetailBattle::seeded_ground`, the `:x:z[:facing][:d<hex>]` tail of `LEGAIA_BATTLE_BARS`, `LEGAIA_SEAT_TINT_BLENDS` |
 | [Land the HUD](battle-standing.md#hud-glides-the-capture-had-landed) | glide records at `ctx[+0x11B4]` | `LEGAIA_SEAT_HUD_GLIDES_LANDED`, `LEGAIA_SEAT_HUD_GLIDES`, `LEGAIA_SEAT_HUD_CLOSE`, `LEGAIA_SEAT_COMBO_CLOSE` |
@@ -212,7 +212,7 @@ The pose also has to be on the capture's seat. The results sequencer poses the a
 beaten monster at the HP it reads lets whichever member acts first end the fight. In
 `noa_levelup_banner` that was Gala, whose pose framed another shot (`camera` `.995`, `image`
 `.942`), where Vahn poses in retail. The drive therefore names the capture's seat as the pose seat
-(`BattleState::forced_victory_seat`, set by `BattleDrive::prime`), and the state reads `1.000` on
+(`BattleState::forced_victory_seat`, set by `BattleDrive::prime`), and the state scores `1.000` on
 both.
 
 <a id="the-image-child-plays-the-same-fight"></a>
@@ -268,12 +268,12 @@ halves read all three:
   Nova off its ground on clip `8`, where the capture's stands idle on its pair and is drawn as the
   near-camera ghost above the striker. The party's seats are not named: a film's party stands on
   its guard clip from the first prompt (`LEGAIA_BATTLE_GUARD`), which is never clip `0`.
-- **Round.** The drive carries the capture's round, `ctx[+0x28A]` (`ActionSteer::round`, the
+- **Round.** The drive has the capture's round, `ctx[+0x28A]` (`ActionSteer::round`, the
   drive's `R<round>` token). Past the first round the phase is met only on a round at least that
   late, because a replay whose first round already put the swing on the capture's seat framed the
   opening formation (`battle_deene_lapis_strike`). A first-round capture is met only in the first
   round: `battle_garmel_zenoir_strike`'s first reaching stream met it some `2500` ticks in
-  (`image` `.988`, `camera` `.997`), and a stream that reaches it in the first round reads `1.000`
+  (`image` `.988`, `camera` `.997`), and a stream that reaches it in the first round scores `1.000`
   on both. The search tries every stream with the round held, then again without it when none
   reaches (`RetailBattle::round_pin`): `battle_rugi_puera_v2_strike`'s Puera strikes Gala in the
   first round on no listed stream (on most it casts there) and keeps a later round's swing.

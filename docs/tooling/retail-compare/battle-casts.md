@@ -57,7 +57,7 @@ each kind of capture adds a clock that places it inside:
 | PROT 0903 countdown arms (`1..=10`) | module countdown word `0x801F7960`, draining `scalar` a vsync (`ModuleCamState::countdown`) | `c<count>` |
 | Done band `0x51` / `0x52` | hold countdown `ctx[+0x6D8]` (the pad-driven plan's `DoneHold`): `0x3C` frames, or `0x96` behind a magic level-up banner | `d<timer>` |
 | `0x35` / `0x36` under a ported pacing director | module phase byte `ctx[+0x279]` (`PhaseGate::module_phase`) | `m<phase>` |
-| On a module's stream-poll arm (`cast_module_camera::stream_poll_arm`: PROT 0910 / 0913 arm 2) | the band's word where the pacer ring still holds its opening, the engine waiting out its own drive's read on the arm (`nova_summon_mid_cast` `exact` `.999`, `.562` on the arm's first tick); else the engine's tick on the arm (`PhaseGate::stream_wait`) | `m<phase>,s` |
+| On a module's stream-poll arm (`cast_module_camera::stream_poll_arm`: PROT 0910 / 0913 arm 2) | the band's word where the pacer ring still has its opening, the engine waiting out its own drive's read on the arm (`nova_summon_mid_cast` `exact` `.999`, `.562` on the arm's first tick); else the engine's tick on the arm (`PhaseGate::stream_wait`) | `m<phase>,s` |
 | On a module's side-band wait arm (`cast_module_camera::sideband_wait_arm`: PROT 0930 arm 2) | the flash's age, with the engine's arm held busy until it gets there (`PhaseGate::sideband_wait`, `steer`) | `m<phase>,h` |
 | `0x35` with the band's opening still in the pacer ring | the passes' own steps since the opening (`PhaseGate::band_steps`), and for the displayed frame the band's word two passes back (`PhaseGate::band_word`) | `b<steps>,w<word>` |
 | `0x35` no older than the display lag | neither arm nor wait: the screen still shows the white the band opens on | - |
@@ -125,7 +125,7 @@ Notes on the rows:
 ### Displayed flash
 
 Retail double-buffers its packet pools, so while the CPU builds frame `N` the display shows
-`N - 2`. Of the flash's two full-screen `POLY_F4` packets, one carries the block's value and the
+`N - 2`. Of the flash's two full-screen `POLY_F4` packets, one has the block's value and the
 other the value one step earlier, and the displayed frame is one step older than that. A step is
 the frame step `*(0x1F800393)`, `2` or `3` vsyncs through the band, rebuilt from the
 frame-duration history at `0x80084098` because the scratchpad is not in a main-RAM image. The
@@ -178,7 +178,7 @@ The gate aligns the engine's accumulator to the displayed frame's, and the image
 seated beside it at eight times that value, up to the RAM's ceiling
 (`RetailBattle::displayed_backdrop_cue`, `LEGAIA_BATTLE_BACKDROP_CUE`). A replay whose passes ran
 on other steps stops a vsync or two aside of the capture, and a weight that reached its ceiling
-inside the display lag does not say where the displayed pass stood. `gizam_summon_mid_cast` holds
+inside the display lag does not say where the displayed pass stood. `gizam_summon_mid_cast` has
 accumulator `280` on the `0x800` ceiling; its screen stood at `232`, weight `1856`, where the
 replay drew `1920` and a sixth of the backdrop a 5-bit step darker (`.9494` to `.9999`). Grade
 `disassembly` + `capture`.
@@ -227,14 +227,14 @@ retail frame is a fade is not imaged, and its reason is in the report.
 victim along the caster's line, and its sweep then knocks the victims back. A capture past the
 sweep (`theeder_summon_value_rows_rising` / `_parked`) holds the victim where the beam left it,
 and the position ring (24 passes) does not reach back to the hit, so a replay seeded on the
-captured ground placed the creature `380` units off retail's. The capture still holds the
+captured ground placed the creature `380` units off retail's. The capture still has the
 creature's position: slot 7's `+0x34` / `+0x38` and facing `+0x46`. The seed passes it whole
 (`BattleState::summon_seat_seed`, `LEGAIA_SEAT_SUMMON_SEAT`), and puts the victim back half a unit
 along the seat's facing (`RetailBattle::inflight_ground`), so the replayed knockback starts where
 retail's did. Both apply only in `0x35` / `0x36`, where the module phase byte is the module's.
 
 **The other victims.** The sweep knocks back the whole row, each Gilium on the pass on which the
-ray reaches it. Seeded where the capture holds them, the other two were knocked back a second time
+ray reaches it. Seeded where the capture has them, the other two were knocked back a second time
 and were about `400` units past retail's (`_parked`: `(-1544, 63)` against `(-1169, -62)`), their
 reaction clips on other cursors. Both captures were stepped from `theeder_summon_mid_cast`, the
 same cast in `0x33`, before every hit, and name it as their `cast_ground_source`. The corpus reads
@@ -243,7 +243,7 @@ and the replay puts every combatant on them.
 
 **The displayed ground.** Seeded on the right grounds, the replay still knocks the victims back
 on its own passes, and stands them a few units to tens of units off the frame on screen
-(`theeder_summon_value_rows_rising`'s Gilium `$2` at `(-1033, -108)` where retail's RAM holds
+(`theeder_summon_value_rows_rising`'s Gilium `$2` at `(-1033, -108)` where retail's RAM has
 `(-1025, -110)`; Palma's victims up to `100` units off). Each seat's position ring `+0x4C` holds
 one live pair a pass, so in the module band (`0x35` / `0x36`) the harness reads every live
 monster's pair two slots back (`RetailBattle::module_band_ground`) and the image child stands the
@@ -256,8 +256,8 @@ moves. `LEGAIA_DIAG_NO_MODULE_GROUND` turns it off.
 where the seat stands on the hit pass. The other two Gilium are struck where the seed stands them
 and the replay stores retail's headings (`1420`, `1268`). The latched victim in seat 5 is already
 sliding by then: the replay strikes it at `(61, 69)`, sixteen units from its seed, and stores
-`1624`, where the capture holds `1632`, the bearing from about ten units further along the same
-slide. The ground seat therefore carries a struck monster's heading `+0x46`
+`1624`, where the capture has `1632`, the bearing from about ten units further along the same
+slide. The ground seat therefore has a struck monster's heading `+0x46`
 beside its pair (`RetailBattle::module_band_struck_facing`): nothing turns the seat again inside
 the display lag, so the RAM's word is the frame's. `theeder_summon_value_rows_parked` `.9879` to
 `1.0000`, `_rising` `.9890` to `.9974`; no other module-band still moves.
@@ -281,14 +281,14 @@ its value record (`0x5C..`) on one frame (`0x801E8128..`). The seed lists the pl
 in flight, and the host uses their elapsed for the rows' glide too (`MultiReadout::age`). On the
 replay's own clock the rows were two frames younger on `theeder_summon_value_rows_rising` (each
 value `20` px further from its rest, the first row left of retail's and the others right); with
-the seat the frame reads `.916` for `.842`. Whether the replay opens the window late against the
+the seat the frame scores `.916` for `.842`. Whether the replay opens the window late against the
 gate is not measured. The rows' sides are the records' own: `0x5C` / `0x5D` spawn right of their
 rest and `0x5E` / `0x5F` left of it, which the port's one-sided glide missed.
 
 **Gate.** Arm 13 (the retract) is placed by the trail count `0x801F91FC`
 (`PhaseGate::trail_count`, the `r<n>` suffix) and arm 14 by the settle word `0x801F9204`
 (`PhaseGate::module_countdown`, as PROT 0903's arms). With both,
-`theeder_summon_value_rows_rising` reads `.648` (`.403` without) and `_parked` `.876` (`.614`),
+`theeder_summon_value_rows_rising` scores `.648` (`.403` without) and `_parked` `.876` (`.614`),
 with retail's camera exactly; the rest was the victims' ground. The retract drops the count by one
 a pass, so the displayed frame drew two more fan entries, and `display_phase_gate` adds
 `DISPLAY_LAG_PASSES` to `trail_count`. On the RAM's count, the rising frame's rows had finished
@@ -300,7 +300,7 @@ frame shows in neither framebuffer.
 (`cast_module_frame_step`: `4` on arms 5 to 14, where the voice clip's stop watch takes two thirds
 of PCSX-Redux's CPU) against the `2` and `3` that mednafen ran. The step is not the cause of the
 remaining difference: on a console's CD response time (`LEGAIA_BATTLE_CD_TIMING=console`, whose
-arm table reads `2` there), `rising` reads `.804` and `parked` `.913` against `.842` and `.916`.
+arm table reads `2` there), `rising` scores `.804` and `parked` `.913` against `.842` and `.916`.
 The child of a Mednafen state runs Mednafen's own timing ([emulator
 timing](../emulator-timing.md#cd-response-psxcdccpp)), whose recording of this cast runs arms 5 to
 14 at `3`, `1`, `1`, `1`, `2`, `2`, `2`, `2`, `3`, `3`; the two frames read `.842` and `.916`
@@ -309,7 +309,7 @@ there too.
 ## The track word in battle
 
 Retail's track-select word `0x8007BAC8` keeps the field track through a fight: every catalogued
-battle state holds a field or overworld id there, never the battle theme, which is started without
+battle state has a field or overworld id there, never the battle theme, which is started without
 the op-`0x35` store. The engine routes its battle swap through the start event that its field
 scripts use, so its copy of the word reads the battle theme. The `bgm` channel therefore compares
 the track that the engine stashed to resume (`World::audio.field_bgm_resume`), or its word itself

@@ -125,7 +125,7 @@ A round-prompt capture of the evolved-Cort fight falls somewhere in the life of 
 crystal columns
 ([battle-command-flow](../../subsystems/battle-command-flow.md#what-the-two-boss-stage-modules-do-overlays-968--969)),
 which outlive the hand-back by their own program. The fixed settle tick cannot place it:
-`cort_evolved_card_first_menu` holds the first column early in its fade, ten vsyncs into the
+`cort_evolved_card_first_menu` has the first column early in its fade, ten vsyncs into the
 prompt, and `cort_evolved_battle_first_menu` none.
 
 **Time.** The seed reads the column's depth-cue level `+0x78` less the display lag's ramp
@@ -149,7 +149,7 @@ displayed frame's corners and colours ([reading a retired
 table](../pixel-reasons.md#packets-a-rebuild-has-not-reached)). Retail's corners are `0.73%`
 farther from the screen's centre than the engine's on both axes (a similarity fit over 292 corners
 with a residue of a third of a pixel). The camera's depth is not the cause: the pose stepped
-`0.73%` in reads `.689`.
+`0.73%` in scores `.689`.
 
 The columns stay where the boss was when the drop placed them. The capture's column node holds
 `(0, 0, 800)` at `+0x14`, the formation seat, while the boss's live pair `+0x34` reads `813` by
@@ -161,7 +161,7 @@ inside one 5-bit step. The seat undoes the replay's history and changes no rule 
 
 **Later rounds.** A drive capture of the same fight was saved rounds after the columns, while the
 replay reaches its first strike inside their life, so their dimmed shells covered the frame
-(`battle_jou_cort_181_strike`, `.989`). A drive whose RAM holds no column removes the replay's on
+(`battle_jou_cort_181_strike`, `.989`). A drive whose RAM has no column removes the replay's on
 the capture frame (`LEGAIA_SEAT_ARRIVAL_GONE`, `World::retire_arrival_spawns`).
 
 ### States that cannot be seeded
@@ -193,8 +193,8 @@ drains the word `512` to `-8`, and arm 2 opens on `1016`. Held to step `2` from 
 pass, the replay's camera met the countdown (a module shot is tweened on it), while its bodies and
 the backdrop record, ticked on the frame step from arm 0, were a pass behind: the still's display
 matched the replay one pass nearer the gate (`exact` `.4869`, `.9838` with the gate moved a pass
-on). On the recording's own steps the gate is retail's and the still reads `.9838`. On the
-engine's priced band it reads the same, `zeto_call_wave_mid_cast` reads `.9998`, and
+on). On the recording's own steps the gate is retail's and the still scores `.9838`. On the
+engine's priced band it reads the same, `zeto_call_wave_mid_cast` scores `.9998`, and
 `zeto_big_wave_mid_cast`, whose frame is the camera alone, stays at `1.0`.
 
 **The pass that enters the arm.** For a capture-band seed the step applies from the first pass
@@ -216,14 +216,14 @@ On the priced arm 0 one pixel differs.
 
 **The band's opening on the census.** The image child's lead-in prices its passes on the
 action-state table until the capture's gate (`LEGAIA_LEADIN_TABLE_COST`), and for a capture-band
-seed it hands over to the census where the drive's acting seat enters the band
+seed it gives over to the census where the drive's acting seat enters the band
 (`LEGAIA_DIAG_LEADIN_BAND`, the pager `0x6E`). The table has no row for the CD holds `0x6E` /
 `0x6F`, and the default full-party row (`595`, a PCSX-Redux reading) over Mednafen's poll share
 priced each pass at `647`, step `3`. `cort_evolved_final_crisis_mid_cast`'s Mednafen ring holds
 the late `0x6F` passes, arm 0 and arm 1 at `333..390`, all step `2`, and the census prices the
 same passes at `378..391`. On the census `cort_mystic_circle_mid_cast` runs arm 0 on step `2`
 and differs from its state by `13` pixels (`5374` held at step `4` from `0x70`'s first pass,
-`2637` on the table). `cort_evolved_ultra_charge_mid_cast`'s camera reads `.998` (eye z `7283`
+`2637` on the table). `cort_evolved_ultra_charge_mid_cast`'s camera scores `.998` (eye z `7283`
 against `7315`, the same pixel count): its ring is arm 1's clamps alone, and the arm-0 step the
 census gives it is not the one retail ran. Most of the still's loss is that pose: moved by
 `still-camera-fit.py`'s best nudge (TR y `-2`, TR z `+6`, focus y `-1`, focus z `-6`), it
@@ -275,11 +275,11 @@ detail:
   their `enemy_hp` / `battle_party` details say so. One patch effect is recognised and not
   flagged: under a `shiny-seru` resident patch, a monster maximum that reads exactly the boost's
   `x135/100` (truncated) over the engine's disc value is the patch's write at battle init. The
-  three `shiny_refactor_gimard_*` states hold `133` over the disc's `99` HP and `27` over `20` MP.
+  three `shiny_refactor_gimard_*` states have `133` over the disc's `99` HP and `27` over `20` MP.
   Any other difference on those states still scores.
 - **`ram_injected` fields** (`p0.mp_max`) name what a capture probe wrote into a
   combatant after battle init. Battle init copies each party record's maxima
-  into its actor once (`FUN_80053CB8`), so a record poked later carries the
+  into its actor once (`FUN_80053CB8`), so a record poked later has the
   probe's value while the actor keeps the copy: `evolved_0x90_midcast` /
   `_0x91_midcast` (`autorun_evolved_cast.lua`) grant `999` MP into Vahn's record
   (`+0x108` / `+0x10A` / `+0x11E`) over an actor whose `+0x152` still reads `27`,
@@ -288,4 +288,4 @@ detail:
   `+0x152` once, and Lapis Wave (`0x801F6D1C`) or Fatal Decision changes the seat's alone. A
   replay seeded past such a cast never runs it, so the seed sets the seat to the capture's word
   (`RetailBattle::party_seat_mp_max_off_record`, the bar seed's `mp_max`):
-  `battle_deene_lapis_strike` holds `0` on every seat over records of `602`, `509` and `660`.
+  `battle_deene_lapis_strike` has `0` on every seat over records of `602`, `509` and `660`.

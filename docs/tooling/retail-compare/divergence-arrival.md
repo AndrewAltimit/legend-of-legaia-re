@@ -27,7 +27,7 @@ The three states below differ from retail only in timing that the seed does not 
 
 ### Camera mover in mid-glide
 
-`kor5_post_436_organic` holds its camera part-way through a glide. The state's mover
+`kor5_post_436_organic` has its camera part-way through a glide. The state's mover
 (`FUN_801DC0BC` on the actor lists) is `69` frames into an `80`-frame linear glide whose pair
 block runs pitch `-100 -> 700`, yaw `-780 -> 0`, eye Z `2740 -> 8320`, `H` `448 -> 400`. Retail
 reads `590 / -108 / 407` and eye Z `7552`, which are the pairs at `69 / 80`. The frame skips that
@@ -53,7 +53,7 @@ byte still ramping is taken back the two frame steps between the newest frame an
 `keikoku_chest_open` shows the party HP readout over a chest whose record is already running. The
 chest actor (`P1`, `+0x50 = 19`) is engaged (`+0x10 & 0x100`), stepping (`+0x9C = 0`) and parked
 on its lid's end-latch wait `2D 08` at `+0x2F`. The player object (`*0x8007C364`) holds
-`+0x10 = 0x090A0880`, with the engaged bit set (`keikoku_chest_pre` holds `0x09020880`, clear).
+`+0x10 = 0x090A0880`, with the engaged bit set (`keikoku_chest_pre` has `0x09020880`, clear).
 The countdown `_DAT_801F348C` still reads `0`, where a rearm under Field HP Display Immediate
 stores `0x28` (`0x801D0E24..0x801D0E2C`).
 
@@ -123,7 +123,7 @@ frame in which the player moves.
 A PCSX-Redux run from `town01_npc16_dialogue_first_page` confirms the engine's target. While the
 talk is open the globals do not move. Once it closes, a three-frame step eases eye Y
 `1117 -> 1158 -> 1194 -> 1226`, each step about an eighth of a gap that closes near `1450`. With
-the angles seated, `rimelm_wall_press_left`'s frame reads `1.000`. The `camera` channel's yaw
+the angles seated, `rimelm_wall_press_left`'s frame scores `1.000`. The `camera` channel's yaw
 tolerance absorbs a 13-unit miss, so it had read `1.000` against a frame that did not match.
 
 The headless `camera` channel keeps the snap's eye and scores it against the staging descriptor.
@@ -167,14 +167,14 @@ was worked out.
 
 ### Reading the other buffer
 
-A PCSX-Redux state holds both framebuffers. The one that is not on display is the pass between the
+A PCSX-Redux state has both framebuffers. The one that is not on display is the pass between the
 RAM and the frame on screen. Dump both with `pcsxr-state vram` and crop each at its own display
 origin.
 
 `kor_field_route_walk` displays the buffer at VRAM `y 240`. The one at `y 0`, scored the same way,
-reads `.998` against the engine seated on the rewind's first step alone (yaw `1735`, eye
+scores `.998` against the engine seated on the rewind's first step alone (yaw `1735`, eye
 `(0, 652, 4768)`, the player on the previous-pass pair `(1656, 3730)`), and the displayed buffer
-reads `.817` against it. So one step of the rewind is exact, and what the displayed frame misses
+scores `.817` against it. So one step of the rewind is exact, and what the displayed frame misses
 on a two-step seat (`.912`) is in the second step. One ease step past the first (`1769`, `622`)
 does not reach the fit that the open thread names ([open
 threads](../../reference/open-rev-eng-threads.md)).
@@ -214,7 +214,7 @@ the eight compass headings only that one fits (`.9995` over the follow-ease seat
 `.9945` on the RAM's). The node keeps one previous position and no previous heading, so no seat
 read from the RAM reaches the frame. The [displayed frame's
 sidecar](seeding.md#the-displayed-frames-sidecar) records the stored heading on each pass, and
-`kor3_field_route_walk_displayed` stands the player on the displayed pass's.
+`kor3_field_route_walk_displayed` puts the player on the displayed pass's.
 
 From such a state on, the engine's ease is retail's. A 110-vsync film of `kor3_field_route_walk`
 under a held Left ([walk film](../walk-film.md#what-it-has-settled)) starts on the state's live
@@ -230,7 +230,7 @@ The route that made the state is deterministic under PCSX-Redux: `korb2_field_ca
 on the harvester's hand) reaches the scene checkpoint on the same vsync `8557` with the same RAM.
 `LEGAIA_FILM_SCENE=kor` films every pass before it. The displayed frame is the RAM's pose of two
 passes earlier: the image child seated on that pass's row (player `(1680, -32, 3730)` heading
-`1024`, yaw `1770`, eye `(0, 611, 4768)`) reads `1.000`.
+`1024`, yaw `1770`, eye `(0, 611, 4768)`) scores `1.000`.
 
 | Pass | Player `(X, footing, Z)` | Yaw / eye Y | Staging yaw / eye Y |
 |---|---|---|---|
@@ -246,7 +246,7 @@ The previous pass's target is composed on the composer's floor and not on the fo
 `FUN_801DAB90` samples `FUN_80019278` through the MAN-header ladder
 (`World::sample_field_floor_height_static`), and under the player of the pass between that floor
 is already on the `768` tier while the footing still reads `-56`. The rewind takes that floor from
-the engine's seat (`EngineObs::walk_floors`, `RetailObs::reseat_walk_rewind_on_floors`). It reads
+the engine's seat (`EngineObs::walk_floors`, `RetailObs::reseat_walk_rewind_on_floors`). It scores
 `.923` on the state against `.913` without, and moves no other walking state.
 
 #### The older step
@@ -268,7 +268,7 @@ main RAM. The step can be computed, because the pad held one way throughout:
    previous pass's player.
 
 On `kor_field_route_walk` it answers `(-24, 0)`, the seat stands on the film's `(1680, 3730)`, and
-`image` reads `.997` (`.922`). No other walking capture in the corpus moves.
+`image` scores `.997` (`.922`). No other walking capture in the corpus moves.
 
 ### Holding a seat through the settle window
 
@@ -285,7 +285,7 @@ The zone camera therefore keeps what a seat wrote, with the pose that its snap c
 same pose there. `town01_npc16_dialogue_first_page`, `v0_1_pre_battle_tetsu` and the two Mei house
 doors read `1.000`. The card-boot states that snap again move a few thousandths each.
 
-The hold is keyed on the player's footing as well as the spot, and a seat stands the player before
+The hold is keyed on the player's footing as well as the spot, and a seat puts the player before
 the footing settles. When the footing settles under a player that has not moved, the hold moves to
 the settled height and the pose composed there (in `ZoneFollow`'s snap epilogue). Example:
 `deene_field_card_walk` is seated at `Y = -160` and stands on `512` a tick later. Its seat snap
@@ -346,7 +346,7 @@ resume:
 A swap in progress is the most common case of a misleading word. Op `0x35` sub-op `9` stores the
 new id at once, but the old track keeps the slot until the script's sub-op `0xA` commit
 ([audio](../../subsystems/audio/bgm-swap.md#the-track-swap-handshake-fun_800243f0--op-0x35-sub-op-0xa)).
-The two `garmel` states hold `_DAT_8007B750 = 0x9` (start pending, load settled). The word names
+The two `garmel` states have `_DAT_8007B750 = 0x9` (start pending, load settled). The word names
 `2033` / `2052` while the loaded barrier `0x8007BA9C` still names `2043` and the slot is silent.
 
 The same limit covers a flag that the running script wrote after the entry read it. `koin1`'s
@@ -443,7 +443,7 @@ kind-2/8 push (`FUN_80024EE4` links at bucket `a0`, the MES glyphs at bucket 1;
 
 The back wall's three poster panels are a video wall. `koin3`'s motion streams on `P0[5..=8]`
 cycle each panel's mesh with op `0x0E`
-([motion-vm](../../subsystems/motion-vm.md#op-0x0e---the-model-swap)), and the state holds the
+([motion-vm](../../subsystems/motion-vm.md#op-0x0e---the-model-swap)), and the state has the
 centre panel on a model whose nine cells tile one large image of Mary. The engine runs those
 streams, and the image child seeds each record's captured model (`retail_object_models`,
 `LEGAIA_SEAT_OBJECT_MODELS`) on the frame it captures.
@@ -488,7 +488,7 @@ The engine needs two things to match it:
   gated a vsync late, on `16`. The seed gives the engine the capture's measured step ([the seeding
   model](seeding.md)), and the gate is met on `15` (`21` on the RAM's side).
 - **First tick of the tween.** The tween is ticked in the frame in which its op ran; the state
-  holds its clock and the wait's sum on the same `21`. The engine's actor pass runs ahead of its
+  has its clock and the wait's sum on the same `21`. The engine's actor pass runs ahead of its
   script pass and first ticked it a frame later, which drew every scripted fade one frame light.
 
 With both, the dancers' colours are within a few levels of retail's (`(26, 20, 7)` against
@@ -512,7 +512,7 @@ only as far as the RAM's pass allows, so the rest is a limit of the capture.
 A script that waits for a clip to end spins on `AD <target> 08`, and the PC of a capture parked
 there does not say how far the clip has run. A gate on the PC alone is met on the first tick that
 the engine's record stands on the `AD`, where the clip has only begun. The gate therefore also
-carries the clip:
+has the clip:
 
 | Wait | Gate | Met when |
 |---|---|---|
@@ -548,8 +548,8 @@ op on the target's `+0x94`, raises its `0x400` and returns past the op. The disp
 own PC until the walk kernel lands the leg. A capture parked on that op says nothing about the leg
 through its PC; the target's spent units `+0x54` do.
 
-A gate on a cross-context op whose target node carries the halt bit with a compass walk seated
-therefore carries the target byte and that cursor (`ScriptGate::walk`, the `:w<id>.<units>` tail
+A gate on a cross-context op whose target node has the halt bit with a compass walk seated
+therefore has the target byte and that cursor (`ScriptGate::walk`, the `:w<id>.<units>` tail
 of `LEGAIA_SCRIPT_GATE`). It is met once the engine's leg on the same placement
 (`World::npc_compass_walk_accum`) has spent as many units, or has landed. A leg spends one unit a
 vsync, so the image child's gate takes the display lag's vsyncs off.
@@ -591,7 +591,7 @@ Three rules put the engine on the same pass:
 - **The acting seat's heading.** The case-6 arm subtracts the attacker's `+0x46`, which `0x14`
   recomputes from the target bearing (`0x801E3078..0x801E3088`). Before that store the heading is
   the one that Vahn's last turn left (`34`), which the replayed prompt does not restore, so the
-  seeding stands the seat on it (`RetailBattle::seeded_facing`). A Spirit turn (category `4`)
+  seeding puts the seat on it (`RetailBattle::seeded_facing`). A Spirit turn (category `4`)
   writes no heading at all, so the acting seat's is kept through its band and its Done tail too
   (`nivora_duel_pre_megaton_press`: Gala at `3980`, which the Done band's case 6 subtracts from
   the yaw counter).

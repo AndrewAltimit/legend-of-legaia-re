@@ -93,7 +93,7 @@ at the capture tick (`world_map_panel_host::hud_phase_hold`). A state whose coun
 
 A countdown still running in RAM belongs to a pass newer than the frame on screen. The image child
 is aligned on the value two passes back (`displayed_countdown`: `DAT_1F800393` a pass, no higher
-than the idle). `koin1_coin_counter_open_retail` holds `1` under a step of `3`: its screen has no
+than the idle). `koin1_coin_counter_open_retail` has `1` under a step of `3`: its screen has no
 readout yet, and the next pass draws one.
 
 The overworld runs the same HUD on its far idle (`0xA0` frames), which is longer than the run
@@ -180,7 +180,7 @@ the nearest record left: the cells as the frame after the displayed one uploaded
 (`retail_older_buffer_cell_rects`, in the `LEGAIA_SEAT_VRAM_RECTS` file, written after the
 engine's cycler output). `FUN_80019D50` builds each repacked row as a `[x, y, w, h]` block at the
 packet cursor `*(0x1F8003A0)` (`0x80019DA0..0x80019DD4`) and `LoadImage`s it from there
-(`0x8001A004..0x8001A030`). Each of the two frames that a state holds therefore keeps its uploads
+(`0x8001A004..0x8001A030`). Each of the two frames that a state has therefore keeps its uploads
 in its own packet buffer: `DAT_8007B728[gp+0x434]` for the newest, which VRAM matches, and the
 other for the one before. The fallback is one frame off by construction.
 
@@ -243,11 +243,11 @@ that table's packets corner for corner, and no other number comes close
 (`fog_table_passes_capture_disc`). The displayed frame is the table before it. A fixed three
 passes was one too many on a PCSX-Redux state saved before its walk.
 
-- `nilboa2_field_door_hop` was saved after its walk. Its RAM holds both tables, the pool rolled
+- `nilboa2_field_door_hop` was saved after its walk. Its RAM has both tables, the pool rolled
   back one and two passes; its back page rasterises the second, and its displayed page is the pool
-  three back. It reads `.999` (from `.997`). A sheet that its newest table draws over a cliff
+  three back. It scores `.999` (from `.997`). A sheet that its newest table draws over a cliff
   triangle and the screen does not is this lag, not a draw-order rule.
-- `concnow_field_door_hop` reads `1.000`.
+- `concnow_field_door_hop` scores `1.000`.
 
 **The step of each pass.** Every pass is taken back by the step it ran, not by the newest one
 (`fog_pass_steps`). The pacer `FUN_80016B6C` holds the pass's step at `0x1F800393` and the one it
@@ -260,7 +260,7 @@ step was already `3`: `.9995` from `.9756`.
 **A state saved inside the walk.** `FUN_8003F348` zeroes the live count `0x8007BCA8` and adds each
 record as it passes it. A count short of the records that are up, over a table that already holds
 fog, is the walk's cursor: the records past it have not taken the frame's step, so they go back one
-pass fewer (`fog_walk_cursor`). `vell_fog_field` holds `24` records under a count of `14`: `.9997`
+pass fewer (`fog_walk_cursor`). `vell_fog_field` has `24` records under a count of `14`: `.9997`
 from `.9681`.
 
 ### A raised gate over an empty pool
@@ -272,24 +272,24 @@ A field or world-map state whose gate is up over no live record therefore passes
 small part of the visible-tile window culls most new sheets on their first walk
 ([the pool's cull](../../subsystems/field-ambient-fx.md#a-raised-gate-can-hold-an-empty-pool)).
 
-`urudre2_dark_floor` is the case. Its RAM holds the gate up, the scene's one region enabled and
+`urudre2_dark_floor` is the case. Its RAM has the gate up, the scene's one region enabled and
 no live record, and neither of its two ordering tables holds a sheet (CLUT `0x7640`). The child
 drew four half-sheets of its own pool across the top right of the floor, and the subtractive
 purple grade left them as a brighter patch, two 5-bit steps up on every channel, over rows
 `0..31`. With the shake corrected (the displayed pass's eye, which the [sidecar](seeding.md#the-displayed-frames-sidecar)
 records), the empty pool takes the still from `.9510` to `.9998`; on its own it takes it from
-`.4005` to `.4237`. `urudre2_dark_floor_displayed` reads `.9998`.
+`.4005` to `.4237`. `urudre2_dark_floor_displayed` scores `.9998`.
 
 ### Vertical offset
 
 A sheet is drawn against the camera's eased vertical offset `_DAT_8007BCAC` (`FUN_8003F3FC` at
 `0x8003F448`), which depends on the ground the player has walked. The child sets it together with
 the records (`LEGAIA_SEAT_FOG_OFFSET`). `concnow_field_door_hop`'s word reads `163` to the
-engine's `233`: every sheet was about `70` units high, and with the seat the frame reads `.996`
+engine's `233`: every sheet was about `70` units high, and with the seat the frame scores `.996`
 from `.887`.
 
 The RAM's word is the newest pass's, and the ease climbs on through the lag, so the displayed
-sheets stood on an older value. A state that carries the [displayed frame's
+sheets stood on an older value. A state that has the [displayed frame's
 sidecar](seeding.md#the-displayed-frames-sidecar) is seated on the offset its displayed pass's
 fog walk read: `concnow_field_door_hop_displayed` reads `157` there against the RAM's `163`, and
 scores `.9963` where the RAM's word leaves `concnow_field_door_hop` at `.7968`.
@@ -305,7 +305,7 @@ state's, assumed constant through the passes.
 
 Rewound by the rate alone, each sheet round the player was a pass or two older than retail's, and
 an older sheet is brighter and wider while it fades in. `ending_vignette_rimelm_walkaway` drew the
-mist band round Vahn one 5-bit step high on every channel. With the box rule it reads `.9936`,
+mist band round Vahn one 5-bit step high on every channel. With the box rule it scores `.9936`,
 `stone_field_route_walk` `.9998` and `teien_field_run` `.9999`.
 
 ## Sprite-arm sheets
@@ -335,7 +335,7 @@ written as both keyframes of every part so that the mode-6 tail packs them back 
   (record `8`) that live about `60` vsyncs. `bubu2_field_door_hop` holds slot `1` at `20` and no
   part at all, and the child drew a pale disc in front of Vahn.
 
-With the seat `kor_field_route_walk` reads `.909` (`.862` before), and the two other Sol Tower
+With the seat `kor_field_route_walk` scores `.909` (`.862` before), and the two other Sol Tower
 stair walks `kor3_field_route_walk` / `kor4_field_route_walk` `.988` / `.984` (`.954` / `.953`).
 
 ### Level and pose of a sheet
@@ -400,7 +400,7 @@ of that state's difference was the bowl's six screen-sized `POLY_FT4`s (corners 
 screen), whose corners are where the GTE's saturated `IR` and `SZ` put them, not a pinhole
 projection ([renderer](../../subsystems/renderer/limits.md#the-gtes-register-limits)). Its texture
 page and CLUT rows are byte-identical to retail's. With the limits applied under PSX mode the
-state reads `.907` (`.822` before).
+state scores `.907` (`.822` before).
 
 ### Text balloon
 
@@ -415,13 +415,13 @@ the handler draws with the timer before it adds the frame step). If the newest b
 in its one-pass startup there, the displayed one is the predecessor that its first pass killed.
 That node has been unlinked, so it is found by its handler word in the actor pool, and taken only
 if there is a single killed node of the same script bank with a timer short of its total.
-`kor4_field_route_walk` holds `Elevator 7F` at `5` and shows the killed `Sol Dayschool` at `75`.
+`kor4_field_route_walk` has `Elevator 7F` at `5` and shows the killed `Sol Dayschool` at `75`.
 
 The balloon replaces the field's on the capture frame (`LEGAIA_SEAT_BALLOON`, `none` for a frame
 that drew none). It is measured there as the spawner measures before the first draw, because an
 unmeasured balloon draws its window without its line. The window is widget record `3`, the class-0
 marble frame, not the dialog box's gradient ([place-names](../../formats/place-names.md)). With it
-`kor3_field_route_walk`, which had no `Sol Broadway`, reads `.988` and `kor4_field_route_walk`
+`kor3_field_route_walk`, which had no `Sol Broadway`, scores `.988` and `kor4_field_route_walk`
 `.984`.
 
 ### Incense notice
@@ -452,7 +452,7 @@ history of clamped entries (`0x2BC` in all sixteen) reads step `3` off its large
 each pass behind a clamp ran step `4` (`pass_steps`, confirmed by the older table's floor or the
 pacer's step bytes, `display_pass_steps`). Burning Attack's fire tunnel, PROT 0903's row scroller
 on `(504, 112, 8, 128)` at `dy 1`, therefore goes back eight rows and not six:
-`gimard_burning_attack` reads `.9998`, against `.7002` on the rung, and the scrollers of
+`gimard_burning_attack` scores `.9998`, against `.7002` on the rung, and the scrollers of
 `cort_mystic_circle_mid_cast` (the shield sphere), Big Wave, Doomsday and Genocidal Cannon close
 part of their difference the same way. Passes of two different steps keep the rung.
 
@@ -463,7 +463,7 @@ Three cases need more care:
 - **Queued rolls.** A roll that the GPU has not drawn is not in the VRAM. A scroller's
   `StoreImage`, `MoveImage` and `LoadImage` wait in libgpu's queue behind the table being drawn: a
   ring of 64 `0x60`-byte entries at `0x801C9590`, written at `0x80078E58` and drained from
-  `0x80078E5C` (`FUN_8005A1C0`). `queued_scroll` reads them. `keikoku_chest_open` holds both
+  `0x80078E5C` (`FUN_8005A1C0`). `queued_scroll` reads them. `keikoku_chest_open` has both
   parts' six commands there, and `keikoku_chest_pre`, a pass later in the same period, none. Each
   state's own table, rasterised with the mist at that phase, agrees with its still on `.999` of
   the pixels.
@@ -478,7 +478,7 @@ Three cases need more care:
   flag `0x4F3` (`2F 14` / `2F 13`). With the flag down the loop only sets its wait again, at
   `dy 2`, so both lag ticks rolled: the points-box still's marquee stood six rows off while the
   dance hall's other rate was taken for it. With the current rates for both, the drum was a roll off on four of
-  the five retail dance states; corrected, `minigame_dance_retail_ready` reads `.991` (from
+  the five retail dance states; corrected, `minigame_dance_retail_ready` scores `.991` (from
   `.981`), `_judged` `.988` (from `.971`) and `_go_in` `.993` (from `.992`). No other state in the
   library holds such a program on such a tick.
 
@@ -493,10 +493,10 @@ copy that its own pass made, two ticks before the RAM's, and that copy's source 
 
 A torch or a brazier is a sprite-arm sheet whose record turns its texture cell (`+0xA8..+0xAE`)
 by op `0x24` between waits, in a loop that never retires. `dolk2`'s torches step a cell a pass
-along two rows of eight. The sprite-arm seat (`LEGAIA_SEAT_SPRITE_ARMS`) carries the cell the
+along two rows of eight. The sprite-arm seat (`LEGAIA_SEAT_SPRITE_ARMS`) has the cell the
 displayed pass drew: `sheet_cell` replays the record on the engine's move VM until it stands
 where the RAM's program does (the PC `+0x70`, the loop registers `+0x88..+0x8E` and the cell),
-then takes the two displayed passes off it. `dolk2_room_93_81`, with five torches in view, reads
+then takes the two displayed passes off it. `dolk2_room_93_81`, with five torches in view, scores
 `.9999` from `.9883`. A record that draws a random number is not replayed, and keeps the engine's
 cell.
 
@@ -509,7 +509,7 @@ cell as the displayed frame sampled it (`retail_clut_walk_rects`): the actor's a
 `+0x68` and next frame `+0x6E` are run back two ticks by the walker's own rule (a tick that left
 the accumulator at zero fired and stepped the frame; any other took one frame step off it), and
 the frame that state had copied last is read from its source strip. `map02_field_door_hop`'s
-ocean head `(0, 506)` holds frame `3` in the RAM and frame `2` on screen; seated, the still reads
+ocean head `(0, 506)` holds frame `3` in the RAM and frame `2` on screen; seated, the still scores
 `.9950` against `.9480`.
 
 ### VRAM left by the scenes before
@@ -601,7 +601,7 @@ stride under a standing retail figure: `izumi_arrival_revisit`'s hunters (flats 
 hold the stand clip `1` in the RAM and drew the walk clip `2`. A stream-bound placement whose
 stream walks takes the state's clip before the cursor is placed
 (`World::seed_ambient_walker_clip`, bound out of the slot's bank as a cue's re-target is;
-`LEGAIA_DIAG_NO_WALKER_CLIP=1` keeps the engine's). `izumi_arrival_revisit` reads `.9994`
+`LEGAIA_DIAG_NO_WALKER_CLIP=1` keeps the engine's). `izumi_arrival_revisit` scores `.9994`
 from `.9893`, `izumi_hunters_field` `.9944` from `.9891` and `doman_field_card_boot` `.9998`
 from `.9954`.
 
@@ -661,9 +661,9 @@ because the anim tick `FUN_800204F8` multiplies its step by `DAT_1F800393` befor
 (`mult a0,v0` at `0x80020660` / `0x80020680`). `rewind_clip_cursor` wraps a loop and clamps a
 one-shot. In `nivora_cutscene_delilas_intro` Noa loops clip `45` while her line is up, from the
 scene bank's record `44` (byte-identical to the clip that retail's `+0x4C` points at), and the
-state holds cursor `48` on a step-`2` frame. The clip carries the blend gate with divisor `4`, a
+state holds cursor `48` on a step-`2` frame. The clip has the blend gate with divisor `4`, a
 step of `4`, so the displayed cursor is `48 - 4 * 2 * 2 = 32`, where her arms hang. Taken back by
-the step alone (`40`) they were half raised and the frame read `0.973`; at `32` it reads `0.995`.
+the step alone (`40`) they were half raised and the frame read `0.973`; at `32` it scores `0.995`.
 
 **A finished one-shot** is not taken back: its cursor is on the limit (`frames * 16 - 1`, or `0`
 reversed) with the end latch `0x100` up. The tick clears the latch and raises it again on every
@@ -768,7 +768,7 @@ RAM holds it (`retail_actor_tints`, `LEGAIA_SEAT_TINTS`), and set on the capture
 does not run: `conc3_mist_night_free_displayed`'s figure keeps one.
 
 Example: `conc3_ceremony_mist_pillar_displayed`'s figure in the basin (flat `64`) fades out of a
-white cue, `0x400 -> 0` over `60` with `8` left. The RAM holds `136`; the displayed pass drew
+white cue, `0x400 -> 0` over `60` with `8` left. The RAM has `136`; the displayed pass drew
 `273` on the state's step-`4` passes. Without the seat the figure drew a 5-bit step darker than
 retail's on most of its pixels.
 
@@ -790,7 +790,7 @@ pool `0x801C66A0`. An angle still turning is taken back on its slot's own line
 - **A ramp that has run out.** A freed slot keeps its ends but not when it ended. A motion stream's
   tween (ops `0x15` / `0x16`) is dated by the `0x05` wait behind it, whose count `+0x8B` started on
   the install's pass (`ended_stream_tween`; `juui1_vortex_noa_close`'s rolls drew `66` and `132`,
-  the RAM holds `60` and `120`). A head's turn has no such count, so the actor is left on the
+  the RAM has `60` and `120`). A head's turn has no such count, so the actor is left on the
   replay's own ramp (`vozz_tree_closeup_noa_vahn`).
 
 ### Headings turned inside the lag

@@ -55,7 +55,7 @@ The player is scored only while retail's heading still equals the arrival facing
 `_DAT_80073EFC` that the entry script's `4C 3A` gave it. A card load zeroes that word,
 so every card-boot state is scored. Once the pad has turned the player, the heading
 depends on earlier input and is not scored. The seed copies it as the arrival facing,
-so that an entry script's `4C 3A` in the settle window hands over the same heading. The
+so that an entry script's `4C 3A` in the settle window gives over the same heading. The
 image child takes retail's heading in every case, as `LEGAIA_SEAT_HEADING`. A non-zero
 arrival facing is a door's. The card-load seed zeroes it, so it is set before settling.
 

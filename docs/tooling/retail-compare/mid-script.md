@@ -83,7 +83,7 @@ window's row leads. If the engine never enters the phase, the gate falls back to
 
 - **Typing.** `casino_ticket_counter_dialog` shows "This is the P" with the rest of its page still
   to type. Met on the page's wait, its frame showed the whole page and read `0.976`; met on the
-  counter it reads `0.992`.
+  counter it scores `0.992`.
 - **Pickers.** A prompt that ends on a picker byte waits in `0x19` like any page, and only the
   confirm press opens the menu
   ([`mes.md`](../../formats/mes.md#dialog-window-pager---fun_801d84d0)), so the seed presses once
@@ -103,7 +103,7 @@ window's row leads. If the engine never enters the phase, the gate falls back to
   page).
 - **A fresh box after a collapse.** After the `0x48` collapse the pager counts `_DAT_801F273C`
   down from `0x18` with no box drawn, then loads the next page (state `2`), while the row table
-  still holds the page before. The gate is met on its own page once the engine's box has collapsed
+  still has the page before. The gate is met on its own page once the engine's box has collapsed
   and counted as far (`RowWindow::box_gone`). `urudre3_zopu_hall` is parked on Songi's line at
   `+0x3AD`, with `20` of the count left and Zopu's row `+0x39E` in the table. Met on any page up,
   its frame showed Zopu's box still typing (`.788`; `.993` on the count).
@@ -143,9 +143,9 @@ runs through a box (a camera glide, a placement's leg) is behind the text in the
   capture aligns the glide to retail's frames left. The two clocks do not have to agree: a glide
   armed ahead of a box runs through however long the recorded player took to press, which the
   replay does not share, so the engine's glide stands a constant number of frames off retail's on
-  every frame of the wait and no frame holds both. `juui1_vortex_exit_flash` holds `87` left on
+  every frame of the wait and no frame holds both. `juui1_vortex_exit_flash` has `87` left on
   wait `36` at step `3`; gated on the glide the engine ran to wait `39`, and the three flying
-  placements were `48` units past retail's. `vozz_tree_revival_return` holds `60` left on wait
+  placements were `48` units past retail's. `vozz_tree_revival_return` has `60` left on wait
   `64` of `P2[17]`'s `4A 46 00` behind a paged line; waited out on the glide, the record left the
   wait and its `A2 09 23` bound flat `9`'s clip `35` over the `34` on screen (`.9914`; on the wait
   `.9946`).
@@ -172,7 +172,7 @@ runs through a box (a camera glide, a placement's leg) is behind the text in the
   as its camera mover already did. `dream_noa_purple`'s record arms a glide again with `331`
   frames left to `60` and walks the player beside it; counted from the frame after, the gate put
   the player one step past retail's.
-- **No mover on the lists.** Retail frees the mover when its glide ends, so such a capture holds a
+- **No mover on the lists.** Retail frees the mover when its glide ends, so such a capture has a
   finished shot, and the gate is met only once the engine's glide has finished too.
   `name_input_ui` is parked on the opening's `49 03` one op after a 16-frame glide, and the first
   tick on that PC is the glide's first frame.
@@ -182,7 +182,7 @@ runs through a box (a camera glide, a placement's leg) is behind the text in the
 - **A walk-to-tile's wait.** `B3 <t> 0A` tests the halt bit that a walk-to-tile on the same actor
   (`C7 <t> <x> <z> <mode>`) raised, so the record stays on that PC for the whole walk. On the
   player (`0xF8`) the op halts the record and sits on the record's own `+0x94`; on a placement it
-  halts the placement. `ScriptGate::tile_walk` carries the target, the tile and the walker's
+  halts the placement. `ScriptGate::tile_walk` has the target, the tile and the walker's
   distance left, and the gate is met once the engine's walker is as near. A walker that arrived on
   the capture's frame has dropped its halt bit with the record still on the test, and is met once
   the engine's arrives too. Three `concend` checkpoints 60 vsyncs apart had all met on the first
@@ -193,7 +193,7 @@ runs through a box (a camera glide, a placement's leg) is behind the text in the
   FaceTarget leg on it, and the record's next cross-context op on that placement waits for the
   turn. The leg's last frame clears the placement's `0x400` in its actor tick (`FUN_8003774C`,
   `0x80038004`), after the record's slice, so a capture can hold the record on that op with the
-  turn already done. Such a gate carries `FACE_LANDED` in `ScriptGate::walk`. It is met once no
+  turn already done. Such a gate has `FACE_LANDED` in `ScriptGate::walk`. It is met once no
   face leg turns that placement in the engine (`World::npc_face_leg_in_flight`), and the child
   takes its frame the display lag before that. `credits_eddoman_fullscreen_pcsx` is parked on
   `AC 14 07` behind `CC 14 85 0F 00 15`. On the PC alone flat `20` was on the turn's first frame
@@ -201,14 +201,14 @@ runs through a box (a camera glide, a placement's leg) is behind the text in the
   `.992`.
 
 - **A face leg in flight.** With the halt still up, the leg's count `+0x54` says how far the turn
-  has run (the frame step a tick, the arming frame's included). `ScriptGate::face` carries the
+  has run (the frame step a tick, the arming frame's included). `ScriptGate::face` has the
   target and that count. The gate is met once the engine's leg has spent as many or finished
   (`World::npc_face_leg_accum`), and the child takes its frame the display lag before that. The
   count itself is not taken back, because a leg younger than the lag was armed after the displayed
   frame was built. `conc3_ceremony_mist_monsters` is parked on `B2 40 18` with flat `64` six
   frames into `CC 40 85 0F 00 3D` and flat `61` twelve into the `CC 3D 85 0F 00 40` two passes
   before it. On the PC alone the engine met it on flat `64`'s first turn frame and drew flat `61`
-  a pass past the displayed frame's turn (image `.943`, facing `.998`); with the rule it reads
+  a pass past the displayed frame's turn (image `.943`, facing `.998`); with the rule it scores
   `.961` and `1.0`.
 
 - **A face leg of the gate's record.** The resume replays the gate's record from its first opcode,
@@ -220,9 +220,9 @@ runs through a box (a camera glide, a placement's leg) is behind the text in the
   (`scripted_seats::record_face_flats`). `conc3_ceremony_mist_monsters_displayed`, recaptured two
   passes on from `conc3_ceremony_mist_monsters`, holds flat `61` landed on `2350`; seated there, the
   soldier stood a turn's last steps ahead of retail's (image `.9054`), and on the replay's turn the
-  still reads `.9263`. A sidecar with `actor` rows names the displayed pass's heading, and the
+  still scores `.9263`. A sidecar with `actor` rows names the displayed pass's heading, and the
   child takes that one ([the sidecar](seeding.md#the-displayed-frames-sidecar)): the recaptured
-  still reads `.9622`.
+  still scores `.9622`.
 
 ### Scene changes
 
@@ -278,7 +278,7 @@ frames were:
   `+0x814` / `+0x81C`). One that retail has spent, with its field-BGM source stopped, fires now;
   one still counting takes its elapsed vsyncs (`retail_obs::seat_timed_release`). In
   `chapter2_garmel_pre_songi` and `chapter2_garmel_pre_zeto`, `P2[12]` runs `9 (2033) · 5 (100)`
-  and pages a line, and both states hold `2043` stopped behind the pending commit.
+  and pages a line, and both states have `2043` stopped behind the pending commit.
 
 ## Reaching the gate
 
@@ -347,7 +347,7 @@ A capture inside a conversation holds the context of the placement the player ta
 The engine keeps a placement's idle body on a channel and runs a talk on its inline runner, so a
 record that the engine finds only on its idle channel is engaged at the settle tick through the
 interaction probe's own dispatch (`World::trigger_field_interact`), on the placement whose
-interaction record carries the capture's head bytes. The runner holds its PC on a segment's start
+interaction record has the capture's head bytes. The runner holds its PC on a segment's start
 while the box is up, as retail's `+0x9E` does, and the gate reads it like a timeline. The headless
 seed runs talks on the inline runner as both play hosts do (`WorldToggles::use_vm_dialogue`);
 without it the record never left its idle channel, and the innkeeper states were sampled with no
@@ -358,7 +358,7 @@ box on screen.
   (`post_battle_resume`). `v0_1_post_battle_tetsu_town` is held on "You did well." at `town01`
   `P1[10]` `+0x804`, past the sparring fight's `3E FF 04` / `21` at `+0x7F7`. Opened at the entry,
   the talk reached that line only through the fight, and the frame was sampled with no box.
-- **From the install slice.** The same capture holds the system context on its install park
+- **From the install slice.** The same capture has the system context on its install park
   (`+0x9F`): the return engaged Tetsu from the install slice (`B1 2E 08` behind the `0x23C` test),
   so the loop never ran a pass. An engagement is therefore taken early by the same rule as a
   resume ([below](#a-record-that-took-the-player-at-the-install-pass)). Left to the settle tick,
@@ -367,7 +367,7 @@ box on screen.
   partition-0 context like a talk. The engine keeps its idle body on the object-bind channel and
   runs a touch on the inline runner with a prop binding (`World::start_prop_interaction`). The
   seeded player is already where retail's was, so no contact posts that touch, and a gate that the
-  engine finds only on an object channel touches the prop whose record carries the capture's head
+  engine finds only on an object channel touches the prop whose record has the capture's head
   bytes. `tower_field_walk` was saved in the lift's `P0[17]` at `+0xF4`, the `B3 F8 0A` arrival
   test after the player's walk onto the platform (`C7 F8 1F 0F 02`). Left on its channel at
   `+0x14` the gate was never met in the deadline; touched, it is met a few ticks after the settle.
@@ -404,7 +404,7 @@ per-frame loop (`town01` from `+0xA3`, `map01` from `+0x143`) never entered.
 A resume at the settle tick would run that loop sixty times first, with a free player. The loop's
 first pass selects a region: it raised `0x19D` / `0x19E` in `town01` and `0x528` in `map01`, bits
 that no retail state of the opening holds, and picked the cave-brown clear colour under
-`rim_elm_zoom_intro`. The gate therefore carries the system PC (`ScriptGate::system_pc`, the
+`rim_elm_zoom_intro`. The gate therefore has the system PC (`ScriptGate::system_pc`, the
 `:s<pc>` tail of `LEGAIA_SCRIPT_GATE`), and the record starts on the first tick on which the
 engine's own system script is there (`ScriptGate::drive_resume`), before the next pass. The
 record's latches are then left to the replay instead of being raised at the settle tick.
@@ -412,7 +412,7 @@ record's latches are then left to the replay instead of being raised at the sett
 This applies only to a park in the install slice. The engine first reaches a park inside the loop
 (one that a later jump returns to, `legaia_engine_capture::script_gate::loops_back_to`) on the
 tick before its own first pass, while retail's body has already run there. `rikuroa_post_caruban`
-and the `garmel` captures hold the selector bit that that pass raises, and keep the settle-tick
+and the `garmel` captures have the selector bit that that pass raises, and keep the settle-tick
 resume.
 
 ## Engine faults found by the replay

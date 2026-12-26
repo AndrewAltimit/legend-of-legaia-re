@@ -4,7 +4,7 @@ Part of the [retail comparison corpus](../retail-compare.md): differences on fie
 states that come from script history, entry flags, and wall or floor geometry. Use this page when
 a `flags`, `view_window`, `footing` or `image` score is low and the engine's rule looks right.
 
-A save state holds the result of everything that ran before it. The *seed* loads the save and lets
+A save state has the result of everything that ran before it. The *seed* loads the save and lets
 the scene settle, which runs some scripts again and skips others. Where that leaves another value
 than retail's, the corpus writes the captured value over the engine's (a *harness seat*), or
 leaves the observable unscored.
@@ -42,7 +42,7 @@ ring is the only record of who moved:
 | `battle_ropeway_party_noa_sonic_javelin_open` | Gala, whose ghost is the translucent figure across the left of the frame | `(18, 14)` a pass |
 | `player_steal_skeleton_pre` | second skeleton, countdown spent | rings `(56, -622)`, `(56, -622)`, `(44, -611)`, and the screen on the last |
 
-The image child stands each bystander whose ring moved on the displayed frame's pair
+The image child puts each bystander whose ring moved on the displayed frame's pair
 (`RetailBattle::engine_image_displayed_bystanders`, `LEGAIA_BATTLE_DISPLAYED_BYSTANDERS`), after
 every ghost bit is derived. The bits stay those of the RAM's ground, because the pass that drew
 the frame on screen derived its bits on poses one pass older still. On the RAM's ground the
@@ -84,7 +84,7 @@ The windowed static objects stand on an older ladder: the sweep `FUN_801D7B50` f
 height when it spawns it, and a door moves the player before the region's record installs the new
 rungs. Each actor's height less its descriptor's own offset names the rung it was spawned on
 (`retail_window_actors`, `LEGAIA_SEAT_WINDOW_ACTORS`, `World::seed_window_spawn_ladder`). In
-`rikuroa` this moves whole cliffs: one room reads `1.0000` from `.6884`, another `.9988` from
+`rikuroa` this moves whole cliffs: one room scores `1.0000` from `.6884`, another `.9988` from
 `.6424`. The live game keeps the same two ladders apart (`StaticObjectWindow::spawn_lut`).
 
 The player stands a pass behind the rungs. His tick `FUN_801D1344` leads actor list `0`, and the
@@ -92,10 +92,10 @@ oscillators `FUN_801DA930` and the ramp pool `FUN_80036D80` follow it on the sam
 floor his settle glides to is the one the pass before left. A placement ticks on list `2`, after
 them, and reads the pass's own rungs. A `concnow` sidecar holds the two side by side: the player
 on `-232` and Noa (flat `50`) on `-233` on the displayed pass, the player on `-233` a pass later,
-and the same one-pass lag on each of its six passes. The seat stands the player on the rungs one
+and the same one-pass lag on each of its six passes. The seat puts the player on the rungs one
 pass (the frame step's units of the oscillator's step) further back than it writes them
 (`World::seed_floor_ladder`). At `concnow`'s close shots a unit of height is about a pixel of the
-whole figure: `concnow_field_door_hop_settled` reads `.9982` from `.9508` and
+whole figure: `concnow_field_door_hop_settled` scores `.9982` from `.9508` and
 `concnow_field_door_hop_displayed` `.9985` from `.9963`.
 
 <a id="a-glides-start-pose-is-history"></a>
@@ -193,7 +193,7 @@ The `view_window` channel follows the bit, because each selector arm ends on its
 | `3` | `0x19E` | `+0x214` | `46 24 F6 FA 0A 0D` = `(-10, -6, 10, 13)` |
 | `4` | `0x19F` | `+0x267` | `46 24 F9 F9 08 27` = `(-7, -7, 8, 39)` |
 
-`cort_evolved_approach_cutscene` holds `0x19F` and `(-7, -7, 8, 39)`, which retail took at the
+`cort_evolved_approach_cutscene` has `0x19F` and `(-7, -7, 8, 39)`, which retail took at the
 arrival tile; `jouind P2[4]` has sat the loop out since. Vahn stands on region type 3, so the
 settle at the seat takes the `0x19E` arm and writes `(-10, -6, 10, 13)`, all four bytes apart.
 
@@ -246,7 +246,7 @@ arm is the first `Set` / `Clear` on either side of each `CD F8` test (`box_arm_f
 Example: `conc3`'s loop raises `0x6DE` as the outside arm of `CD F8 0A 0E 33 48` at `+0xAC`, and
 nothing in the scene lowers it. The settle's passes at the seat raised it under
 `conc3_ceremony_lab`, whose cutscene holds the player in the lab at tile `(86, 59)` with retail's
-system context waiting on the pass start `+0xAC` and the bit down. With the hold, `flags` reads
+system context waiting on the pass start `+0xAC` and the bit down. With the hold, `flags` scores
 `1.000` (from `.999`).
 
 ### Clear colour
@@ -280,7 +280,7 @@ clears the flag, and the engaged placement holds the system loop, as retail's do
 return ([script-vm](../../subsystems/script-vm.md)). No later pass then selects the region band
 that the init cleared (`0x19D` in `town01`, `0x528` in `town0b`), and the field camera, from which
 the fight takes its entry yaw, stays where the seat left it. Retail's own return agrees:
-`v0_1_post_battle_tetsu_town` holds `0x19D` down.
+`v0_1_post_battle_tetsu_town` has `0x19D` down.
 
 ### Entry latches
 
@@ -321,7 +321,7 @@ system state machine runs no further pass. A battle capture's system node, which
 unlinked from the lists but which is still in the actor pool `0x8007C370`
 (`RetailScripts::pooled_system_pc`), sits on `+0x455` through the raid and the fight.
 
-The region selector at `+0x4D3` therefore never ran. The capture holds the room bit `0x528`,
+The region selector at `+0x4D3` therefore never ran. The capture has the room bit `0x528`,
 selected earlier in that pass, and nothing in `0x19B..0x1AA`. A seed that lands with `0x307` up
 skips the spawn, runs the whole pass and raises `0x19D`.
 
@@ -372,11 +372,11 @@ A capture whose formation cell matches no registered row has no row to key the a
 ## Fights without a position snapshot
 
 The mode-change prologue `FUN_80016230` writes the save window's position snapshot (`0x80084568` /
-`0x8008456C`) only when the field run is the mode that hands over (`lh v1,0x494(gp)`, `bne v1,v0`
+`0x8008456C`) only when the field run is the mode that gives over (`lh v1,0x494(gp)`, `bne v1,v0`
 against `3` at `0x800163E0..0x800163E8`). The boss states made from a debug start (`cort_*`,
 `zora_glare_petrify_*`: eleven system flags set, in `town01`) hold `(0, 0)` there. A card load
 then seats `town01`'s default arrival, whose region the entry loop reads as `0x19D`. The captures
-hold `0x19F`, the loop's type-4 arm (`42 00 04` at `+0x15E`, set at `+0x1F6`).
+have `0x19F`, the loop's type-4 arm (`42 00 04` at `+0x15E`, set at `+0x1F6`).
 
 The position cannot be recovered, but the region can. The region-type mask `_DAT_8007B8F4` is
 rebuilt only where the player lands
@@ -406,7 +406,7 @@ The seed lowers such a raise once its settle has run (`hold_undone_entry_raises`
 region selector. It walks the entry record from its first opcode to its first branch, wait or
 halt, takes the system flags that this part sets, and notes whether it issues `4C 30`. It lowers a
 flag only where retail's bitmap holds it down and the scene's bytecode clears it elsewhere, and
-the fog gate only where retail's word is `0` and the scene carries a `4C 31`. A raise that nothing
+the fog gate only where retail's word is `0` and the scene has a `4C 31`. A raise that nothing
 in the scene undoes stays up, so an engine that fails to lower a flag which retail's script
 lowered still loses the score.
 
@@ -426,7 +426,7 @@ Example, `rikuroa_post_genesis_tree`:
 `rikuroa_post_caruban` is the same history from the other side. The tree's three objects
 (`P0[2..4]`) arm their withered vertex morph in the bind prologue only while flag `0x142` is
 clear. Retail ran those prologues on the scene's re-entry after the Caruban fight, before the
-re-entry's `P2[50]` set the flag, so the state holds every lane at `0x1000` with `0x142` up. A
+re-entry's `P2[50]` set the flag, so the state has every lane at `0x1000` with `0x142` up. A
 card load of that save seats the objects with the flag already set, and the engine draws the full
 tree.
 
@@ -499,7 +499,7 @@ fragment test (`set_backface_cull`), and the textured and untextured semi-transp
 re-draw those primitives through their own fragment entries. Both blend entries discard the same
 winding as the opaque entry. The browser page runs one fragment program for both passes.
 
-When comparing such a family draw by draw, check the packet length. The strand mesh carries two
+When comparing such a family draw by draw, check the packet length. The strand mesh has two
 groups (32 `FT3`, flags `0x0020`; 100 `FT4`, flags `0x0022`), and a `POLY_FT3` packet has seven
 payload words: the colour, then three `xy` / `uv` pairs (the field leaf `FUN_80044C14` tags it
 `0x07`). A display-list walker that accepts it at six drops every `FT3` in the list; this state's
@@ -520,6 +520,6 @@ stand at `(3136, 0, 3136)` with `+0x16 = 0`, and in the RAM they share one view 
 (record `14`, model `1`) coplanar with the wall shells on every facet family and lifts it by
 `(-2.0, -15.9, -1.9)` world units in sum.
 
-With the lifts off this frame reads `0.909` against `0.905`. The rest of the difference is
+With the lifts off this frame scores `0.909` against `0.905`. The rest of the difference is
 sampling: the wall vertices match retail's packets to about a pixel. Separating stacked shells by
 depth instead of moving them is renderer work on both hosts, and the pass is unchanged.

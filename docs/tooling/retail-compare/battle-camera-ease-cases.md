@@ -74,7 +74,7 @@ child stands the close-up's focus on it (`LEGAIA_BATTLE_SUMMON_FOCUS`,
 `gizam_summon_mid_cast` reads `image` `1.000`; the two or three units of focus had drawn Noa two
 pixels right.
 
-The eye carries its own history the same way. Case `0x12` re-arms the close-up from the live eye
+The eye has its own history the same way. Case `0x12` re-arms the close-up from the live eye
 every pass, and on step `2` the walker adds `2 * ceil(gap / 3)` a pass, an even amount, so a unit
 of parity never leaves the chain: a replay that set out one unit off retail stays one unit off
 however far it walks. `gimard_summon_start`'s walker tasks hold retail's eye `z` at `2161`, `2085`,
@@ -114,7 +114,7 @@ another style, with the yaw increment that the RAM's own pass re-armed, therefor
 the fade (`capture_fade_exit_pass`). Evidence grade: `disassembly`.
 
 Example: `battle_stone_gizam_v2_water_column_mid_cast` (style `0`, yaw `15` with `130` to go at
-step `3`). On the fade's walk its ghost pose stands on yaw `3912` and TR z `4485` (`3903` / `4572`
+step `3`). On the fade's walk its ghost pose is at yaw `3912` and TR z `4485` (`3903` / `4572`
 on a fixed endpoint). The near-camera test then leaves the second monster solid, as retail draws
 it (seat `3`, `1152` from the test point against a radius of `1143`). It had ghosted on the edge
 (`1143`) and was drawn too faint to show.
@@ -150,7 +150,7 @@ step-table yaw `4051`, TR z `4915`), and the two eases stand at the same point (
 on both sides).
 
 The yaw differs because the ease starts elsewhere. The step table's increments put retail's start
-near `1720`, a shortest arc down through the wrap to `4051`. The drive hands `0x6E` the engine's
+near `1720`, a shortest arc down through the wrap to `4051`. The drive gives `0x6E` the engine's
 `0x0C` framing at `2620`, a shortest arc up. No word in the state records the camera before the
 cast, so the start is a limit of the seeding. The image child is aligned to the displayed pose,
 two passes short of the RAM's ([the displayed frame](displayed-frame.md)).
@@ -176,7 +176,7 @@ Arm 12 lasts as long as that fade. It also halves the victim's animation rate on
 clip, and it waits for the render word to reach zero after the clip lands.
 
 What still differs is the caster's facing (`4038` in retail against `3983`). The cast re-faces the
-caster onto the victim's seeded position, and the state holds the victim where its knock-back left
+caster onto the victim's seeded position, and the state has the victim where its knock-back left
 it, not where it stood when the cast began. That is a limit of the seeding.
 
 <a id="a-counter-is-the-rounds-last-turn"></a>
@@ -184,7 +184,7 @@ it, not where it stood when the cast began. That is a limit of the seeding.
 ## Counterattacks
 
 Inside a party seat's attack band, `ctx[+0x274]` names the monster whose swing a counter answers;
-on a member's own turn it reads the member's own seat. Every combatant that still holds a live
+on a member's own turn it reads the member's own seat. Every combatant that still has a live
 initiative key ranks behind that monster's turn and had not acted by the capture. A counter
 capture therefore sits out every living combatant but the counterer
 (`RetailBattle::counter_capture`).
@@ -287,7 +287,7 @@ newer).
 A frame one pass back draws the older arena's cells. A frame two passes back steps each corner and
 the extent back by the older pass's own move (`displayed_popup_cells`, `LEGAIA_SEAT_POPUP_CELLS`).
 A newer cell on the rest row `32` hides how far it rose, so `battle_melee_hit_spark` (`32` against
-the older `49`) keeps the age seat. `battle_gimard_tail_fire_a` reads `1.000`,
+the older `49`) keeps the age seat. `battle_gimard_tail_fire_a` scores `1.000`,
 `battle_gimard_tail_fire_b` `.999`, and `rim_elm_gimard_victory` is level.
 
 The arenas carry every numeral that the ring still draws, so a chain's earlier hit resting on the
@@ -316,7 +316,7 @@ it moved: the resting `346` stepped to `x = 97`, where retail's frame draws it a
 4. Project it under the image child's own camera, which stands on the displayed pass's walked-back
    pose.
 
-`battle_jou_party_vahn_chain_late` reads `1.000`, `battle_garmel_party_vahn_hyper_elbow_mid`
+`battle_jou_party_vahn_chain_late` scores `1.000`, `battle_garmel_party_vahn_hyper_elbow_mid`
 `.999` and `rim_elm_gimard_victory` `.996`. `battle_gimard_tail_fire_a` and `_b` lose `.003` and
 `.002`: their single numeral stands two to three pixels left of retail's on a knockdown whose ring
 trio the projection reads off the engine's camera.
@@ -349,7 +349,7 @@ shorter, because its lane weight is the replay's own clock and the table-form pa
 vsync. On the battle pass's part tick ([effect-vm](../../subsystems/effect-vm.md)) the burst
 seated on the reaction's commit pass reads wait `0x60` and lane `0xFFC` on the displayed frame.
 Two passes later that clock gives the capture's RAM, wait `0x30`, level `0x900` and a clamped
-lane, and the state reads `.908`.
+lane, and the state scores `.908`.
 
 <a id="a-capture-band-hold-on-a-step-the-replay-does-not-run"></a>
 
@@ -362,7 +362,7 @@ that step on `0x6E` (`RetailBattle::frame_step_seed`). The seed applies to the r
 frames; the image child stands on the displayed pose either way.
 
 Example: `battle_map01_gomboo_steal_mid_cast`'s newest seven passes ran step `3` (ring entries
-`575..585` hsyncs against the lone member's `~490`). At the default `2` the replay's eye stood at
+`575..585` hsyncs against the lone member's `~490`). At the default `2` the replay's eye was at
 TR z `4806` against retail's `4717`.
 
 <a id="a-pass-to-come-is-no-pass-of-the-run"></a>
@@ -380,7 +380,7 @@ belongs to no pass that the walk ran, and the run is counted from the one before
 (`ran_step_run`). Only this test reads it: applied to every reader of the run, it cost
 `battle_map01_lippian_kiss_of_death_mid_cast` `.019`.
 
-Example: `battle_ropeway_party_gala_flying_knee_late` holds a clamp under bytes `3` / `4` over
+Example: `battle_ropeway_party_gala_flying_knee_late` has a clamp under bytes `3` / `4` over
 fifteen step-`3` entries, and its cursor rings advance `24` a pass. On the default `2` the replay
 crossed Gala's hit keyframe a pass early, so the struck monster drew its reaction at cursor `16`,
 where retail's frame is the commit pass.
@@ -449,12 +449,12 @@ in the caster's body pair, from which the focus and the heading are read.
 
 `FUN_801DC0A0` cases `7` (`0x801DC6F0`) and `0x13` (`0x801DCDA0`) re-arm the magic band's shot on
 every pass with `TR.z = ctx[+0x87C] + ctx[+0x6D0] * 2 / 3` and a one-frame tween. The walker lands
-within the pass, and the table holds no gap for the walk back to undo. The accumulator is the
+within the pass, and the table has no gap for the walk back to undo. The accumulator is the
 clock: the prologue adds `8 * step` a pass, so the displayed frame stood nearer by the passes of
 the lag (`camera_align::spell_close_up_tr_z_back`, applied only where the RAM's TR.z is that law
 over its own words). The Theeder Thunderbolt film shows the dolly at `25` or `26` a step-`2` pass.
 
-`battle_cave01_theeder_thunderbolt_mid_cast` holds accumulator `64` over depth `3072` (`3379`),
+`battle_cave01_theeder_thunderbolt_mid_cast` has accumulator `64` over depth `3072` (`3379`),
 and its screen stood on `3328`, where the near-camera Vahn is drawn: `image` `1.000`
 (`nighto_v3_eye_beam` `.996`, `pump_bat_windcutter`).
 
@@ -525,7 +525,7 @@ walked back two game frames along the step table (`displayed_cam_live`). With th
 The table was also armed only one pass earlier. The route arm re-arms case 6 on the close-up depth
 on the pass that stores `0x32`, and the pass before it was still the `0x29` chase toward the
 seed's depth (`FUN_801F0348`, `prescale(0xC00) = 4915` here). Walked back two passes along the
-close-up table, the eye stood at `5083`, beyond that endpoint and further out than the camera ever
+close-up table, the eye was at `5083`, beyond that endpoint and further out than the camera ever
 was. The near-camera Gobu Gobu was drawn smaller than retail's, and the frame read `.937`.
 
 The walk-back therefore steps onto the earlier table at the pass that would cross its endpoint
@@ -541,7 +541,7 @@ The walk-back therefore steps onto the earlier table at the pass that would cros
 sweep and then its intro-name hold are over. Retail runs them in that order, since the battle tick
 that draws the names starts only after the sweep. The camera matches on both sides. The frame
 differs in Tetsu's idle clip, sampled at whatever phase of its loop that time gives; the capture
-holds no word for the idle phase.
+has no word for the idle phase.
 
 <a id="an-approach-that-ends-a-step-later"></a>
 

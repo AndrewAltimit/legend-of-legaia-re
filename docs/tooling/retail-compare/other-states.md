@@ -171,9 +171,9 @@ seeded. Animation clocks are taken back by the display lag (two passes), as for 
 
 - **At rest** (reel state word `DAT_801D3C84 = 1`) on a door entry: the battle-return flag
   `_DAT_8007B8B8` is up, and the balance `DAT_801D4114` still equals the coin bank, from which the
-  init `FUN_801CEC94` assigns it. A launch with the flag clear carries the init's 70-coin dev
+  init `FUN_801CEC94` assigns it. A launch with the flag clear has the init's 70-coin dev
   balance. Any other balance means a machine that has been played. The generator starts on a
-  literal, so the reels show retail's symbols without a seat: the frame reads `1.000` (from
+  literal, so the reels show retail's symbols without a seat: the frame scores `1.000` (from
   `.922`) once the machine discards the init's four draws.
 - **The cash-out picker and rules pages** (`0x32`, `0x35`, `0x36`) on a machine never played
   (balance still the bank's). Triangle opens the picker, Down goes to its cursor `DAT_801D4110`,

@@ -65,7 +65,7 @@ the same state byte. The drive also handles these:
   `battle_melee_hit_spark`'s Vahn holds `0F 0E 0F 0E` in band A while his committed queue
   `0D 0F 0E 19 27` is Right Up Down Up; a bare confirm would strike Up, Down, Somersault, Down and
   sit in `0x20` on the last Down swing where retail plays the Somersault. The drive therefore
-  carries the committed queue, reads it back as entered arrows (swings as they stand, each starter
+  has the committed queue, reads it back as entered arrows (swings as they stand, each starter
   + art pair as its art's last arrow) and writes them into both bands before the round if neither
   holds them. A collapsed Hyper Art pair reads as the art's whole string (`koru_pre_*`: Gala's
   `1A 1D` is Lightning Storm's `R R U L`; read as its last arrow alone, the replay struck one Arms
@@ -148,14 +148,14 @@ midpoint with the target's `(-68, 24)`).
 The clip-record ring `+0x234` keeps each pass's committed entry, so cursor-ring slot `1` decodes
 on its own clip's stream, and its live pair comes from the position ring
 (`framing_body::body_pair_on_ring_slot`). The capture puts the acting seat on the framed pair when
-the endpoint names that pair and not the RAM's (`camera_align::strike_framed_body`). On the RAM's
+the endpoint gives that pair and not the RAM's (`camera_align::strike_framed_body`). On the RAM's
 pair the image child armed its framing `40` units off retail's endpoint, and the alignment carried
 that gap into the focus (`(159, -70)` on screen where the walk back read `(115, -41)`).
 
 The walk back itself is right. Decoded on the ring, the endpoints that the two earlier passes
 followed are `(43, -14)` and `(53, -16)`, so the focus target did not follow Vahn's moving body
 there, and a forward probe from the state (arm again, then a step of `inc * step`) gives the walker that
-the walk back assumes. `battle_jou_party_vahn_chain_late` reads `1.000`.
+the walk back assumes. `battle_jou_party_vahn_chain_late` scores `1.000`.
 
 ### Target
 

@@ -32,7 +32,7 @@ report. The lifted save is written as a scratch LGSF file whose resume point is 
 and `play-window --resume-save` loads it through the same `BootSession::resume_save`.
 `LEGAIA_SEAT=X,Z` then places the player, and `--screenshot` captures at a fixed world tick.
 
-Live NPCs are on in both halves. A placement's script runs only while its actor carries the
+Live NPCs are on in both halves. A placement's script runs only while its actor has the
 engaged bit (`+0x10 & 0x100`, raised by a touch), so an idle resume keeps the player's position
 and no talk body walks the player away.
 
@@ -96,7 +96,7 @@ The rewind also applies when the camera has stopped easing: its angles and eye a
 but its focus is the player. `dohaty_field_card_walk` (`-24` X a pass, the camera on its yaw-`0`
 target) is an example. Placed on the RAM's player, the scene is `13` px left of retail's; the
 state's two framebuffers and its newest ordering table, rasterised with `ot-raster.py`, are `0`,
-`6` and `13` px apart, one pass each. Two steps back it reads `.994` (from `.725`), and
+`6` and `13` px apart, one pass each. Two steps back it scores `.994` (from `.725`), and
 `jou_field_card_walk` `.993` (from `.894`).
 
 A player who stood still on the last pass (`+0x14/+0x18` equal to `+0x1C/+0x20`) is not rewound
@@ -104,7 +104,7 @@ even with the pad held, because the RAM does not say how far the pass before it 
 one exception. A state saved inside the actor pass has already copied the pair and has not yet run
 the player's tick, so a walking player also reads as still:
 
-- `tower_field_walk` holds `-X +Z` on the walk clip with the step deltas `_DAT_8007BDE0` / `E4`
+- `tower_field_walk` has `-X +Z` on the walk clip with the step deltas `_DAT_8007BDE0` / `E4`
   up, and its two framebuffers are `(5, 3)` px apart. A press against a wall
   (`noaru_field_card_walk`) holds the same pad with the deltas down and both framebuffers on one
   pose.
@@ -183,7 +183,7 @@ The headless half keeps the RAM's values, so its channels still score the state 
 
 Two field recaptures carry the part and cell rows. `koin3_disco_king_points_box_displayed`
 replays its recipe to the original's frame counter and camera, with the hall's lights at
-another phase, and reads `.9491` against the original's `.9111`; it reads the same with its
+another phase, and scores `.9491` against the original's `.9111`; it reads the same with its
 `cell` rows dropped, so the cycled cells it seats from them are the ones the RAM's
 reconstruction already gives, and two thirds of what is left is the box, caught mid-scroll.
 `map01_tree_revival_cutscene_displayed` (`.9645`, the original `.9664`) stands on the
@@ -205,7 +205,7 @@ A player a script has re-staged onto a scene model (op `4C 50`) is seated with t
 party-bank bit and the clip override `_DAT_8007B6AC` (op `4C CE`), under which a party-flagged clip
 is a scene record. `urudre1` makes Vahn a child that way (model `0x5D`, override `0x12`), and
 `urudre1_house_free` stands in free roam past the record that ran the ops. It drew the grown body
-before the seat, at `.9941`, and reads `.9996`.
+before the seat, at `.9941`, and scores `.9996`.
 
 ### Run-on recaptures
 
@@ -246,14 +246,14 @@ golden bridge, the swapped objects. `map01`'s keeps its still's residue.
 A placement the gate's own record parked inside the lag still shows on the screen. The replay
 runs the same record, so the image child stands it back on the tile, and at the heading, it held
 before its park (`capture seat: placement .. parked inside the lag`): `kor5_post_436_organic`
-draws Gala beside Vahn and reads `1.000` from `.992`. A player a script carries is taken back with
+draws Gala beside Vahn and scores `1.000` from `.992`. A player a script carries is taken back with
 his clip (`retail_carried_player_seat`, `player_clip_seed`): `rugi_p2_72_flyin_crossing` `.995`
 from `.992`.
 
 `tower_field_walk` (`.986`) holds three mist records inside the player's box. Their ages read
 right with the box's D-pad boost (`0x8003F6D0`) counted on two of the three passes walked back, and
 the RAM keeps the held word of the newest pass and the one before it only. Seated so as a
-diagnostic the still reads `.999`; the seat stays on the RAM's word, and the pixels are claimed
+diagnostic the still scores `.999`; the seat stays on the RAM's word, and the pixels are claimed
 under `mist-boost-held-pad-older-than-ram` in the [register of pixel reasons](../pixel-reasons.md).
 
 <a id="a-voice-line-the-replay-outruns"></a>
@@ -287,13 +287,13 @@ on a gate, and there the seat stands on the sidecar's pose beside the menu glide
 (`LEGAIA_SEAT_MENU_GLIDE_POSE`). The glide's walk-back gives the translation and focus and
 leaves the pitch and yaw to the engine's arm; `gaza2_card_first_menu_displayed`, the original's
 recipe replayed onto the original's own frame, holds pitch `15` and yaw `4090` on its displayed
-pass (the table steps them `9` and `-6` a frame) and reads `1.0000`, where the original and the
+pass (the table steps them `9` and `-6` a frame) and scores `1.0000`, where the original and the
 recapture without the seat read `.9734`.
 
 A state can also start a film and make a poor still. The attack-approach states are saved one or two
 passes into the action, so the screen shows the frame before it, and the harness applies neither the
 sidecar's near-camera ghost words nor that frame's camera. A few of the party's swings are the same:
-a pass into the strike, with a ghost or a pose one pass ahead in RAM. Such a scenario carries
+a pass into the strike, with a ghost or a pose one pass ahead in RAM. Such a scenario has
 `film_only` with the reason: `--check-split` keeps it out of the baseline, and it runs as a still
 only under an exact filter.
 
@@ -338,24 +338,24 @@ often changed clip. The RAM's position rings do not say which of those the scree
 sidecar does, and three seats read it on the image child's frame, after every seat taken from RAM:
 the camera (`LEGAIA_SEAT_BATTLE_DRAWN_CAM`), the bodies' pairs, headings, clips and cursors
 (`LEGAIA_SEAT_BATTLE_DRAWN_BODIES`, `body` rows) and the ghosted seats
-(`LEGAIA_SEAT_BATTLE_DRAWN_GHOSTS`, the `tint` rows whose mode word carries `0x83000000`). A
+(`LEGAIA_SEAT_BATTLE_DRAWN_GHOSTS`, the `tint` rows whose mode word has `0x83000000`). A
 sidecar without `body` rows keeps the RAM's walk-back for the bodies.
-The body seat first stands up a monster the replay's lead-in felled and the state holds alive.
+The body seat first stands up a monster the replay's lead-in felled and the state has alive.
 
 A battle sidecar also holds each seat's tint words on every pass (`tint` rows). The tint pass
-`FUN_8004A908` hands a non-zero blend `+0x0C` to the node's weight in place of the distance fade
+`FUN_8004A908` gives a non-zero blend `+0x0C` to the node's weight in place of the distance fade
 (`0x8004AA04`), and the decay arm of `FUN_80050120` drains the blend `0x20` a vsync, so a flash
 that runs out inside the display lag leaves no trace in the RAM: the frame on screen drew the body
-at the last of the blend and the state holds `0`. For a seat in the decay arm the image child's
+at the last of the blend and the state has `0`. For a seat in the decay arm the image child's
 blend seat takes the displayed pass's row in place of the RAM's reading (`LEGAIA_SEAT_TINT_BLENDS`,
 [where the combatants stand](battle-standing.md#where-the-combatants-stand)).
 `battle_stone_gizam_v2_strike_displayed` is the original's strike replayed from the state before
 it in the same harvest, to the same vsync: Gizam's blend reads `352`, `256`, `160`, `64` on its
-last passes and `0` from the RAM's pass on, and the displayed pass drew `64`. The recapture reads
+last passes and `0` from the RAM's pass on, and the displayed pass drew `64`. The recapture scores
 `.9999` on the rows and `.9272` with every blend seated spent; the original, with no rows, stays
 at `.9651`. Grade `disassembly` + `capture`. `battle_deroa_spoon_v2_strike_displayed`, the Spoon's
 strike replayed from the Hyper Heal state before it, holds `320`, `224`, `128`, `32` and then
-`0`: it reads `.9998` on the rows and `.9797` with the blends seated spent, where its original
+`0`: it scores `.9998` on the rows and `.9797` with the blends seated spent, where its original
 reads.
 
 Three more strikes recaptured the same way read `.9999` on the seat:
@@ -363,12 +363,12 @@ Three more strikes recaptured the same way read `.9999` on the seat:
 `battle_retona_songi_strike_displayed` and `battle_garmel_vera_v2_strike_displayed`.
 
 Two party strikes were recaptured from the party-arts harvest. The original runs' art lists are
-not in their scenarios, but each state holds them: a seat's queue `+0x1DF` keeps its arrows
+not in their scenarios, but each state has them: a seat's queue `+0x1DF` keeps its arrows
 (`0x0C` Left, `0x0D` Right, `0x0E` Down, `0x0F` Up) until the art fires, when the last arrow gives
 way to the starter (`0x19`, or `0x1A` for a Hyper Art) and the art's id. Read back that way the
 lists are `124,221;434,221;341,221` for the Lizard Tail run and `124;232;221` for the Thunder
 Punch run, and each replay enters the same queues. `battle_garmel_party_noa_lizard_tail_mid_displayed`
-reads `.9996` (the original `.9795`) and `battle_garmel_party_gala_thunder_punch_open_displayed`
+scores `.9996` (the original `.9795`) and `battle_garmel_party_gala_thunder_punch_open_displayed`
 `.9992` (the original `.9617`), with the camera seat or without: on these frames the displayed
 pass's camera is the one the walk-backs reach, and the originals' loss is the eye word their own
 captures do not hold.
@@ -382,7 +382,7 @@ red step darker and a green step brighter on about ten thousand pixels (`.8923`)
 
 A capture replayed from the same recipe can land on the same pass as the state it stands beside,
 and there the sidecar reads the values the diagnostic sweeps had found as the best fit. The
-`concnow` door hop's displayed fog walk read `157`, the sweep's peak, where the RAM holds `163`;
+`concnow` door hop's displayed fog walk read `157`, the sweep's peak, where the RAM has `163`;
 the `urudre2` floor's displayed eye is `(-1258, 3522)` with pair `(5, -9)`, the sweep's peak. Each
 recapture takes the label of the still it repeats with `_displayed`, and replaces it in the
 stills. The original's scenario names its recapture in `superseded_by`: it stays in the manifest as
@@ -411,7 +411,7 @@ The parts carried most of what was left. Seated on the displayed pass's parts, t
 Sol Tower mist goes from `.9618` to `.9999` and the Conkram pillar's steam from `.7514` to
 `.9422`: the RAM's rollback takes a part back a vsync at a time where it moves a pass at a time.
 The fog pool needed no correction: on `conc3_ceremony_mist_monsters_displayed` the displayed
-pass's walk set out from the very records the rollback rebuilds from the RAM, and the still reads
+pass's walk set out from the very records the rollback rebuilds from the RAM, and the still scores
 `.8815` either way. The camera is the frame's own too: the shot on the player tick's build (the
 pair before the mover's draw) leaves `.2608`.
 
@@ -430,13 +430,13 @@ What the two `conc3` stills lost beyond that was three placements the sidecar do
   moment: its VRAM is byte-identical to the earlier state's, as are the camera words and every
   actor node; the RAM differs in the sound driver's voice state, the stack and a few ordering-table
   links. Its scenario now names the new state. The rows give the soldier `2289` and clip cursor
-  `192` on the displayed pass, where the RAM holds `2350` and `24` (the clip restarted on the
-  pass after), and the still reads `.9622`; `18` of its differing pixels are left on the soldier.
+  `192` on the displayed pass, where the RAM has `2350` and `24` (the clip restarted on the
+  pass after), and the still scores `.9622`; `18` of its differing pixels are left on the soldier.
   The rows also read the Mist ring at `2388`, the walker rewind's value.
   `conc3_ceremony_mist_pillar_displayed` was recaptured the same way and is the same moment too
   (VRAM byte-identical, camera words and actor nodes identical; the RAM differs in the sound
   driver's state, a few ordering-table links and the frame-time words `0x8007B6C0` / `0x8007B6C4`,
-  `745` hblanks against `744`). Its scenario names the new state; it reads `.9860` either way.
+  `745` hblanks against `744`). Its scenario names the new state; it scores `.9860` either way.
 - The figure in the pillar's basin (flat `64`) fades out of a white cue on a `4C 81` tween. Seated
   on the tween's displayed level ([placement tints](seeding-timing.md#placement-tints)), the pillar
   goes from `.9617` to `.9860`.
@@ -455,7 +455,7 @@ player last crossed into.
 
 The block is used for the snap only if retail's camera has composed from it, which is the case
 when a staging descriptor (`0x801F3580`, the follow ease's, or `0x801C6EA8`, op `0x45` APPLY's)
-carries its `H`. A loader that runs after the last compose leaves the live camera on the previous
+has its `H`. A loader that runs after the last compose leaves the live camera on the previous
 block until the player moves. In that case the snap composes the pose from the tile lookup and
 leaves the state's block loaded for the next compose (`ZoneFollow::seat_block_after_snap`), as in
 retail. `kor5_field_card_boot` arrives on `P2[0]`'s tile, so its block already reads `700` while
@@ -594,7 +594,7 @@ Two scenario fields describe a scene entry that ran under other story flags than
 
 ### Tilts and draw flags
 
-- **Draw flags.** An object actor whose `+0x74` word carries the semi-transparency bit (field-VM
+- **Draw flags.** An object actor whose `+0x74` word has the semi-transparency bit (field-VM
   `4C D6`) passes its flag byte to the image child (`retail_object_draw_flags`,
   `LEGAIA_SEAT_OBJECT_FLAGS`, `World::seed_object_draw_flags`). `chitei2_corridor_pillars_lit` is
   inside the corridor that `P2[0]` brackets, with its pillars blending ABR 3;

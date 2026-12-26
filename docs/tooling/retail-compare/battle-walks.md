@@ -22,7 +22,7 @@ from that ground, so every push would be applied twice. `battle_gimard_tail_fire
 `129` units behind his captured pair, and the framing that follows him loses Gimard off the
 frame's edge.
 
-No word in the capture holds the ground on which the action started, but the engine's own replay
+No word in the capture has the ground on which the action started, but the engine's own replay
 measures the push:
 
 1. A driven action that reaches its phase is run once more on the same stream
@@ -57,7 +57,7 @@ measures the push:
 
 Every action's seed recentres the formation on the ground it had before the action moved anyone
 ([`FUN_801EFE44`](../../subsystems/battle-action-helpers.md#fun_801efe44---the-action-seeds-formation-recentre)).
-A capture holds only the ground after it, and the result depends on the formation's shape, not on
+A capture has only the ground after it, and the result depends on the formation's shape, not on
 where it starts. Replayed over the captured shape, the recentre places the fight where retail
 never was, and the undrift passes cannot correct it. In `horn_summon_mid_cast` the stager had
 walked the party to `z = 400`, and the replayed recentre moved the whole fight back about `600`
@@ -93,7 +93,7 @@ both sides; `LEGAIA_BATTLE_RESEAT` for the image child).
   `battle_jou_kemaro_v3_strike` and `battle_korb2_ghost_knight_strike` lost their gates until the
   child did the same, and then a moldy-worm child drew the Acid Slime twice.
 - **Attacker.** It is not put on its captured pair, because that is where its walk ended, and the
-  action's yaw counter `ctx[+0x6DA]` runs on the walk (`battle_korb2_medusa_strike` holds `664`,
+  action's yaw counter `ctx[+0x6DA]` runs on the walk (`battle_korb2_medusa_strike` has `664`,
   about `75` step-`2` passes past the Attack arm's `0x200`, `0x801E2F20`). Placed there it would
   arrive at once, with the counter short by the whole walk. Left on the replay's ground it walks
   from wherever earlier rounds put it: `battle_korb2_medusa_strike` came in from behind the party,
@@ -116,7 +116,7 @@ strike pair as the walk covers in the counter units from `0x202` to the arrival:
 | Step | Where | What |
 |---|---|---|
 | arrival reading | harness | the capture's counter less the passes since the walk ended: the accumulator dates the strike clip the capture sits in (`8 * step` a framing call), plus the arrival pass and the loop's first |
-| seed `0x0C` | `World::stand_capture_attacker_off_reach` | stands the attacker on the ray, back by the tag-`1` walk entry's speed (`FUN_80050E2C`'s fallback at `0x801E32B0`; `speed * scale / 8` a vsync) times the counter units to arrival, so the bystanders' make-way at `0x14` reads its path and `0x14`'s in-reach shortcut (`0x801E320C`) cannot skip the walk |
+| seed `0x0C` | `World::stand_capture_attacker_off_reach` | puts the attacker on the ray, back by the tag-`1` walk entry's speed (`FUN_80050E2C`'s fallback at `0x801E32B0`; `speed * scale / 8` a vsync) times the counter units to arrival, so the bystanders' make-way at `0x14` reads its path and `0x14`'s in-reach shortcut (`0x801E320C`) cannot skip the walk |
 | first walk step | `World::seat_capture_approach_start` | re-seats it on the ray from the counter it walks off, now that the playing clip's speed is known |
 | walk phase | `World::seat_capture_walk_phase` | on a capture still on its walk, stands the walk's cursor where it reaches the RAM's on the capture's counter ([the walk phase](#the-walk-phase)) |
 
@@ -216,7 +216,7 @@ arrival, and ahead of the pass's turn. The endpoint therefore frames the attacke
 slot `1`, not the RAM's live pair, on the heading
 that the pass before left, which the table gives (the poll's case 6 at `0x801E3560` runs before the
 turn at `0x801E3588`; `counter - yaw`, plus the half turn on style bit 0). `battle_geremi_spikefish_strike`'s table
-ends on `(-188, 321)`, its ring slot `1`, where the RAM holds `(-219, 417)`.
+ends on `(-188, 321)`, its ring slot `1`, where the RAM has `(-219, 417)`.
 
 The headless framing endpoint is read with the attacker there (`RetailBattle::arrival_arm_snaps`),
 and the bodies are then put on the RAM's ground.
@@ -252,7 +252,7 @@ positions.
 **Arrival pass.** Walked back against the RAM's endpoint alone, the frame stops short of a camera
 that was following the walk. `battle_map02_lip_kid_strike` draws focus `(255, 687)` that way (ring
 slot `1` is its endpoint `(83, 224)`); against the walker's slots it draws `(243, 657)`, and the
-near body is on retail's. `image` then reads `1.000` there and on `battle_retona_lip_king_strike`,
+near body is on retail's. `image` then scores `1.000` there and on `battle_retona_lip_king_strike`,
 `battle_map02_death_wings_strike`, `battle_deene_lapis_strike` and `battle_garmel_zeto_strike`.
 Only `battle_town01_queen_bee_strike` moves the other way, by one block.
 
@@ -261,7 +261,7 @@ The arrival pass also occurs with the walk clip still running: the staged idle h
 the walk, and the table is still case 6's on ring slot `1`. `battle_ropeway_curry_devil_strike`
 frames `(51, 276)`, slot `1`, with slot `2` at `(64, 347)`. Against the RAM's endpoint alone its
 whole floor and backdrop were two to five pixels off retail's, the 3D scene shifted against an
-exact HUD (`image` `.933`); against the walker's slots it reads `.999`.
+exact HUD (`image` `.933`); against the walker's slots it scores `.999`.
 
 **Confirming the step.** The walk back uses the history's frame step, so it takes the shift only
 where the older ordering table's floor confirms that step (`arrival_end_shift_confirmed`). The
@@ -298,7 +298,7 @@ The walker's nearest ring slot shows which case applies:
 
 | Nearest slot | Treatment | Examples |
 |---|---|---|
-| `2` | takes the shift | Warhalf's yaw `795`, where the RAM's endpoint gives `759`, on heading `1836` for the RAM's `1730`. `battle_korb2_warhalf_strike`, `battle_tunnelb_warman_strike` and `battle_map02_mad_ogre_strike` read `image` `1.000`. A yaw sweep of the Warhalf child reads `.729`, `.845`, `.938`, `.785` at `700`, `759`, `800`, `850` |
+| `2` | takes the shift | Warhalf's yaw `795`, where the RAM's endpoint gives `759`, on heading `1836` for the RAM's `1730`. `battle_korb2_warhalf_strike`, `battle_tunnelb_warman_strike` and `battle_map02_mad_ogre_strike` read `image` `1.000`. A yaw sweep of the Warhalf child scores `.729`, `.845`, `.938`, `.785` at `700`, `759`, `800`, `850` |
 | `3` | a pass later, no shift | `12` units of it cost `battle_noaru_gilium_lv2_strike` `.319` |
 | `3`, walker kept on the walk clip by the `+0x76` lock | takes the shift: its loop passes back it off the target a ring step at a time, so the displayed frame is still the walk's last pass | `battle_geremi_ogre_strike`, `304`, `317`, `330` off on slots `3`, `2`, `1`; a yaw sweep peaks at `190` where the RAM's endpoint gives `168`, and the shift gives `189`. `battle_vozz_twin_tomb_strike`, `battle_map03_dark_ogre_strike` and `battle_tunnelb_gel_frog_strike` read `1.000` |
 | RAM pass has just committed the swing, clip-record ring (`+0x234`) still on the walk's record on slots `1..=3` | takes the shift | `battle_map03_moldy_worm_strike`, swing clip `5` on the RAM's pass alone, yaw `1429` to `1438`, `image` `1.000` |
@@ -514,4 +514,4 @@ therefore takes every live battle scroller's rect as the displayed frame held it
 ([scrollers](seeding-timing.md#vram-scrollers-and-flipbooks)), written after the battle VRAM
 pass's own rotations (`World::apply_battle_vram_moves`). The two shield frames read `.772` and
 `.986` with it, `.387` and `.630` without. `gimard_burning_attack`'s fire tunnel, a scroller of
-PROT 0903's, reads `.786` on the same seed, `.569` without.
+PROT 0903's, scores `.786` on the same seed, `.569` without.

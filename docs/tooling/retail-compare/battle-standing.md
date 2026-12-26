@@ -29,7 +29,7 @@ On its captured pair, a party attacker is where its walk and the strike loop's f
 left it. That is inside its reach, so state `0x14`'s range poll would skip the walk and the loop
 would open frames early.
 
-While the first swing has not committed (`+0x1D9` still `0`) and the position ring still holds the
+While the first swing has not committed (`+0x1D9` still `0`) and the position ring still has the
 walk (ring id `1`), the attacker is therefore put on the ring's pair in the slot just older than
 the walk: the seed pass `0x0C`, after its recentre (`RetailBattle::approach_start`). The walk's
 arrival then depends on the target's body pair, which its idle sway moves by tens of units. The
@@ -56,7 +56,7 @@ keeps what the RAM's ground sets.
 | Case | Who is moved | Example |
 |---|---|---|
 | **The action seed's own pass** (`0x14` with the yaw counter still on `0x200`): its formation recentre (`jal 0x801EFE44` at `0x801E2D44`) has moved every combatant since that frame was built | everyone (`RetailBattle::engine_image_ground_snaps`) | `super_queue_replace_*` `1.000` |
-| **A swing committed inside the lag.** In the strike loop (`0x1E..=0x20`) each clip commit polls the range law and steps the acting seat's live pair along the bearing to its target in one pass (`FUN_8004AD80`, `0x8004BF7C..0x8004C118`). The ring ids `+0x1FB` or the cursor ring `+0x17A` show it (`RetailBattle::displayed_recommit`) | the acting party seat | `rim_elm_gimard_victory`'s Vahn shows the `0x0F` swing at cursor `144` on `(12, -217)`, while the RAM holds the `0x0E` commit on `(3, -154)`. Moved before the alignment, the body changed the framing too (`.870`) |
+| **A swing committed inside the lag.** In the strike loop (`0x1E..=0x20`) each clip commit polls the range law and steps the acting seat's live pair along the bearing to its target in one pass (`FUN_8004AD80`, `0x8004BF7C..0x8004C118`). The ring ids `+0x1FB` or the cursor ring `+0x17A` show it (`RetailBattle::displayed_recommit`) | the acting party seat | `rim_elm_gimard_victory`'s Vahn shows the `0x0F` swing at cursor `144` on `(12, -217)`, while the RAM has the `0x0E` commit on `(3, -154)`. Moved before the alignment, the body changed the framing too (`.870`) |
 | **A swing that moved the seat without a commit.** The clip-end root step (`FUN_80047430`, `0x80047950` / `0x80047A68`) reads the entry's `+0xE`, `0` on these swings and arts, so the replay never moves the pair | the acting party seat | `battle_ropeway_party_vahn_slash_kick_mid`'s Vahn backs off his target `(111, -285)` -> `(119, -303)` -> `(122, -310)` on one `0x0F` swing; `battle_melee_hit_spark`'s follows Gimard `+5` a frame on Somersault; `battle_vahn_tri_somersault_super` `.994` |
 | **A monster strike that moved on the clip it showed** (no commit in the window, not a walk) | the monster (`RetailBattle::displayed_monster_strike_seat`) | `battle_jou_cort_181_strike`: Cort backed off his target, `(-201, 530)` displayed against `(-206, 546)` live; the `10`-unit yaw that its child peaked on past the walk back came from this |
 | **A struck monster on its body pair** (reaction clip `2..=5` / `0x0B`, not the acting seat): the hit's push carries it and its pose centroid is constant across the two frames | the monster, on the RAM's body pair moved by the ring's delta | `super_queue_replace_*`'s Gimard is pushed `+11` a frame; his body pair `(-2, 492)` is at `(-2, 470)` on the displayed frame |
@@ -114,10 +114,10 @@ ring, two slots down for the display lag, when the ring holds the clip that the 
   pair `30` units off, and the near-camera ghost pass, which measures from the framing's point,
   left the skeleton solid where retail ghosts it.
 - **Not every heading.** Seeding every combatant's heading, the target included after the strike,
-  moves the corpus both ways: `rim_elm_gimard_victory`'s Gimard, struck twice, reads `.792` that
+  moves the corpus both ways: `rim_elm_gimard_victory`'s Gimard, struck twice, scores `.792` that
   way and `.909` without.
 
-- **Casts.** With the rule `theeder_summon_mid_cast` reads `.867` (`.857` without) and
+- **Casts.** With the rule `theeder_summon_mid_cast` scores `.867` (`.857` without) and
   `orb_summon_mid_cast` `1.0` (`.995`). It lowers `shiny_refactor_gimard_levelup`'s `camera` by a step
   if it also covers a target that the cast has turned. A target still idling in the RAM has not been
   turned: `flute_lippian_midcast` and `flute_spikefish_midcast` hold the Gobu Gobu on `2138` and
@@ -161,7 +161,7 @@ display lag:
   frame drew the lanes of the passes from the commit to its own. The date is used only where it
   gives back the RAM's lanes and the commit is older than the displayed pass: on the displayed
   pass itself the stills disagree on whether the commit's pass drew its first ease.
-  `battle_jou_orb_v3_grand_beam_displayed_pass` holds the two dimmed Orbs on `0x80` four step-`3`
+  `battle_jou_orb_v3_grand_beam_displayed_pass` has the two dimmed Orbs on `0x80` four step-`3`
   passes after Grand Beam's commit, and draws them at `0x140` (`image` `.9652` to `.99999`).
   `LEGAIA_DIAG_NO_DIM_COMMIT_DATE` turns this off.
 - **A fixed-colour arm that is easing** (`LEGAIA_SEAT_ARM_LANES=slot:lanes`,
@@ -272,13 +272,13 @@ these widgets:
 - **Spirit, Item and capture-class bands: the backdrop weight** (`spirit_band_glide_seats`). The
   band's pre-arm (or the capture route's cast begin) raises the action latch `ctx[+0x243]`, and
   from that pass the depth-cue pass `FUN_80050120` adds `step << 6` to the backdrop pair's `+0x78`
-  while the plaques rise. `battle_jou_vera_v3_heal_mid_cast` holds both plaques in flight at `15`
+  while the plaques rise. `battle_jou_vera_v3_heal_mid_cast` has both plaques in flight at `15`
   beside weight `960`, fifteen vsyncs. `battle_deene_garnet_heal_mid_cast` needs this clock: both
   plaques ended at `13`, both tables draw them at rest, and the weight is `0x500` (twenty vsyncs:
   the `13`, its step-`3` finishing pass and the step-`4` pass in which the state was saved). The
   weight less the display lag is the rise's age on screen, and a weight at its ceiling sets
   nothing. The replay's own plaques have finished by then, because its `0x3D` waits out a longer idle
-  than retail's. `battle_jou_spoon_v3_hyper_heal_mid_cast` reads `.996` and
+  than retail's. `battle_jou_spoon_v3_hyper_heal_mid_cast` scores `.996` and
   `battle_bubu2_wailing_bird_power_up_mid_cast` `1.000`.
 
 ### Roster panels and the Spirit gauge
@@ -287,7 +287,7 @@ The roster panels that a monster's party-wide seed raises (records 6 / `0x4E` / 
 from `234`) open on the actor plaque's pass, so the same clock dates them. Inside an action the
 image child applies a `(x, 168)` seat to the action's panels glide, not the round prompt's. The
 glide itself is game code ([battle-hud.md](../../subsystems/battle-hud.md)):
-`battle_nilboa_koru_dead_end_crisis_mid_cast` reads `1.000`, with the panel nine rows short on
+`battle_nilboa_koru_dead_end_crisis_mid_cast` scores `1.000`, with the panel nine rows short on
 both sides.
 
 A Spirit turn's AP bar and AP plate are set by value as well (`LEGAIA_SEAT_SPIRIT_GAUGE`,
@@ -305,7 +305,7 @@ and `rugi_rogue_pre_rogue_wind` drew another member's bar (`283` / `263` / `260`
 ### Menu captures younger than the lag
 
 A menu capture can be younger than the display lag. `arts_input_start_gala_nail` was saved on the
-pass that pressed `Command`: the RAM holds the arts entry `0x50` with every glide record at
+pass that pressed `Command`: the RAM has the arts entry `0x50` with every glide record at
 `elapsed 0` (the `Auto` / `Command` chips leaving, the directional chips arriving), while the
 displayed frame is still the `Auto | Command` prompt at rest. When the table holds records and
 each one's `elapsed` is under the lag, every glide was spawned after the displayed frame was
