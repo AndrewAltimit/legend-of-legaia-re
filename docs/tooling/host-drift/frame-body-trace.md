@@ -115,11 +115,15 @@ between the hosts:
 | `--no-entry-pulse` (the launcher's Living ground pulse row) | `set_entry_pulse(false)`, the "Living ground pulse" box; the retail box also holds it off |
 | `--no-smooth-motion`, `--load-pauses`, `--no-instant-controls` (the launcher's Smooth motion, Skip loading pauses and Instant controls rows) | `set_smooth_motion`, `set_skip_load_pauses`, `set_instant_controls`, the Gameplay tweaks group's three boxes; remembered in the page's stored switches (`PageToggles::pacing`, one `Pacing` value on both hosts), and the retail box holds all three off. A wasm build without the exports hides the boxes |
 | `--no-shiny-seru`, `--flee-exp`, `--exp-rate`, `--gold-rate`, `--no-fortress-encounter-fix`, `--no-tetsu-spar-fix`, `--no-enemy-item-cursor-fix`, `--jewel-fix`, `--no-hp-readout-guard`, `--no-stone-scale-fix`, `--no-bio-castle-approach`, `--heal-numerals` (the Enhancements group's Heal numbers row; the retired opt-out `--no-heal-numerals` still parses and changes nothing), `--equipment-drops`, `--save-anywhere`, `--action-movement` and the battle-tuning sliders `--spirit-ap`, `--damage-ap`, `--seru-catch-rate`, `--enemy-attack-count`, `--enemy-stat-scale` (the launcher's Gameplay tweaks and Battle tuning groups) | the Gameplay tweaks and Battle tuning boxes (`set_shiny_seru` ... `set_enemy_stat_permille`), one `GameplayTweaks` value on both hosts |
+| `--carry-tweaks` (hidden; the launcher passes it) | none: the page reads the same `carried` set from its stored switches |
 | `--no-player-battle` | the Auto-battle box (`set_player_driven_battles`) |
 | `--simple-dialogue`, `--flat-y`, `--no-edge-collision`, `--no-solid-npcs`, `--no-live-npcs`, `--no-damage-finish`, `--seed-party`, `--battle` | none: comparison and debug opt-outs from the retail default, which is the page's only setting. `--battle first` has a runtime equivalent on both hosts, `World::force_battle_here`: the page's *Start a battle here* button (`debug_force_battle(-1)`) and the window's `F12` Tools row of the same name |
 | `--screenshot*`, `--pad-script`, `--key-script`, `--str-file`, `--cutscene-map` | none: native capture tooling. A player takes a screenshot with `Print Screen` on both hosts (the window's pictures folder, the page's download) |
 | `--play-record` | `debug_play_record(P, R)` from the console (`window.__playRuntime`); both call `BootSession::play_scene_record` |
 | `--fullscreen`, `--windowed`, `--window-scale` | the page's fullscreen button (`requestFullscreen`); the browser sizes the canvas |
+
+While a run is in play the rows it shares (the sliders and Smarter monsters) show and change its own values
+on both hosts (`World::run_values`, [run rules](../../subsystems/run-rules.md#one-value-for-each-setting)).
 
 The binary's `launch_switch_table_names_every_play_window_flag` test reads the table and fails on
 a switch that it does not name, or on a name that the window no longer takes. A name ending in `*`

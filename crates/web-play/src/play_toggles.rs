@@ -21,6 +21,7 @@
 //! every change is written back.
 
 use crate::runtime::LegaiaRuntime;
+use legaia_engine_session::run_rules::{RunSetting, RunValues};
 use legaia_engine_session::session_switches::PersistedSwitches;
 use wasm_bindgen::prelude::*;
 
@@ -211,6 +212,37 @@ impl PageToggles {
 }
 
 impl LegaiaRuntime {
+    /// The settings a run shares as the page's rows show them: the run's own
+    /// while one is in play, else the next New Game's starting values. The
+    /// window's twin is `PlayWindowApp::live_switches`.
+    pub(crate) fn shown_run_values(&self) -> RunValues {
+        match self.scene_host.host() {
+            Some(h) if h.world.run_in_play() => h.world.run_values(),
+            _ => self
+                .page_toggles
+                .session_tweaks()
+                .run_values(self.page_toggles.smart_monsters),
+        }
+    }
+
+    /// Change the run in play through `edit`; `false` outside a run, where
+    /// the setter changes the starting value instead.
+    fn edit_run(&mut self, edit: impl FnOnce(&mut RunValues)) -> bool {
+        let Some(world) = self.scene_host.host_mut().map(|h| &mut h.world) else {
+            return false;
+        };
+        if !world.run_in_play() {
+            return false;
+        }
+        let was = world.run_values();
+        let mut v = was;
+        edit(&mut v);
+        if v != was {
+            world.set_run_values(v);
+        }
+        true
+    }
+
     /// Write the page's switches onto the live world. Called by each setter
     /// and from every scene entry.
     pub(crate) fn apply_page_toggles(&mut self) {
@@ -273,13 +305,34 @@ impl LegaiaRuntime {
     /// Monsters target the lowest-HP party member (the native window's
     /// `LEGAIA_SMART_MONSTERS=1`). The RNG stream is unchanged.
     pub fn set_smart_monsters(&mut self, on: bool) {
+        if self.edit_run(|v| v.smart_monsters = on) {
+            return;
+        }
         self.page_toggles.smart_monsters = on;
         self.apply_page_toggles();
     }
 
     /// Whether [`Self::set_smart_monsters`] is on.
     pub fn smart_monsters(&self) -> bool {
-        self.page_toggles.smart_monsters
+        self.shown_run_values().smart_monsters
+    }
+
+    /// Whether a run is in play, so the shared settings' rows show and change
+    /// its own values (saved with it) instead of a new game's starting ones.
+    pub fn run_in_play(&self) -> bool {
+        self.scene_host
+            .host()
+            .is_some_and(|h| h.world.run_in_play())
+    }
+
+    /// What the row of one shared setting (its launch flag's name, such as
+    /// `exp-rate`) says while a run is in play, as the window's Settings page
+    /// does; empty outside a run.
+    pub fn run_setting_note(&self, setting: &str) -> String {
+        let (Some(host), Some(s)) = (self.scene_host.host(), RunSetting::from_id(setting)) else {
+            return String::new();
+        };
+        legaia_engine_session::run_rules::run_setting_note(&host.world, s).unwrap_or_default()
     }
 
     /// Draw the overworld's per-placement entity markers (the native
@@ -386,6 +439,9 @@ impl LegaiaRuntime {
     /// A session's `?exp-rate=` override holds while the selector shows it;
     /// another rate drops it and is remembered.
     pub fn set_exp_rate_permille(&mut self, permille: u16) {
+        if self.edit_run(|v| v.exp_permille = permille) {
+            return;
+        }
         if self.page_toggles.exp_rate_session != Some(permille) {
             self.page_toggles.exp_rate_session = None;
             self.page_toggles.tweaks.exp_rate_permille = permille;
@@ -393,10 +449,10 @@ impl LegaiaRuntime {
         self.apply_page_toggles();
     }
 
-    /// The rate the world plays: a session override, else the one
+    /// The run's rate, else a session override, else the one
     /// [`Self::set_exp_rate_permille`] set.
     pub fn exp_rate_permille(&self) -> u16 {
-        self.page_toggles.session_tweaks().exp_rate_permille
+        self.shown_run_values().exp_permille
     }
 
     /// The gold rate in permille, the native `--gold-rate` (`1000` =
@@ -405,6 +461,9 @@ impl LegaiaRuntime {
     /// A session's `?gold-rate=` override holds while the selector shows
     /// it; another rate drops it and is remembered.
     pub fn set_gold_rate_permille(&mut self, permille: u16) {
+        if self.edit_run(|v| v.gold_permille = permille) {
+            return;
+        }
         if self.page_toggles.gold_rate_session != Some(permille) {
             self.page_toggles.gold_rate_session = None;
             self.page_toggles.tweaks.gold_rate_permille = permille;
@@ -412,10 +471,10 @@ impl LegaiaRuntime {
         self.apply_page_toggles();
     }
 
-    /// The rate the world plays: a session override, else the one
+    /// The run's rate, else a session override, else the one
     /// [`Self::set_gold_rate_permille`] set.
     pub fn gold_rate_permille(&self) -> u16 {
-        self.page_toggles.session_tweaks().gold_rate_permille
+        self.shown_run_values().gold_permille
     }
 
     /// A session-only rate from the page's URL: `knob` is `"exp-rate"` or
@@ -620,64 +679,77 @@ impl LegaiaRuntime {
     /// Spirit AP, the native `--spirit-ap` (retail `32`; clamped to
     /// `-100..=100` when applied). Retail mode holds `32`.
     pub fn set_spirit_ap(&mut self, ap: i16) {
+        if self.edit_run(|v| v.spirit_ap = ap) {
+            return;
+        }
         self.page_toggles.tweaks.spirit_ap = ap;
         self.apply_page_toggles();
     }
 
     /// The value [`Self::set_spirit_ap`] set.
     pub fn spirit_ap(&self) -> i16 {
-        self.page_toggles.tweaks.spirit_ap
+        self.shown_run_values().spirit_ap
     }
 
     /// Enemy-damage AP, the native `--damage-ap` (retail `100`; clamped to
     /// `-200..=200`). Retail mode holds `100`.
     pub fn set_damage_ap(&mut self, ap: i16) {
+        if self.edit_run(|v| v.damage_ap = ap) {
+            return;
+        }
         self.page_toggles.tweaks.damage_ap = ap;
         self.apply_page_toggles();
     }
 
     /// The value [`Self::set_damage_ap`] set.
     pub fn damage_ap(&self) -> i16 {
-        self.page_toggles.tweaks.damage_ap
+        self.shown_run_values().damage_ap
     }
 
     /// The flat Seru catch rate in percent, the native `--seru-catch-rate`;
     /// a negative value restores each Seru's own chance (retail).
     pub fn set_seru_catch_rate(&mut self, pct: i16) {
-        self.page_toggles.tweaks.seru_catch_pct = u8::try_from(pct).ok().map(|p| p.min(100));
+        let pct = u8::try_from(pct).ok().map(|p| p.min(100));
+        if self.edit_run(|v| v.seru_catch_pct = pct) {
+            return;
+        }
+        self.page_toggles.tweaks.seru_catch_pct = pct;
         self.apply_page_toggles();
     }
 
     /// The catch rate [`Self::set_seru_catch_rate`] set, `-1` for retail.
     pub fn seru_catch_rate(&self) -> i16 {
-        self.page_toggles
-            .tweaks
-            .seru_catch_pct
-            .map_or(-1, i16::from)
+        self.shown_run_values().seru_catch_pct.map_or(-1, i16::from)
     }
 
     /// The enemy attack-count multiplier in permille, the native
     /// `--enemy-attack-count` (`1000` = retail).
     pub fn set_enemy_attack_permille(&mut self, permille: u16) {
+        if self.edit_run(|v| v.enemy_attack_permille = permille) {
+            return;
+        }
         self.page_toggles.tweaks.enemy_attack_permille = permille;
         self.apply_page_toggles();
     }
 
     /// The multiplier [`Self::set_enemy_attack_permille`] set.
     pub fn enemy_attack_permille(&self) -> u16 {
-        self.page_toggles.tweaks.enemy_attack_permille
+        self.shown_run_values().enemy_attack_permille
     }
 
     /// The enemy stat multiplier in permille, the native
     /// `--enemy-stat-scale` (`1000` = retail).
     pub fn set_enemy_stat_permille(&mut self, permille: u16) {
+        if self.edit_run(|v| v.enemy_stat_permille = permille) {
+            return;
+        }
         self.page_toggles.tweaks.enemy_stat_permille = permille;
         self.apply_page_toggles();
     }
 
     /// The multiplier [`Self::set_enemy_stat_permille`] set.
     pub fn enemy_stat_permille(&self) -> u16 {
-        self.page_toggles.tweaks.enemy_stat_permille
+        self.shown_run_values().enemy_stat_permille
     }
 
     /// The photosensitivity guard (`OptionsState::reduce_flashing`), the
@@ -1263,6 +1335,29 @@ mod tests {
             page.contains("'set_rate_session'"),
             "play.html reads the URL rates"
         );
+    }
+
+    /// The page reads the settings a run shares back from the engine and
+    /// writes one only when its control is moved: a run in play may hold
+    /// others than the page last showed.
+    #[test]
+    fn the_page_never_writes_a_runs_values_back() {
+        let page = include_str!("../../../site/_content/play.html");
+        let from = page.find("function applyPageToggles()").expect("the apply");
+        let body = &page[from..from + page[from..].find("\n  }\n").expect("its end")];
+        for setter in [
+            "set_smart_monsters",
+            "set_exp_rate_permille",
+            "of tuningSelects",
+        ] {
+            assert!(!body.contains(setter), "applyPageToggles writes {setter}");
+        }
+        assert!(body.contains("syncRunValues();"));
+        for s in RunSetting::ALL {
+            assert!(page.contains(&format!("['{}',", s.id())), "{s:?} not read");
+        }
+        let rt = LegaiaRuntime::new();
+        assert!(!rt.run_in_play() && rt.run_setting_note("exp-rate").is_empty());
     }
 
     /// The gameplay tweaks start at the engine's defaults (the window's too),

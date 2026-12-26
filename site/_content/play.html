@@ -1415,7 +1415,7 @@ div.play-vis-head { cursor: default; }
         </details>
         <details class="play-battle-tools" id="play-battle-tuning">
           <summary>Battle tuning</summary>
-          <p class="play-vis-intro">Multipliers for rewards, enemies and AP. Each starts at the original game's value (<a href="guides/playing-and-viewing-options.html#opt-tuning">what each one does</a>).</p>
+          <p class="play-vis-intro">Multipliers for rewards, enemies and AP. Each starts at the original game's value (<a href="guides/playing-and-viewing-options.html#opt-tuning">what each one does</a>). <span id="play-run-values-note">A new game starts with these values.</span></p>
           <div class="play-btn-row">
             <label title="Multiplies every monster's EXP reward. 1x is the original value, and No enhancements uses 1x. The option is --exp-rate on the desktop and --exp-scale in the patcher.">
               EXP rate
@@ -5880,6 +5880,57 @@ div.play-vis-head { cursor: default; }
     [document.getElementById('play-damage-ap'), 'set_damage_ap', 'damage_ap'],
     [document.getElementById('play-seru-catch-rate'), 'set_seru_catch_rate', 'seru_catch_rate'],
   ];
+  /* The settings a run shares with these controls, by launch-flag name. A new
+   * game starts with the values shown; while a run is in play the controls
+   * show and change its own, which its saves keep (the engine's setters and
+   * getters route both). A run starts, loads and ends without the page's
+   * hand in it, so the controls are read back on a slow beat. */
+  const runValueRows = [
+    ['smart-monsters', smartEl, 'smart_monsters'],
+    ['exp-rate', expRateEl, 'exp_rate_permille'],
+    ['gold-rate', tuningSelects[0][0], 'gold_rate_permille'],
+    ['enemy-stat-scale', tuningSelects[1][0], 'enemy_stat_permille'],
+    ['enemy-attack-count', tuningSelects[2][0], 'enemy_attack_permille'],
+    ['spirit-ap', tuningSelects[3][0], 'spirit_ap'],
+    ['damage-ap', tuningSelects[4][0], 'damage_ap'],
+    ['seru-catch-rate', tuningSelects[5][0], 'seru_catch_rate'],
+  ];
+  function runValueText(id, v) {
+    if (id === 'seru-catch-rate') return v < 0 ? 'Original' : `${v}%`;
+    return id.endsWith('-ap') ? String(v) : `${v / 1000}x`;
+  }
+  function syncRunValues() {
+    const inRun = rtCall('run_in_play');
+    if (inRun === undefined) return;
+    for (const [id, el, getter] of runValueRows) {
+      const v = rtCall(getter);
+      if (v === undefined) continue;
+      if (el.type === 'checkbox') {
+        if (el.checked !== !!v) el.checked = !!v;
+      } else if (el.value !== String(v) && document.activeElement !== el) {
+        /* A preset's value, or one set on the rules screen, may not be on
+         * the list. */
+        if (![...el.options].some((o) => o.value === String(v))) {
+          el.append(new Option(runValueText(id, v), String(v)));
+        }
+        el.value = String(v);
+      }
+      const label = el.closest('label');
+      if (label.dataset.help === undefined) label.dataset.help = label.title;
+      const note = rtCall('run_setting_note', id);
+      const title = note ? `${label.dataset.help} ${note}` : label.dataset.help;
+      if (label.title !== title) label.title = title;
+    }
+    /* Only the difficulty rows' note names a preset. */
+    const how = rtCall('run_setting_note', 'exp-rate');
+    const preset = how !== rtCall('run_setting_note', 'seru-catch-rate') ? ` ${how}` : '';
+    const about = inRun
+      ? `These are this run's own values, saved with it.${preset}`
+      : 'A new game starts with these values.';
+    const noteEl = document.getElementById('play-run-values-note');
+    if (noteEl.textContent !== about) noteEl.textContent = about;
+  }
+  setInterval(syncRunValues, 500);
   /* The gameplay tweaks start on the engine's defaults
    * (GameplayTweaks::default, the window's too): read them back from the
    * fresh runtime before the first write, so no box hardcodes a default. */
@@ -5974,7 +6025,6 @@ div.play-vis-head { cursor: default; }
       const c = rtCall('battle_frame_cadence');
       if (c !== undefined) { cadenceEl.checked = !!c; cadenceEl.dataset.synced = '1'; }
     }
-    rtCall('set_smart_monsters', !!smartEl.checked);
     rtCall('set_world_map_markers', !!markersEl.checked);
     rtCall('set_battle_fx_outline', !!fxOutlineEl.checked);
     rtCall('set_entry_pulse', !!entryPulseEl.checked);
@@ -5985,7 +6035,6 @@ div.play-vis-head { cursor: default; }
     syncTweakDefaults();
     rtCall('set_shiny_seru', !!shinyEl.checked);
     rtCall('set_flee_exp', !!fleeExpEl.checked);
-    rtCall('set_exp_rate_permille', parseInt(expRateEl.value, 10) || 1000);
     rtCall('set_fortress_encounter_fix', !!fortressFixEl.checked);
     rtCall('set_tetsu_spar_fix', !!tetsuSparFixEl.checked);
     rtCall('set_enemy_item_cursor_fix', !!enemyItemCursorFixEl.checked);
@@ -5998,7 +6047,9 @@ div.play-vis-head { cursor: default; }
     rtCall('set_save_anywhere', !!saveAnywhereEl.checked);
     rtCall('set_action_movement', !!actionMoveEl.checked);
     for (const [el, setter] of pacingBoxes) rtCall(setter, !!el.checked);
-    for (const [el, setter] of tuningSelects) rtCall(setter, parseInt(el.value, 10));
+    /* The settings a run shares are read back, never written from here: the
+     * run in play may hold others than the controls last showed. */
+    syncRunValues();
     rtCall('set_retail_mode', !!retailModeEl.checked);
   }
   retailModeEl.addEventListener('change', () => {
@@ -6032,7 +6083,7 @@ div.play-vis-head { cursor: default; }
     canvas.focus();
   });
   markersEl.addEventListener('change', () => { rtCall('set_world_map_markers', !!markersEl.checked); canvas.focus(); });
-  smartEl.addEventListener('change', () => { rtCall('set_smart_monsters', !!smartEl.checked); canvas.focus(); });
+  smartEl.addEventListener('change', () => { rtCall('set_smart_monsters', !!smartEl.checked); canvas.focus(); syncRunValues(); });
   fxOutlineEl.addEventListener('change', () => { rtCall('set_battle_fx_outline', !!fxOutlineEl.checked); canvas.focus(); });
   entryPulseEl.addEventListener('change', () => { rtCall('set_entry_pulse', !!entryPulseEl.checked); canvas.focus(); });
   cadenceEl.addEventListener('change', () => { rtCall('set_battle_frame_cadence', !!cadenceEl.checked); canvas.focus(); });
@@ -6041,7 +6092,7 @@ div.play-vis-head { cursor: default; }
   savedListEl.addEventListener('change', () => { rtCall('set_arts_saved_list', !!savedListEl.checked); canvas.focus(); });
   shinyEl.addEventListener('change', () => { rtCall('set_shiny_seru', !!shinyEl.checked); canvas.focus(); });
   fleeExpEl.addEventListener('change', () => { rtCall('set_flee_exp', !!fleeExpEl.checked); canvas.focus(); });
-  expRateEl.addEventListener('change', () => { rtCall('set_exp_rate_permille', parseInt(expRateEl.value, 10) || 1000); canvas.focus(); });
+  expRateEl.addEventListener('change', () => { rtCall('set_exp_rate_permille', parseInt(expRateEl.value, 10) || 1000); canvas.focus(); syncRunValues(); });
   fortressFixEl.addEventListener('change', () => { rtCall('set_fortress_encounter_fix', !!fortressFixEl.checked); canvas.focus(); });
   tetsuSparFixEl.addEventListener('change', () => { rtCall('set_tetsu_spar_fix', !!tetsuSparFixEl.checked); canvas.focus(); });
   enemyItemCursorFixEl.addEventListener('change', () => { rtCall('set_enemy_item_cursor_fix', !!enemyItemCursorFixEl.checked); canvas.focus(); });

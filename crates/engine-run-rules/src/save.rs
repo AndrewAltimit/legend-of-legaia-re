@@ -37,6 +37,13 @@ pub struct RunSave {
     /// bag holds these items too ([`WornExtra`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub worn_extra: Vec<WornExtra>,
+    /// The rules are the whole of what the run plays under. A save without
+    /// the mark may come from a build whose options multiplied the rules;
+    /// a host that still remembers such options takes them in on load
+    /// ([`crate::rules::RunRules::fold`]) and saves with the mark, so each
+    /// save is folded once.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub settled: bool,
 }
 
 /// One accessory worn in a slot the character record has no byte for.
@@ -67,6 +74,7 @@ impl RunSave {
             && self.record == BossRushRecord::default()
             && self.run_id == 0
             && self.worn_extra.is_empty()
+            && !self.settled
     }
 
     /// The block body, `None` when there is nothing to keep.

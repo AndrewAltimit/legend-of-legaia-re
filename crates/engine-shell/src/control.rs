@@ -538,7 +538,11 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
         "",
         "end the movie that plays, skippable in the original or not",
     ),
-    ("new_game", "", "start a New Game with the original's rules"),
+    (
+        "new_game",
+        "",
+        "start a New Game, skipping the rules screen",
+    ),
     (
         "scene",
         "label=town01",

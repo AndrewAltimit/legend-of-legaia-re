@@ -139,6 +139,13 @@ pub struct WorldToggles {
     /// party slot is replaced, so a replay stays internally deterministic and
     /// all downstream battle RNG is unaffected. All-party / monster-band / self
     /// targets are never touched.
+    ///
+    /// This and the seven tuning values ([`Self::exp_rate_permille`],
+    /// [`Self::gold_rate_permille`], [`Self::enemy_stat_permille`],
+    /// [`Self::enemy_attack_permille`], [`Self::spirit_ap`],
+    /// [`Self::damage_ap`], [`Self::seru_catch_pct`]) are *starting* values: a
+    /// New Game copies them into its rules, and a run in play reads its own
+    /// (`World::run_values`). They apply directly only outside a run.
     pub smarter_monster_targeting: bool,
     /// Opt-in: route field NPC dialogue through the inline-script field-VM
     /// runner ([`crate::world::World::drive_inline_dialogue`]) instead of the simplified
@@ -1374,6 +1381,15 @@ pub struct WorldToggles {
     /// SPD record value is scaled before the battle loader's boost
     /// ([`scale_stat_permille`]). `1000` is retail.
     pub enemy_stat_permille: u16,
+    /// What the host's options multiplied a run by before the run had one
+    /// value for each setting, for the saves of that time: a loaded save
+    /// without the settled mark takes them in
+    /// (`World::run_rules_load_block`). `None` on a host that never set any.
+    pub carried_values: Option<legaia_engine_run_rules::values::RunValues>,
+    /// The retail mode holds [`Self::carried_values`] off, as it held the
+    /// options themselves. A run loaded meanwhile is saved unmarked, so a
+    /// later session still takes them in.
+    pub carried_held: bool,
     /// Bonus equipment drop (the engine twin of `--equipment-drops`): once
     /// per won battle, after the normal drop, a [`BONUS_DROP_CHANCE_PCT`]
     /// roll grants one random piece of equipment. Off by default and under
@@ -1750,6 +1766,8 @@ impl WorldToggles {
             seru_catch_pct: None,
             enemy_attack_permille: SCALE_RETAIL,
             enemy_stat_permille: SCALE_RETAIL,
+            carried_values: None,
+            carried_held: false,
             bonus_drop: false,
             save_anywhere: false,
             battle_entry_off_axis: true,
@@ -1820,6 +1838,7 @@ impl WorldToggles {
         self.seru_catch_pct = None;
         self.enemy_attack_permille = SCALE_RETAIL;
         self.enemy_stat_permille = SCALE_RETAIL;
+        self.carried_held = true;
         self.bonus_drop = false;
         self.save_anywhere = false;
         self.battle_entry_off_axis = false;

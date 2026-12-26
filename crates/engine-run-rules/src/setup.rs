@@ -416,6 +416,14 @@ impl RulesSetup {
         s
     }
 
+    /// Open on `rules` instead of the original game's: the values the
+    /// player's options start a run with.
+    pub fn with_rules(mut self, rules: RunRules) -> Self {
+        self.custom_memo = rules.custom;
+        self.rules = rules;
+        self
+    }
+
     /// The cursor row on the tab on screen.
     pub fn cursor(&self) -> usize {
         self.cursors[self.tab.index()]
@@ -649,7 +657,7 @@ impl RulesSetup {
                 return format!("{at}: starts New Game+ cycle {cycle}. Foes grow with the cycle.");
             }
             Some(SetupOverlay::Confirm { .. }) => {
-                return "These rules hold for the whole run and ride its saves.".into();
+                return "The run's saves keep these rules.".into();
             }
             None => {}
         }

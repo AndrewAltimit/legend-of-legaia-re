@@ -20,6 +20,7 @@ use legaia_engine_battle::monster_catalog::{FormationDef, MonsterDef};
 use legaia_engine_run_rules::boss_rush::{BossRushRecord, BossRushRun, Intermission};
 use legaia_engine_run_rules::rules::{CarrySet, Knobs, RunRules, mul_permille};
 use legaia_engine_run_rules::save::{RunSave, WornExtra};
+use legaia_engine_run_rules::values::RunValues;
 use legaia_randomizer::items::ItemPools;
 
 use super::World;
@@ -76,6 +77,14 @@ pub struct RulesSetupSeat {
 pub struct RunRulesState {
     /// The rules in force.
     pub rules: RunRules,
+    /// A New Game or a loaded save is in play ([`World::run_in_play`]).
+    pub in_play: bool,
+    /// The rules hold everything the run plays under
+    /// ([`RunSave::settled`]): a new run, a save already folded, a run whose
+    /// values the player has changed.
+    settled: bool,
+    /// The loaded save carried the mark, so the next one does.
+    marked: bool,
     /// Set up by the host before New Game; taken by the New Game.
     pub staged: Option<StagedRun>,
     /// The New Game rules screen, while it is up (the hosts open it between
@@ -200,33 +209,90 @@ impl World {
             .unwrap_or(1)
     }
 
-    /// The enemy stat scale a fight seats `monster_id` at: the session's
-    /// enemy-strength tweak times the run's difficulty and New Game+ curve.
-    pub(in crate::world) fn run_enemy_stat_permille(&self, monster_id: u16) -> u16 {
-        let rules = &self.run_rules.rules;
-        let toggle = self.toggles.enemy_stat_permille;
-        if rules.is_retail() {
-            return toggle;
+    /// Whether a run is in play: a New Game or a loaded save, or rules set
+    /// on the world. Without one (the title, a scene opened directly) the
+    /// host's starting values are what the world plays with.
+    pub fn run_in_play(&self) -> bool {
+        self.run_rules.in_play || !self.run_rules.rules.is_retail()
+    }
+
+    /// The host's starting values: what its options rows and launch flags
+    /// give the next New Game.
+    pub fn start_values(&self) -> RunValues {
+        let t = &self.toggles;
+        RunValues {
+            enemy_stat_permille: t.enemy_stat_permille,
+            enemy_attack_permille: t.enemy_attack_permille,
+            exp_permille: t.exp_rate_permille,
+            gold_permille: t.gold_rate_permille,
+            smart_monsters: t.smarter_monster_targeting,
+            spirit_ap: t.spirit_ap,
+            damage_ap: t.damage_ap,
+            seru_catch_pct: t.seru_catch_pct,
         }
-        let r = rules.enemy_stat_permille(monster_id, self.run_party_level());
-        mul_permille(u32::from(toggle), r).clamp(100, 10_000) as u16
     }
 
-    /// The enemy attack-count scale: the tweak times the difficulty's.
+    /// The value in force of each setting a run shares with the options: the
+    /// run's own while one is in play, else the starting values.
+    pub fn run_values(&self) -> RunValues {
+        if self.run_in_play() {
+            self.run_rules.rules.values()
+        } else {
+            self.start_values()
+        }
+    }
+
+    /// Change the run's own values (the options rows during a run). The run
+    /// keeps them in its saves. Nothing outside a run.
+    pub fn set_run_values(&mut self, v: RunValues) {
+        if !self.run_in_play() {
+            return;
+        }
+        self.run_rules.rules.set_values(v);
+        self.run_rules.settled = true;
+        if self.expansion.pack.is_some() && !self.run_rules.rules.is_hard() {
+            self.expansion.quests.progress.flags.clear("run.hard");
+        }
+        self.sync_run_pack_flags();
+    }
+
+    /// Back at the title: no run is in play until the next New Game or load.
+    /// The Boss Rush leaderboard stays, and the run's id, which a fallen
+    /// ironman's erase still names.
+    pub fn leave_run(&mut self) {
+        self.run_tables_restore();
+        self.run_rules.rules = RunRules::default();
+        self.run_rules.in_play = false;
+        self.run_rules.settled = false;
+        self.run_rules.marked = false;
+    }
+
+    /// The enemy stat scale a fight seats `monster_id` at: the setting times
+    /// the New Game+ curve.
+    pub(in crate::world) fn run_enemy_stat_permille(&self, monster_id: u16) -> u16 {
+        if !self.run_in_play() {
+            return self.toggles.enemy_stat_permille;
+        }
+        let rules = &self.run_rules.rules;
+        if rules.is_retail() {
+            return 1000;
+        }
+        rules.enemy_stat_permille(monster_id, self.run_party_level())
+    }
+
+    /// The enemy attack-count scale.
     pub(in crate::world) fn run_enemy_attack_permille(&self) -> u16 {
-        let t = self.toggles.enemy_attack_permille;
-        mul_permille(u32::from(t), self.run_knobs().enemy_attack_permille).clamp(100, 10_000) as u16
+        self.run_values().enemy_attack_permille
     }
 
-    /// The EXP rate: the tweak times the difficulty's.
+    /// The EXP rate, applied to each monster's reward.
     pub(in crate::world) fn run_exp_permille(&self) -> u16 {
-        let t = self.toggles.exp_rate_permille;
-        mul_permille(u32::from(t), self.run_knobs().exp_permille).clamp(1, 10_000) as u16
+        self.run_values().exp_permille
     }
 
-    /// A victory's credited gold under the difficulty's gold scale.
-    pub(in crate::world) fn run_scale_gold(&self, gold: u32) -> u32 {
-        mul_permille(gold, self.run_knobs().gold_permille)
+    /// The gold rate, applied to each monster's reward.
+    pub(in crate::world) fn run_gold_permille(&self) -> u16 {
+        self.run_values().gold_permille
     }
 
     /// The field encounter-rate scale the region step drains by.
@@ -290,10 +356,13 @@ impl World {
         mul_permille(ap as u32, p).min(i16::MAX as u32) as i16
     }
 
-    /// A capturable monster's catch chance under the run's catch rule:
-    /// `pct` is its own (or the session tweak's flat one).
-    pub(in crate::world) fn run_catch_pct(&self, pct: u8) -> u8 {
-        self.run_rules.rules.party.catch_pct(pct)
+    /// A capturable monster's catch chance: the flat one if set, else `own`,
+    /// the record's, under the run's catch scale.
+    pub(in crate::world) fn run_catch_pct(&self, own: u8) -> u8 {
+        match self.run_values().seru_catch_pct {
+            Some(p) => p.min(100),
+            None => self.run_rules.rules.party.catch_pct(own),
+        }
     }
 
     /// The spell level thresholds (the disc's table at `0x8007656C`) under
@@ -308,17 +377,14 @@ impl World {
             .map(|t| t.map(|v| party.magic_threshold(v)))
     }
 
-    /// The AP a Spirit turn charges: the run's own amount, else the session
-    /// tweak's, under the difficulty's AP scale.
+    /// The AP a Spirit turn charges, under the difficulty's AP scale.
     pub fn run_spirit_ap(&self) -> i16 {
-        let rule = self.run_rules.rules.party.spirit_ap;
-        self.run_scale_ap(rule.unwrap_or(self.toggles.spirit_ap))
+        self.run_scale_ap(self.run_values().spirit_ap)
     }
 
     /// The AP a full bar of damage charges: the same, for the hit-taken gauge.
     pub fn run_damage_ap(&self) -> i16 {
-        let rule = self.run_rules.rules.party.damage_ap;
-        self.run_scale_ap(rule.unwrap_or(self.toggles.damage_ap))
+        self.run_scale_ap(self.run_values().damage_ap)
     }
 
     /// A party hit's damage under the run's arts power: `clip` is the
@@ -392,10 +458,9 @@ impl World {
         out
     }
 
-    /// Whether a monster's single-target attack picks the weakest member:
-    /// the session switch, or the difficulty's.
+    /// Whether a monster's single-target attack picks the weakest member.
     pub fn run_smart_monsters(&self) -> bool {
-        self.toggles.smarter_monster_targeting || self.run_knobs().smart_monsters
+        self.run_values().smart_monsters
     }
 
     /// Whether the difficulty refuses the party's Run.
@@ -411,7 +476,8 @@ impl World {
     // ---- New Game ---------------------------------------------------------
 
     /// The New Game's half of the rules: the staged run's rules become the
-    /// world's (a New Game with nothing staged is retail), a fresh ironman
+    /// world's (a New Game with nothing staged takes the host's starting
+    /// values, the retail rules at their defaults), a fresh ironman
     /// run id is drawn, and the Boss Rush leaderboard survives. Called from
     /// [`World::begin_new_game`]; the New Game+ carry waits for
     /// [`Self::finish_run_new_game`].
@@ -420,12 +486,17 @@ impl World {
         // does one out of a redealt run.
         self.run_rules_end_battle();
         self.run_tables_restore();
-        let staged = self.run_rules.staged.take().unwrap_or_default();
+        let staged = self.run_rules.staged.take().unwrap_or_else(|| StagedRun {
+            rules: self.start_values().start_rules(),
+            carry: None,
+        });
         let record = std::mem::take(&mut self.run_rules.record);
         let pools = self.run_rules.pools.take();
         let entropy = self.run_rules.run_entropy;
         self.run_rules = RunRulesState {
             rules: staged.rules,
+            in_play: true,
+            settled: true,
             record,
             pools,
             ..Default::default()
@@ -1180,9 +1251,22 @@ impl World {
     /// `worn_extra` is what [`Self::bank_extra_accessories`] put in the save's
     /// bag.
     pub fn run_rules_save_block(&self, worn_extra: Vec<WornExtra>) -> Option<Vec<u8>> {
+        let r = &self.run_rules;
+        let in_play = self.run_in_play();
+        let rules = if in_play {
+            r.rules.clone()
+        } else {
+            self.start_values().start_rules()
+        };
+        // The mark says only what a reader could get wrong: retail rules on
+        // a machine with no options to take in need none, so a retail run's
+        // save stays without a block.
+        let settled = (r.settled || !in_play)
+            && (!rules.is_retail() || r.marked || self.toggles.carried_values.is_some());
         RunSave {
             v: 0,
-            rules: self.run_rules.rules.clone(),
+            rules,
+            settled,
             boss_rush: self.run_rules.boss_rush.clone(),
             record: self.run_rules.record.clone(),
             run_id: self.run_rules.run_id,
@@ -1192,14 +1276,27 @@ impl World {
     }
 
     /// Restore a loaded save's run block (`None`: it carries none, so the
-    /// run is retail).
+    /// run is retail). A save without the settled mark takes in the options
+    /// that used to multiply it ([`super::WorldToggles::carried_values`]),
+    /// unless the retail mode holds them off.
     pub fn run_rules_load_block(&mut self, block: Option<&[u8]>) {
         self.run_rules_end_battle();
         self.run_tables_restore();
-        let s = block.and_then(RunSave::decode).unwrap_or_default();
+        let mut s = block.and_then(RunSave::decode).unwrap_or_default();
+        let marked = s.settled;
+        if !s.settled
+            && !self.toggles.carried_held
+            && let Some(options) = self.toggles.carried_values
+        {
+            s.rules.fold(options);
+            s.settled = true;
+        }
         let pools = self.run_rules.pools.take();
         self.run_rules = RunRulesState {
             rules: s.rules,
+            in_play: true,
+            settled: s.settled,
+            marked,
             run_id: s.run_id,
             boss_rush: s.boss_rush,
             record: s.record,

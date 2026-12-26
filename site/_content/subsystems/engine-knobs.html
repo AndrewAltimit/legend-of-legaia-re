@@ -613,7 +613,7 @@
     <div class="knob-body">
   <p>A monster's single-target attack goes to the lowest-HP living party member instead of retail's uniform random pick. The faithful pick is still rolled in full, so the random-number stream is unchanged (<a href="battle-round-loop.html">battle round loop</a>). Not retail.</p>
     <div class="knob-code"><b>In the code</b>
-  <p class="provenance"><code>World::toggles.smarter_monster_targeting</code>. Off; off under <code>pin_retail</code>. <code>--smart-monsters</code> or <code>LEGAIA_SMART_MONSTERS=1</code> in <code>play-window</code>; the launcher's and the browser play page's Smarter monsters row.</p>
+  <p class="provenance"><code>World::toggles.smarter_monster_targeting</code>. Off; off under <code>pin_retail</code>. <code>--smart-monsters</code> or <code>LEGAIA_SMART_MONSTERS=1</code> in <code>play-window</code>; the launcher's and the browser play page's Smarter monsters row. The value a new game starts with; a run in play has <a href="run-rules.html#one-value-for-each-setting">its own</a>.</p>
     </div>
     </div>
   </details>
@@ -658,7 +658,7 @@
     <div class="knob-body">
   <p>Scales each monster's EXP reward, <code>0.5x</code> to <code>5x</code>, with the patcher's <code>--exp-scale</code> arithmetic (<a href="gameplay-tweaks.html#exp-rate">gameplay tweaks: EXP rate</a>).</p>
     <div class="knob-code"><b>In the code</b>
-  <p class="provenance"><code>World::toggles.exp_rate_permille</code>. <code>1x</code>; <code>1x</code> under <code>pin_retail</code>. <code>--exp-rate MULT</code>; the launcher's EXP rate row; the "EXP rate" selector on the browser play page.</p>
+  <p class="provenance"><code>World::toggles.exp_rate_permille</code>. <code>1x</code>; <code>1x</code> under <code>pin_retail</code>. <code>--exp-rate MULT</code>; the launcher's EXP rate row; the "EXP rate" selector on the browser play page. The value a new game starts with; a run in play has <a href="run-rules.html#one-value-for-each-setting">its own</a>.</p>
     </div>
     </div>
   </details>
@@ -667,7 +667,7 @@
     <div class="knob-body">
   <p>Scales each monster's gold reward, <code>0.5x</code> to <code>5x</code>, with the patcher's <code>--gold-scale</code> arithmetic (<a href="gameplay-tweaks.html#gold-rate">gameplay tweaks: Gold rate</a>).</p>
     <div class="knob-code"><b>In the code</b>
-  <p class="provenance"><code>World::toggles.gold_rate_permille</code>. <code>1x</code>; <code>1x</code> under <code>pin_retail</code>. <code>--gold-rate MULT</code>; the launcher's Gold rate row; the "Gold rate" selector on the browser play page.</p>
+  <p class="provenance"><code>World::toggles.gold_rate_permille</code>. <code>1x</code>; <code>1x</code> under <code>pin_retail</code>. <code>--gold-rate MULT</code>; the launcher's Gold rate row; the "Gold rate" selector on the browser play page. The value a new game starts with; a run in play has <a href="run-rules.html#one-value-for-each-setting">its own</a>.</p>
     </div>
     </div>
   </details>
@@ -769,7 +769,7 @@
   </table>
   </div>
     <div class="knob-code"><b>In the code</b>
-  <p class="provenance">Default retail, held there by <code>pin_retail</code>. The launcher's Battle tuning group; the play page's Battle tuning panel.</p>
+  <p class="provenance">Default retail, held there by <code>pin_retail</code>. The launcher's Battle tuning group; the play page's Battle tuning panel. The value a new game starts with; a run in play has <a href="run-rules.html#one-value-for-each-setting">its own</a>.</p>
     </div>
     </div>
   </details>

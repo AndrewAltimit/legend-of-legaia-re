@@ -572,6 +572,7 @@ fn run_command(cmd: Cmd) -> Result<()> {
             seru_catch_rate,
             enemy_attack_count,
             enemy_stat_scale,
+            carry_tweaks,
             equipment_drops,
             save_anywhere,
             action_movement,
@@ -708,6 +709,12 @@ fn run_command(cmd: Cmd) -> Result<()> {
                         .with_ui_layout(ui_layout)
                         .with_temporal_aa(temporal_aa, temporal_aa_quality),
                     pal_clock: pal_50hz,
+                    // Held off with the rest, and known: a save made
+                    // meanwhile must still say it was not taken over.
+                    tweaks: legaia_engine_session::session_switches::GameplayTweaks {
+                        carried: carry_tweaks,
+                        ..legaia_engine_session::session_switches::GameplayTweaks::retail()
+                    },
                     ..window::LaunchFidelity::retail()
                 }
             } else {
@@ -750,6 +757,7 @@ fn run_command(cmd: Cmd) -> Result<()> {
                         bonus_drop: equipment_drops,
                         save_anywhere,
                         action_movement,
+                        carried: carry_tweaks,
                     },
                     pacing: legaia_engine_session::session_switches::Pacing {
                         smooth_motion: !no_smooth_motion,

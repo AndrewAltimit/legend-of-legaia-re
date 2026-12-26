@@ -50,7 +50,8 @@
     <figcaption>The rate scales each monster’s EXP as it is read, and everything after that is the original game’s arithmetic.</figcaption>
   </figure>
   <div class="dg-alt-narrow"><ol class="steps"><li><b>Read</b><span>the two monsters carry 250 and 150 EXP</span></li><li><b>Switch</b><span>the 2x rate makes them 500 and 300</span></li><li><b>Sum</b><span>800</span></li><li><b>Three quarters</b><span>600</span></li><li><b>Split</b><span>three living members get 200 each; at the retail rate, 100</span></li></ol></div>
-  <p>Every switch works this way: it changes one number or one check where the engine reads it. Nothing is written to the disc or to a save, so you can turn it off again at any time.</p>
+  <p>Every switch works this way: it changes one number or one check where the engine reads it. Nothing is written to the disc, so you can turn it off again at any time.</p>
+  <p>The EXP rate is also a rule of a <a href="run-rules.html">run</a>. The value set before a game is the one a new game starts with; during a game the same row shows and changes that game's own value, which its saves keep (<a href="run-rules.html#one-value-for-each-setting">one value for each setting</a>).</p>
   <p>On the desktop, set it in the launcher under <em>Battle tuning</em>, or start the game window with a flag:</p>
 <pre><code>legaia-engine play-window --exp-rate 2</code></pre>
   <p>In the browser, open the play page&rsquo;s <em>Battle tuning</em> panel, or add <code>?exp-rate=2</code> to the page address to try it for one visit. Retail-faithful mode ignores all of these and keeps every switch at the original game’s value.</p>
@@ -108,7 +109,7 @@
 
   <h3 id="gold-rate">Gold rate</h3>
   <p>Each monster record&rsquo;s base gold is scaled before the victory sum halves it, with the patcher&rsquo;s <code>--gold-scale</code> arithmetic (the EXP rule on the gold halfword). The Golden Book&rsquo;s bonus and the final halving use the scaled sum, so the engine pays the same as a patched disc. At <code>1x</code> nothing is scaled.</p>
-  <p>The play page takes both rates from its URL for one visit, in the same form as the native flags (<code>?exp-rate=2</code>, <code>?gold-rate=1.5x</code>). As with a <code>play-window</code> flag, the rate is not remembered, and it applies until the player picks another in its selector.</p>
+  <p>The play page takes both rates from its URL for one visit, in the same form as the native flags (<code>?exp-rate=2</code>, <code>?gold-rate=1.5x</code>). As with a <code>play-window</code> flag, the rate is not remembered. It is the starting value for new games until the player picks another in its selector.</p>
 
   <h3 id="fortress-fix">Fortress battles fix</h3>
   <p>The encounter condition walk reads system flag <code>0x15</code> as clear in <code>deroa</code> and <code>chitei2</code>, which skips the "no battles" group copied from the Floating Castle (<a href="../writeups/glitches/field-oddities.html">field oddities</a>).</p>

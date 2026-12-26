@@ -23,6 +23,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use legaia_app_theme::portable;
+use legaia_engine_run_rules::values::RunSetting;
 use legaia_engine_session::session_switches::PersistedSwitches;
 use serde::{Deserialize, Serialize};
 
@@ -1194,6 +1195,11 @@ pub fn play_args_with(info: &DiscInfo, settings: &LauncherSettings) -> Vec<std::
     if settings.switches.psx_render {
         args.push("--psx-render".into());
     }
+    if let Some(v) = settings.switches.carried
+        && let Ok(v) = serde_json::to_string(&v)
+    {
+        args.push(format!("--carry-tweaks={v}").into());
+    }
     if settings.switches.retail {
         // `--retail` holds the two switches below off itself, and clap
         // refuses them beside it.
@@ -1933,7 +1939,7 @@ type Tweaks = legaia_engine_session::session_switches::GameplayTweaks;
 
 /// Step an optional slider value through `steps` (retail first); landing on
 /// retail stores `None`, so the default writes nothing.
-fn step_opt<T: PartialEq + Copy>(v: &mut Option<T>, steps: &[T], dir: i8) {
+fn step_opt<T: PartialEq + PartialOrd + Copy>(v: &mut Option<T>, steps: &[T], dir: i8) {
     let next = Tweaks::step_in(steps, v.unwrap_or(steps[0]), dir);
     *v = (next != steps[0]).then_some(next);
 }
@@ -3135,7 +3141,7 @@ impl OptionRow {
             }
             Self::SmartMonsters => {
                 "Monsters aim single-target attacks at your weakest party member, not at \
-                 random. Harder than the original."
+                 random. For new games."
             }
             Self::ArtsSavedList => {
                 "In battle, Arts opens a list of your saved combos to pick from, \
@@ -3149,8 +3155,12 @@ impl OptionRow {
                 "Running away from a battle still earns a little experience. The \
                  original gives nothing for fleeing."
             }
-            Self::ExpRate => "Multiplies the experience every monster gives; 1x is the original.",
-            Self::GoldRate => "Multiplies the gold every monster gives; 1x is the original.",
+            Self::ExpRate => {
+                "Multiplies the experience every monster gives; 1x is the original. For new games."
+            }
+            Self::GoldRate => {
+                "Multiplies the gold every monster gives; 1x is the original. For new games."
+            }
             Self::FortressFix => {
                 "Fixes Jette's fortress having no battles and a dead Door of Light after \
                  escaping the floating castle with under a minute left."
@@ -3181,23 +3191,23 @@ impl OptionRow {
             }
             Self::SpiritAp => {
                 "How much AP the Spirit command charges; 32 is the original. Negative \
-                 values make Spirit drain the gauge."
+                 values make Spirit drain the gauge. For new games."
             }
             Self::DamageAp => {
-                "AP gained when a monster hurts you, per whole health bar lost; 100 is \
-                 the original. Negative values make hits drain AP."
+                "AP gained per whole health bar a monster takes from you; 100 is the \
+                 original. Negative values drain AP. For new games."
             }
             Self::SeruCatchRate => {
                 "One catch chance for every Seru you can capture. Original keeps each \
-                 Seru's own chance."
+                 Seru's own chance. For new games."
             }
             Self::EnemyAttacks => {
                 "Multiplies how many hits monsters land with their normal attacks; a \
-                 monster always keeps at least one."
+                 monster always keeps at least one. For new games."
             }
             Self::EnemyStats => {
-                "Multiplies every monster's health and combat stats. Experience, gold \
-                 and drops stay as they are."
+                "Multiplies every monster's health and combat stats, not what it \
+                 gives. For new games."
             }
             Self::HealNumerals => {
                 "Show the amount, in green, over a character healed in battle. The \
@@ -3301,6 +3311,23 @@ impl OptionRow {
                 | Self::Theme
                 | Self::PalClock
         )
+    }
+
+    /// The setting of a run this row is the starting value of
+    /// (`legaia_engine_run_rules::values`): in the game's own page the row
+    /// shows and changes the run's.
+    pub const fn run_setting(self) -> Option<RunSetting> {
+        Some(match self {
+            Self::EnemyStats => RunSetting::EnemyStats,
+            Self::EnemyAttacks => RunSetting::EnemyAttacks,
+            Self::ExpRate => RunSetting::Exp,
+            Self::GoldRate => RunSetting::Gold,
+            Self::SmartMonsters => RunSetting::SmartMonsters,
+            Self::SpiritAp => RunSetting::SpiritAp,
+            Self::DamageAp => RunSetting::DamageAp,
+            Self::SeruCatchRate => RunSetting::SeruCatch,
+            _ => return None,
+        })
     }
 
     /// The row's value as shown.

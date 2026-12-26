@@ -392,6 +392,7 @@ impl PlayWindowApp {
     /// and score it.
     pub(super) fn reopen_title(&mut self) {
         self.session.host.world.hold_title_rand();
+        self.session.host.world.leave_run();
         self.boot_ui = BootUiState::FrontEnd(self.session.front_end_title());
         self.start_title_bgm();
         self.close_gate(GateRule::Seen);
@@ -401,6 +402,7 @@ impl PlayWindowApp {
     /// washing in from white (`TitleSession::for_front_end_at`), under the
     /// title theme.
     pub(super) fn reopen_title_after_wipe(&mut self) {
+        self.session.host.world.leave_run();
         self.boot_ui = BootUiState::FrontEnd(self.session.front_end_title_entry());
         self.start_title_bgm();
         self.close_gate(GateRule::Seen);

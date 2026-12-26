@@ -152,6 +152,14 @@ the engine can run without a patched disc. Each matches an option of
 fix. [Gameplay tweaks](../subsystems/gameplay-tweaks.md) describes each one
 and lists the patcher features that the engine does not have.
 
+Smarter monsters and the rows of *Battle tuning* belong to a game once it has
+begun. In the launcher and on the title screen they are what a new game starts
+with, and the New Game rules screen opens on them. While you play, the same
+rows show the values of your game: change one and only this game changes, and
+its saves keep the value. If you started on a difficulty such as Hard, the
+change makes it *Custom*. The flags are starting values too, so they do not
+change a game you load.
+
 On the play page you can also set the two rates for one visit in the address:
 `?exp-rate=2` or `?gold-rate=1.5x`. They are not stored.
 

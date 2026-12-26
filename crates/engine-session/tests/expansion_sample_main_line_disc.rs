@@ -250,6 +250,17 @@ impl Run {
         );
     }
 
+    /// The run's enemies at a hundredth of their stats (below what the
+    /// options offer): the pack's chain is under test, not its balance.
+    fn weaken_enemies(&mut self) {
+        let rules = &mut self.s.host.world.run_rules.rules;
+        rules.custom = Some(legaia_engine_run_rules::rules::Knobs {
+            enemy_stat_permille: 10,
+            ..rules.knobs()
+        });
+        rules.difficulty = legaia_engine_run_rules::rules::Difficulty::Custom;
+    }
+
     fn level(&mut self, level: u8) {
         let t = self.s.host.world.tables.starting_party.clone();
         let w = &mut self.s.host.world;
@@ -583,7 +594,7 @@ fn the_sample_pack_main_line_plays_from_a_new_game_to_the_first_breath() {
     run.s
         .enter_field_live("town01", &opts)
         .expect("enter Rim Elm");
-    run.s.host.world.toggles.enemy_stat_permille = 10;
+    run.weaken_enemies();
     run.level(30);
     run.settle("Rim Elm");
 
@@ -765,7 +776,7 @@ fn the_sample_pack_isles_chain_plays_from_the_sea_gate_to_the_pearl() {
     let opts = Run::opts();
     assert!(run.s.start_new_game(&opts).is_some(), "the New Game enters");
     run.s.host.world.abandon_opening_chain();
-    run.s.host.world.toggles.enemy_stat_permille = 10;
+    run.weaken_enemies();
     run.level(30);
     // The Atrium, by the Travel page this time (the entrance is open).
     run.s

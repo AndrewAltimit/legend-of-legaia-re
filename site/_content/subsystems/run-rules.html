@@ -48,7 +48,7 @@
   </figure>
   <div class="dg-alt-narrow"><ul class="bullets"><li>A monster with 1,000 HP fights with 1,350 (1.35x).</li><li>A shop price of 200 gold becomes 250 (1.25x).</li><li>An item that heals 200 HP heals 150 (0.75x).</li></ul></div>
   <p>Hard also makes monsters choose their targets better. Experience and gold stay as they were. The choice is saved with the run, so the save is still a Hard run whenever you load it, on the desktop or in the browser.</p>
-  <p>The rules differ from the <a href="gameplay-tweaks.html">gameplay tweaks</a> in when they can be changed. A tweak is one of the player's settings and can be changed at any time. A rule is part of the run and is fixed when the run begins.</p>
+  <p>The rules differ from the <a href="gameplay-tweaks.html">gameplay tweaks</a> in when they can be changed. A tweak is one of the player's settings and can be changed at any time. A rule is part of the run and is chosen when the run begins. Eight settings, such as the EXP rate, are both: they can be changed during the run, and <a href="#one-value-for-each-setting">have one value</a>.</p>
 </section>
 
 <section class="doc-section" id="the-rules" data-doc="the-rules">
@@ -136,7 +136,7 @@
 
 <section class="doc-section" id="difficulty-presets" data-doc="difficulty-presets">
   <h2>Difficulty presets</h2>
-  <p>A preset is a set of scales and on/off rules. Each scale is multiplied with the matching <a href="gameplay-tweaks.html">gameplay tweak</a>, so both apply. Normal is the original game.</p>
+  <p>A preset is a set of scales and on/off rules. Normal is the original game. Some of the scales are also rows of the options, and each has <a href="#one-value-for-each-setting">one value</a>.</p>
   <table>
     <thead><tr><th>Knob</th><th>Easy</th><th>Normal</th><th>Hard</th><th>Nightmare</th></tr></thead>
     <tbody>
@@ -159,7 +159,28 @@
     <li>Each of the ten settings has its own row. Left and Right change it by 0.05 at a time up to 2x and by 0.25 above that, within a limit. Encounters can be turned off completely.</li>
     <li>It starts with the values of the preset that was selected before it.</li>
     <li>The values are saved with the run's rules.</li>
-    <li>The help text on the Difficulty tab lists the gameplay tweaks that apply in addition.</li>
+    <li>The help text on the Difficulty tab names an expansion pack's own EXP and gold rates, which apply in addition.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="one-value-for-each-setting" data-doc="one-value-for-each-setting">
+  <h2>One value for each setting</h2>
+  <p>Eight settings are rules of a run and rows of the options: enemy strength, enemy attack count, the EXP and gold rates, smarter monsters, Spirit AP, AP from damage and the Seru catch rate. There is one value of each at a time.</p>
+  <table>
+    <thead><tr><th>Where</th><th>What the options row shows and changes</th></tr></thead>
+    <tbody>
+      <tr><td>Launcher and title</td><td>the value a new game starts with; the rules screen opens on it</td></tr>
+      <tr><td>During a run</td><td>the run's own value, which its saves keep</td></tr>
+      <tr><td>A scene opened directly</td><td>the starting value, which is in force there</td></tr>
+    </tbody>
+  </table>
+  <ul class="bullets">
+    <li><strong>Presets.</strong> Changing a difficulty setting during a run on Hard makes the run Custom with Hard's other values. Changing it back makes it Hard again. The row's help says so first.</li>
+    <li><strong>Launch flags</strong> such as <code>--exp-rate</code>, and <code>?exp-rate=</code> on the play page, are starting values for that session. They do not change a loaded save.</li>
+    <li><strong>On top of the value</strong> come the New Game+ curve for enemy strength, the difficulty's AP gain for the two AP amounts, and an expansion pack's own EXP and gold rates. The row's help names them.</li>
+    <li><strong>Older saves.</strong> The options used to multiply the rules. A save of that time takes the product into its rules once, when it is loaded, and shows it from then on.</li>
+    <li><strong>Retail-faithful mode</strong> keeps the starting values at the original's. A loaded run keeps its own rules.</li>
+    <li><strong>Boss Rush</strong> keeps one record for all difficulties.</li>
   </ul>
 </section>
 
@@ -371,8 +392,8 @@
     <thead><tr><th>Patcher option</th><th>In the port</th></tr></thead>
     <tbody>
       <tr><td>Encounters, drops, steals, shops, chests, monster stats, starting items, casino, move power, affinity, spell costs, equipment bonuses and owners, weapon specialty</td><td>the randomizer's parts</td></tr>
-      <tr><td>Enemy strength, EXP, gold, attack count</td><td>the difficulty's scales, and <a href="gameplay-tweaks.html">gameplay tweaks</a></td></tr>
-      <tr><td>Seru catch rate, Spirit AP, AP from damage</td><td>party rules, and gameplay tweaks</td></tr>
+      <tr><td>Enemy strength, EXP, gold, attack count</td><td>the difficulty's scales, and options rows of the same names</td></tr>
+      <tr><td>Seru catch rate, Spirit AP, AP from damage</td><td>party rules, and options rows of the same names</td></tr>
       <tr><td>Starting level, bag items, all warps</td><td>the Start tab</td></tr>
       <tr><td>Shiny Seru, run-away EXP, equipment drops, jewel and Fortress fixes</td><td>gameplay tweaks</td></tr>
       <tr><td>Approach and Conkram freeze fixes</td><td>not needed: the port does not have the bug</td></tr>

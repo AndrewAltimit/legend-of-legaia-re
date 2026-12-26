@@ -161,42 +161,20 @@ impl RulesMenu {
     }
 }
 
-/// The session gameplay tweaks that multiply a difficulty preset's knobs
-/// (`WorldToggles`, set from the launcher's or the page's tweak rows), for
-/// the difficulty tab's help: `None` when every one is at retail's value.
-pub fn stacking_tweaks_note(world: &World) -> Option<String> {
+/// What the active expansion pack's own EXP and gold rates add to the
+/// difficulty's, for the difficulty tab's help: `None` without one.
+pub fn pack_rates_note(world: &World) -> Option<String> {
     use legaia_engine_run_rules::rules::permille_label;
-    let t = &world.toggles;
-    let base = legaia_engine_core::world::WorldToggles::default();
+    let p = &world.expansion.progression;
+    let label = |v: u32| permille_label(v.min(u32::from(u16::MAX)) as u16);
     let mut on = Vec::new();
-    if t.enemy_stat_permille != base.enemy_stat_permille {
-        on.push(format!(
-            "foe stats {}",
-            permille_label(t.enemy_stat_permille)
-        ));
+    if p.xp_permille != 1000 {
+        on.push(format!("EXP {}", label(p.xp_permille)));
     }
-    if t.enemy_attack_permille != base.enemy_attack_permille {
-        on.push(format!(
-            "foe attacks {}",
-            permille_label(t.enemy_attack_permille)
-        ));
+    if p.gold_permille != 1000 {
+        on.push(format!("gold {}", label(p.gold_permille)));
     }
-    if t.exp_rate_permille != base.exp_rate_permille {
-        on.push(format!("EXP {}", permille_label(t.exp_rate_permille)));
-    }
-    if t.gold_rate_permille != base.gold_rate_permille {
-        on.push(format!("gold {}", permille_label(t.gold_rate_permille)));
-    }
-    if t.spirit_ap != base.spirit_ap || t.damage_ap != base.damage_ap {
-        on.push("AP".to_string());
-    }
-    if t.seru_catch_pct.is_some() {
-        on.push("Seru catch".to_string());
-    }
-    if t.smarter_monster_targeting {
-        on.push("smart foes".to_string());
-    }
-    (!on.is_empty()).then(|| format!("Tweaks stack on top: {}.", on.join(", ")))
+    (!on.is_empty()).then(|| format!("The expansion adds {}.", on.join(", ")))
 }
 
 /// The tab headings, in [`SetupTab::ALL`] order.
@@ -253,9 +231,9 @@ fn boss_rush_info(s: &RulesSetup) -> Vec<InfoLine> {
     lines
 }
 
-/// The New Game rules screen. `tweaks` is [`stacking_tweaks_note`] of the
+/// The New Game rules screen. `pack` is [`pack_rates_note`] of the
 /// world, said on the difficulty tab.
-pub fn setup_menu(s: &RulesSetup, keys: &PromptKeys, tweaks: Option<&str>) -> RulesMenu {
+pub fn setup_menu(s: &RulesSetup, keys: &PromptKeys, pack: Option<&str>) -> RulesMenu {
     let rows = s
         .row_list()
         .into_iter()
@@ -332,7 +310,7 @@ pub fn setup_menu(s: &RulesSetup, keys: &PromptKeys, tweaks: Option<&str>) -> Ru
     let mut help = s.help();
     if s.tab == SetupTab::Difficulty
         && s.overlay.is_none()
-        && let Some(note) = tweaks
+        && let Some(note) = pack
     {
         help = format!("{help} {note}");
     }
@@ -432,7 +410,7 @@ pub fn screen_may_be_up(world: &World) -> bool {
 /// `keys` name the buttons in its hint; no rect or sprite depends on them.
 pub fn active_screen(world: &World, keys: &PromptKeys) -> Option<RulesMenu> {
     if let Some(seat) = world.run_rules.setup.as_deref() {
-        let note = stacking_tweaks_note(world);
+        let note = pack_rates_note(world);
         let mut menu = setup_menu(&seat.setup, keys, note.as_deref());
         if let Some(held) = seat.hint_held {
             menu.hint = held.to_string();
@@ -565,18 +543,24 @@ mod tests {
         assert_eq!(boss_rush_screen(&w, &PromptKeys::default()), None);
         assert_eq!(active_screen(&w, &PromptKeys::default()), None);
         assert_eq!(setup_tap(&w, (10, 10)), None);
-        assert_eq!(stacking_tweaks_note(&w), None);
+        assert_eq!(pack_rates_note(&w), None);
     }
 
     #[test]
-    fn the_difficulty_tab_lists_its_scales_and_the_tweaks_on_top() {
+    fn the_difficulty_tab_lists_its_scales_and_the_packs_rates() {
         let mut s = RulesSetup::new(vec![], 3);
         press(&mut s, |i| i.tab_next = true);
         press(&mut s, |i| i.right = true);
         let mut w = World::new();
         w.toggles.exp_rate_permille = 2000;
-        let note = stacking_tweaks_note(&w);
-        assert_eq!(note.as_deref(), Some("Tweaks stack on top: EXP x2."));
+        assert_eq!(
+            pack_rates_note(&w),
+            None,
+            "a starting value is no second one"
+        );
+        w.expansion.progression.xp_permille = 2000;
+        let note = pack_rates_note(&w);
+        assert_eq!(note.as_deref(), Some("The expansion adds EXP x2."));
         let m = setup_menu(&s, &PromptKeys::default(), note.as_deref());
         assert_eq!(m.info.len(), 5);
         assert_eq!(m.info[0][0], ("Foe stats".to_string(), "x1.35".to_string()));

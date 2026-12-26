@@ -84,6 +84,8 @@ Each switch is one field of `legaia_engine_session::session_switches::GameplayTw
 | AP from damage | `--damage-ap AP` (`-200..=200`) | `100` | `100` |
 | Seru catch rate | `--seru-catch-rate PCT` | each Seru's own | each Seru's own |
 
+Eight of the rows are settings of a run as well: smarter monsters and the seven sliders. For those the value here is the one a new game starts with; a run in play has its own, which the rows then show and change ([run rules](run-rules.md#one-value-for-each-setting)). The other switches belong to the player's settings alone.
+
 The launcher groups the toggles under *Gameplay tweaks* and the sliders (the EXP rate with them) under *Battle tuning*; the play page has a panel for each. A slider cycles a fixed step list that starts at retail (`GameplayTweaks::SPIRIT_AP_STEPS` and its siblings); the flags take any value in range.
 
 The five fixes default on because they change nothing in a game that the defect does not affect: the Fortress fix changes nothing on a save without the stale flag, the Tetsu fix changes nothing in a game that sparred after the measuring, the enemy-item cursor fix changes nothing for a player who never steps the Point Card or the Lippian Flute off the monster row, the readout guard is an identity while retail's readout invariant holds, and the fix for Stoned monsters changes nothing on an Iota cast with no Stoned monster. Shiny Seru keeps the default it was introduced with. The jewel fix, run-away EXP and the EXP rate change the game's balance and default to retail.
@@ -106,9 +108,9 @@ Each monster record's base EXP is scaled before the victory sum (`apply_battle_l
 
 ### Gold rate
 
-Each monster record's base gold is scaled before the victory sum takes its `>> 1` (`apply_battle_loot`), with the patcher's `--gold-scale` arithmetic (`scale_gold_permille`, the EXP rule on the gold halfword): round half up, zero stays zero, a non-zero reward clamps to `1..=65535`. The Golden Book's +25%, the final halving and the special-battle zeroing then run on the scaled sum unchanged, so the engine pays what a disc patched with `--gold-scale` pays. At `1x` the payout, the purse and the `rand()` stream are the unscaled engine's. A pack's gold multiplier and the run's difficulty scale apply on top.
+Each monster record's base gold is scaled before the victory sum takes its `>> 1` (`apply_battle_loot`), with the patcher's `--gold-scale` arithmetic (`scale_gold_permille`, the EXP rule on the gold halfword): round half up, zero stays zero, a non-zero reward clamps to `1..=65535`. The Golden Book's +25%, the final halving and the special-battle zeroing then run on the scaled sum unchanged, so the engine pays what a disc patched with `--gold-scale` pays. At `1x` the payout, the purse and the `rand()` stream are the unscaled engine's. A pack's gold multiplier applies on top.
 
-The play page takes both rates from its URL for one visit, in the native flags' grammar (`?exp-rate=2`, `?gold-rate=1.5x`; `GameplayTweaks::parse_rate`): `set_rate_session` plays the rate without storing it, as a `play-window` launch flag does, and its selector shows it until the player picks another rate, which is remembered.
+The play page takes both rates from its URL for one visit, in the native flags' grammar (`?exp-rate=2`, `?gold-rate=1.5x`; `GameplayTweaks::parse_rate`): `set_rate_session` makes it the starting value without storing it, as a `play-window` launch flag does, and its selector shows it until the player picks another rate, which is remembered.
 
 ### Fortress battles fix
 

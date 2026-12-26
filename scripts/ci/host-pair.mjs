@@ -367,8 +367,8 @@ SCENES.overworld_castle = { scene: 'map03', viaTown: true, seat: [8256, 2900], t
 
 /* A catch: Vahn with Meta (a retail card) against a Nighto of East Voz Forest, the catch tweak
  * at 100%, fought to its results. A level: a New Game's Vahn under the EXP tweak's x5. */
-SCENES.catch = { make: { card: CARD.ladder, block: 1, scene: 'vozz' }, ticks: 3480, every: 30, battle: 30, row: 2, tweaks: { native: ['--seru-catch-rate', '100'], page: [['set_seru_catch_rate', 100]] }, taps: every(300, 3470, 20, 'Cross') };
-SCENES.level_up = { make: { scene: 'map01', rules: [], cheats: [] }, ticks: 3900, every: 30, battle: 30, tweaks: { native: ['--exp-rate', '5'], page: [['set_exp_rate_permille', 5000]] }, taps: every(300, 3890, 20, 'Cross') };
+SCENES.catch = { make: { card: CARD.ladder, block: 1, scene: 'vozz', run: [['set_seru_catch_rate', 100]] }, ticks: 3480, every: 30, battle: 30, row: 2, taps: every(300, 3470, 20, 'Cross') };
+SCENES.level_up = { make: { scene: 'map01', rules: [], cheats: [], run: [['set_exp_rate_permille', 5000]] }, ticks: 3900, every: 30, battle: 30, taps: every(300, 3890, 20, 'Cross') };
 /* A save written on the overworld and loaded back from the same menu, one row up. */
 SCENES.save_load = { scene: 'map01', ticks: 2000, every: 20, reach: PAUSE_MENU, hold: [PAUSE_PRESS], taps: [...savePause(), [1050, 'Up'], [1080, 'Cross'], [1170, 'Cross'], [1470, 'Cross'], [1530, 'Up'], [1560, 'Cross']] };
 /* An Art keyed in arrow by arrow and an item used on its holder, by a New Game's Vahn alone:
@@ -577,7 +577,6 @@ function nativeRun(engine, name, sc, mode, dir, opts) {
   if (sc.warp) a.push('--key-script', `${sc.warp.tick}:Ctrl+${sc.warp.key}`);
   if (sc.lgsfPath) a.push('--resume-save', sc.lgsfPath);
   if (sc.boot) a.push('--boot-ui');
-  if (sc.tweaks) a.push(...sc.tweaks.native);
   const env = { ...process.env, LEGAIA_SWEEP_TRACE: '1', LEGAIA_CAPTURE_NO_PRESENT: '1', LEGAIA_AUDIO_DETACHED: '1', LEGAIA_DIAG_CAST_PACE: '1' };
   if (sc.talk) env.LEGAIA_CAPTURE_TALK = `${sc.talk.slot}@${sc.talk.tick}`;
   if (sc.shop) env.LEGAIA_CAPTURE_SHOP = `${sc.shop.idx}@${sc.shop.tick}`;
@@ -670,7 +669,6 @@ async function pageRun(cfg) {
     view.resumeSave();
     seedRng();
   }
-  for (const [fn, v] of (sc.tweaks && sc.tweaks.page) || []) rt[fn](v);
   if (sc.coins) rt.cheat_apply('coins', sc.coins, '');
   const send = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true }));
   /* The buttons the script holds on tick n, as the window reads them off its table. */
@@ -983,6 +981,8 @@ async function makeLgsf(browser, port, sc, file) {
     }
     view.enter(make.scene);
     if (!rt.debug_seed_rng(0x12345678)) throw new Error('rng seed refused');
+    /* The run's own values (the page's rows change the run in play), saved with it. */
+    for (const [fn, v] of make.run || []) rt[fn](v);
     for (const [key, n, text] of make.cheats || []) rt.cheat_apply(key, n, text || '');
     const taps = new Map(make.taps || []);
     const send = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true }));

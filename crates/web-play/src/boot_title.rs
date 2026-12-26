@@ -218,6 +218,7 @@ impl LegaiaRuntime {
     fn open_front_end_title(&mut self, entry: bool) {
         if let Some(host) = self.scene_host.host_mut() {
             host.world.hold_title_rand();
+            host.world.leave_run();
         }
         let seat = self.scene_host.seat();
         self.boot_front_end = Some(if entry {

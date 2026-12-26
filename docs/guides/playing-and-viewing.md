@@ -418,8 +418,9 @@ Select + Start.
 ## New Game rules
 
 NEW GAME first opens a rules screen, where you can make the run easier, harder
-or random. Every rule starts at the original game's value and the cursor
-starts on *Begin*, so press confirm to play the original rules.
+or random. Every rule starts at the original game's value, unless you set
+another in the launcher, and the cursor starts on *Begin*, so press confirm to
+play the original rules.
 
 ![The New Game rules screen on its Party tab, between the Run, Difficulty, Start, NG+ and Random tabs: Seru catch Each Seru's, Catch scale x1 with arrows either side, Magic growth x1, Accessories 3, Spirit AP 32, AP when hit 100, Arts power x1; under them the help line Multiplies each Seru's own catch chance. Original: x1, and Original rules over the key line](../../site/img/guides/newgame-rules.jpg)
 
@@ -434,11 +435,12 @@ starts on *Begin*, so press confirm to play the original rules.
 The screen shows these on your own keys or controller, and describes the
 selected rule. On the play page you can also tap or click.
 
-The rules apply to the whole run and are stored in its saves, so you cannot
-change them later. EXP, gold, enemy strength and attacks, Spirit AP, AP from
-damage and the Seru catch rate also have settings under [*Battle
-tuning*](playing-and-viewing-options.md#every-option-by-group) that you can
-change at any time. With *No enhancements* on, NEW GAME skips this screen.
+The rules apply to the whole run and are stored in its saves. EXP, gold, enemy
+strength and attacks, smarter monsters, Spirit AP, AP from damage and the Seru
+catch rate can be changed while you play, in the rows of the same names on the
+`F12` panel's Settings page or under the play page's [*Battle
+tuning*](playing-and-viewing-options.md#every-option-by-group). The others stay
+as they are for the run. With *No enhancements* on, NEW GAME skips this screen.
 
 ### Run and Difficulty
 
