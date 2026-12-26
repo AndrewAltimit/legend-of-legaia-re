@@ -7,7 +7,7 @@ start the game.
 
 ## What you can do in it
 
-![The launcher: a disc card saying Legend of Legaia (USA) is ready; the Play button; Play online beside a gold-ringed Update button; Change disc, Options, Mods, Controls, Recent, Saves folder and Quit, with a help box under them; the version and the key reminder at the top right; and the option list with its search row and scroll bar, starting with Start here, Window and Graphics](../../site/img/desktop/port-launcher.jpg)
+![The launcher: a disc card saying Legend of Legaia (USA) is ready; the Play button; Play online beside a blue-ringed Update button; Change disc, Options, Mods, Controls, Recent, Saves folder and Quit, with a help box under them; the version and the key reminder at the top right; and the option list with its search row and scroll bar, starting with Start here, Window and Graphics](../../site/img/desktop/port-launcher.jpg)
 
 | Button | Does |
 |---|---|
@@ -24,7 +24,7 @@ start the game.
 | *Quit* | Closes the launcher |
 
 *Options*, *Mods*, *Controls* and *Recent* change what is on the right, and a
-gold bar marks the one that is open.
+blue bar marks the one that is open.
 
 ### Finding a setting
 

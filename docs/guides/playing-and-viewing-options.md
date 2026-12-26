@@ -315,12 +315,12 @@ colours.
 
 - A key after the name, such as *Bloom F10*, changes the option during the
   game.
-- A small gold dot marks an option you changed. The help box shows its default
+- A small blue dot marks an option you changed. The help box shows its default
   (*Default: On (Delete). Original: Off.*).
 - A green value is something the original does not have. The help box gives
   the original's value (*Not as in the original game (Off).*).
 - A dim value is the same as in the original.
-- A gold value belongs to an option that has no equivalent in the original, such
+- A blue value belongs to an option that has no equivalent in the original, such
   as the window size, menu colours and time of day.
 - A faint row has no effect with the current settings, and its help says why.
   You can still change its value.
@@ -380,7 +380,7 @@ Changes apply at once and are stored for the next time.
 - *All options back to default*, the last row, resets every option when you
   press it twice. Keys, saves and the disc are not changed.
 
-![The same F12 Settings page in the light palette: dark lettering on a near-white plate over the town, the key names in blue, the values that depart from the original game in green and the controls line in gold](../../site/img/desktop/port-settings-light.jpg)
+![The same F12 Settings page in the light palette: dark lettering on a near-white plate over the town, the key names in blue, the values that depart from the original game in green and the controls line in blue](../../site/img/desktop/port-settings-light.jpg)
 
 ### Cheats
 

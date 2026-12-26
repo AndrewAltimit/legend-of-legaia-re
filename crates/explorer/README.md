@@ -30,6 +30,10 @@ runtime, and writes only into folders the user chooses.
 | View | *Menu colours*: *System*, *Light* or *Dark*, under the game's own name for the row it shares (`launch::record_theme_for_engine`), the UI zoom (also Ctrl+= / Ctrl+- / Ctrl+0), both remembered (the zoom is held to what the window has room for, `settings::fit_zoom`, so a small window keeps the layouts of the minimum size and a larger one gets the asked-for zoom back), and the keyboard-shortcuts box (`?`). Both themes carry the Legaia look (`theme`, over the shared [`legaia-app-theme`](../app-theme/README.md) palette the launcher draws in too): blue-grey panels, the launcher's text inks, the palette's button states (a pressed button goes gold, as on the launcher) and the title gold for the selection and the primary buttons. |
 | About | Version, license, where `THIRD-PARTY-LICENSES.txt` sits (beside the program, or beside the macOS `.app`). The box scrolls when the window is shorter than it (`about_max_height`), so its title bar stays on screen. |
 | Extract | The full `legaia-extract` pipeline (`legaia_extract::run`) on a worker thread into a chosen folder, with the CLI's skip options, a progress bar, a log, Cancel and *Open output folder* (progress and outcome: [below](#extraction-progress)); the folder defaults to one beside the disc image; *Every texture as PNG*, on unless cleared, is the every-TIM sweep (`--all-textures`: `tim_scan/`), without which a run writes almost no images. |
+| Randomize | A seed, the site patcher's presets and each part *Off* / *Shuffle* / *Random*, run through `legaia-patcher` ([below](#randomize)). |
+
+The window opens held to its monitor (`placement::restore_size`), so the
+default 1280x820 does not run off a 768-line screen.
 
 A first start (no window size remembered) on a 1440p or 4K monitor the desktop
 leaves at 100% opens at 150% or 200% zoom in a window that much larger
@@ -40,6 +44,22 @@ is then remembered as if chosen in *View*.
 Every view that needs a disc shows the start page until one is open. The page closes
 its gaps on a short window (`start_gaps`), so all of it shows at the minimum
 size. The *Music & movies* list opens scrolled to the song or file open last.
+
+## Randomize
+
+`randomize` holds the choices (`Choices`, remembered in the settings file), the
+presets (`Preset`, held to `site/js/rom-patcher-presets.js` by a test) and the
+run (`Job`). A run is `legaia-patcher randomize` as a child process, found
+beside the engine (`find_patcher`), so Explorer links no patching code and a
+seed made here is the seed the command line makes. The patch is written as
+`.ppf.part` in the export folder and renamed when whole; *Stop*, a failure or
+closing the window leaves nothing. *Play it* opens the launcher with
+`--open <patch>`, which applies it to a copy of the disc.
+
+*Make the game* is greyed, with the reason beside it, without a USA disc image,
+on a patched copy, without the patcher, and while nothing is chosen.
+`legaia-explorer --randomize [DISC]` opens the view; the launcher's Mods page
+starts Explorer that way.
 
 ## Songs
 
@@ -258,8 +278,8 @@ would land on a monitor that is still connected (`legaia_app_theme::placement`, 
 against the monitors the windowing system reports as the event loop
 starts); otherwise the window opens centred.
 
-Keyboard: Ctrl+O opens a disc image, Ctrl+L shows the path field, Ctrl+1 .. Ctrl+4 switch between Browse,
-Characters & monsters, Music & movies and Extract, F5 plays the open disc,
+Keyboard: Ctrl+O opens a disc image, Ctrl+L shows the path field, Ctrl+1 .. Ctrl+5 switch between Browse,
+Characters & monsters, Music & movies, Extract and Randomize, F5 plays the open disc,
 Shift+F5 opens the game's options (its launcher screen),
 Ctrl+E presses the shown view's main export (the selected texture's PNG, the
 model as textured glTF, the raw `.BIN` on Overview and Hex, the first text
@@ -285,8 +305,8 @@ nothing; a scripted run opens none. The shortcuts box lists the buttons
 under the keys, and scrolls in a window too short for both.
 
 Focus: the control with keyboard or controller focus carries the palette's
-`focus` ring (`theme::FOCUS_RING_WIDTH`), a blue apart from the selection's
-gold, so a focused tab never reads as a second selected one. The *Open*,
+`focus` ring (`theme::FOCUS_RING_WIDTH`), a gold apart from the selection's
+blue, so a focused tab never reads as a second selected one. The *Open*,
 *View* and *Export* menus go through `pad_menu_button`: one opened with
 `Enter` focuses its first item, the arrows walk the items, and `Esc` hands
 the focus back to the button. A focused 3D view (`viewport`) keeps the
@@ -339,7 +359,7 @@ The start page also offers the disc the game itself boots - the `disc` of the
 engine's `launcher.toml` (`launch::engine_disc_offer`) - while it is not on the
 recent list, so a disc chosen in the game's launcher opens here in one click.
 A disc on offer (that one, or one found by name on a first run) takes the
-start page's gold button (*Open Legend of Legaia (USA).bin*), with its folder
+start page's main button (*Open Legend of Legaia (USA).bin*), with its folder
 on the line under the buttons; *Open disc image* then reads *Another disc
 image...* beside it.
 On a first run with nothing to open again, it offers instead a disc image
@@ -349,7 +369,7 @@ game's launcher makes, `legaia_app_theme::folder_list::find_dumps`).
 When the disc opened last has moved, it is looked for under its own file
 name in those folders and their direct subfolders (`launch::moved_disc_offer`,
 `legaia_app_theme::folder_list::find_moved`, the search the game's launcher
-makes for its remembered disc): found, it takes the gold button with *The disc
+makes for its remembered disc): found, it takes the main button with *The disc
 you opened last, now in ...* under it, in place of the moved-disc warning.
 
 ### Scripted runs
@@ -362,7 +382,7 @@ These environment variables drive a run without a person at the keyboard
 | `LEGAIA_EXPLORER_OPEN` | Disc image or folder to open (same as the first argument). |
 | `LEGAIA_EXPLORER_SELECT` | PROT index to select once loaded. |
 | `LEGAIA_EXPLORER_TMD` | Show this TMD of the selected entry in the 3D model tab (the `Model #` picker) instead of the first. |
-| `LEGAIA_EXPLORER_TAB` | A preview tab (`overview`, `textures`, `model`, `audio`, `text`, `hex`), a view (`browse`, `actors`, `media`, `extract`), `about` for the About box, or `keys` for the shortcuts box. |
+| `LEGAIA_EXPLORER_TAB` | A preview tab (`overview`, `textures`, `model`, `audio`, `text`, `hex`), a view (`browse`, `actors`, `media`, `extract`, `randomize`), `about` for the About box, or `keys` for the shortcuts box. |
 | `LEGAIA_EXPLORER_SEARCH` | Start with this text in the archive search. |
 | `LEGAIA_EXPLORER_FIND` | Start with this text in the Text tab's *Find* field. |
 | `LEGAIA_EXPLORER_MEDIA` | Open *Music & movies* on a song (`music:16`, its sound-test number) or an ISO path (`MOV/MV1.STR`, `XA/XA14.XA`), a movie optionally at `@<frame>`. |

@@ -60,6 +60,14 @@ patched `.bin`, because it contains the game.
 
 ## Randomizing
 
+The easiest way is *Randomize* in Legaia Explorer (also *Make a randomized
+game...* on the launcher's [Mods page](installing-mods.md#the-mods-page)): pick
+a preset, press *Make the game*, then *Play it*. It has the presets of the
+browser patcher and writes the same kind of `.ppf`. Its group *On an emulator
+or a PlayStation only* holds the code changes the port does not run.
+
+On the command line:
+
 ```bash
 ./legaia-patcher randomize --input "/path/to/Legend of Legaia (USA).bin" --seed 12345 --drops shuffle \
     --patch legaia-12345.ppf --output legaia-12345.bin --manifest legaia-12345.toml

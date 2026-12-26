@@ -132,8 +132,6 @@ fn items(ui: &mut egui::Ui, c: &mut Choices) {
                 ),
             ],
         );
-        ui.checkbox(&mut c.equipment_drops, "Extra equipment from battles")
-            .on_hover_text("A small chance of one more weapon, armor or accessory after a fight.");
         ui.checkbox(
             &mut c.unused_content,
             "Items and monsters cut from the game",
@@ -189,10 +187,6 @@ fn battles(ui: &mut egui::Ui, c: &mut Choices) {
                 ),
             ],
         );
-        ui.checkbox(&mut c.enemy_ally, "A monster may join your side")
-            .on_hover_text("At times one monster of a fight attacks the others.");
-        ui.checkbox(&mut c.flee_exp, "Experience for running away")
-            .on_hover_text("Getting away from a fight still gives part of its experience.");
     });
 }
 
@@ -237,6 +231,26 @@ fn world(ui: &mut egui::Ui, c: &mut Choices) {
             .on_hover_text(
                 "Shuffles the doors inside a town. Some people may stand in odd places.",
             );
+    });
+}
+
+/// What the patch adds to the game's own code, which this port does not run:
+/// told apart, so nobody turns one on and looks for it in the port.
+fn console_only(ui: &mut egui::Ui, c: &mut Choices) {
+    group(ui, "On an emulator or a PlayStation only", |ui| {
+        ui.label(
+            RichText::new(
+                "This port does not run these. Its own Game options have Bonus equipment drops, \
+                 Run-away EXP and the bug fixes.",
+            )
+            .weak(),
+        );
+        ui.checkbox(&mut c.equipment_drops, "Extra equipment from battles")
+            .on_hover_text("A small chance of one more weapon, armor or accessory after a fight.");
+        ui.checkbox(&mut c.flee_exp, "Experience for running away")
+            .on_hover_text("Getting away from a fight still gives part of its experience.");
+        ui.checkbox(&mut c.enemy_ally, "A monster may join your side")
+            .on_hover_text("At times one monster of a fight attacks the others.");
         ui.checkbox(&mut c.delilas_challenge, "Delilas Challenge")
             .on_hover_text(
                 "A new contest in the Muscle Dome against the Delilas family, with new items.",
@@ -374,6 +388,7 @@ impl App {
                 start(&mut cols[0], c);
                 battles(&mut cols[1], c);
                 world(&mut cols[1], c);
+                console_only(&mut cols[1], c);
             });
         } else {
             items(ui, c);
@@ -381,6 +396,7 @@ impl App {
             heroes(ui, c);
             world(ui, c);
             start(ui, c);
+            console_only(ui, c);
         }
     }
 

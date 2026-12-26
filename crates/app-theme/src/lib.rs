@@ -331,7 +331,7 @@ impl Palette {
 /// The play window's own chrome over the game (its `F12` panel and its
 /// notice lines), in either palette: light chrome sits on a light scrim.
 pub mod chrome {
-    use super::{DARK, LIGHT, Palette, Role};
+    use super::{DARK, LIGHT, Palette, Rgb, Role};
 
     /// Headings and prompts (*Press Esc again to quit*, the key hint).
     pub const HEADING: Role = Role::Accent;
@@ -360,10 +360,22 @@ pub mod chrome {
         pub scrim: [f32; 3],
     }
 
+    /// `c` on the console's 5-bit colour grid, to the nearest step. The play
+    /// window tints its overlay as the PlayStation does, which cuts each
+    /// channel down to that grid by itself: a blue-grey fill came out green.
+    const fn on_grid(c: Rgb) -> Rgb {
+        const fn step(v: u8) -> u8 {
+            // One over the step, so the cut lands on it.
+            let up = (v as u16 + 4) / 8 * 8 + 1;
+            if up > 255 { 255 } else { up as u8 }
+        }
+        Rgb(step(c.0), step(c.1), step(c.2))
+    }
+
     /// The chrome's inks on a dark or a light surface.
     pub const fn inks(dark: bool) -> Inks {
         let palette: &'static Palette = if dark { &DARK } else { &LIGHT };
-        let g = palette.ground.to_f32();
+        let g = on_grid(palette.ground).to_f32();
         Inks {
             palette,
             heading: palette.get(HEADING).to_f32(),
@@ -371,8 +383,8 @@ pub mod chrome {
             text: palette.get(TEXT).to_f32(),
             changed: palette.get(CHANGED).to_f32(),
             faint: palette.ink_faint.to_f32(),
-            hover: palette.hover.to_f32(),
-            focus_fill: palette.focus_fill.to_f32(),
+            hover: on_grid(palette.hover).to_f32(),
+            focus_fill: on_grid(palette.focus_fill).to_f32(),
             rule: palette.rule.to_f32(),
             scrim: [g[0], g[1], g[2]],
         }
@@ -635,6 +647,13 @@ mod tests {
         assert_eq!(d.text, DARK.ink.to_f32());
         assert_eq!(l.text, LIGHT.ink.to_f32());
         assert!(d.scrim[0] < 0.2 && l.scrim[0] > 0.9);
+        // Cut to 5 bits a channel, the plate keeps the palette's cast: no
+        // greener than it is blue or red.
+        let cut = |v: f32| (v * 255.0) as u8 >> 3;
+        for i in [d, l] {
+            let [r, g, b] = i.scrim.map(cut);
+            assert!(g <= r && g <= b, "{:?}", i.scrim);
+        }
     }
 
     #[test]
