@@ -2,7 +2,7 @@
 
 TIM is the standard PlayStation texture file, and Legaia uses it unmodified. A TIM holds pixels and the position in video memory (VRAM) they are uploaded to. Most Legaia textures are indexed - each pixel is a 4-bit or 8-bit index into a colour look-up table (CLUT, the palette), and the CLUT is a second block in the same file with its own VRAM position. The game uploads both blocks, and a polygon later picks its texture page and its palette by VRAM coordinate. A texture exported through its own palette can therefore look different from the game.
 
-Implementation: [`crates/tim`](../../crates/tim/README.md) - `parse` (lenient), `parse_strict` (detection-grade), `decode_rgba8`, `encode`.
+Implementation: [`crates/tim`](../../crates/tim/README.md) - `parse` (lenient), `parse_strict` (for detection), `decode_rgba8`, `encode`.
 
 ## Layout
 
@@ -26,7 +26,7 @@ Both blocks share one header:
 
 An image block's pixel width is `w * 4` at 4bpp and `w * 2` at 8bpp, because one VRAM word holds four or two indices. A CLUT entry is BGR555 with the top bit as the semi-transparency (STP) flag.
 
-The streaming-file TIMs all carry `flags = 8`: 4bpp indexed with a CLUT.
+The streaming-file TIMs all have `flags = 8`: 4bpp indexed with a CLUT.
 
 ### A decoded example
 
@@ -53,7 +53,7 @@ draw time:  texel index --> CLUT cell named by the primitive's CBA --> BGR555 co
             texture page named by the primitive's TSB (tpage)
 ```
 
-The primitive names a **VRAM cell**, not a file: `CBA` (CLUT base address) selects the palette row and `TSB` the texture page. Whatever was uploaded there last is what the draw reads. See [`subsystems/shading.md`](../subsystems/shading.md) for the whole colour chain.
+The primitive gives a **VRAM cell**, whichever file filled it: `CBA` (CLUT base address) selects the palette row and `TSB` the texture page. The draw reads whatever was last uploaded there. See [`subsystems/shading.md`](../subsystems/shading.md) for the whole colour chain.
 
 `crates/engine-render` emulates the 1024x512 R16Uint VRAM page so per-primitive CBA/TSB selection and 4/8/15bpp CLUT decoding run in a fragment shader. Some meshes reference CLUT rows uploaded from **different PROT entries** than their TMD; the engine's scene loader uploads the whole scene's TIMs before drawing, and the standalone asset viewer takes `--vram-extra-dir` to pull in sibling TIMs when it is pointed at a single mesh.
 
@@ -72,7 +72,7 @@ Browse them in the asset viewer with `asset-viewer tim extracted/PROT.DAT --offs
 
 ## Cataloging every PROT.DAT TIM
 
-`PROT.DAT` is also indexable as one flat 2048-byte-sector stream. Scanning the
+`PROT.DAT` can also be read as one flat stream of 2048-byte sectors. Scanning the
 whole image (rather than per-TOC-entry) catches every standard TIM regardless
 of which addressing layer hosts it - including the TIMs in the unindexed
 system-UI gap before the first entry (the menu-glyph atlas and load-screen
@@ -87,16 +87,14 @@ asset tim-catalog extracted/PROT.DAT --rollup            # count + digest
 
 ### Strict validation (what counts as a TIM)
 
-A magic-only scan over arbitrary bytes turns up many spurious matches - a
-coincidental `0x00000010` word inside another TIM's pixel data, blocks with
+A scan for the magic number alone finds many false matches - a coincidental `0x00000010` word inside another TIM's pixel data, blocks with
 trailing padding, or `Mixed`/garbage pixel modes. `psx_tim::parse_strict`
 applies the extra checks that separate real, VRAM-ready TIMs from noise:
 
 - **No reserved flag bits.** Only bits 0..3 (pixel mode + CLUT-present) may be
   set; a flags word like `0x00010008` (reserved bit 16 set) is rejected.
 - **A real pixel mode.** `pmode` must be 0..=3.
-- **Exact block lengths.** Each block's `size` field must equal `12 + w*h*2`
-  precisely - no trailing padding.
+- **Exact block lengths.** Each block's `size` field must equal `12 + w*h*2`, with no trailing padding.
 - **Nonzero dimensions** and an **in-VRAM-bounds image rectangle** (the image
   must fit inside the 1024×512 16-bit framebuffer at its load position).
 
@@ -129,13 +127,11 @@ disc.
 
 Under this rule a flat scan of the retail NA `PROT.DAT` recovers the same TIM
 set an independent reference decoder reports, cross-checked item-for-item
-(identical offsets, dimensions, bit depths, and palette counts). The lenient
-`psx_tim::parse` is retained for callers decoding bytes already known to be
-a TIM (web-viewer thumbnails, sub-asset extraction), where the extra
+(identical offsets, dimensions, bit depths, and palette counts). The lenient `psx_tim::parse` is for callers that decode bytes already known to be a TIM (web-viewer thumbnails, sub-asset extraction), where the extra
 rejections would only get in the way.
 
 The committed reference catalog
-(`crates/disc-audit/tests/data/prot_tim_catalog.tsv`) holds derived metadata only
+(`crates/disc-audit/tests/data/prot_tim_catalog.tsv`) contains derived metadata only
 (offsets, dimensions, CLUT counts, byte lengths, FNV-1a fingerprints) - never
 pixel bytes - and a disc-gated regression rebuilds it from the disc and pins
 the count + a rollup digest. The in-browser asset viewer builds the same
@@ -159,7 +155,7 @@ asset tim-deep-catalog extracted/PROT.DAT --out deep_catalog.tsv   # or .json
 asset tim-deep-catalog extracted/PROT.DAT --rollup                 # count + digest
 ```
 
-Each deep hit is keyed by `(entry index, LZS section index, offset within the
+Each result is keyed by `(entry index, LZS section index, offset within the
 decoded section)` plus dimensions / bpp / CLUT count / byte length / an FNV-1a
 of the decoded bytes. The validity gate matters: **LZS "decompresses without
 error" is never a validity signal** - the 4 KB ring buffer initialises to
@@ -171,17 +167,13 @@ TIM-magic-in-noise a magic-only scan of decompressed garbage would produce.
 The deep tier is kept wholly separate from the flat catalog (which stays
 byte-identical to its reference). It has no external decoder oracle - the
 reference decoder doesn't decompress - so its disc-gated regression
-(`crates/disc-audit/tests/tim_deep_catalog_coverage.rs`) instead guards the decode
-path + validity gate by pinning count + rollup digest + a byte-exact committed
-reference (`crates/disc-audit/tests/data/prot_tim_deep_catalog.tsv`, metadata + FNV
-only; no decompressed Sony bytes). The viewer surfaces the deep tier as a
-distinct "compressed textures" grid below the raw catalog.
+(`crates/disc-audit/tests/tim_deep_catalog_coverage.rs`) therefore checks the count, a digest and a committed reference copy (`crates/disc-audit/tests/data/prot_tim_deep_catalog.tsv`, metadata + FNV
+only; no decompressed Sony bytes). The viewer shows the deep catalog as a separate "compressed textures" grid below the raw catalog.
 
 ### Semantic labels
 
 The catalog records *where* each texture lives, not *what* it is.
-`legaia_disc_audit::tim_labels` is a curated label table that answers the "what" for
-identified textures. It is keyed by **content fingerprint** - the FNV-1a-64 the
+`legaia_disc_audit::tim_labels` is a curated table that records what an identified texture shows. It is keyed by **content fingerprint** - the FNV-1a-64 the
 catalogs already record - so a single label propagates to every catalog id that
 shares those bytes (duplicate textures, and textures aliased across overlapping
 PROT entries), and one table serves both the raw and the deep tier. The label
@@ -193,20 +185,18 @@ A label is one of:
 - A **coarse visual category** assigned by inspecting the decoded thumbnail:
   `environment` (floor / wall / structure), `terrain` (overworld ground),
   `foliage`, `character`, `ui-text`, `effect`, or `other`.
-- A **precise reverse-engineered role** for a texture whose loader site and
-  byte offset are pinned: the menu-glyph atlas, the main-title sprite sheet,
+- A **precise reverse-engineered role** for a texture whose loader and byte offset are known: the menu-glyph atlas, the main-title sprite sheet,
   the four `init.pak` publisher / warning logos, and the load-screen UI sheet +
   party portraits + empty-slot frame.
 
 Both are our own observations - not asset strings or pixel data - so the table
 ships in the repo (`crates/disc-audit/src/data/tim_categories.tsv`), like the
 ground-truth gamedata tables. A `table_is_valid` check (unique fingerprints,
-controlled vocabulary) plus the disc-gated catalog regressions guard it.
+controlled vocabulary) plus the disc-gated catalog regressions check it.
 
 The coarse categories were assigned by reviewing the decoded thumbnails:
 `asset tim-render-distinct <PROT.DAT> --out <dir>` decodes each distinct
-texture (deduped by fingerprint) to a local PNG, and `scripts/asset-investigation/montage_tims.py`
-lays them into indexed contact sheets for review. Those PNGs are decoded pixel
+texture (one per fingerprint) to a local PNG, and `scripts/asset-investigation/montage_tims.py` arranges them on numbered contact sheets for review. Those PNGs are decoded pixel
 data and stay local - only the resulting fingerprint→label table is committed.
 
 > **Note:** an "NPC palette" label cannot be derived structurally from the
@@ -232,7 +222,7 @@ behind `legaia-patcher tim-replace` and the ROM-patcher page's texture panel
 
 ### Alpha -> STP mapping
 
-PSX texels carry a 1-bit STP (semi-transparency) flag, not an alpha channel.
+PSX texels have a 1-bit STP (semi-transparency) flag instead of an alpha channel.
 The encoder maps 8-bit alpha as:
 
 | Alpha | Encoded texel |
@@ -246,8 +236,7 @@ The encoder maps 8-bit alpha as:
 ### Reusing original colours
 
 Before the alpha rule applies, the encoder reuses the original wherever the
-new image asks for a color the original already displays (compared in
-decoded-RGBA space): a pixel whose position held the same color keeps its
+new image asks for a color the original already displays (compared after decoding to RGBA): a pixel whose position held the same color keeps its
 original index / texel verbatim, and other palette hits reuse the first entry
 that decodes to the color. This preserves the original's STP choices for
 untouched regions, and makes `encode(decode(tim))` reproduce the original TIM
@@ -258,14 +247,9 @@ entire raw catalog.
 
 Indexed modes must fit the palette (16 / 256 distinct 15-bit colors). Colors
 already in the original palette are free; new colors overwrite slots the new
-image no longer references. Overflow is a hard error listing the offending
-pixel coordinates + colors, or - behind an explicit quantize opt-in - the
-least-frequent extras fold to their nearest palette color. Only the palette
-the image was drawn through (`EncodeOptions::palette`, 0 by default) is ever
-rewritten; every other palette of a multi-palette CLUT stays byte-identical.
-The game picks a palette per sprite, so a multi-palette TIM is several
-colourings of one set of indices, and copying the edited palette over the
-others would recolour every region drawn through them. Editing several
+image no longer references. If there are too many colors, the encoder stops with an error that lists the pixels and colors. With the quantize option it replaces the least frequent extra colors with the nearest palette color instead. Only the palette
+the image was drawn through (`EncodeOptions::palette`, 0 by default) is rewritten; every other palette of a multi-palette CLUT stays byte-identical.
+The game picks a palette per sprite, so a multi-palette TIM has several colourings for one set of indices, and copying the edited palette over the others would recolour every region that uses them. Editing several
 palettes at once - per-region views, the palette strip, the composite, the
 indexed PNG - is `psx_tim::multi_palette`; the workflow is in
 [`textures-and-fonts.md`](../tooling/translation/textures-and-fonts.md#multi-palette-textures).
@@ -278,10 +262,8 @@ A TIM export decodes the image through one of the file's own CLUT rows. The
 result often differs from the screen, for three reasons:
 
 - Each palette recolours the whole image. A multi-palette 4bpp sheet is one
-  grid of indices that each sprite / polygon reads through its own palette, so
-  any single palette shows most of the sheet in colours it is never drawn
-  with.
-- The draw names a VRAM cell, not a file. A sprite can take a palette
+  grid of indices that each sprite / polygon reads through its own palette, so any single palette shows most of the sheet in colours that the game never uses for it.
+- A draw reads its palette from a VRAM cell, whichever file filled it. A sprite can take a palette
   another TIM uploaded (the system-UI sheet's status badges reach the
   CLUT-only TIM at `PROT.DAT[0x1858]`), and a later upload can overwrite a
   TIM's own palette before anything draws it (the ASCII battle font's
@@ -290,10 +272,9 @@ result often differs from the screen, for three reasons:
   (`texel * colour / 128`) and the depth cue sit on top of the palette, so a
   correctly exported texture still reads darker or brighter than in game.
 
-`legaia_ui_formats::tim_palette_context` resolves the first two from the disc: the
+`legaia_ui_formats::tim_palette_context` handles the first two from the disc: the
 boot-VRAM CLUT state (`BootClutVram`), a per-rectangle palette map of the
-system-UI page from the SCUS widget table (`sheet_palette_regions`), the one
-per-texel attribution of it (`texel_palettes`), and an "as drawn" composite
+system-UI page from the SCUS widget table (`sheet_palette_regions`), the palette of each texel, from that map (`texel_palettes`), and an "as drawn" composite
 decode (`composite_rgba`). The asset viewer's TIM catalog surfaces all of it
 in its palette list and notes; the ROM patcher's texture editor reads the same
 `texel_palettes`. The whole colour chain, and
