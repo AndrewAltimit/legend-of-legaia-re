@@ -1212,7 +1212,7 @@
     const prog = LoadProgress.create(status);
     try {
       const buf = await prog.read(f, `Reading ${f.name}`);
-      prog.indeterminate('Initialising decoder…');
+      prog.indeterminate('Starting the decoder…');
       const mod = await LegaiaWasm.load();
       stopRaf();
       leaveGl();

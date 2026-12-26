@@ -1509,7 +1509,7 @@ asset shop-stock --prot extracted/PROT.DAT --scus extracted/SCUS_942.54 \
     const prog = LoadProgress.create($status);
     try {
       const buf = await prog.read(f, `Reading ${f.name}`);
-      prog.indeterminate('Initialising decoder…');
+      prog.indeterminate('Starting the decoder…');
       const mod = await LegaiaWasm.load();
       viewer = new mod.LegaiaViewer('shop-npc-canvas');
       prog.indeterminate('Parsing PROT.DAT…');

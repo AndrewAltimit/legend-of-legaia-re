@@ -7,10 +7,10 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <ul>
-    <li>Almost all game data is in one archive, <code>PROT.DAT</code>, which has 1233 numbered entries covering scenes, monsters, music and menus. The executable holds the tables that index them.</li>
+    <li>Almost all game data is in one archive, <code>PROT.DAT</code>, which has 1233 numbered entries covering scenes, monsters, music and menus. The executable contains the tables that index them.</li>
     <li>Each layer is read by its own Rust crate: one for the disc, one for the archive, one that classifies entries, and one per format. The browser pages and the native tools use the same crates.</li>
     <li>Towns, cutscenes, battle moves, menus and NPC movement are scripts, interpreted by several small virtual machines. The engine port reimplements those interpreters. It does not emulate the CPU.</li>
-    <li>The repository holds two tracks. <em>Preservation</em> extracts and documents every asset, and <em>reimplementation</em> builds a new engine from that documentation. Running the engine against the original game tests the documentation.</li>
+    <li>The project has two parts. <em>Preservation</em> extracts and documents every asset, and <em>reimplementation</em> builds a new engine from that documentation. Running the engine against the original game tests the documentation.</li>
   </ul>
 </section>
 

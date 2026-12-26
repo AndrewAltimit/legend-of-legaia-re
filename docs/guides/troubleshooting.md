@@ -73,7 +73,7 @@ is offered the next time the launcher opens.
 The browser page keeps the same copy in the browser's storage, and also takes
 one when you switch to another tab. After the tab was closed, or the phone's
 browser dropped it, the title screen says *Your last game was interrupted*.
-*Continue it* goes on from there; *Discard* deletes the copy. If you start
+*Continue it* continues from there; *Discard* deletes the copy. If you start
 another game instead, the copy moves to the page's saves as *Interrupted
 game*. With the page open in two tabs, each game has a copy of its own. It is
 not a memory-card save: clearing the browser's site data removes it.

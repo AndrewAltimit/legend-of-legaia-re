@@ -1334,7 +1334,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     const stock = note.dataset.base || (note.dataset.base = note.innerHTML);
     if (!danceR) {
       note.innerHTML =
-        'This disc’s <b>dance art pack (PROT&nbsp;1230) did not decode</b>, so the ' +
+        'This disc’s <b>dance art pack (PROT&nbsp;1230)</b> could not be read, so the ' +
         'stage below uses plain shapes and letters from this site.' +
         '<br><br>' + stock;
       return;
@@ -1413,7 +1413,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
       ? api.dance_start_mode(mode, false)
       : api.dance_start(false));
     if (!ok) {
-      verdict($('dance-verdict'), 'The step chart did not decode from this disc.', 'bad');
+      verdict($('dance-verdict'), 'The step chart could not be read from this disc.', 'bad');
       return;
     }
     danceChart = JSON.parse(api.dance_chart_json());
@@ -1723,7 +1723,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
 
   function bakaOpenCabinet() {
     if (typeof api.baka_start_cabinet !== 'function' || !api.baka_start_cabinet()) {
-      verdict($('baka-verdict'), 'The roster tables did not decode from this disc.', 'bad');
+      verdict($('baka-verdict'), 'The fighter tables could not be read from this disc.', 'bad');
       return false;
     }
     let ok = false;
@@ -2060,7 +2060,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
      * SLOT_RNG_SEED), the one the play hosts use - not a page random. */
     const start = slotStartBalance();
     if (!api || !api.slot_start(start)) {
-      verdict($('slot-verdict'), 'The payout table did not decode from this disc.', 'bad');
+      verdict($('slot-verdict'), 'The payout table could not be read from this disc.', 'bad');
       return;
     }
     const cs = window.LegaiaSaves && LegaiaSaves.coinSession();
@@ -2100,7 +2100,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     g.fillRect(0, 0, cv.width, cv.height);
     g.fillStyle = '#8a8a99';
     g.font = '12px monospace';
-    g.fillText('the art pack (PROT 1200) or the scene graph (PROT 0975) did not decode', 14, 20);
+    g.fillText('the art pack (PROT 1200) or the scene graph (PROT 0975) could not be read', 14, 20);
     g.fillText('from this disc - the machine is not drawn', 14, 36);
   }
 
@@ -2642,7 +2642,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
   function fishingStart() {
     if (!api || !api.fishing_pond_ready || !api.fishing_pond_ready()) {
       verdict($('fishing-verdict'),
-        'The venue tables did not decode from this disc.', 'bad');
+        'The fishing tables could not be read from this disc.', 'bad');
       return;
     }
     const venue = +$('fishing-venue').value;
@@ -3082,7 +3082,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     const prog = LoadProgress.create(statusEl);
     try {
       const buf = await prog.read(f, `Reading ${f.name}`);
-      prog.indeterminate('Initialising the minigame engines…');
+      prog.indeterminate('Starting the minigames…');
       const mod = await LegaiaWasm.load();
       if (typeof mod.LegaiaMinigames !== 'function') {
         prog.fail('This build of the viewer has no minigame support.');
@@ -3108,11 +3108,11 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
                    fishing: status.fishing.ok, muscle: status.muscle.ok };
       tabsEl.querySelectorAll('.mg-tab').forEach(b => {
         b.disabled = !ok[b.dataset.game];
-        if (b.disabled) b.title = (status[b.dataset.game] || {}).why || 'table did not decode';
+        if (b.disabled) b.title = (status[b.dataset.game] || {}).why || 'its tables could not be read';
       });
       const firstOk = ['slot', 'dance', 'baka', 'fishing', 'muscle'].find(g => ok[g]);
       if (!firstOk) {
-        prog.fail('None of the minigame overlays decoded from this image.');
+        prog.fail('None of the minigames could be read from this disc image.');
         return;
       }
 

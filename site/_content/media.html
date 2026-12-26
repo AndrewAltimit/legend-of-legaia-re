@@ -1012,7 +1012,7 @@
     const prog = LoadProgress.create(status);
     try {
       const bytes = await prog.read(f, `Reading ${f.name}`);
-      prog.indeterminate('Initialising decoder…');
+      prog.indeterminate('Starting the decoder…');
       if (!wasmMod) {
         wasmMod = await LegaiaWasm.load();
       }

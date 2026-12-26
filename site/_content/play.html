@@ -1310,7 +1310,7 @@ div.play-vis-head { cursor: default; }
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-prewarm-title" checked> <span class="play-vis-name">Prepare graphics before the title</span>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
-              <p class="play-vis-desc">Builds the 3D renderer and its shaders while the disc loads, before the logos, so nothing holds up the title or the first step into the game.</p>
+              <p class="play-vis-desc">Builds the 3D renderer and its shaders while the disc loads, before the logos, so the title screen and the start of the game do not have to wait.</p>
               <details class="play-vis-more"><summary>More about this setting</summary><p>On a first visit this can take ten seconds or more; after that the browser keeps the result. Off, the title comes up sooner and the loading screen after New Game or Continue does the work instead. The box is remembered for your next visit. The desktop game always prepares its graphics ahead.</p></details>
             </li>
           </ul>
@@ -4813,7 +4813,7 @@ div.play-vis-head { cursor: default; }
     const meta = storeCardBytes(port, bytes) || {};
     const name = meta.name || `card-slot-${port + 1}`;
     downloadBytes(bytes, `${name.replace(/[^\w.-]+/g, '-')}.${meta.format || 'mcr'}`);
-    saveMsg(`Exported MEMORY CARD SLOT ${port + 1} - load it in your emulator to carry on there.`);
+    saveMsg(`Exported MEMORY CARD SLOT ${port + 1} - load it in your emulator to continue there.`);
     renderCardRack();
   }
 

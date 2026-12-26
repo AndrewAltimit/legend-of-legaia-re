@@ -546,7 +546,7 @@ it from a terminal](playing-from-a-terminal.md#starting-a-battle).
 | Level | Sets each present member's level, with the stats that level brings |
 | Restore | Refills HP and MP and revives, also during a battle |
 | Max AP (`F6`) | Fills the AP (Spirit) gauge to 100; in battle the Spirit / Super Art command opens at once |
-| Grant Seru | Teaches the 21 Seru and the member's own Ra-Seru, at the spell level you choose (1-9). Vahn also gets the Sim-Seru and Evil Seru summons, as the original carries them |
+| Grant Seru | Teaches the 21 Seru and the member's own Ra-Seru, at the spell level you choose (1-9). Vahn also gets the Sim-Seru and Evil Seru summons, as in the original |
 | Learn all arts | Teaches every art in the member's list, Hyper and Miracle Arts included |
 | Max items | Sets every item you hold and every usable consumable to 99. Key items and equipment do not change, so the story is not affected |
 | No encounters (`F7`) | Turns random battles off; story and boss fights still happen |

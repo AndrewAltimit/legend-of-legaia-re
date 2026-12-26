@@ -788,7 +788,7 @@ canvas.mesh-viewer-canvas:active { cursor: grabbing; }
       <dt>Drop</dt><dd>${r.drop_item ? escapeHtml(fmtDrop(r)) : dim('none')}</dd>
       <dt>Steal</dt><dd>${r.steal_item ? escapeHtml(fmtSteal(r)) : dim('none')}</dd>
       <dt>Seru debuffs</dt><dd>${fmtDebuffs(r)}
-        <span class="debuff-legend" title="Seru side-effect chips. Solid: every cast lands and the drops stack. Dashed: the first cast lands, every later cast of that element prints 'No effect.'. Struck through: never lands.">
+        <span class="debuff-legend" title="Seru side-effect chips. Solid: every cast works and the reductions add up. Dashed: the first cast works, and every later cast of that element prints 'No effect.'. Struck through: never works.">
           <span><span class="debuff-chip">DEF</span>stacks</span>
           <span><span class="debuff-chip is-once">SPD</span>once, then "No effect."</span>
           <span><span class="debuff-chip is-never">ATK</span>never</span>
@@ -1710,7 +1710,7 @@ canvas.mesh-viewer-canvas:active { cursor: grabbing; }
     const prog = LoadProgress.create(status);
     try {
       const buf = await prog.read(f, `Reading ${f.name}`);
-      prog.indeterminate('Initialising decoder…');
+      prog.indeterminate('Starting the decoder…');
       const mod = await LegaiaWasm.load();
       viewer = new mod.LegaiaViewer('enemy-table-canvas');
       prog.indeterminate('Parsing PROT.DAT - this can take a few seconds…');
