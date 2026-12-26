@@ -170,7 +170,7 @@ The track is first heard on the field's own frames, and the port's held commands
 point: the first audio frame with `World::field_init_hold` run out resets the level and runs them
 (`AudioDirector::end_launch_hold`). In the faithful mode (`skip_load_holds` off, a `380`-vsync
 hold) the title's release and reverb ring out under the black and the opening's first note sounds
-`15` frames past the load. With the load skipped it follows the launch frame. Pinned by
+`15` frames past the load. With the load skipped, it sounds right after the launch frame. Pinned by
 `engine-session/tests/new_game_launch_audio_disc.rs`: `90` frames at `254`, then `239` .. `15`,
 `0`, `0`, and a silent load.
 

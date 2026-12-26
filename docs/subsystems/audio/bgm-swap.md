@@ -16,8 +16,8 @@ change in two ways:
 - **Sub-op 1** stores the new id and the poller does the rest. The old track stops about six
   vsyncs in.
 - **Sub-op 9** stores the id and raises bit 0 of the sound flag word. The old track then keeps
-  playing until the script commits the change with **sub-op `0xA`**, so a cutscene chooses when
-  the outgoing music stops.
+  playing until the script commits the change with **sub-op `0xA`**, so a
+  cutscene can choose when the old music stops.
 
 The stages are listed in [stages and timing](#stages-and-timing). The sequence of a
 script-committed swap is:
