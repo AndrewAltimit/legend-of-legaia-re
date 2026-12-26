@@ -5,8 +5,8 @@
 </header>
 
 <section class="doc-section" id="one-hit">
-  <h2>One hit</h2>
-  <p>Gimard&rsquo;s module asks the battle code for a hit of power <code>0x12</code>. In one recording the answer was 247, and the monster had 76 HP left. The module compares the two numbers, takes away 76, and the monster falls.</p>
+  <h2>Example: one hit from Gimard</h2>
+  <p>Gimard&rsquo;s module asks the battle code for a hit of power <code>0x12</code>. In one recording the roll was 247, and the monster had 76 HP left. The module compared the two numbers and took away 76, and the monster was defeated.</p>
   <p>That comparison is the clamp. Each module that deals damage has its own copy of it, and there are three versions. They differ in whether the hit may kill, and in what happens when a roll comes out negative:</p>
   <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 860 224" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="What each clamp does to a victim with 76 HP. Shape A: a roll of 247 leaves 0, a roll of minus 5 also leaves 0. Shape B: 247 leaves 1, minus 5 leaves 81. Shape C: both leave 1.">
@@ -23,19 +23,19 @@
 
 <section class="doc-section" id="damage">
   <h2>Damage roll</h2>
-  <p>A cast module deals each hit in two steps. It first calls one of three <em>roll wrappers</em> (<code>FUN_801DD0AC</code>, <code>FUN_801DD4B0</code> or <code>FUN_801DD6B4</code>) with a <strong>baked per-hit power</strong> in register <code>a0</code>; the wrapper returns the rolled damage. The module then applies that roll itself:</p>
+  <p>A cast module deals each hit in two steps. It first calls one of three <em>roll wrappers</em> (<code>FUN_801DD0AC</code>, <code>FUN_801DD4B0</code> or <code>FUN_801DD6B4</code>) with a <strong>power constant</strong> for the hit in register <code>a0</code>, and the wrapper returns the rolled damage. The module then applies that roll in three steps:</p>
   <ol class="steps steps-vertical">
     <li>clamp the roll against the victim&rsquo;s HP <code>+0x14C</code>;</li>
-    <li>accumulate it into the damage-popup word <code>+0x10</code>;</li>
+    <li>add it to the damage-popup word <code>+0x10</code>;</li>
     <li>write HP back.</li>
   </ol>
-  <p>The power is an immediate compiled into the module image, so a cast never reads the move-power table for its magnitude. The wrapper each module calls is listed on <a href="battle-formulas.html">the battle formulas page</a>.</p>
+  <p>The power is an immediate compiled into the module image, so a cast never takes its power from the move-power table. The wrapper each module calls is listed on <a href="battle-formulas.html">the battle formulas page</a>.</p>
 </section>
 
 <section class="doc-section" id="the-three-clamp-shapes">
   <h2>The three clamp shapes</h2>
   <span id="the-two-clamp-shapes"></span><span id="shape-c-sites"></span>
-  <p>The 64 images hold <strong>83</strong> <code>jal</code> words into the three wrappers, <strong>79</strong> inside a frame-matched function of the image carrying them. The other four sit in an inherited tail: PROT 0911's <code>0x801F887C</code> is 0910's, 0951's <code>0x801F8E04</code> is 0934's, 0952's <code>0x801F7F88</code> is 0951's and 0965's <code>0x801F853C</code> is 0964's. Of the 79 own sites, <strong>70 clamp shape A, seven shape C, two shape B</strong>. All three are ported in <code>cast_module_ticks</code>.</p>
+  <p>The 64 images contain <strong>83</strong> <code>jal</code> words into the three wrappers. Of these, <strong>79</strong> are inside a function of the image they are in. The other four are in an <a href="cast-module-internals.html#inherited-tails">inherited tail</a> (bytes left over from another image): PROT 0911's <code>0x801F887C</code> is 0910's, 0951's <code>0x801F8E04</code> is 0934's, 0952's <code>0x801F7F88</code> is 0951's and 0965's <code>0x801F853C</code> is 0964's. Of the 79 real sites, <strong>70 use shape A, seven shape C and two shape B</strong>. All three are ported in <code>cast_module_ticks</code>.</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Shape</th><th>Cap</th><th>Compare</th><th>Can kill</th><th>Negative roll</th><th>Sites</th></tr></thead>
@@ -52,7 +52,7 @@ sltu v0, a0, dmg           v1 = v0 - 1                v1 = v0 - 1
 if v0 { dmg = a0 }         slt v0, v1, dmg            sltu v0, v1, dmg
 victim[+0x10]  += dmg      if v0 { dmg = v1 }         if v0 { dmg = v1 }
 victim[+0x14C] -= dmg      (same two stores)          (same two stores)</code></pre>
-  <p>The wrapper's return is a signed word, so a negative roll behaves differently under a signed and an unsigned compare. The stager sweeps of 0927 and 0966 cannot kill, but their ticks clamp shape A and can.</p>
+  <p>The wrapper's return is a signed word, so a negative roll behaves differently under a signed and an unsigned compare. The hits from the stagers of 0927 and 0966 cannot kill. The hits from their ticks use shape A and can.</p>
   <p>Shape C sites:</p>
   <div class="table-wrap">
   <table class="compact stack">
@@ -68,15 +68,15 @@ victim[+0x14C] -= dmg      (same two stores)          (same two stores)</code></
     </tbody>
   </table>
   </div>
-  <p>0929 and 0934 park the return in a saved register across a branch, so a census has to follow the roll register to its apply rather than window the call.</p>
+  <p>0929 and 0934 keep the return value in a saved register across a branch. A search for the clamp therefore has to follow that register, because the clamp is not next to the call.</p>
   <p>Ozma's closing hit (PROT 0934) always knocks its target down (<code>0x801F9024..0x801F9044</code>). Every other summon only makes a survivor flinch when its record has no get-up clip.</p>
 
 </section>
 
 <section class="doc-section" id="baked-power-constants">
-  <h2>Baked power constants</h2>
+  <h2>Power constants</h2>
   <span id="the-baked-power-constants"></span><span id="power-reading-rules"></span><span id="measured-rolls"></span>
-  <p>Read off the <code>a0</code> set at each <code>jal</code> into <code>0x801DD0AC</code> / <code>0x801DD4B0</code> / <code>0x801DD6B4</code>:</p>
+  <p>These are the values set in <code>a0</code> at each <code>jal</code> into <code>0x801DD0AC</code> / <code>0x801DD4B0</code> / <code>0x801DD6B4</code>:</p>
   <div class="table-wrap">
   <table class="compact stack">
     <thead><tr><th>Module / routine</th><th>Wrapper</th><th>Powers (call-site order)</th></tr></thead>
@@ -98,12 +98,12 @@ victim[+0x14C] -= dmg      (same two stores)          (same two stores)</code></
     </tbody>
   </table>
   </div>
-  <p>Further constants are in the <a href="cast-module-routines.html#tick-bodies">tick-body tables</a>. <code>World::baked_module_power</code> seeds the engine's wrappers from these (<code>cast_module_ticks::baked_power_for</code>, <code>CAPTURE_SITE_POWERS</code>), feeding <code>capture_bypass_predamage</code> / <code>capture_respect_predamage</code>.</p>
-  <p>When reading a power off an image:</p>
+  <p>Further constants are in the <a href="cast-module-routines.html#tick-bodies">tick-body tables</a>. <code>World::baked_module_power</code> passes them to the engine's wrappers (<code>cast_module_ticks::baked_power_for</code>, <code>CAPTURE_SITE_POWERS</code>), which are <code>capture_bypass_predamage</code> / <code>capture_respect_predamage</code>.</p>
+  <p>When finding the power constants of an image, note the following:</p>
   <ul>
-    <li>The stager and the tick are two routines with their own sites. 966's stager bakes <code>0x100</code> and clamps shape B; its tick bakes <code>0x327</code> and clamps shape A at <code>0x801F863C</code>. 0927 has <code>0x12</code> on both sides and only the clamp differs. A module's entry number names its stager.</li>
+    <li>The stager and the tick are two routines with their own sites. 966's stager has <code>0x100</code> and shape B; its tick has <code>0x327</code> and shape A at <code>0x801F863C</code>. 0927 has <code>0x12</code> in both, and only the clamp differs. In the stager table, a module's entry number gives its stager.</li>
     <li>The power can be set in the call's delay slot. PROT 0951's <code>0x5B</code> body sets <code>a0</code> after the call word: <code>jal 0x801DD4B0</code> at <code>0x801F7F88</code> with <code>addiu a0, zero, 0x80</code> in its delay slot.</li>
-    <li>The power can come from a register used for something else. PROT 0918's arm gate <code>addiu v0, zero, 0x12; bne v1, v0</code> compares the phase byte against <code>0x12</code> and the call reuses the register (<code>move a0, v0</code> at <code>0x801F8798</code>), so the phase number and the baked power are one constant.</li>
+    <li>The power can come from a register used for something else. PROT 0918's arm gate <code>addiu v0, zero, 0x12; bne v1, v0</code> compares the phase byte against <code>0x12</code> and the call reuses the register (<code>move a0, v0</code> at <code>0x801F8798</code>), so the same constant is both the phase number and the power.</li>
   </ul>
   <p>Measured rolls (<code>capture</code>, one driven cast each; see <a href="cast-module-port-timing.html#measured-arm-timing">measured arm timing</a>):</p>
   <div class="table-wrap">
@@ -119,14 +119,14 @@ victim[+0x14C] -= dmg      (same two stores)          (same two stores)</code></
     </tbody>
   </table>
   </div>
-  <p>PROT 0910 takes a quarter of the roll (<code>return &gt;&gt; 2</code>) per slash: the <code>srl s1, s1, 2</code> at <code>0x801F8898</code> sits between the two operands of the running-total update at <code>0x8007BD14</code> and rewrites the register the clamp at <code>0x801F88F0</code> and both stores at <code>0x801F8900..0x801F8910</code> then use.</p>
-  <p>The two heals match their formulas: at magic level <code>3</code>, PROT 0905 restored <code>320</code> (<code>3 * 0x20 + 0xE0</code>) into a seat on <code>42</code> of <code>999</code> HP and PROT 0911 restored <code>640</code> (<code>(3 &lt;&lt; 6) + 0x1C0</code>). MP costs read off the same casts: <code>0x81</code> 10, <code>0x82</code> 24, <code>0x83</code> 6, <code>0x85</code> 13, <code>0x86</code> 36, <code>0x88</code> 32, <code>0x89</code> 18.</p>
+  <p>PROT 0910 takes a quarter of the roll (<code>return &gt;&gt; 2</code>) per slash: the <code>srl s1, s1, 2</code> at <code>0x801F8898</code> is in the middle of the update of the running total at <code>0x8007BD14</code>. It changes the register that the clamp at <code>0x801F88F0</code> and both stores at <code>0x801F8900..0x801F8910</code> then use.</p>
+  <p>The two heals match their formulas: at magic level <code>3</code>, PROT 0905 restored <code>320</code> (<code>3 * 0x20 + 0xE0</code>) to a member with <code>42</code> of <code>999</code> HP and PROT 0911 restored <code>640</code> (<code>(3 &lt;&lt; 6) + 0x1C0</code>). MP costs measured in the same casts: <code>0x81</code> 10, <code>0x82</code> 24, <code>0x83</code> 6, <code>0x85</code> 13, <code>0x86</code> 36, <code>0x88</code> 32, <code>0x89</code> 18.</p>
 </section>
 
 <section class="doc-section" id="row-sweeps">
-  <h2>Row sweeps</h2>
+  <h2>Hits on a whole row</h2>
   <span id="the-two-aoe-sweeps"></span><span id="only-chaos-breath-draws-between-seats"></span><span id="each-of-the-three-raises-its-numerals"></span>
-  <p>Some modules hit a whole row at once. Two stagers do it, driven by the move script through opcode <code>0x20</code> rather than by the phase machine:</p>
+  <p>Some modules hit a whole row at once. This is called a <strong>row sweep</strong>. In two modules the stager does it, called by the move script through opcode <code>0x20</code> and not by the phase machine:</p>
   <div class="table-wrap">
   <table class="compact stack">
     <thead><tr><th></th><th>PROT 0927 (Juggernaut) <code>0x801F85A8</code></th><th>PROT 0966 (Evil Seru Magic) <code>0x801F8D64</code></th></tr></thead>
@@ -140,59 +140,59 @@ victim[+0x14C] -= dmg      (same two stores)          (same two stores)</code></
     </tbody>
   </table>
   </div>
-  <p>Cort's Evil Seru Magic sweep stages each victim's knockdown and slows every hit seat. Four tick bodies sweep the party row <code>actor_table[0 .. ctx[+0]]</code> too, all with shape A, so they kill:</p>
+  <p>Cort's Evil Seru Magic sweep stages each victim's knockdown and slows every hit seat. Four tick bodies also hit the whole party row <code>actor_table[0 .. ctx[+0]]</code>. They all use shape A, so they can kill:</p>
   <div class="table-wrap">
   <table class="compact stack">
     <thead><tr><th>Body</th><th>Sweep arm</th><th>Site</th></tr></thead>
     <tbody>
       <tr><td>938 <code>0x4E</code> Chaos Breath</td><td>phase <code>2</code></td><td><code>0x801F7750</code></td></tr>
-      <tr><td>938 <code>0xB7</code> Mystic Circle</td><td>phase <code>3</code> (table word 3 at <code>0x801F69E4</code>)</td><td>tests only <code>+0x14C == 0</code> (<code>0x801F70D0</code>), with no Stone guard, so it hits a petrified seat</td></tr>
+      <tr><td>938 <code>0xB7</code> Mystic Circle</td><td>phase <code>3</code> (table word 3 at <code>0x801F69E4</code>)</td><td>tests only <code>+0x14C == 0</code> (<code>0x801F70D0</code>), with no test for Stone, so it hits a petrified member</td></tr>
       <tr><td>965 <code>0xB6</code> Doomsday</td><td>phase <code>0x0B</code> (the <code>beq v1,0x0C</code> / <code>slt</code> pair at <code>0x801F6AE8</code> sends it to <code>0x801F7648</code>)</td><td></td></tr>
       <tr><td>966 tick</td><td>arm 26</td><td>power <code>0x327</code>, see <a href="cast-module-enemy-casts-last.html#prot-0966-evil-seru-magic">PROT 0966</a></td></tr>
     </tbody>
   </table>
   </div>
-  <p><strong>Draws between seats.</strong> Only Chaos Breath draws <code>rand()</code> between its seats. Its seat body follows the wrapper with two calls for Venom and Toxic (<code>jal 0x80056798</code> at <code>0x801F7888</code> / <code>0x801F78B0</code>, <code>World::sweep_status_rolls</code>). Mystic Circle's (<code>jal 0x801DD4B0</code> at <code>0x801F70EC</code>, the numeral at <code>0x801F7100</code>) and Doomsday's (<code>0x801F77B4..0x801F7840</code>: the wrapper, the numeral, the clamp, the HP store and the knockdown stage) run from one wrapper call to the next with no draw.</p>
-  <p>A <code>--wrapper-trace</code> recording of Doomsday enters its three rolls on seeds exactly three draws apart, and on retail's seed the port lands the recording's <code>2243</code>, <code>2188</code> and <code>2308</code>. With the status pair drawn for all three bodies the later victims would roll on other words (<code>2370</code> and <code>2359</code>). Grade <code>disassembly</code> + <code>capture</code>.</p>
-  <p><strong>Numerals.</strong> Every seat body of the three pushes the raw roll through the popup push <code>FUN_801F44A0(roll, seat)</code> between the wrapper and the clamp: <code>0x801F77D4</code> in Chaos Breath's, <code>0x801F7100</code> in Mystic Circle's and <code>0x801F77C8</code> in Doomsday's.</p>
-  <p>The bodies write the HP themselves and the band's fold is waived, so nothing else raises the numbers. With the pushes (<code>World::push_sweep_popups</code>) <code>dohaty_dohati_chaos_breath</code>'s arm 3 holds retail's <code>366</code>, <code>343</code> and <code>358</code> over the row and reads <code>.936</code> against <code>.926</code> on <code>--retail-steps</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <p><strong>Random draws between seats.</strong> Only Chaos Breath draws <code>rand()</code> between its seats. Its seat body follows the wrapper with two calls for Venom and Toxic (<code>jal 0x80056798</code> at <code>0x801F7888</code> / <code>0x801F78B0</code>, <code>World::sweep_status_rolls</code>). Mystic Circle's (<code>jal 0x801DD4B0</code> at <code>0x801F70EC</code>, the numeral at <code>0x801F7100</code>) and Doomsday's (<code>0x801F77B4..0x801F7840</code>: the wrapper, the numeral, the clamp, the HP store and the knockdown stage) draw nothing between one wrapper call and the next.</p>
+  <p>A <code>--wrapper-trace</code> recording of Doomsday shows its three rolls three draws apart, and from retail's seed the port gives the same damage as the recording, <code>2243</code>, <code>2188</code> and <code>2308</code>. If the two status draws were made for all three bodies, the later victims would get different rolls (<code>2370</code> and <code>2359</code>). Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <p><strong>Damage numbers.</strong> For each seat, all three bodies pass the raw roll to the popup routine <code>FUN_801F44A0(roll, seat)</code> between the wrapper and the clamp: <code>0x801F77D4</code> in Chaos Breath's, <code>0x801F7100</code> in Mystic Circle's and <code>0x801F77C8</code> in Doomsday's.</p>
+  <p>The bodies write the HP themselves and the port's generic damage step (the <strong>fold</strong>, described below) is skipped, so nothing else shows the numbers. With these calls (<code>World::push_sweep_popups</code>), arm 3 of <code>dohaty_dohati_chaos_breath</code> shows retail's <code>366</code>, <code>343</code> and <code>358</code> above the party and scores <code>.936</code>, against <code>.926</code> without them, on <code>--retail-steps</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
 </section>
 
 <section class="doc-section" id="where-each-hit-is-applied">
   <h2>Where each hit is applied</h2>
   <span id="one-owner-per-hit"></span><span id="the-flurry-lands-in-the-module"></span>
-  <p>Each hit of a cast is applied in one place, either by the module's own tick or by the band's fold, and never by both.</p>
-  <p><strong>Plasma Strike's flurry.</strong> It lands in the module, not in the hit kernel. A cast clip's hit events run the damage kernel <code>FUN_801EC3E4</code> like any swing, but the kernel applies the combo total only once the strike cursor <code>ctx[+0x15]</code> is parked at <code>0xFF</code>, and during a cast it is not (it reads <code>0</code> mid-cast in a captured Plasma Strike).</p>
-  <p>Each hit adds to the victim's combo accumulator <code>+0x00</code> and the bar's <code>+0x10</code>, and live HP keeps the damage.</p>
-  <p>A Plasma Strike is two HP writes:</p>
+  <p>In the port, each hit of a cast is applied in one place. This is either the module's own tick or the <strong>fold</strong>, a generic step that rolls the cast once with its power constant after the module passes its hit arm.</p>
+  <p><strong>Plasma Strike's flurry.</strong> The module applies this damage. The hit events of a cast's clip do run the damage kernel <code>FUN_801EC3E4</code>, as for any swing. But that kernel applies the combo total only when the strike cursor <code>ctx[+0x15]</code> is <code>0xFF</code>, and during a cast it is not (it is <code>0</code> in a captured Plasma Strike).</p>
+  <p>Each hit adds to the victim's combo accumulator <code>+0x00</code> and to the bar's <code>+0x10</code>, and does not change the HP yet.</p>
+  <p>A Plasma Strike writes HP twice:</p>
   <ol>
-    <li>960's arm <code>0x0C</code> (<code>0x801F8098..0x801F80C8</code>) lands the flurry: <code>total = victim[+0x00]</code> clamped to <code>+0x14C</code>, <code>+0x14C -= total</code>, <code>+0x00 = 0</code>.</li>
-    <li>Arm <code>0x0D</code> fires the burst: <code>li a0,0x1C0</code> / <code>lbu a1,0x13(ctx)</code> / <code>clear a2</code> / <code>jal 0x801DD6B4</code> at <code>0x801F8160..0x801F816C</code>, aimed at seat <code>0</code>, followed by the shape-A clamp, the <code>+0x10</code> accumulate and the HP write (<code>0x801F818C..0x801F81CC</code>).</li>
+    <li>960's arm <code>0x0C</code> (<code>0x801F8098..0x801F80C8</code>) applies the flurry: <code>total = victim[+0x00]</code> clamped to <code>+0x14C</code>, <code>+0x14C -= total</code>, <code>+0x00 = 0</code>.</li>
+    <li>Arm <code>0x0D</code> applies the burst: <code>li a0,0x1C0</code> / <code>lbu a1,0x13(ctx)</code> / <code>clear a2</code> / <code>jal 0x801DD6B4</code> at <code>0x801F8160..0x801F816C</code>, aimed at seat <code>0</code>, followed by the shape-A clamp, the addition to <code>+0x10</code> and the HP write (<code>0x801F818C..0x801F81CC</code>).</li>
   </ol>
-  <p>A port that stops 960 short of arm <code>0x0C</code> leaves the bar below live HP, and the action SM's <code>0x51</code> settle gate (<code>FUN_801E7250</code>, a plain <code>+0x14C</code> vs <code>+0x172</code> compare) never opens.</p>
+  <p>A port that stops 960 short of arm <code>0x0C</code> leaves the bar below live HP, and the action state machine waits in <code>0x51</code> forever (<code>FUN_801E7250</code> compares <code>+0x14C</code> with <code>+0x172</code>).</p>
 
   <h3 id="which-side-applies-the-hit">Which side applies the hit</h3>
   <span id="pages"></span><span id="one-owner-rule"></span>
   <p>Every <code>jal</code> to a wrapper in <code>0903..0966</code> is one hit. The port applies each in one place:</p>
   <ul>
     <li><strong>The fold</strong> is the default. A body the port runs with a neutral wrapper return (<code>None</code>, <code>|_| 0</code>, a zero heal) writes no HP, and the band's generic fold rolls the cast with the baked power. That covers the player-Seru and summon ticks with one whole-roll hit and every single-target capture body except Plasma Strike's burst.</li>
-    <li><strong>The tick</strong> applies the outcome where a body rolls in-tick, and the fold is waived:
+    <li><strong>The tick</strong> applies the outcome where a body makes its own roll, and the fold is then skipped:
       <ul>
-        <li>PROT 0927 for a party caster: both stager sweeps (arms 3 and 4, <code>0x801F8758</code>, leaving 1 HP) and arm 26's hit (<code>0x801F7E0C</code>, which can kill) take the whole summon roll, so three hits are the cast's damage and the fold only banks their XP.</li>
-        <li><p>The player summons whose hits are scaled rolls, through <code>World::summon_module_roll</code>: PROT 0908's three sites (<code>/ 4</code>, <code>* 3 / 4</code>, <code>* 2 / 3</code>), PROT 0910's four slashes (<code>/ 4</code> each) and PROT 0915's two sites (<code>/ 4</code> each).</p><p>A fold here would land the whole roll on top. The roll still does what the finisher does on any roll (spell XP, spirit gauge, rumble) and the XP banks when the fold is waived. A monster's cast of these ids has no such roll and keeps the fold.</p></li>
+        <li>PROT 0927 for a party caster: both stager sweeps (arms 3 and 4, <code>0x801F8758</code>, leaving 1 HP) and arm 26's hit (<code>0x801F7E0C</code>, which can kill) take the whole summon roll, so the cast's damage is those three hits and the fold only adds their XP.</li>
+        <li><p>The player summons whose hits are scaled rolls, through <code>World::summon_module_roll</code>: PROT 0908's three sites (<code>/ 4</code>, <code>* 3 / 4</code>, <code>* 2 / 3</code>), PROT 0910's four slashes (<code>/ 4</code> each) and PROT 0915's two sites (<code>/ 4</code> each).</p><p>With the fold, a whole roll would be added on top. These rolls still do what any roll does in the finisher (spell XP, spirit gauge, rumble), and the XP is added even though the fold is skipped. When a monster casts these ids there is no such roll, and the fold is used.</p></li>
         <li>PROT 0927 / 0966's stager sweeps: the fold runs the stager itself, <code>run_cast_module_aoe_for</code>.</li>
-        <li>The three whole-row tick sweeps (PROT 0938's two and 0965's), waived by <code>tick_body_owns_the_fold</code> once the phase is past the sweep arm. The waiver is keyed on <code>(entry, body)</code>, because six images put a body at <code>0x801F69D8</code> and only 0965's is Doomsday.</li>
-        <li>The three trampoline-arm sweeps (PROT 0941 <code>0xB9</code>, 0950 <code>0xAB</code>, 0956 <code>0x71</code>), waived by <code>arm_sweep_arm</code> past the arm.</li>
-        <li>PROT 0966's arm-11 stager hit and PROT 0960's burst, which raise <code>module_skips_fold</code>.</li>
-        <li><p>PROT 0959's eleven wrapper hits, which its director names one by one (<a href="cast-module-camera-notes-delilas.html#0959-megaton-press">Megaton Press</a>) and which waive the fold for the whole cast. The waiver holds through the chain arm that opens the fold (arm 7, the first with a wrapper site): that arm's own skip computation ORs into it rather than replacing it.</p><p>Replacing it would open the fold on a cleared skip and land a generic roll beside the site-0 hit, <code>141</code> where a retail recording of <code>nivora_duel_pre_megaton_press</code> lands <code>67</code> (<code>megaton_press_folds_no_generic_roll_beside_its_sites</code>). Grade <code>capture</code>.</p></li>
+        <li>The three whole-row tick sweeps (PROT 0938's two and 0965's), skipped by <code>tick_body_owns_the_fold</code> once the phase is past the sweep arm. The check uses <code>(entry, body)</code>, because six images put a body at <code>0x801F69D8</code> and only 0965's is Doomsday.</li>
+        <li>The three trampoline-arm sweeps (PROT 0941 <code>0xB9</code>, 0950 <code>0xAB</code>, 0956 <code>0x71</code>), skipped by <code>arm_sweep_arm</code> after the arm.</li>
+        <li>PROT 0966's arm-11 stager hit and PROT 0960's burst, which set <code>module_skips_fold</code>.</li>
+        <li><p>PROT 0959's eleven wrapper hits, which its director applies one by one (<a href="cast-module-camera-notes-delilas.html#0959-megaton-press">Megaton Press</a>). The fold is skipped for the whole cast. This includes arm 7, the first with a wrapper site, where the fold would normally run: the skip flag computed by that arm is ORed with the existing one and does not replace it.</p><p>If it replaced the flag, the fold would add a generic roll to the site-0 hit, giving <code>141</code> where a retail recording of <code>nivora_duel_pre_megaton_press</code> shows <code>67</code> (<code>megaton_press_folds_no_generic_roll_beside_its_sites</code>). Grade <code>capture</code>.</p></li>
       </ul>
     </li>
   </ul>
-  <p>Whatever rolls the wrapper in-tick must waive the fold on the same branch. Two module HP writes are not wrapper rolls and need no fold: PROT 0907's kill / confuse branch and PROT 0924's finale <code>sh zero, 0x14c</code> at <code>0x801F76A0</code>. The tests <code>no_capture_module_lands_its_hit_through_both_the_tick_and_the_fold</code> and <code>no_seru_or_summon_tick_writes_hp_beside_its_fold</code> (<code>crates/engine-core/src/world/tests/cast_band.rs</code>) drive every choreography and check the rule.</p>
+  <p>Code that calls the wrapper from the tick must skip the fold on the same branch. Two module HP writes are not wrapper rolls and need no fold: PROT 0907's kill / confuse branch and PROT 0924's finale <code>sh zero, 0x14c</code> at <code>0x801F76A0</code>. The tests <code>no_capture_module_lands_its_hit_through_both_the_tick_and_the_fold</code> and <code>no_seru_or_summon_tick_writes_hp_beside_its_fold</code> (<code>crates/engine-core/src/world/tests/cast_band.rs</code>) run every cast and check the rule.</p>
 </section>
 
 <section class="doc-section" id="stat-block-writers">
-  <h2>Stat-block writers</h2>
+  <h2>Modules that change stats</h2>
   <span id="stat-writers-and-cures"></span><span id="the-band-has-eight-stat-block-writers-not-one"></span>
   <p>A sweep of all 64 images for <code>sh</code> with an immediate in <code>+0x150..+0x16D</code> (the HP / MP / AGL triplet, the five <code>(working, base)</code> stat pairs and the initiative key) finds stores in eight images:</p>
   <div class="table-wrap">
@@ -210,14 +210,14 @@ victim[+0x14C] -= dmg      (same two stores)          (same two stores)</code></
     </tbody>
   </table>
   </div>
-  <p>0945's operands are all <code>lhu</code> and the shift is <code>srl</code>, so a stat near <code>0xFFFF</code> wraps. Both modules raise AGL the same way: <code>+0x156</code> takes <code>record[+0x0E] * 3 / 2</code> through <code>0x801C9348[ctx[+0x13] - 3]</code>, in PROT 0942 at <code>0x801F8060..0x801F8074</code> and in 0945 at <code>0x801F6E38..0x801F6E44</code>. Neither writes <code>+0x154</code>, so the working gauge picks the buff up at the next round reset. Ports: <code>cast_module_ticks::power_up_tick</code>, <code>all_stats_surge_tick</code>.</p>
+  <p>0945's operands are all <code>lhu</code> and the shift is <code>srl</code>, so a stat near <code>0xFFFF</code> wraps. Both modules raise AGL the same way: <code>+0x156</code> takes <code>record[+0x0E] * 3 / 2</code> through <code>0x801C9348[ctx[+0x13] - 3]</code>, in PROT 0942 at <code>0x801F8060..0x801F8074</code> and in 0945 at <code>0x801F6E38..0x801F6E44</code>. Neither writes <code>+0x154</code>, so the current AGL changes at the next round reset. Ports: <code>cast_module_ticks::power_up_tick</code>, <code>all_stats_surge_tick</code>.</p>
 
   <h3 id="the-four-prot-0955-bodies-that-write-no-damage">The four PROT 0955 bodies that write no damage</h3>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Body</th><th>What its working arm writes</th></tr></thead>
     <tbody>
-      <tr><td><code>0x801F8F0C</code> White Shield</td><td>both halves of both defence pairs (<code>+0x15C</code> / <code>+0x15E</code>, <code>+0x160</code> / <code>+0x162</code>) = the caster's <strong>record</strong> base <code>x 3/2</code>, read through <code>0x801C9348[seat - 3]</code>; idempotent, since the source is the record</td></tr>
+      <tr><td><code>0x801F8F0C</code> White Shield</td><td>both halves of both defence pairs (<code>+0x15C</code> / <code>+0x15E</code>, <code>+0x160</code> / <code>+0x162</code>) = the caster's <strong>record</strong> base <code>x 3/2</code>, read through <code>0x801C9348[seat - 3]</code>; casting it again has no further effect, because the source is the record</td></tr>
       <tr><td><code>0x801F7158</code> Power Charge</td><td>both halves of the ATK pair (<code>+0x158</code> / <code>+0x15A</code>) <code>+= x &gt;&gt; 2</code>, each capped at <code>999</code> (<code>sltiu 0x3E8</code> at <code>0x801F74D4</code>)</td></tr>
       <tr><td><code>0x801F7FA4</code> Melt Spray</td><td>ten halfwords (ATK, UDF, LDF, SPD, INT, working and base), each <code>x - (x + 9) / 10</code></td></tr>
       <tr><td><code>0x801F6A28</code> Void Accessories</td><td><code>rand() % 3</code> picks one of the victim's accessory slots (<code>record[+0x19B + slot]</code>); on a second <code>rand() &amp; 1 == 0</code> and a non-empty slot it refunds the id to the bag (<code>FUN_800421D4</code>), clears the record byte and rebuilds the ability bitfield (<code>FUN_80042558</code>)</td></tr>
@@ -225,28 +225,28 @@ victim[+0x14C] -= dmg      (same two stores)          (same two stores)</code></
   </table>
   </div>
   <p>Melt Spray's cut is the <code>0x66666667</code> reciprocal with <code>sra 2</code>: a tenth of <code>x + 9</code> (<code>0x801F8324..0x801F83E4</code>, and the base halves from <code>0x801F8448</code>), never more than the stat, so the difference is never negative.</p>
-  <p>Each store is followed by <code>bnez ...; addiu v0,v0,1</code>, which lifts the zero a stat of <code>0</code> or <code>1</code> lands on to <code>1</code>. This differs from the item buffs' <code>x * 6/5</code> clamped to <code>0xFFFF</code> (<a href="battle-formulas.html">battle formulas</a>). Read as a fifth, the reciprocal would take twice as much and turn a stat of <code>0</code> or <code>1</code> into <code>65535</code>.</p>
-  <p>The capture-camera differential runs the debuff on the pass arm 3's countdown runs out over random stats and the floor's edge values, and the two agree.</p>
-  <p>The <code>battle_map03_acid_slime_melt_spray_mid_cast</code> state played forward in PCSX-Redux confirms it: the victim's ten halfwords read ATK <code>122</code>, UDF <code>190</code>, LDF <code>183</code>, SPD <code>110</code> and INT <code>126</code> (both halves) through arms 1..3 and <code>109</code>, <code>171</code>, <code>164</code>, <code>99</code> and <code>113</code> from the pass arm 3 leaves, a tenth each, where a fifth would have left ATK at <code>96</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <p>Each store is followed by <code>bnez ...; addiu v0,v0,1</code>, which turns the zero that a stat of <code>0</code> or <code>1</code> would become into <code>1</code>. This differs from the item buffs' <code>x * 6/5</code> clamped to <code>0xFFFF</code> (<a href="battle-formulas.html">battle formulas</a>). Read as a fifth, the reciprocal would take twice as much and turn a stat of <code>0</code> or <code>1</code> into <code>65535</code>.</p>
+  <p>The capture-camera differential runs the debuff on the pass where arm 3's countdown runs out, with random stats and with values near the minimum, and the port agrees with retail.</p>
+  <p>The <code>battle_map03_acid_slime_melt_spray_mid_cast</code> state played forward in PCSX-Redux confirms it: the victim's ten halfwords read ATK <code>122</code>, UDF <code>190</code>, LDF <code>183</code>, SPD <code>110</code> and INT <code>126</code> (both halves) through arms 1..3 and <code>109</code>, <code>171</code>, <code>164</code>, <code>99</code> and <code>113</code> from the pass on which arm 3 ends. Each lost a tenth. A cut of a fifth would have left ATK at <code>96</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
 
   <h3 id="turn-loss">Turn loss</h3>
   <span id="the-turn-steal"></span>
-  <p>The other two 0955 bodies take the victim's turn.</p>
-  <p>Kiss of Death's miss arm (<code>0x801F8CF4..0x801F8D54</code>) refunds the victim's queued item when <code>+0x1DE == 1</code> and <code>+0x16C != 0</code>, clears <code>+0x1DE</code>, and only while <code>+0x16C</code> is non-zero clears it and bumps the turn cursor <code>ctx[+0x1A]</code>.</p>
-  <p>Terror Scream's arm 3 (<code>0x801F7E18..0x801F7E4C</code>) tests the Item category alone: it refunds on <code>+0x1DE == 1</code>, then clears <code>+0x1DE</code> and <code>+0x16C</code> and bumps the cursor whatever the key held, so a victim that has already acted still advances the cursor.</p>
-  <p>It cannot get a used item back twice: the item band's exit, state <code>0x40</code>, clears the acting member's <code>+0x1DE</code> as it stores <code>0x50</code> (<code>sb zero,0x1de(s3)</code> at <code>0x801E4274</code>), so only an item committed and not yet used (the item window took the copy out of the bag at commit) is refunded.</p>
-  <p>The capture-camera differential runs arm 3 on every category and key, with the refund call <code>FUN_800421D4</code> logged. Grade <code>disassembly</code>. Kiss of Death reaches it only on the odd half of a <code>FUN_80056798() &amp; 1</code> coin flip and sets <code>+0x16E</code> bit <code>0x400</code> beside it; its even half clears <code>+0x16E &amp; 0x0F80</code>, applies exactly one point of damage and stages the victim's reaction.</p>
+  <p>The other two 0955 bodies make the victim lose its turn.</p>
+  <p>Kiss of Death's miss arm (<code>0x801F8CF4..0x801F8D54</code>) refunds the victim's queued item when <code>+0x1DE == 1</code> and <code>+0x16C != 0</code>, clears <code>+0x1DE</code>, and only while <code>+0x16C</code> is non-zero clears it and advances the turn cursor <code>ctx[+0x1A]</code>.</p>
+  <p>Terror Scream's arm 3 (<code>0x801F7E18..0x801F7E4C</code>) tests the Item category alone: it refunds on <code>+0x1DE == 1</code>, then clears <code>+0x1DE</code> and <code>+0x16C</code> and advances the cursor without testing the key. The cursor therefore also advances for a victim that has already acted.</p>
+  <p>An item that has been used cannot be refunded. The item band's exit, state <code>0x40</code>, clears the acting member's <code>+0x1DE</code> as it stores <code>0x50</code> (<code>sb zero,0x1de(s3)</code> at <code>0x801E4274</code>), so only an item that was chosen and not yet used is refunded (the item window takes it out of the bag when it is chosen).</p>
+  <p>The capture-camera differential runs arm 3 on every category and key, with the refund call <code>FUN_800421D4</code> logged. Grade <code>disassembly</code>. Kiss of Death reaches it only on the odd half of a <code>FUN_80056798() &amp; 1</code> coin flip and sets <code>+0x16E</code> bit <code>0x400</code> beside it; its even half clears <code>+0x16E &amp; 0x0F80</code>, applies one point of damage and starts the victim's reaction.</p>
 </section>
 
 <section class="doc-section" id="cure-tiers">
   <h2>Cure tiers</h2>
   <span id="where-a-cure-tier-comes-from"></span><span id="where-the-tier-comes-from"></span>
-  <p>Three ticks switch on a cure tier <code>1..=4</code> and <code>and</code> a keep-mask into the target's <code>+0x16E</code>: PROT 0905 (Vera) at <code>0x801F7D68</code>, 0911 (Orb) at <code>0x801F7BE4</code> and 0919 (Spoon) at <code>0x801F8168</code>. The masks are <code>0xFFFC</code> / <code>0xFF84</code> / <code>0xFB84</code> / <code>0xFB84</code>.</p>
-  <p>Tier <code>4</code> also doubles the battle AP gauge <code>+0x170</code> under a <code>0x64</code> clamp (Vera <code>0x801F7F24..0x801F7F48</code>, Orb <code>0x801F7E10..0x801F7E3C</code>, Spoon <code>0x801F8394..0x801F83C0</code>), the level-9 heal doubling first reported by the_rabidsquirel from retail save-state testing (<a href="battle-formulas.html#ap-gauge">battle formulas</a>). Orb and Spoon skip a dead seat whole, but <code>+0x16E &amp; 4</code> skips only their HP store; the cure ladder still runs on that seat.</p>
-  <p>The tier comes from the spell's side-effect stager and not from the module. All three read the battle-overlay word <code>0x801F6960</code>, below the slot-B base: the Seru side-effect stager's output latch. <code>FUN_801F3D3C</code> selects an 8-byte record from the <code>[element][level band]</code> table at <code>0x801F6870</code> (<code>0x801F6870 + ((level - 3) &gt;&gt; 1) * 8 + element * 0x20</code>, built at <code>0x801F4420..0x801F4440</code>) and stores its first byte there (<code>sw v1,0x6960(v0)</code> at <code>0x801F4480</code>).</p>
-  <p>On the light row that byte is the cure class <code>1, 2, 3, 4</code> by magic-level band. On the six damaging rows it is a percent <code>5 / 10 / 15 / 20</code>, which matches none of the four arms, so a non-light summon cures nothing with no second test.</p>
-  <p>Below magic level <code>3</code> the stager returns before staging, the latch holds <code>0</code>, and each module's own <code>sltiu v0,v0,0x3</code> skips the ladder too. The table is on <a href="battle-formulas.html#seru-side-effects">battle formulas</a>.</p>
-  <p>Parser: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/game-tables/src/seru_side_effect.rs"><code>legaia_game_tables::seru_side_effect</code></a>. Masks and constants are in <code>seru_magic_ticks</code>; the latch is <code>BattleActionCtx::follow_up_pending</code>, and <code>World::cure_selector</code> feeds the ported ticks.</p>
+  <p>Three ticks use a cure tier <code>1..=4</code> to select a mask, and <code>and</code> it with the target's status word <code>+0x16E</code>: PROT 0905 (Vera) at <code>0x801F7D68</code>, 0911 (Orb) at <code>0x801F7BE4</code> and 0919 (Spoon) at <code>0x801F8168</code>. The masks are <code>0xFFFC</code> / <code>0xFF84</code> / <code>0xFB84</code> / <code>0xFB84</code>.</p>
+  <p>Tier <code>4</code> also doubles the battle AP gauge <code>+0x170</code> under a <code>0x64</code> clamp (Vera <code>0x801F7F24..0x801F7F48</code>, Orb <code>0x801F7E10..0x801F7E3C</code>, Spoon <code>0x801F8394..0x801F83C0</code>), the level-9 heal doubling first reported by the_rabidsquirel from retail save-state testing (<a href="battle-formulas.html#ap-gauge">battle formulas</a>). Orb and Spoon skip a dead member completely. For a petrified one (<code>+0x16E &amp; 4</code>) they skip only the HP store, and the cure still applies.</p>
+  <p>The tier comes from the spell's side-effect stager and not from the module. All three read the battle-overlay word <code>0x801F6960</code>, below the slot-B base, where the Seru side-effect stager stores its result. <code>FUN_801F3D3C</code> selects an 8-byte record from the <code>[element][level band]</code> table at <code>0x801F6870</code> (<code>0x801F6870 + ((level - 3) &gt;&gt; 1) * 8 + element * 0x20</code>, built at <code>0x801F4420..0x801F4440</code>) and stores its first byte there (<code>sw v1,0x6960(v0)</code> at <code>0x801F4480</code>).</p>
+  <p>On the light row that byte is the cure class <code>1, 2, 3, 4</code> by magic-level band. On the six damaging rows it is a percent <code>5 / 10 / 15 / 20</code>, which matches none of the four arms, so a summon of another element cures nothing.</p>
+  <p>Below magic level <code>3</code> the stager returns early, the word is <code>0</code>, and each module's own <code>sltiu v0,v0,0x3</code> also skips the cure. The table is on <a href="battle-formulas.html#seru-side-effects">battle formulas</a>.</p>
+  <p>Parser: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/game-tables/src/seru_side_effect.rs"><code>legaia_game_tables::seru_side_effect</code></a>. Masks and constants are in <code>seru_magic_ticks</code>. The word is <code>BattleActionCtx::follow_up_pending</code>, and <code>World::cure_selector</code> passes the tier to the ported ticks.</p>
 </section>
 <span class="moved-ids" data-moved="cast-module-effects.html"><span id="a-bare-stage-byte-waits-for-the-clips-end"></span><span id="a-cut-bit-over-the-playing-clip-re-commits-it"></span><span id="a-selector-outlives-its-colour-only-under-a-full-blend"></span><span id="a-staged-caster-clip-between-its-stage-and-its-idle"></span><span id="clip-commits"></span><span id="cutting-to-the-clip-already-playing"></span><span id="draws-by-module"></span><span id="hit-effects"></span><span id="hit-tint"></span><span id="how-long-a-body-burns"></span><span id="order-within-a-frame"></span><span id="pool-effects-spawned-by-a-tick"></span><span id="random-draws-during-a-cast"></span><span id="rates-in-the-done-band"></span><span id="staged-clips-and-the-cut-bit"></span><span id="the-casters-clip-in-a-capture-cast"></span><span id="the-close-decides-the-done-bands-rates"></span><span id="the-creatures-hp-word"></span><span id="the-draws-a-recording-names"></span><span id="the-hit-tint-colour-blend-and-impact-selector"></span></span>
 <span class="moved-ids" data-moved="cast-module-enemy-casts.html"><span id="astral-slash"></span><span id="astral-slash-black-stage"></span><span id="astral-slash-camera"></span><span id="astral-slash-port"></span><span id="astral-slash-rolls-no-wrapper"></span><span id="both-stores-read-the-drained-word"></span><span id="cross-beams-caster"></span><span id="rolling-flares-burn"></span><span id="the-selector-burns-only-a-red-body"></span><span id="what-the-films-still-list"></span></span>

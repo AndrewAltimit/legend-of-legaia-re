@@ -1,12 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="cast-module.html">cast modules</a> &middot; image layout and tick</div>
   <h1>Cast modules: image layout and tick</h1>
-  <p class="lede">This page is a reference for taking a <a href="cast-module.html">cast module</a> apart: how its bytes are laid out, what its main routine is handed and leaves behind, how the battle finds its routines, and how its phase byte moves. The words used here are under <a href="cast-module.html#terms">terms</a>.</p>
+  <p class="lede">This page is a reference for taking a <a href="cast-module.html">cast module</a> apart: how its bytes are laid out, what its main routine reads and writes, how the battle finds its routines, and how its phase byte changes. The words used here are under <a href="cast-module.html#terms">terms</a>.</p>
 </header>
 
 <section class="doc-section" id="one-image">
   <h2>Example: the image of Blazing Slash</h2>
-  <p>PROT 0958 holds the program of one enemy attack. It opens on a table of 256 addresses, one for each value of the phase byte. The code follows, then the descriptions of the effects it creates:</p>
+  <p>PROT 0958 contains the program of one enemy attack. It starts with a table of 256 addresses, one for each value of the phase byte. The code follows, then the descriptions of the effects it creates:</p>
   <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 860 174" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The 12,288 bytes of PROT 0958, to scale: a jump table of 1,024 bytes, the tick of 8,024, the stager of 304, a trampoline of 88, data, and from 0x29EC on bytes left over from PROT 0957.">
       <rect class="dg-node-accent" x="20.0" y="40" width="68.3" height="60"/><text class="dg-label" x="54.2" y="67">head</text><text class="dg-sub" x="54.2" y="85">jump table</text><text class="dg-sub dg-start" x="20.0" y="30">0</text><rect class="dg-node-ok" x="88.3" y="40" width="535.5" height="60"/><text class="dg-label" x="356.1" y="67">tick</text><text class="dg-sub" x="356.1" y="85">8,024 bytes: the arms of the cast</text><text class="dg-sub" x="88.3" y="30">0x400</text><rect class="dg-node-warn" x="623.8" y="40" width="20.3" height="60"/><text class="dg-sub" x="623.8" y="30">0x2358</text><rect class="dg-node" x="644.1" y="40" width="5.9" height="60"/><rect class="dg-node-accent" x="649.9" y="40" width="86.2" height="60"/><text class="dg-label" x="693.1" y="67">data</text><text class="dg-sub" x="693.1" y="85">records</text><rect class="dg-node" x="736.2" y="40" width="103.8" height="60"/><text class="dg-label" x="788.1" y="67">left over</text><text class="dg-sub" x="788.1" y="85">of 0957</text><text class="dg-sub" x="736.2" y="30">0x29ec</text><path class="dg-edge" d="M633.8,101 V122" fill="none"/><text class="dg-sub" style="text-anchor:end" x="637.8" y="138">stager, 304 bytes</text><path class="dg-edge" d="M646.8,101 V148" fill="none"/><text class="dg-sub" x="646.8" y="162">trampoline, 88 bytes</text>
@@ -28,7 +28,7 @@
   <h2>Image layout</h2>
   <span id="image-anatomy-recovered-from-the-bytes"></span>
   <p>A module image is a few kilobytes of MIPS code and data with no header and no symbol table, so its layout is recovered from the bytes. A function in these images starts at <code>addiu sp, sp, -F</code> and ends at the first <code>jr ra</code> whose delay slot restores the <strong>same</strong> <code>F</code>.</p>
-  <p>Matching the two frame sizes is exact over the band. It handles a frameless leaf, an early <code>jr ra</code> inside a body, and a <code>jr ra</code> word that is tail data (PROT 0906 has one at <code>0x801F8070</code>).</p>
+  <p>Matching the two frame sizes finds the functions correctly in all 64 images. It handles a frameless leaf, an early <code>jr ra</code> inside a body, and a <code>jr ra</code> word that is tail data (PROT 0906 has one at <code>0x801F8070</code>).</p>
   <p>It recovers <strong>196 framed functions</strong> across the 64 images, between one (0903, 0926, 0939, 0947, 0954) and eight (0955) each.</p>
   <p>25 of the 64 images contain internal <code>jal</code>s (a multi-spell module calls its own bodies). The rest call only SCUS and the resident battle overlay. Ghidra dumps therefore have to be driven from an address list rather than a call graph.</p>
   <p>Every image has the same four regions, in this order:</p>
@@ -43,24 +43,24 @@
     </tbody>
   </table>
   </div>
-  <h4 id="head-table-owner">Head table ownership</h4>
+  <h4 id="head-table-owner">Which routine uses the head table</h4>
   <p>A module's head table can belong to its tick or to its stager. PROT 0934's table is 26 words and its tick bounds on <code>sltiu a0, 0x1A</code>. PROT 0929's is 9 words and its stager bounds on <code>sltiu a1, 9</code> (0928: 7 and 7).</p>
   <p>The owner is the routine that forms the table's address (<code>lui 0x801F</code>, then <code>addiu</code> of the low half) just ahead of that <code>sltiu</code>. It is not necessarily the nearest function start above the table's words.</p>
-  <p>Over the band 39 images open on a head and 25 on none, and the 39 heads hold <strong>51 tables</strong>. The base table at <code>0x801F69D8</code> belongs to:</p>
+  <p>Of the 64 images, 39 have a head and 25 do not, and the 39 heads contain <strong>51 tables</strong>. The base table at <code>0x801F69D8</code> belongs to:</p>
   <ul>
     <li>the tick PROT 0898&rsquo;s table calls directly, in 16 (0918, 0921, 0922, 0925, 0930..0934, 0946..0949, 0953, 0954, 0966);</li>
     <li>a tick body behind a capture-class trampoline, in 12 (0938, 0940..0945, 0950..0952, 0958, 0963);</li>
     <li>the stager, in 10 (0906, 0909, 0910, 0913, 0914, 0916, 0917, 0928, 0929, 0959);</li>
     <li>PROT 0955&rsquo;s trampoline <code>0x801F92A4</code> itself.</li>
   </ul>
-  <p>Eleven heads stack more tables after the first, some one zero word apart. 0917 holds three, all its stager's. 0930, 0941, 0949 and 0966 hold a tick or body table and then the stager's. 0941's base table is therefore its <code>0xB9</code> body's (<code>sltiu 5</code> at <code>0x801F6A84</code>, phase byte <code>ctx+0x279</code>), not the stager's. 0943, 0944, 0950, 0951 and 0952 hold two trampoline-reached bodies' tables, and 0954 two of its tick's.</p>
-  <p>Six stacks part on one zero word (0917, 0930, 0941, 0943, 0952, 0966); the layout parser (<code>slot_b_module::parse</code>) reads past it, so the bare byte account claims their later tables as <code>toc</code> too (220 bytes over the six).</p>
-  <p>PROT 0918&rsquo;s 166-word table is its tick&rsquo;s too, though the reference sits deep in the 7744-byte tick (<code>0x801F8460</code>) and the switch indexes a byte other than the phase. 0946 and 0953 enter at <code>0x801F69FC</code>, four words above the prologue, and their tick forms the table at <code>0x801F6ABC</code> / <code>0x801F6AC0</code> on <code>sltiu 9</code>. <code>slot_b_head_table_owners_real</code> in <code>overlay-images</code> pins every table, its bound and its owner off the disc.</p>
-  <p>Of the 25 table-less images, 21 open on code (0926 on its bare <code>jr ra</code> stub) and four on an ASCII name (0907, 0924, 0927, 0957). (These are not the 25 images with internal <code>jal</code>s.)</p>
+  <p>Eleven heads stack more tables after the first, some one zero word apart. 0917 has three, all used by its stager. 0930, 0941, 0949 and 0966 have a tick or body table and then the stager's. 0941's base table is therefore its <code>0xB9</code> body's (<code>sltiu 5</code> at <code>0x801F6A84</code>, phase byte <code>ctx+0x279</code>), not the stager's. 0943, 0944, 0950, 0951 and 0952 have the tables of two bodies that a trampoline calls, and 0954 has two tables of its tick.</p>
+  <p>In six images one zero word separates the tables (0917, 0930, 0941, 0943, 0952, 0966). The layout parser (<code>slot_b_module::parse</code>) reads past it, so the byte count also lists their later tables as <code>toc</code> (220 bytes over the six).</p>
+  <p>PROT 0918&rsquo;s 166-word table also belongs to its tick, although the reference is far into the 7744-byte tick (<code>0x801F8460</code>) and the switch indexes a byte other than the phase. 0946 and 0953 enter at <code>0x801F69FC</code>, four words above the prologue, and their tick forms the table at <code>0x801F6ABC</code> / <code>0x801F6AC0</code> on <code>sltiu 9</code>. <code>slot_b_head_table_owners_real</code> in <code>overlay-images</code> checks every table, its bound and its owner against the disc.</p>
+  <p>Of the 25 images without a table, 21 start with code (0926 with only its <code>jr ra</code> stub) and four with an ASCII name (0907, 0924, 0927, 0957). (These are not the 25 images with internal <code>jal</code>s.)</p>
   <p>The per-image answer is on <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/functions/battle.md#slot-b-summon--cast-modules-prot-09030966"><code>functions/battle.md</code></a>.</p>
-  <p>The data tail is the bulk of the residue <code>disc-coverage.py</code> reports on these images.</p>
-  <p>PROT 0934&rsquo;s is <code>0x801F9C08..0x801FA9D8</code>, and the <code>lui 0x8020</code> + negative-displacement operands its stager passes as <code>a2</code> resolve into exactly that span.</p>
-  <h3 id="the-three-exemplar-images">Exemplar images</h3>
+  <p>The data tail accounts for most of the uncovered bytes that <code>disc-coverage.py</code> reports for these images.</p>
+  <p>PROT 0934&rsquo;s is <code>0x801F9C08..0x801FA9D8</code>, and the <code>lui 0x8020</code> + negative-displacement operands its stager passes as <code>a2</code> all point into that range.</p>
+  <h3 id="the-three-exemplar-images">Three fully decoded images</h3>
   <p>The three Delilas signature modules are fully decoded and show the three head shapes:</p>
   <div class="table-wrap">
   <table class="compact stack">
@@ -72,30 +72,30 @@
     </tbody>
   </table>
   </div>
-  <p>958&rsquo;s 256 slots hold only 27 arms: <code>0..=25</code> and <code>0xFF</code> (<code>0x801F8CBC</code>).</p>
+  <p>958&rsquo;s 256 slots contain only 27 arms: <code>0..=25</code> and <code>0xFF</code> (<code>0x801F8CBC</code>).</p>
   <p>The other 229 point at the default exit, which returns busy without advancing.</p>
-  <p>Arm 25, once its countdown runs out, stores <code>0xFF</code> to the phase (<code>0x801F8CB0..0x801F8CB8</code>), and arm <code>0xFF</code> clears the return register (<code>sw zero,0x28(sp)</code> at <code>0x801F8CF4</code>). This is the only Done the module returns.</p>
+  <p>Arm 25, once its countdown runs out, stores <code>0xFF</code> to the phase (<code>0x801F8CB0..0x801F8CB8</code>), and arm <code>0xFF</code> clears the return register (<code>sw zero,0x28(sp)</code> at <code>0x801F8CF4</code>). The module has no other way to report that it is done.</p>
   <div class="callout callout-trap">
     <p class="callout-title">Porting note</p>
-    <p>The bound <code>sltiu 0x100</code> covers the whole byte, so a port that only increments the phase wraps and holds state <code>0x70</code> forever.</p>
+    <p>The bound <code>sltiu 0x100</code> covers the whole byte, so a port that only increments the phase wraps around, and the battle stays in state <code>0x70</code> forever.</p>
   </div>
   <p>Two interior addresses are not entries:</p>
   <p><code>0x801F6E9C</code> (958 file <code>+0x4C4</code>) is 0xC4 bytes inside the tick body's register-save block, and</p>
   <p><code>0x801F8290</code> (959 file <code>+0x18B8</code>) is inside the 1444-byte stager <code>0x801F8250</code>.</p>
   <h3 id="inherited-tails"><span id="a-module-image-ends-in-another-images-bytes"></span>Inherited tails</h3>
   <p>Every one of the 64 images ends in bytes left over from another extracted image. The run is byte-identical, at the same file offset, and ends exactly at the shorter image's own length.</p>
-  <p>Nine end in <strong>PROT 0899&rsquo;s</strong> bytes (the menu overlay, a slot-A image at a different base), which settles the direction: the module was mastered over a buffer that still held the previous build.</p>
-  <p>PROT 0926 is the extreme case. Of its 2048 bytes, 2040 are PROT 0925's, and its own content is the eight-byte null stager at <code>0x801F69D8</code>.</p>
+  <p>Nine end in <strong>PROT 0899&rsquo;s</strong> bytes (the menu overlay, a slot-A image at a different base), which shows the direction of the copy: the module was written to the disc from a buffer that still contained an earlier file.</p>
+  <p>PROT 0926 has the most. Of its 2048 bytes, 2040 are PROT 0925's, and its own content is only the eight-byte null stager at <code>0x801F69D8</code>.</p>
   <h4 id="inherited-tail-consequences">Effects of inherited tails</h4>
   <ul class="bullets">
     <li>
       <p>A dump's filename does not always name the routine's real image. Seven catalogued addresses are in an image that only holds the residue: <code>0x801F6A14</code> and <code>0x801F798C</code> (owner 0957, residue in 0964), <code>0x801F74E4</code> and <code>0x801F86B0</code> (0960, in 0961), <code>0x801F8118</code> (0942, in 0943), <code>0x801F8578</code> (0919, in 0920) and <code>0x801F8EAC</code> (0904, in 0910).</p>
-      <p>The residual trampoline's own <code>jal</code> targets settle the question. PROT 0961's copy of <code>0x801F8638</code> calls <code>0x801F69D8</code> and <code>0x801F74E4</code>, and in 0961's own bytes <code>0x801F74E4</code> is interior to the tick body.</p>
+      <p>The <code>jal</code> targets of the leftover trampoline show which image it belongs to. PROT 0961's copy of <code>0x801F8638</code> calls <code>0x801F69D8</code> and <code>0x801F74E4</code>, and in 0961's own bytes <code>0x801F74E4</code> is interior to the tick body.</p>
     </li>
     <li>
-      <p>The tail is not shared library code. The words 958 and 959 hold in common past <code>~+0x2A00</code> are inherited.</p>
-      <p>In the four 12288-byte images 904 / 912 / 917 / 918 the inherited words are PROT 0899&rsquo;s, at file offset <code>0x2A80</code>: a routine that materialises the live game-state window <code>0x80084140</code> and tail-jumps to <code>0x801D1298 + 0x8C</code>.</p>
-      <p>Its printed VA under the slot-B base, <code>0x801F9458</code>, names no routine.</p>
+      <p>The tail is not shared library code. The words that 958 and 959 have in common past <code>~+0x2A00</code> are inherited.</p>
+      <p>In the four 12288-byte images 904 / 912 / 917 / 918 the inherited words are PROT 0899&rsquo;s, at file offset <code>0x2A80</code>: a routine that loads the address of the live game state <code>0x80084140</code> and tail-jumps to <code>0x801D1298 + 0x8C</code>.</p>
+      <p>The VA it would have at the slot-B base, <code>0x801F9458</code>, is not a routine.</p>
     </li>
     <li>
       <p>Most of what <code>disc-coverage.py</code> reports as un-dumped code in this band is data or residue. Of the 137 <code>ambiguous = no</code> runs of 64 bytes or more, 103 are the module's own data tail, 24 are byte-identical residue of a sibling's real function, 4 are the PROT 0899 tail, and 6 are interior to a tick body (PROT 0915, 0935).</p>
@@ -103,26 +103,26 @@
     </li>
     <li>
       <p>Counting framed functions does not measure an image's own content, because an inherited tail carries the donor's prologue / epilogue pairs.</p>
-      <p>PROT 0949 partitions into two framed routines, and the second, <code>0x801F8504</code>, is PROT 0948's stager in 0949's tail 0949's own stager <code>0x801F75BC</code> is frameless and is not found by the partition.</p>
+      <p>PROT 0949 partitions into two framed routines, and the second, <code>0x801F8504</code>, is PROT 0948's stager in 0949's tail. 0949's own stager <code>0x801F75BC</code> is frameless and is not found by the partition.</p>
       <p>An image's own content ends at the top of the record chain, walked as move-VM programs (<a href="../formats/slot-b-module-layout.html#bounding-the-highest-record">the slot b module layout page</a>).</p>
     </li>
     <li>
       <p>The boundary has to be found for each image. PROT 0912's tick uses three module-local words at <code>0x801F92A8</code> / <code>0x801F92AC</code> / <code>0x801F92B0</code> (file <code>+0x28D0</code> / <code>+0x28D4</code> / <code>+0x28D8</code>), inside the run <code>0x801F8D2C..0x801F99D8</code> filed as inherited from PROT 0899.</p>
       <p>The byte-identical run is exactly file <code>+0x2908..+0x3000</code> (slot-B <code>0x801F92E0..0x801F99D8</code>, 1784 bytes).</p>
-      <p>The three words sit <code>0x38</code> bytes below it, in a window that is zero in 0912 while 0899 carries code there: the image&rsquo;s own zero scratch.</p>
+      <p>The three words are <code>0x38</code> bytes below it, in a range that is zero in 0912 and contains code in 0899. They are therefore the image&rsquo;s own zeroed working memory.</p>
     </li>
   </ul>
   <h4 id="same-va-different-routine">Addresses present in several images</h4>
-  <p>Six "also present in" pairs are byte-for-byte residue at the same file offset, each run ending at the shorter image&rsquo;s length: <code>0x801F8EAC</code> (904, also in 908 and 910), <code>0x801F7F2C</code> (944 in 945), <code>0x801F8118</code> (942 in 943), <code>0x801F8504</code> (948 in 949), <code>0x801F8578</code> (919 in 920) and <code>0x801F86B0</code> (960 in 961).</p>
+  <p>Six "also present in" pairs are leftover bytes at the same file offset, each run ending at the shorter image&rsquo;s length: <code>0x801F8EAC</code> (904, also in 908 and 910), <code>0x801F7F2C</code> (944 in 945), <code>0x801F8118</code> (942 in 943), <code>0x801F8504</code> (948 in 949), <code>0x801F8578</code> (919 in 920) and <code>0x801F86B0</code> (960 in 961).</p>
   <p><code>0x801F81DC</code> is different. PROT 0910's words there differ from PROT 0951's in the first instruction. They are two routines at one address, 0951's 272-byte spawn stager and 0910's 2040-byte damage applier.</p>
   <h4 id="the-appendix-check">Unexplained code runs</h4>
   <p>The residue contains no new routine. This was checked by re-deriving, at byte level, the seventeen <code>ambiguous = no</code> runs large enough to reach <code>disc-coverage.py</code>'s 64-byte floor.</p>
-  <p>Force-disassembled, each run&rsquo;s own half decodes 9-34% implausible opcodes against 0% for a real body in the band.</p>
+  <p>When the part of each run that belongs to the image is disassembled anyway, 9-34% of its opcodes are implausible. For a real body in these modules the figure is 0%.</p>
   <p>A prologue scan over the seventeen images finds five <code>addiu sp, sp, -F</code> words outside the partition (<code>0x801F8078</code>, <code>0x801F816C</code>, <code>0x801F88EC</code>, <code>0x801F89D4</code>, <code>0x801F9458</code>), each inside an inherited tail and a function head of the donor image.</p>
-  <p>The run-by-run boundaries are on <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/functions/cast-modules.md"><code>functions/cast-modules.md</code></a>, and <code>ghidra/scripts/dump/dump_static_overlay.py</code>'s <code>NOT_CODE</code> record carries the band.</p>
+  <p>The run-by-run boundaries are on <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/functions/cast-modules.md"><code>functions/cast-modules.md</code></a>, and <code>ghidra/scripts/dump/dump_static_overlay.py</code>'s <code>NOT_CODE</code> record lists them.</p>
   <h3 id="the-slot-b-base-cross-check"><span id="the-three-entries-that-nearly-lost-their-base-row"></span>Slot-B base cross-check</h3>
-  <p>All 64 entries carry a <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/asset/data/static-overlays.toml"><code>static-overlays.toml</code></a> row and an extracted image.</p>
-  <p>The base cross-check in <code>crates/overlay-images/tests/static_overlay_extract.rs</code> counts each image's <code>lui 0x801f</code> / <code>0x8020</code> + <code>addiu</code> pairs and asks how many resolve inside the image.</p>
+  <p>All 64 entries have a <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/asset/data/static-overlays.toml"><code>static-overlays.toml</code></a> row and an extracted image.</p>
+  <p>The base cross-check in <code>crates/overlay-images/tests/static_overlay_extract.rs</code> counts each image's <code>lui 0x801f</code> / <code>0x8020</code> + <code>addiu</code> pairs and checks how many point inside the image.</p>
   <p>References that legitimately leave the image are excluded from the count. The acceptance floor is 0.90 with them excluded and would be 0.60 with them counted.</p>
   <p>Three entries make such references:</p>
   <div class="table-wrap">
@@ -135,19 +135,19 @@
     </tbody>
   </table>
   </div>
-  <p>All three also pass the stronger test: their <code>0x801F6734</code> row (and, for 0915, its <code>0x801CF4EC</code> arm) lands on a byte-recovered function head.</p>
+  <p>All three also pass a stricter test: their <code>0x801F6734</code> row (and, for 0915, its <code>0x801CF4EC</code> arm) lands on a byte-recovered function head.</p>
   <h3 id="null-stagers-and-unreferenced-routines"><span id="six-of-the-64-stagers-are-a-null-routine"></span>Null stagers and unreferenced routines</h3>
   <h4 id="six-stagers-are-a-null-routine">Null stagers</h4>
-  <p>PROT 0920, 0939, 0940, 0947, 0952 and 0954 answer opcode <code>0x20</code> with eight bytes, <code>jr ra</code> + <code>nop</code>, byte-identical across the six.</p>
-  <p>Those spells stage nothing from the move script.</p>
+  <p>PROT 0920, 0939, 0940, 0947, 0952 and 0954 have a stager of eight bytes, <code>jr ra</code> + <code>nop</code>, identical in all six.</p>
+  <p>For those spells, opcode <code>0x20</code> in the move script does nothing.</p>
   <p>PROT 0903&rsquo;s row (<code>0x801F771C</code>) and PROT 0926&rsquo;s (<code>0x801F69D8</code>) are the same routine.</p>
   <h4 id="0x801f7948-is-reachable-from-nothing">Unreferenced routines in PROT 0909</h4>
   <p>PROT 0909 partitions into five framed functions.</p>
   <p>Two are the tick (<code>0x801F69F4</code>) and the stager (<code>0x801F7AF4</code>).</p>
-  <p>The other three (<code>0x801F7948</code>, <code>0x801F7CC8</code>, <code>0x801F7D30</code>) have real prologues and clean epilogues and no reference: the five-form sweep over <code>SCUS_942.54</code> and 83 mapped overlay images reports no word, <code>jal</code>, <code>j</code>, PC-relative branch or <code>lui</code>+<code>addiu</code> pair, and PROT 0909 holds no jump table that could reach them.</p>
-  <p>The sweep&rsquo;s only hits are cross-image aliases, which its <code>--home</code> flag filters: a PC-relative branch inside PROT 0908 lands on <code>0x801F793C</code> and one inside PROT 0949 on <code>0x801F7CD8</code>, neither of which can leave its own image, and PROT 0958&rsquo;s head table carries <code>0x801F7D30</code> as one of its own arms.</p>
+  <p>The other three (<code>0x801F7948</code>, <code>0x801F7CC8</code>, <code>0x801F7D30</code>) have real prologues and clean epilogues and nothing refers to them. The five-form sweep over <code>SCUS_942.54</code> and 83 mapped overlay images reports no word, <code>jal</code>, <code>j</code>, PC-relative branch or <code>lui</code>+<code>addiu</code> pair, and PROT 0909 contains no jump table that could reach them.</p>
+  <p>The sweep&rsquo;s only hits are cross-image aliases, which its <code>--home</code> flag filters: a PC-relative branch inside PROT 0908 lands on <code>0x801F793C</code> and one inside PROT 0949 on <code>0x801F7CD8</code>, neither of which can leave its own image, and PROT 0958&rsquo;s head table has <code>0x801F7D30</code> as one of its own arms.</p>
   <h4 id="prot-0949-frameless-stager">PROT 0949's stager</h4>
-  <p>The part programs call this stager through move-VM op <code>0x20</code>. In <code>battle_jou_freed_v3_water_crystals_mid_cast</code> the victim's rate reads <code>7</code> from vsync <code>541</code> and then steps to <code>0</code> over vsyncs <code>622..651</code>. The hit's commit leaves it on <code>4</code> through the knockdown until the clip ends.</p>
+  <p>The part programs call this stager through move-VM op <code>0x20</code>. In <code>battle_jou_freed_v3_water_crystals_mid_cast</code> the victim's animation rate is <code>7</code> from vsync <code>541</code> and then falls to <code>0</code> over vsyncs <code>622..651</code>. The hit sets it to <code>4</code>, where it stays through the knockdown until the clip ends.</p>
   <p><code>0x801F75BC</code> is a frameless table dispatch: it has no prologue. It bounds its operand with <code>sltiu v1, a1, 8</code>, forms the table base with <code>lui v0, 0x801F; addiu v0, v0, 0x69F0</code> and <code>jr</code>s through it.</p>
   <p>The table is eight words, <code>0x801F69F0..0x801F6A0C</code> inclusive (<code>0x801F6A10</code> is the next routine&rsquo;s <code>addiu sp, sp, -0x50</code>).</p>
   <p>The arms are one eight-step ramp writing the victim&rsquo;s tint <code>+0x0C</code> (<code>0x200</code>..<code>0x1000</code>) and anim rate <code>+0x21D</code> (<code>7</code>..<code>0</code>).</p>
@@ -155,48 +155,48 @@
   <p>Arm 7 at <code>0x801F76A8</code> is twelve bytes with no <code>jr ra</code> of its own and falls into the shared epilogue at <code>0x801F76B4</code>, where the out-of-range <code>beqz</code> also lands.</p>
   <h4 id="two-entries-carry-no-spawn-record">Entries without a spawn record</h4>
   <p>Two entries have no spawn record. PROT 0926 is the null stub.</p>
-  <p>PROT 0952&rsquo;s two spawn sites sit in its inherited tail (file <code>+0x11E8..+0x1800</code>, PROT 0951&rsquo;s bytes), and their <code>lui</code> / <code>addiu</code> pairs resolve to <code>0x801F8348</code> / <code>0x801F836C</code>, two of PROT 0951&rsquo;s records, past the end of 0952&rsquo;s <code>0x1800</code>-byte image.</p>
+  <p>PROT 0952&rsquo;s two spawn sites are in its inherited tail (file <code>+0x11E8..+0x1800</code>, PROT 0951&rsquo;s bytes), and their <code>lui</code> / <code>addiu</code> pairs resolve to <code>0x801F8348</code> / <code>0x801F836C</code>, two of PROT 0951&rsquo;s records, past the end of 0952&rsquo;s <code>0x1800</code>-byte image.</p>
   <h3 id="scus-calls-into-slot-b-at-one-va-prot-0920"><span id="the-arm-is-an-in-battle-frame-path-not-a-teardown"></span><span id="scus-calls-into-slot-b-at-one-fixed-va---and-only-prot-0920-arms-it"></span>SCUS call into slot B (PROT 0920)</h3>
   <p><code>FUN_800480D8</code>, the per-actor battle draw tick, calls <code>jal 0x801F7B88</code> at <code>0x800481A0</code> under <code>_DAT_8007BDC0 != 0</code> (<code>lui v0,0x8008</code> / <code>lw v0,-0x4240(v0)</code> / <code>beq</code> at <code>0x8004818C..0x800481A0</code>, <code>see ghidra/scripts/funcs/800480d8.txt</code>).</p>
   <p>The <code>jal</code> alone does not identify the image: sixty-five of the sixty-eight slot-B rows in <code>static-overlays.toml</code> are long enough to hold a routine at base <code>+0x11B0</code>.</p>
-  <p>The gate word does.</p>
+  <p>The word that the call is conditional on does.</p>
   <p><code>_DAT_8007BDC0</code> is <code>gp+0xAA8</code>, and <code>find-gp-relative-refs.py --va 0x8007BDC0</code> finds it in exactly two images across SCUS and 83 mapped overlays: SCUS, which only stores zero (<code>0x80055BBC</code>), and <strong>PROT 0920</strong> (<code>summon_slippery</code>, the Slippery / "Deadly Rain" module).</p>
-  <p>The word is a drain budget, touched by five sites in PROT 0920:</p>
+  <p>The word is a countdown, used at five sites in PROT 0920:</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Site</th><th>Effect</th></tr></thead>
     <tbody>
       <tr><td><code>0x801F6BBC</code></td><td>zeroes it before the cast</td></tr>
       <tr><td><code>0x801F6FEC</code></td><td><code>addiu v0,zero,0x204</code> ; <code>sw v0,-0x4240(v1)</code>: seeds <code>0x204</code> (516) inside the module&rsquo;s 64-iteration spawn loop</td></tr>
-      <tr><td><code>0x801F70CC</code></td><td><code>sw v0,-0x4240(t0)</code> after <code>subu v0,v0,a0</code>: drains it per frame by <code>2 * byte[s0+0x7F]</code> (<code>8</code> per frame across 64 writes in the capture)</td></tr>
-      <tr><td><code>0x801F712C</code></td><td>floors it at <code>4</code>, so it never reaches zero on its own</td></tr>
+      <tr><td><code>0x801F70CC</code></td><td><code>sw v0,-0x4240(t0)</code> after <code>subu v0,v0,a0</code>: reduces it per frame by <code>2 * byte[s0+0x7F]</code> (<code>8</code> per frame across 64 writes in the capture)</td></tr>
+      <tr><td><code>0x801F712C</code></td><td>keeps it at <code>4</code> or more, so it does not reach zero by counting down</td></tr>
       <tr><td><code>0x801F7B4C</code></td><td><code>sw zero,-0x4240(v0)</code>: clears it, in the epilogue of the function that ends at <code>0x801F7B84</code></td></tr>
     </tbody>
   </table>
   </div>
   <p><code>0x801F7B88</code> is the next routine: 1632 bytes at file <code>+0x11B0</code> (<code>addiu sp,sp,-0x60</code>, 408 instructions, reading the per-frame scalar <code>_DAT_1F800393</code>).</p>
-  <p>It reads the budget but never writes it, walks the module's own particle records and passes them to <code>FUN_80021B04</code>.</p>
+  <p>It reads the countdown but never writes it, walks the module's own particle records and passes them to <code>FUN_80021B04</code>.</p>
   <p>The call is part of the battle's per-frame path and not of its teardown. <code>FUN_800480D8</code> reaches the gate when the request byte <code>gp[+0xA0C]-&gt;[+0x272]</code> is non-zero and the battle-end signal <code>_DAT_8007BD71</code> reads <code>0xFF</code>, the <em>battle running</em> value (<code>0xFE</code> is what the end sequence raises, see <a href="battle-action.html">the battle action page</a>).</p>
-  <p>The arm consumes its own request byte (<code>sb zero, 0x272(v0)</code> at <code>0x800481B0</code>), so it is a per-frame one-shot.</p>
+  <p>The arm consumes its own request byte (<code>sb zero, 0x272(v0)</code> at <code>0x800481B0</code>), so each request triggers one call.</p>
   <h4 id="prot-0920-measurements">Measurements</h4>
   <p>The grade of all three is <code>capture</code>:</p>
   <ul class="bullets">
     <li>
-      <p>Driving action id <code>0x92</code> pages PROT 0920 in (loader tracker <code>25</code>) and the <code>jal</code> fires <strong>212 times in one cast</strong>, with <code>_DAT_8007BD71 = 0xFF</code> throughout, across module phases <code>6..10</code> and once at <code>0xFF</code>.</p>
-      <p>The module&rsquo;s own clear closes the arm 1039 VSyncs after it opened.</p>
+      <p>Driving action id <code>0x92</code> loads PROT 0920 (loader tracker <code>25</code>) and the <code>jal</code> fires <strong>212 times in one cast</strong>, with <code>_DAT_8007BD71 = 0xFF</code> throughout, across module phases <code>6..10</code> and once at <code>0xFF</code>.</p>
+      <p>The calls stop 1039 VSyncs after they began, when the module clears the word.</p>
     </li>
-    <li>Outside a Slippery cast the gate read is entered once per rendered frame and blocked by the budget alone: 123 entries across <code>rim_elm_gimard_victory</code> (<code>scripts/pcsx-redux/autorun_slippery_budget_gate.lua</code>, 1800 vsyncs), all with the budget zero, and none after the victory raises <code>0xFE</code> at vsync 323.</li>
+    <li>Outside a Slippery cast the test runs once per rendered frame and fails only because the countdown is zero: 123 tests across <code>rim_elm_gimard_victory</code> (<code>scripts/pcsx-redux/autorun_slippery_budget_gate.lua</code>, 1800 vsyncs), all with a zero countdown, and none after the victory sets <code>0xFE</code> at vsync 323.</li>
     <li>
       <p><code>_DAT_8007BDC0</code> reads zero in all 176 states of <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/scenarios.toml"><code>scripts/scenarios.toml</code></a>.</p>
-      <p>In the mednafen state <code>slippery_summon_mid_cast</code> PROT 0920 is byte-resident at slot B (8183 of 8192 bytes) and the sixteen bytes at <code>0x801F7B88</code> equal the image&rsquo;s <code>+0x11B0</code>.</p>
+      <p>In the mednafen state <code>slippery_summon_mid_cast</code> PROT 0920 is loaded at slot B (8183 of 8192 bytes) and the sixteen bytes at <code>0x801F7B88</code> equal the image&rsquo;s <code>+0x11B0</code>.</p>
     </li>
   </ul>
-  <p>The routine is therefore a per-frame tick of the module while its effect drains. It is the rain itself, spawning, moving, projecting and drawing up to <code>0x400</code> streaks a call (<a href="cast-module-notes-later.html#prot-0920-slippery">PROT 0920 below</a>).</p>
+  <p>The routine therefore runs every frame while the effect lasts. It produces the rain: it spawns, moves, projects and draws up to <code>0x400</code> streaks per call (<a href="cast-module-notes-later.html#prot-0920-slippery">PROT 0920 below</a>).</p>
 </section>
 
 <section class="doc-section" id="abi">
   <h2>Tick interface</h2>
-  <p>A tick takes no useful arguments. It finds everything through the battle context and the actor table, at fixed offsets. These are the ones every body uses:</p>
+  <p>A tick does not use its arguments. It reads everything from the battle context and the actor table, at fixed offsets. Every body uses these:</p>
   <div class="table-wrap">
   <table class="compact stack">
     <thead><tr><th>Datum</th><th>Where</th><th>Notes</th></tr></thead>
@@ -219,21 +219,21 @@
   </div>
   <h4 id="abi-derivation">Derivation</h4>
   <p>The tick prologue derives caster and victim as above (958 at file <code>+0x0438..+0x0460</code>, 960 at <code>+0x0B44..+0x0B6C</code>).</p>
-  <p>Register use differs per module, which matters to any patch:</p>
+  <p>Register use differs between modules, so a patch has to take it into account:</p>
   <ul class="bullets">
     <li>959 keeps the victim in <code>$s4</code> (written twice, by the derivation and the epilogue restore);</li>
     <li>960 keeps it in <code>$s3</code> (derived once at <code>+0x0B6C</code>);</li>
     <li>958's <code>$s1</code> holds the victim only until an arm reuses it, and its finale arm overwrites <code>$s1/$s3/$s4</code> (and <code>$s2</code>) as GPU-packet constants.</li>
   </ul>
   <h4 id="abi-staging">Staging</h4>
-  <p>The module drives clips through the actor anim channel (<a href="battle-actor-rendering.html#clips">the battle actor rendering page</a>): store the action id to <code>+0x1DA</code> and bump <code>+0x1DC</code>.</p>
-  <p>Victim reactions are staged from the victim&rsquo;s own reaction map (<code>lbu +0x1F1</code> stored back to its <code>+0x1DA</code>), with Block (<code>+0x1F3</code>'s id) held through build-up phases.</p>
-  <p>Two caster idioms appear, literal (<code>li &lt;id&gt;</code>) and stepper (<code>lbu +0x1DA; addiu; sb</code>).</p>
-  <p>The per-module walks are on <a href="../formats/monster-animation-playback.html#chain">the monster animation page</a>.</p>
-  <h4 id="paired-stage-confirm-gates">Paired stage / confirm gates</h4>
-  <p>Some staging literals are tested again later. 960's phase-5 arm stages id <code>0x0D</code> per tick and holds the phase until <code>lbu caster+0x1D9</code> equals the same literal (compare at file <code>+0x118C</code>, VA <code>0x801F7B64</code>), ANDed with a progress check (<code>ctx[+0x22C]-&gt;+0x68 &gt;= 0x90</code>).</p>
-  <p>An edit that remaps the stage without the compare therefore stalls phase 5 permanently (probe-measured on a natural duel cast).</p>
-  <p>959's two gates compare <code>+0x1D9</code> against <code>+0x1F2</code>, register to register, so id remaps do not affect them.</p>
+  <p>The module drives clips through the actor anim channel (<a href="battle-actor-rendering.html#clips">the battle actor rendering page</a>): store the action id to <code>+0x1DA</code> and increment <code>+0x1DC</code>.</p>
+  <p>Victim reactions are staged from the victim&rsquo;s own reaction map (<code>lbu +0x1F1</code> stored back to its <code>+0x1DA</code>), and Block (<code>+0x1F3</code>'s id) is kept through the build-up phases.</p>
+  <p>The caster's clips are set in one of two ways: to a fixed id (<code>li &lt;id&gt;</code>), or by incrementing the current one (<code>lbu +0x1DA; addiu; sb</code>).</p>
+  <p>The clip sequences of each module are on <a href="../formats/monster-animation-playback.html#chain">the monster animation page</a>.</p>
+  <h4 id="paired-stage-confirm-gates">Clip ids that are tested again later</h4>
+  <p>An arm can start a clip and then wait for that same clip id. 960's phase-5 arm stages id <code>0x0D</code> on every tick and stays in the phase until <code>lbu caster+0x1D9</code> equals the same literal (compare at file <code>+0x118C</code>, VA <code>0x801F7B64</code>), ANDed with a progress check (<code>ctx[+0x22C]-&gt;+0x68 &gt;= 0x90</code>).</p>
+  <p>An edit that changes the staged id but not the comparison therefore stops the cast in phase 5 permanently (measured with a probe on a normal cast in the duel).</p>
+  <p>959's two gates compare <code>+0x1D9</code> against <code>+0x1F2</code>, register to register, so changing ids does not affect them.</p>
   <p>958 has no caster-literal gate: its <code>+0x2134</code> gate is victim <code>+0x1D9</code> vs <code>+0x1F1</code>, and the shared-tail gates compare the settle id <code>8</code>, which no cast stages.</p>
   <h4 id="the-victim-is-the-cores-target">Victim selection</h4>
   <p>The monster AI's Delilas arms (<code>FUN_801E9FD4</code>, <code>0x801EB7C0..0x801EB81C</code>) store only <code>+0x1DE = 2</code> and <code>+0x1DF = id - 0x29</code>. <code>+0x1DD</code> keeps the generic core's party pick. The derived victim is therefore that target, a party seat, and not the caster.</p>
@@ -241,11 +241,11 @@
   <p>Player-Seru wrapper calls pass the summon seat <code>7</code> as a literal (<code>addiu a1, zero, 7</code> at <code>0x801F74A8</code> in PROT 0903 and <code>0x801F8880</code> in 0910; the capture reads <code>a1 = 7</code> with <code>ctx[+0x13] = 0</code>).</p>
   <p>Capture-class bodies pass the caster&rsquo;s seat: PROT 0959&rsquo;s three sites set <code>a1</code> from <code>lbu a1, 0x13(...)</code> (<code>0x801F71E4</code>, <code>0x801F7A8C</code>, <code>0x801F7EB8</code>), and its tick returns to <code>0x801F8838</code>, inside slot B, not to a 0898 arm.</p>
   <h3 id="ctx0-is-the-party-count-not-the-actor-count"><code>ctx[+0]</code> and <code>ctx[+1]</code></h3>
-  <p>The two bytes count the party and the monsters separately, and bound disjoint halves of <code>actor_table</code>:</p>
+  <p>The two bytes count the party and the monsters separately, and are the loop limits for the two halves of <code>actor_table</code>:</p>
   <ul class="bullets">
     <li>
       <p><strong><code>ctx[+1]</code> is the monster count</strong>, the number of monsters placed in the fight. A downed one stays counted, and an empty slot is not.</p>
-      <p>The port counts the engine slots a monster occupies, not the active ones, and the battle entry clears every row past the fight's layout. Otherwise a slot left active by an earlier fight can hold a module's row poll permanently, as it once did for arm 14 of Theeder and Gizam.</p>
+      <p>The port counts the engine slots a monster occupies, not the active ones, and the battle entry clears every row past the fight's layout. Otherwise a slot left active by an earlier fight can make a module wait forever for the row, as it once did in arm 14 of Theeder and Gizam.</p>
       <p>The two party-wipe sweeps read it as the loop bound (<code>lbu a1,1(ctx)</code> at <code>0x8004B10C</code>, <code>lbu v0,1(ctx)</code> at <code>0x8005039C</code>) and index <code>actor_table[(i + 3)]</code> (<code>addiu v0,v0,3; sll v0,v0,2</code> at <code>0x8004B12C</code> / <code>0x800503B4</code>), the enemy row.</p>
     </li>
     <li><strong><code>ctx[+0]</code> is the party count</strong>, not the actor count. <code>0x8004B3F0</code> reads it as the bound of a loop indexing <code>DAT_8007BD10[i]</code>, the per-seat 1-based party character id, and turns it into a <code>0x414</code>-byte party-record address: <code>v1 = DAT_8007BD10[i] - 1</code>, then the shift / add chain at <code>0x8004B430..0x8004B444</code> multiplies by <code>0x414</code> and adds <code>0x80084140</code>, reading <code>+0x6C0</code> from it. Only party seats have such a record.</li>
@@ -254,10 +254,10 @@
   <p>In the Tetsu tutorial&rsquo;s solo capture those two slots are zeroed structs: HP <code>0</code>, <code>+0x16E</code> flags <code>0</code>, prim word <code>+0x04</code> <code>0</code>.</p>
   <p>The port&rsquo;s seat mapping is under <a href="cast-module-port.html#retail-seats-in-the-engine">what the port runs</a>.</p>
   <h3 id="the-seat-0-hardcode"><span id="the-seat-0-hardcode-and-where-it-does-not-hold"></span>Hardcoded seat 0</h3>
-  <p>In the three exemplars every apply site loads <code>actor_table[0]</code> (<code>lw rX, 0x9370(base)</code>) instead of the derived victim: twelve sites in 958 (six clamp / write pairs), five in 959, two in 960 (<code>+0x17AC</code> / <code>+0x17DC</code>).</p>
-  <p>This has no effect in retail, because a boss cinematic's victim is the party's seat 0. A reuse that points the cast at a monster would damage the party from these sites, so a player-caster port of a module has to change them first (<a href="../tooling/randomizer.html#delilas-party-swap">the randomizer page</a>).</p>
-  <p>The finale has the same assumption: a dead-victim arm declares game over immediately.</p>
-  <p>The rule does not hold for the whole band: the <a href="cast-module-damage.html#the-two-aoe-sweeps">AoE sweeps</a> index the table by their own loop counter and pass that seat as <code>a2</code>.</p>
+  <p>In the three Delilas modules every place that applies damage loads <code>actor_table[0]</code> (<code>lw rX, 0x9370(base)</code>) instead of the derived victim: twelve sites in 958 (six clamp / write pairs), five in 959, two in 960 (<code>+0x17AC</code> / <code>+0x17DC</code>).</p>
+  <p>This has no effect in retail, because a boss cinematic's victim is the party's seat 0. If the cast were reused against a monster, these sites would still damage the party, so a version for a player caster has to change them first (<a href="../tooling/randomizer.html#delilas-party-swap">the randomizer page</a>).</p>
+  <p>The finale makes the same assumption. If the victim is dead, one arm declares game over immediately.</p>
+  <p>Not every module does this. The <a href="cast-module-damage.html#the-two-aoe-sweeps">AoE sweeps</a> index the table by their own loop counter and pass that seat as <code>a2</code>.</p>
 </section>
 
 <section class="doc-section" id="entry-tables">
@@ -266,7 +266,7 @@
   <h4 id="the-summon-tick">The summon tick</h4>
   <p><code>FUN_801F1ED4</code> loads the caster <code>actor_table[ctx+0x13]</code> from <code>0x801C9370</code>, takes its queued action byte <code>actor[+0x1DF]</code>, and jumps through <code>0x801CF4EC</code>.</p>
   <p>Each arm is a hard-coded <code>jal</code> into the resident module plus <code>s0 = v0</code>. The shared epilogue at <code>0x801F2128</code> calls <code>FUN_801F2410</code> when <code>ctx[+0x27A] != 0</code> and returns <code>s0</code>.</p>
-  <p>Id <code>0x98</code> has no arm: its slot points straight at the epilogue, so that id ticks nothing.</p>
+  <p>Id <code>0x98</code> has no arm: its slot points at the epilogue, so no module code runs for that id.</p>
   <p>The three call sites in the battle SM <code>FUN_801E295C</code> are:</p>
   <div class="table-wrap">
   <table class="compact">
@@ -290,7 +290,7 @@
   <p>All three indexings agree on the entry: the <code>move_id - 0x81</code> band <code>0x81..0xA0</code> covers PROT 0903..0934, and the capture-class <code>sub_id + 0x20</code> band covers 0935..0966.</p>
     <h4 id="identity-check">Checking the tables</h4>
   <p>For every one of the 64 entries, the <code>0x801F6734</code> row and the arm from whichever tick table covers it land on a function head recovered from that image&rsquo;s own bytes and from no other image: all 64 stager rows, all 31 <code>0x801CF4EC</code> arms and all 32 <code>0x801CF56C</code> arms.</p>
-  <p>The map rows in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/asset/data/static-overlays.toml"><code>static-overlays.toml</code></a> rest on that test, which needs only the disc.</p>
+  <p>The map rows in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/asset/data/static-overlays.toml"><code>static-overlays.toml</code></a> are based on that test, which needs only the disc.</p>
     <p>A module&rsquo;s entry can be a few instructions before its prologue, where the routine materialises the battle ctx <code>0x8007BD24</code> and the frame-delta scalar <code>0x1F800393</code> before setting up the frame.</p>
   <p>PROT 0946 and 0953 both enter at <code>0x801F69FC</code> with the prologue at <code>0x801F6A0C</code>.</p>
     <p>Use the table to find entry points; a scan for prologues gives the wrong address in these cases.</p>
@@ -304,10 +304,10 @@
     <li>reads <code>caster[+0x1DF]</code>;</li>
     <li><code>jal</code>s the tick body for that action id.</li>
   </ol>
-  <p>An id the routine does not test for returns <code>a0 = 0</code>, so the module ticks nothing and the drive loop proceeds.</p>
+  <p>An id the routine does not test for returns <code>a0 = 0</code>, so no body runs and the battle treats the cast as finished.</p>
   <p>The other eleven arms (PROT 0935, 0936, 0937, 0939, 0946, 0947, 0948, 0949, 0953, 0954, 0966) point straight at a body.</p>
   <p>The 21 trampolines name <strong>48</strong> <code>(action id -&gt; body)</code> arms over 32 distinct bodies.</p>
-  <p>Eleven cells hold more than one choreography, so a dispatcher keyed on the PROT entry alone runs the wrong one for the cell&rsquo;s other ids.</p>
+  <p>Eleven modules contain more than one tick body, so a port that selects the body by PROT entry alone runs the wrong one for some ids.</p>
   <div class="table-wrap">
   <table class="compact stack">
     <thead><tr><th>Owner</th><th>Trampoline</th><th>Action id -&gt; tick body</th></tr></thead>
@@ -350,7 +350,7 @@
   <h4 id="prot-0955-is-a-six-spell-cell">PROT 0955</h4>
   <p><code>0x801F92A4</code> is the one trampoline that dispatches through a jump table.</p>
   <p>It bounds <code>id - 0x60</code> with <code>sltiu 0x14</code> and indexes the module&rsquo;s <strong>head table</strong>, twenty words filling file <code>0x00..0x50</code>.</p>
-  <p>Fourteen point at the shared epilogue <code>0x801F9360</code> and tick nothing. The other six are whole choreographies:</p>
+  <p>Fourteen point at the shared epilogue <code>0x801F9360</code> and run no body. The other six are complete tick bodies:</p>
   <div class="table-wrap">
   <table class="compact narrow">
     <thead><tr><th>Action id</th><th>Tick body</th></tr></thead>
@@ -375,24 +375,24 @@
     <li><em>Out of range returns busy.</em> PROT 0949&rsquo;s out-of-bound <code>beqz</code> at <code>0x801F6AA4</code> targets <code>0x801F758C</code>, one instruction past the <code>move s7, zero</code> at <code>0x801F7588</code>.</li>
     <li>
       <p><em>A terminal arm is in range and stores no phase.</em> PROT 0951&rsquo;s Chaos Flare (arm 11, <code>0x801F76F4</code>) and Scythe Wind (arm 5, <code>0x801F801C</code>) and PROT 0952&rsquo;s Bloody Horns (arm 6, <code>0x801F79DC</code>) each end on the last word of their table:</p>
-      <p>they spend the countdown, test the victim&rsquo;s settle state, then clear the busy register and <code>ctx[+0x0D]</code> and return without touching <code>ctx[+0x279]</code> (<code>0x801F77A0</code>, <code>0x801F8138</code>, <code>0x801F7AF4</code>).</p>
+      <p>they run the countdown out, test whether the victim has settled, then clear the busy register and <code>ctx[+0x0D]</code> and return without touching <code>ctx[+0x279]</code> (<code>0x801F77A0</code>, <code>0x801F8138</code>, <code>0x801F7AF4</code>).</p>
       <p>A port that advances past that arm waits forever.</p>
     </li>
     <li>
       <p><em>Most capture bodies end on three stores:</em> the busy result cleared, <code>sb zero,0xd</code> (the framing style) and <code>0x780</code> into the yaw counter <code>ctx[+0x6DA]</code> (Zora&rsquo;s Glare at <code>0x801F7208</code> in PROT 0940, for one).</p>
       <p>PROT 0946..0948 and 0953 clear the style without the yaw store.</p>
       <p>Three bodies zero the counter beside the style clear: PROT 0959&rsquo;s Megaton Press (<code>sh zero,0x2(v1)</code> at <code>0x801F8214</code>, the base <code>ctx + 0x6D8</code>) and PROT 0960&rsquo;s Plasma Strike (<code>0x801F85FC</code>) and Neo Star Slash (<code>0x801F74A8</code>), so the Done band&rsquo;s case 6 frames from a counter of zero (retail films of all three read <code>0</code> on <code>0x71</code>).</p>
-      <p>PROT 0935..0937, 0939 and 0962 hold neither, so the Done band after them frames from half a turn round.</p>
-      <p>Three bodies of split modules hold neither either, where the other body of their module has both: PROT 0945&rsquo;s Water Column (<code>0x54</code>, <code>0x801F6EDC</code>), PROT 0938&rsquo;s Chaos Breath (<code>0x4E</code>, <code>0x801F726C</code>) and PROT 0940&rsquo;s Slime Divide (<code>0x50</code> / <code>0xAE</code>, <code>0x801F78B8</code>).</p>
-      <p>A film of Water Column reads the half turn in its Done band&rsquo;s yaw endpoint (<code>ctx[+0x6DA] - facing + 0x800</code>).</p>
+      <p>PROT 0935..0937, 0939 and 0962 have neither store, so the camera after them is turned by half a circle.</p>
+      <p>In three modules with several bodies, one body has neither store although another body has both. The bodies without them are PROT 0945&rsquo;s Water Column (<code>0x54</code>, <code>0x801F6EDC</code>), PROT 0938&rsquo;s Chaos Breath (<code>0x4E</code>, <code>0x801F726C</code>) and PROT 0940&rsquo;s Slime Divide (<code>0x50</code> / <code>0xAE</code>, <code>0x801F78B8</code>).</p>
+      <p>A film of Water Column shows the half turn in the final yaw of its Done band (<code>ctx[+0x6DA] - facing + 0x800</code>).</p>
     </li>
   </ul>
   <h4 id="two-store-forms-write-the-phase">Writes to the phase byte</h4>
   <p>Every player-Seru tick materialises a pointer to <code>ctx + 0x279</code> in its prologue (<code>addiu s6, s1, 0x279</code> at <code>0x801F6A78</code> in PROT 0903, <code>addiu s5, v1, 0x279</code> at <code>0x801F6A54</code> in 0908) and writes the byte through that register at displacement zero, beside the literal <code>sb rX, 0x279(rY)</code> form.</p>
   <p>Eight of the eleven write their terminal <code>0xFF</code> through the register form, and PROT 0908 writes the phase six times without using a literal-displacement store.</p>
-  <p>A store census has to count both forms.</p>
+  <p>A search for stores to the phase byte has to include both forms.</p>
   <h4 id="what-gates-an-arm">Gates</h4>
-  <p>An arm holds on one of:</p>
+  <p>An arm waits on one of:</p>
   <ul class="bullets">
     <li>the caster&rsquo;s or victim&rsquo;s clip state (<code>+0x1D9</code> playing id, see <a href="#abi">staging</a>);</li>
     <li>progress halfwords of the model or the scene (a travel distance, a range poll);</li>
@@ -400,7 +400,7 @@
     <li>a <strong>module countdown</strong>: one word in the module&rsquo;s own image, seeded as a multiple of the speed scalar <code>*(0x1F80037D)</code> and drained per pass by a multiple of the frame-delta byte <code>*(0x1F800393)</code>.</li>
   </ul>
   <h4 id="how-a-countdown-drains">Countdowns</h4>
-  <p>The countdown's per-pass drain is part of each arm's code, so one word can be drained at different rates. Three forms appear, two of them inside one body:</p>
+  <p>The amount subtracted per pass is part of each arm's code, so one word can be counted down at different rates. There are three forms, and one body uses two of them:</p>
   <div class="table-wrap">
   <table class="compact stack">
     <thead><tr><th>Drain per pass</th><th>Arm</th><th>Instructions</th></tr></thead>
@@ -411,14 +411,14 @@
     </tbody>
   </table>
   </div>
-  <p>PROT 0940&rsquo;s <code>0x50</code> drains the same word <code>0x801F864C</code> by two expressions in two arms.</p>
-  <p>The frame step is adaptive and changes inside a cast (the audio frame driver rewrites <code>DAT_1F800393</code> per frame, see <a href="audio.html">the audio page</a>), so a dwell is the seed divided by the <em>sum</em> of per-pass drains.</p>
-  <p>Measured dwells are in <a href="cast-module-port.html">measured arm timing</a>.</p>
-  <p>Within a pass, the arm subtracts the product in one <code>subu</code>, tests the word, and an add-form re-arm keeps what is left, so a passing pass leaves the next arm <code>seed - drain * delta</code> plus the residue.</p>
-  <p>A one-drain arm with no gate uses up <code>delta</code> frames of the next arm's span. Ozma's arm 17 drains once (<code>subu</code> at <code>0x801F7F20</code>) and arm 18 re-tests the same word (<code>bgtz</code> at <code>0x801F7FA4</code>), so arm 18 runs <code>512 - 4 = 508</code>, one step-<code>4</code> pass short of the <code>512</code> its arm 16 re-arm reads, and Gimard's arm 7 enters arm 8 on <code>1504</code> of <code>1536</code>.</p>
-  <p>The port&rsquo;s module ticks are one vsync each (<code>World::module_pass</code> runs <code>delta</code> of them a pass), so <code>ModuleCountdown</code> carries the pass&rsquo;s remaining ticks and a gate that opens mid-pass drains them too, as the one-drain arms do (<code>pass_drain</code>).</p>
-  <p>The band timer <code>ctx[+0x6D8]</code> belongs to the battle context, not to the module. A player-Seru cast finds it at <code>120</code> (<code>0x78</code>) on its first tick and the sustain state <code>0x35</code> drains it by the frame step; a capture-class cast leaves it at <code>20</code> throughout (333 tick entries of PROT 0959).</p>
-  <p>PROT 0904, 0907 and 0908 use it as their own countdown, which holds the action SM in <code>0x35</code> until the module lets it go negative (<a href="battle-action.html#summon-overlay">state <code>0x35</code></a>): their arms in <code>0x35</code> drain the module's <code>rate * speed</code> plus the SM's <code>rate</code> a pass.</p>
+  <p>PROT 0940&rsquo;s <code>0x50</code> counts the same word <code>0x801F864C</code> down in two arms, each with its own expression.</p>
+  <p>The frame step is adaptive and changes inside a cast (the audio frame driver rewrites <code>DAT_1F800393</code> per frame, see <a href="audio.html">the audio page</a>), so the length of an arm depends on the <em>sum</em> of the amounts subtracted on each pass.</p>
+  <p>Measured lengths are in <a href="cast-module-port.html">measured arm timing</a>.</p>
+  <p>Within a pass, the arm subtracts the product in one <code>subu</code> and then tests the word. If the next countdown is set by adding to the word, the remainder is kept, so the next arm starts with <code>seed - drain * delta</code> plus that remainder.</p>
+  <p>An arm that subtracts once and has no gate shortens the next arm by <code>delta</code> frames. Ozma's arm 17 subtracts once (<code>subu</code> at <code>0x801F7F20</code>) and arm 18 re-tests the same word (<code>bgtz</code> at <code>0x801F7FA4</code>), so arm 18 runs for <code>512 - 4 = 508</code>, one pass at step <code>4</code> less than the <code>512</code> that arm 16 set, and Gimard's arm 8 starts at <code>1504</code> instead of <code>1536</code> because of arm 7.</p>
+  <p>The port&rsquo;s module ticks are one vsync each (<code>World::module_pass</code> runs <code>delta</code> of them a pass), so <code>ModuleCountdown</code> keeps track of the ticks left in the pass. When a gate opens partway through a pass, those ticks are subtracted too, as they are in the arms that subtract once (<code>pass_drain</code>).</p>
+  <p>The band timer <code>ctx[+0x6D8]</code> belongs to the battle context, not to the module. A player-Seru cast finds it at <code>120</code> (<code>0x78</code>) on its first tick and the sustain state <code>0x35</code> reduces it by the frame step. A capture-class cast leaves it at <code>20</code> throughout (333 tick entries of PROT 0959).</p>
+  <p>PROT 0904, 0907 and 0908 use it as their own countdown, which keeps the action state machine in <code>0x35</code> until the module lets it go negative (<a href="battle-action.html#summon-overlay">state <code>0x35</code></a>): on each pass in <code>0x35</code>, the module subtracts <code>rate * speed</code> and the state machine subtracts <code>rate</code>.</p>
   </section>
 <span class="moved-ids" data-moved="cast-module-voice.html"><span id="cue-id-to-file-channel-and-span"></span><span id="in-the-port"></span><span id="per-module-cue-census"></span><span id="the-casts-own-cd-xa-voice"></span><span id="the-head-cue"></span><span id="the-level-lifts-to-full"></span><span id="the-side-band-token"></span><span id="the-two-decline-gates"></span><span id="two-modules-pick-their-take-at-random"></span><span id="voice"></span><span id="voice-and-the-drive"></span><span id="which-line-a-module-speaks"></span></span>
 <span class="moved-ids" data-moved="cast-module-enemy-casts.html"><span id="neo-windhash-rolls-its-curse-before-its-damage"></span><span id="scythe-wind-turns-its-caster-on-arm-2"></span><span id="v-windhashs-trail-sits-on-the-cameras-aim"></span><span id="water-crystals-hides-the-whole-field"></span></span>
