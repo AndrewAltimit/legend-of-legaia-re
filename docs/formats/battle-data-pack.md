@@ -1268,7 +1268,7 @@ seven of the eight retail blocks have a palette run (16, 32, 48 or 240 entries);
   (`w` in VRAM halfwords).
 
 The seven rects **fill the member's band with no gaps**: 128 halfwords × 256 rows at
-`x ∈ [0x200 + p*0x80, +0x80)`, `y ∈ [0x100, 0x200)`, i.e. texpages `0x18 + 2p` / `0x19 + 2p` .
+`x ∈ [0x200 + p*0x80, +0x80)`, `y ∈ [0x100, 0x200)`, i.e. texpages `0x18 + 2p` / `0x19 + 2p`.
 These are the pages and CLUT row that `FUN_80053A28` assigns when it relocates the mesh at
 registration
 ([`character-mesh.md` § Battle render](character-mesh.md#battle-render-load-time-tsbcba-relocation)).
