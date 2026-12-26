@@ -124,14 +124,11 @@ const NAV = [
     /* Written for a general reader: how a game gets ported this way, not how
        this game works, so they sit with the guides and not the tools. */
     items: [
-      { href: 'tooling/method-overview.html', text: 'Overview of the method', key: 'tooling/method-overview' },
       { href: 'tooling/decomp-recomp-reimplementation.html', text: 'Decomp, recomp, reimplementation', key: 'tooling/decomp-recomp-reimplementation' },
       { href: 'tooling/porting-by-reimplementation.html', text: 'Porting by reimplementation', key: 'tooling/porting-by-reimplementation' },
-      { href: 'tooling/porting-by-reimplementation-example.html', text: 'Worked example: porting one routine', key: 'tooling/porting-by-reimplementation-example', indent: true, kind: 'more' },
-      { href: 'tooling/porting-by-reimplementation-checks.html', text: 'Porting by reimplementation: table of checks', key: 'tooling/porting-by-reimplementation-checks', indent: true, kind: 'ref' },
-      { href: 'tooling/porting-by-reimplementation-mistakes.html', text: 'Porting by reimplementation: common mistakes', key: 'tooling/porting-by-reimplementation-mistakes', indent: true, kind: 'notes' },
-      { href: 'tooling/reusing-for-other-ps1-games.html', text: 'Reusing for other PS1 games', key: 'tooling/reusing-for-other-ps1-games' },
+      { href: 'tooling/porting-by-reimplementation-example.html', text: 'Porting by reimplementation: worked examples', key: 'tooling/porting-by-reimplementation-example', indent: true, kind: 'more' },
       { href: 'tooling/retail-oracle-method.html', text: 'The retail-oracle method', key: 'tooling/retail-oracle-method' },
+      { href: 'tooling/reusing-for-other-ps1-games.html', text: 'Reusing for other PS1 games', key: 'tooling/reusing-for-other-ps1-games' },
     ],
   },
   /* ----- Technical docs zone: the reverse engineering and the port's internals ----- */
@@ -477,6 +474,7 @@ const NAV = [
       { heading: 'Measuring: start here' },
       { href: 'tooling/measuring-parity.html', text: 'Measuring against retail', key: 'tooling/measuring-parity' },
       { href: 'tooling/verification-ladder.html', text: 'The verification ladder', key: 'tooling/verification-ladder' },
+      { href: 'tooling/porting-by-reimplementation-checks.html', text: 'The verification ladder: table of checks', key: 'tooling/porting-by-reimplementation-checks', indent: true, kind: 'ref' },
       { href: 'tooling/score-distribution.html', text: 'Score distribution', key: 'tooling/score-distribution' },
       { href: 'tooling/pixel-reasons.html', text: 'Pixel reasons', key: 'tooling/pixel-reasons' },
       { heading: 'Measuring: what is covered' },

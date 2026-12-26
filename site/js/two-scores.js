@@ -1,4 +1,4 @@
-/* The two picture scores, on a drawing of 48 x 32 pixels (tooling/method-overview.html).
+/* The two picture scores, on a drawing of 48 x 32 pixels (tooling/retail-oracle-method.html).
  *
  * A house stands in both pictures; the slider moves it in the port's. `exact` is the share
  * of identical pixels, `image` the share of 8 x 8 blocks whose mean colour is within 24 of

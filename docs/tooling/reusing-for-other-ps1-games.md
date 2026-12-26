@@ -1,28 +1,32 @@
-# Reusing this repo for other PS1 games
+# Reusing the code for another PS1 game
 
-Part of this repository describes the PlayStation and not one game: the disc sector layout, Sony's file formats (TIM, VAB, SEQ,
-XA, STR), the GTE and SPU hardware, emulator save states. This page says which crates and scripts can be reused for another title, and lists
-the assumptions about Legaia in them that would be wrong for a second game. It then
-describes the project's working method, which can be reused as a whole.
+Part of this project's code deals with the PlayStation in general and can be
+used for other games. It covers the disc's sector layout, Sony's file formats
+(TIM, VAB, SEQ, XA, STR), the GTE and SPU hardware (the geometry coprocessor and
+the sound chip), and emulator save states. This page says which crates and
+scripts can be reused for another title. It also lists the assumptions about
+Legend of Legaia that would be wrong for a second game. [The porting
+method](../porting-by-reimplementation.md) and [Checking a port against the
+original](retail-oracle-method.md) describe the working method, which does not
+depend on the game.
 
-The classification below is read off each crate's source, not its README. Three
-classes:
+Every crate falls into one of three classes, according to its source code:
 
 | Class | Means |
 |---|---|
 | **Generic PS1** | Works on any PSX disc or any file of that format. |
-| **Generic, Legaia quirks** | The format or hardware is Sony's, but the code bakes in something Legaia does. Each quirk is named below. |
-| **Legaia-only** | Describes Legaia's own containers, data or runtime. Useful as a worked example, not as a dependency. |
+| **Generic, Legaia quirks** | Reads Sony's format or models Sony's hardware, but assumes something that Legaia does. Each of these quirks is named below. |
+| **Legaia-only** | Handles Legaia's own containers, data or runtime. Useful as an example to read. |
 
 The package name follows the class: the standalone Generic PS1 and
 Generic-with-quirks crates are named `psx-*` (lib `psx_*`), everything else
 `legaia-*`. The two engine crates with a generic core (`legaia-engine-audio`,
-`legaia-render-kernels`) keep the engine's prefix. The directory under
-`crates/` carries no prefix either way.
+`legaia-render-kernels`) keep the engine's prefix. Directory names under
+`crates/` have no prefix in either case.
 
 ## Depending on a crate
 
-Nothing here is published to crates.io. Take a crate as a git dependency, and
+Nothing here is published to crates.io. Add a crate as a git dependency and
 turn off its default `cli` feature so the command-line dependencies (`clap`,
 and for some crates other Legaia crates) stay out of your build:
 
@@ -34,8 +38,8 @@ psx-iso = { git = "https://github.com/AndrewAltimit/legend-of-legaia-re", defaul
 
 Every crate is `MIT OR Unlicense`. The CLI binaries build with
 `cargo build --release -p <crate>` and land in `target/release/`. None of them
-embeds Sony bytes, and none needs a Legaia disc to run on another game's files
-unless noted.
+contains Sony bytes. Unless noted, none needs a Legaia disc to run on another
+game's files.
 
 ## The crates at a glance
 
@@ -52,7 +56,7 @@ unless noted.
 | [`psx-mednafen`](../../crates/mednafen/README.md) | Generic, Legaia quirks | `SaveState::from_path`, `main_ram`, `gpu::PsxGpu`, `spu::PsxSpu` | `mednafen-state` |
 | [`psx-pcsx-redux`](../../crates/pcsx-redux/README.md) | Generic, Legaia quirks | `SaveState::from_path_structural`, `gpu::PcsxGpu::from_path`, `fixture::SyntheticState` | `pcsxr-state --game generic` |
 | [`psx-ram-image`](../../crates/ram-image/README.md) | Generic, Legaia quirks | `diff::diff_ram`, `bisect::bisect_first_bad`, `prim_pool::decode`, `ram_slice`, `GameProfile` | - |
-| [`psx-retail-exec`](../../crates/retail-exec/README.md) | Generic PS1 | `Cpu::call`, `Cpu::hook`, `Cpu::calls`, `gte::Gte` (the hardware-exact GTE); the Legaia comparisons are its tests alone ([method](retail-kernel-differential.md)) | - |
+| [`psx-retail-exec`](../../crates/retail-exec/README.md) | Generic PS1 | `Cpu::call`, `Cpu::hook`, `Cpu::calls`, `gte::Gte` (the hardware-exact GTE); the Legaia comparisons are only in its tests ([method](retail-kernel-differential.md)) | - |
 | [`legaia-engine-audio`](../../crates/engine-audio/README.md) | Generic, Legaia quirks | `spu::Spu`, `Sequencer::new(seq, bank)`, `vab_bind::VabBank::upload` | `note-trace` |
 | [`legaia-render-kernels`](../../crates/render-kernels/README.md) | Generic module in a Legaia crate | `gte::Gte`, `gte::Camera`, `gte::gte_divide`, `vram_capture` | - |
 | [`legaia-tmd`](../../crates/tmd/README.md) | Legaia-only | `parse` (Legaia variant only) | `tmd` |
@@ -340,132 +344,64 @@ Legaia-specific worked examples of the pattern.
 `state-diff.py` and `watchpoint-bisect.py` wrap the generic `mednafen-state`
 subcommands. The rest of `scripts/mednafen/` reads Legaia structures.
 
-The `version` guard's idea carries further than its code: a probe that
-hard-codes addresses should check a few words of always-resident code before it
-arms anything, because on the wrong build or region it otherwise returns a CSV
-of plausible garbage with no error.
+A probe with hard-coded addresses that runs on the wrong build or region returns
+a CSV of plausible but wrong values, with no error. Check a few words of code
+that is always in memory first, as the `version` guard does.
 
-## The transferable method
+## Reusing the checks
 
-The parts of this project most worth taking to another game are not crates but
-practices, and they apply whichever route the port takes: what decompilation,
-static recompilation and reimplementation each start from and buy is laid out
-in [porting by reimplementation](../porting-by-reimplementation.md#three-ways-to-port-a-game). [The retail-oracle method](retail-oracle-method.md) writes them up
-engine-neutral, in the order to adopt them, with this project only as worked
-examples. Each is documented for Legaia; the pages below are the reference.
-The practices do not depend on Legaia; much of the code that carries them out
-does, and [the table below](#how-far-each-instrument-carries) says where.
+The practices behind the checks do not depend on Legaia, and [Checking a port
+against the original](retail-oracle-method.md) describes them for any game. The
+code that carries them out can be reused only in part. Some of it is general to
+the PlayStation or needs only git, and some of it contains this game's addresses
+throughout.
 
-### Measure against retail RAM and VRAM
-
-[`retail-compare.md`](retail-compare.md) is the corpus oracle: for every
-catalogued retail save state, read the observables out of the state's own RAM
-(scene, camera, party, flags, battle state) and the displayed rectangle out of
-its VRAM, seed the reimplementation into the same situation, tick it until it
-settles, and score each channel in `0..1`. A committed baseline ratchets the
-scores, so a change that loses accuracy fails. Nothing runs an emulator: the
-save state is the oracle. The time-axis siblings,
-[`cast-sequence-oracle.md`](cast-sequence-oracle.md) and
-[`walk-film.md`](walk-film.md), record one sequence on both sides and score it
-frame by frame, and
-[`retail-kernel-differential.md`](retail-kernel-differential.md) runs the
-original's routines off the disc beside their ports, which reaches inputs no
-state holds; [`ratchet-integrity.md`](ratchet-integrity.md)
-covers keeping a ratchet honest (a baseline may not loosen silently, and a
-skipped test is not a passing one).
-
-<a id="how-far-each-instrument-carries"></a>
-
-### Reusing the checks
-
-The method pages transfer as method. The code behind them does not transfer
-evenly: some of it describes the PlayStation or nothing but git, and some of
-it is this game's addresses from the first line. The table says which, so a
-second project knows what it takes and what it writes.
-
-| Instrument | What carries | What is Legaia's |
+| Check | Can be reused | Specific to Legaia |
 |---|---|---|
 | [Routine differential](retail-kernel-differential.md) | `psx-retail-exec` as a crate: the R3000 interpreter, its GTE, call hooks and the entry ledger | The image loaders for `SCUS_942.54` and the PROT overlays, the `differential!` macro in the crate's tests, every comparison |
 | [State corpus](retail-compare.md) | The state readers, the manifest (`psx_ram_image::scenarios`), the seed-and-score method | `legaia-parity`: every observable's address, the seeding, the channels |
-| [Films](cast-sequence-oracle.md) | The probe library, the pairing-on-the-game's-clock idea, the per-vsync seed log | The probes' addresses, the action-state and module-phase keys, the cue ring |
+| [Films](cast-sequence-oracle.md) | The probe library, the rule of pairing frames on the game's own clock, the per-vsync seed log | The probes' addresses, the action-state and module-phase keys, the cue ring |
 | [Sound](../subsystems/audio/state-sweep.md) | The SPU and sequencer models, the state readers' SPU side, recording the emulator's output | The libsnd record addresses, the keying and cue differentials |
 | [Ratchet integrity](ratchet-integrity.md) | `check-baseline-loosening.py`'s mechanism and ledger, `disc-test-tally.py`'s skip count | The `RULES` table of this repository's baselines, the `LEGAIA_*` variable names |
-| [Revert scan](build-and-test-speed.md#the-full-gate) | `revert-scan.py` as it stands: it reads git and nothing else | Nothing |
+| [Revert scan](build-and-test-speed.md#the-full-gate) | `revert-scan.py` as it is; it reads only git | Nothing |
 | [Disc denominators](disc-coverage.md) | The counting method, `psx-iso` for the walk | The PROT archive, the overlay map, the format classes |
 | [Port catalog, provenance](port-catalog.md) | The `// PORT:` tag convention, deriving status from the tree, gating the delta | The dump corpus layout and its address ranges |
-| [Full-game ladder](full-game-ladder.md) | Tiers per story segment, a continuous run, a seed set | The scripted hand, the milestones, the saves |
+| [Full-game ladder](full-game-ladder.md) | Tiers per story segment, a continuous run, a seed set | The scripted player, the milestones, the saves |
 | [Determinism, soak](determinism-replay.md) | A pad-transition text file, the twice-run test, seeded random play with detectors | Both drive this engine's session |
 | [Host pair, frame hash, cost ratchet](host-drift.md) | The methods: paired hosts, hashed frames, counted costs | The scripts drive this project's window and play page |
-| [Doc and shell gates](doc-density.md) | `check-doc-density.py`, `check-md-links.py`, `check-shell-observer-traps.py` | The paths they scan |
+| [Doc and shell checks](doc-density.md) | `check-doc-density.py`, `check-md-links.py`, `check-shell-observer-traps.py` | The paths they scan |
 
-Two rows are worth taking first. The routine differential needs only the
-executable's bytes and an interpreter, so it works before any engine runs, and
-`psx-retail-exec` knows nothing of Legaia. The ratchet's two guards (a
-baseline may not loosen without a ledger entry, a skip is not a pass) cost an
-afternoon and protect every score that comes after. [The coverage map](../porting-by-reimplementation.md#what-is-tested-and-the-gap-each-test-closes)
-lists every instrument by the gap it closes.
+Two of these are the best to start with:
 
-### Grade every claim by its evidence
+- **The routine differential** needs only the executable's bytes and an
+  interpreter, so it works before any engine runs, and `psx-retail-exec`
+  contains nothing specific to Legaia.
+- **The two rules for baselines** (a baseline may not loosen without a ledger
+  entry, and a skipped test is not a pass) take an afternoon to set up and
+  protect every score that comes after.
 
-Every answered question carries one of four grades: `disassembly`, `capture`,
-`decompiled-C` or `inference` ([what a grade means](../reference/open-rev-eng-threads.md#what-an-evidence-grade-means),
-[the settled register](../reference/re-settled-threads.md#the-evidence-column)).
-`decompiled-C` marks a claim nobody has confirmed against instructions, which
-makes the grade a re-audit worklist rather than an insult.
-
-### Keep the falsified readings
-
-[`re-do-not-re-walk.md`](../reference/re-do-not-re-walk.md) records the
-plausible readings of the bytes that turned out wrong, with the reasoning
-intact. On a format with no documentation the same wrong reading is attractive
-to every newcomer; the register is what stops it being re-derived.
-
-### Take the denominator from the disc
-
-Coverage counted over the functions someone already dumped always looks good.
-[`disc-coverage.md`](disc-coverage.md) counts each code image's bytes covered
-by dumped functions, and [`byte-accounting.md`](byte-accounting.md) counts, per
-archive entry, which bytes any parser consumes and what shape the rest has, so
-an unwalked format shows up as a run at the top of a list.
-[`address-reference-scan.md`](address-reference-scan.md) turns "no caller
-found" into "no reference exists" by searching every encoding of an address
-(literal word, `lui` pair, `jal`, `j`, branch).
-
-### Make runs reproducible
-
-[`determinism-replay.md`](determinism-replay.md): a small text pad script
-(`j-replay-v1`) recorded from a session replays to bit-identical state traces,
-which turns every bug report into a regression test.
-[`soak-harness.md`](soak-harness.md) generates such scripts from seeded random
-play and reduces each finding to the input that matters.
-
-<a id="do-not-trust-the-decompilers-c"></a>
-
-### Decompiled C
-
-[`ghidra.md` § decompiler artifacts](ghidra.md#decompiler-artifacts-that-have-produced-false-claims)
-lists the ways Ghidra's C has put false claims into these docs: intra-function
-labels printed as calls, dropped register arguments, reordered or missing
-stores, dumps taken at the wrong load base, annotations read as evidence. It is
-MIPS- and Ghidra-specific, not Legaia-specific.
-[`call-target-integrity.md`](call-target-integrity.md) and
-[`dump-corpus-integrity.md`](dump-corpus-integrity.md) cover what a wrong
-overlay base does to `jal` targets and to printed addresses.
+[The table of checks](porting-by-reimplementation-checks.md) lists every check
+with the problem it finds.
 
 <a id="traps-any-ps1-project-meets"></a>
 
 ### Common errors in PS1 projects
 
-- A save state replays the RAM of the disc that booted it, so a state loaded
-  onto a patched image still runs the old code and data; verify disc edits from
-  a cold boot or a memory-card load.
-- PCSX-Redux applies a `.ppf` sitting beside the image it is given, without
-  asking ([`pcsx-redux-automation.md`](pcsx-redux-automation.md#patched-disc-taint)).
-- Ghidra does not resolve MIPS `lui` / `addiu` pairs as references, so an xref
-  query returns nothing for a heavily used global ([`ghidra.md`](ghidra.md)).
-- "No static caller in the executable" means "look in the overlays", not "dead
-  code": most game logic on the PSX lives in RAM overlays
-  ([`overlay-capture.md`](overlay-capture.md)).
-- Shell observers that watch themselves: a pipe's exit status read off the
-  wrong stage, `pgrep -f` matching its own caller
-  ([`shell-observer-traps.md`](shell-observer-traps.md)).
+- Ghidra does not resolve MIPS `lui` / `addiu` pairs as references, so a search
+  for references misses heavily used globals ([Ghidra in Docker](ghidra.md)).
+- A save state keeps the memory of the disc that started it, and PCSX-Redux
+  applies a `.ppf` file beside the image ([keeping save states
+  trustworthy](retail-oracle-method.md#keeping-save-states-trustworthy)).
+- A function with no caller in the executable is usually called from an overlay
+  ([functions with no visible
+  caller](retail-oracle-method.md#functions-with-no-visible-caller), [overlay
+  capture](overlay-capture.md)).
+- Ghidra's C is wrong in repeatable ways, all of them specific to MIPS and
+  Ghidra and not to Legaia ([decompiler
+  artifacts](ghidra.md#decompiler-artifacts-that-have-produced-false-claims)). A
+  wrong overlay base also changes `jal` targets ([call-target
+  integrity](call-target-integrity.md)) and printed addresses ([dump corpus
+  integrity](dump-corpus-integrity.md)).
+- A shell command that watches a process can mislead: a pipe returns the exit
+  status of the wrong stage, and `pgrep -f` matches its own caller ([shell
+  observer traps](shell-observer-traps.md)).

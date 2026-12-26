@@ -195,7 +195,7 @@ at the top of `site/css/styles.css` with a longer note beside each rule.
 | Flow figure | in a `figure.diagram`: `ol.fig-flow` of `li` (`b`, `span`, optional `.fig-tag`; `.is-accent` / `.is-ok` / `.is-warn`), with `.fig-split` > `.fig-sides` for parallel boxes, `.fig-ring`, `.fig-apart`, `p.fig-back`; `ul.fig-rows` for several chains under one header; `ol.fig-levels` for bars | Any drawing that is only boxes and arrows. HTML, so the text keeps its size and the figure stacks on a phone; it needs no phone alternate and no `aria-label`. |
 | Figure table | `table.fig-table` in a `figure.diagram`, each `td` with a `data-label`, tints as above; `--first` sets the first column | A small comparison drawn as cells; each row is a card on a phone. |
 | Figure key | `ol.fig-key` under an SVG with numbered marks | Labels of a graph that has to shrink on a phone. |
-| Two picture scores | `figure.two-scores` with `js/two-scores.js` | The slider on the method page; the one-pixel state is in the HTML, so it reads without script. |
+| Two picture scores | `figure.two-scores` with `js/two-scores.js` | The slider on the page about checking a port; the one-pixel state is in the HTML, so it reads without script. |
 | Large diagram | `figure.diagram.dg-lg` (+ `.dg-code` on a label) | A diagram drawn on a viewBox about 880 units wide: its labels read at 11px or more in the article column. |
 | Stage strip | `figure.diagram.stage-strip` > `ol` > `li` (picture, `b`, `span`) | The stages of a process, each with a picture of the screen at that moment. |
 | Phone alternate | `figure.diagram.dg-has-alt` or `table.dg-has-alt`, followed by `.dg-alt-narrow` | A stacked HTML restatement of a figure or a table too wide for a phone. |

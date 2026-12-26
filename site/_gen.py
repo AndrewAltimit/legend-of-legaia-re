@@ -1251,7 +1251,6 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("tooling/retail-kernel-differential-frame-steps.html", "Kernel differential: tick bodies and frame steps", "tooling/retail-kernel-differential-frame-steps", "tooling/retail-kernel-differential-frame-steps.html"),
     ("tooling/spine-flag-writers-capture.html","Spine flag-writers capture","tooling/spine-flag-writers-capture","tooling/spine-flag-writers-capture.html"),
     ("tooling/determinism-replay.html","Determinism + replay",      "tooling/determinism-replay", "tooling/determinism-replay.html"),
-    ("tooling/method-overview.html", "Overview of the method", "tooling/method-overview", "tooling/method-overview.html"),
     ("tooling/measuring-parity.html", "Measuring against retail", "tooling/measuring-parity", "tooling/measuring-parity.html"),
     ("tooling/verification-ladder.html", "The verification ladder", "tooling/verification-ladder", "tooling/verification-ladder.html"),
     ("tooling/score-distribution.html", "Score distribution", "tooling/score-distribution", "tooling/score-distribution.html"),
@@ -1292,8 +1291,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("tooling/decomp-recomp-reimplementation.html", "Decomp, recomp, reimplementation", "tooling/decomp-recomp-reimplementation", "tooling/decomp-recomp-reimplementation.html"),
     ("tooling/porting-by-reimplementation.html", "Porting by reimplementation", "tooling/porting-by-reimplementation", "tooling/porting-by-reimplementation.html"),
     ("tooling/porting-by-reimplementation-example.html", "Porting by reimplementation: one routine", "tooling/porting-by-reimplementation-example", "tooling/porting-by-reimplementation-example.html"),
-    ("tooling/porting-by-reimplementation-checks.html", "Porting by reimplementation: the checks", "tooling/porting-by-reimplementation-checks", "tooling/porting-by-reimplementation-checks.html"),
-    ("tooling/porting-by-reimplementation-mistakes.html", "Porting by reimplementation: common mistakes", "tooling/porting-by-reimplementation-mistakes", "tooling/porting-by-reimplementation-mistakes.html"),
+    ("tooling/porting-by-reimplementation-checks.html", "The verification ladder: table of checks", "tooling/porting-by-reimplementation-checks", "tooling/porting-by-reimplementation-checks.html"),
     ("tooling/reusing-for-other-ps1-games.html", "Reusing for other PS1 games", "tooling/reusing-for-other-ps1-games", "tooling/reusing-for-other-ps1-games.html"),
     ("tooling/retail-oracle-method.html", "The retail-oracle method", "tooling/retail-oracle-method", "tooling/retail-oracle-method.html"),
     ("tooling/randomizer.html",    "Randomizer / disc patcher",     "tooling/randomizer",         "tooling/randomizer.html"),
@@ -2776,7 +2774,38 @@ def _slugify(s: str) -> str:
 # generated page that leads to the new place, so old links keep working. The page is
 # not in the sidebar, the search index or the sitemap, and no page of the site links
 # to it (`scripts/ci/check-site-links.py`).
-REDIRECTS: dict[str, tuple[str, dict[str, str]]] = {}
+REDIRECTS: dict[str, tuple[str, dict[str, str]]] = {
+    "tooling/method-overview.html": ("tooling/porting-by-reimplementation.html", {
+        "loop": "tooling/porting-by-reimplementation.html#at-a-glance",
+        "disc": "tooling/porting-by-reimplementation.html#step-1",
+        "disassembly": "tooling/porting-by-reimplementation.html#disassembly",
+        "rule": "tooling/porting-by-reimplementation.html#rule",
+        "port": "tooling/porting-by-reimplementation.html#port",
+        "next": "tooling/porting-by-reimplementation.html#returns",
+        "read-next": "tooling/porting-by-reimplementation.html#see-also",
+        "recordings": "tooling/retail-oracle-method.html#capture",
+        "difference": "tooling/retail-oracle-method.html#channels",
+        "two-scores": "tooling/retail-oracle-method.html#two-scores",
+        "baselines": "tooling/retail-oracle-method.html#ratchet",
+        "device": "tooling/retail-oracle-method.html#device",
+        "device-safety": "tooling/retail-oracle-method.html#device-safety",
+        "device-limits": "tooling/retail-oracle-method.html#device-limits",
+    }),
+    "tooling/porting-by-reimplementation-mistakes.html": ("tooling/retail-oracle-method.html#traps", {
+        "mistakes-tests": "tooling/retail-oracle-method.html#traps",
+        "green-tests": "tooling/retail-oracle-method.html#green-tests",
+        "could-have-failed": "tooling/retail-oracle-method.html#could-have-failed",
+        "a-test-player-can-do-what-a-person-cannot": "tooling/retail-oracle-method.html#a-test-player-can-do-what-a-person-cannot",
+        "mistakes-scores": "tooling/retail-oracle-method.html#identical",
+        "still-cast": "tooling/retail-oracle-method.html#films",
+        "tolerance": "tooling/retail-oracle-method.html#identical",
+        "score-fall": "tooling/retail-oracle-method.html#score-fall",
+        "mistakes-data": "tooling/retail-oracle-method.html#old-ram",
+        "old-ram": "tooling/retail-oracle-method.html#old-ram",
+        "no-static-caller": "tooling/retail-oracle-method.html#no-static-caller",
+        "speedup": "tooling/retail-oracle-method.html#speedup",
+    }),
+}
 
 
 def redirect_page(out_path: str, target: str, sections: dict[str, str]) -> str:

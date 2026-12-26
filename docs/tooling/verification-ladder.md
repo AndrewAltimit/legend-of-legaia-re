@@ -2,7 +2,7 @@
 
 The port is a new engine and contains none of the original's code, so its
 behaviour has to be checked against the original game
-([why](../porting-by-reimplementation.md#fidelity-is-measured-not-inherited)).
+([why](retail-oracle-method.md#how-the-checks-work)).
 This page lists the checks. Six of them form a sequence, from reading the disc's
 data correctly (level 1) to finishing the whole game (level 6). Each level
 assumes that the ones below it are sound, and each has limits that another level
@@ -20,7 +20,7 @@ covers. *Retail* on this page means the original game as it was sold.
 A *ratchet* is a check that compares a measurement with a baseline committed in
 the repository and fails when the measurement gets worse.
 
-[Overview of the method](method-overview.md) shows where these checks sit in
+[The porting method](../porting-by-reimplementation.md) shows where these checks sit in
 the work as a whole.
 
 ## Contents
@@ -302,8 +302,8 @@ These checks answer separate questions and do not depend on the six levels.
 | Did a frame get more expensive? | [Cost ratchet](frame-bench.md#cost-ratchet) | Committed counts of draws, allocations and bundle bytes | Time |
 | Did a baseline loosen, or a check not run? | [Ratchet integrity](ratchet-integrity.md) | Baselines at the base revision; skipped tests counted | A value that was wrong when it was accepted |
 
-The full list, sorted by what each check covers, is [the coverage
-map](../porting-by-reimplementation.md#what-is-tested-and-the-gap-each-test-closes).
+The full list, sorted by what each check covers, is [the table of
+checks](porting-by-reimplementation-checks.md).
 
 <a id="why-the-differential-is-the-hinge"></a>
 
@@ -338,7 +338,7 @@ measures. Two cases can look like a pass and are not:
 - A comparison whose retail side comes from the engine's own model cannot
   disagree with it.
 
-[The retail-oracle method](retail-oracle-method.md) describes the method for use
-in another project. [Porting by
-reimplementation](../porting-by-reimplementation.md) has the seven porting steps
+[Checking a port against the original](retail-oracle-method.md) describes the
+method for use in another project. [The porting
+method](../porting-by-reimplementation.md) has the seven porting steps
 that these checks belong to.

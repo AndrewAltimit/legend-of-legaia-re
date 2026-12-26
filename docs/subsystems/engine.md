@@ -206,7 +206,7 @@ The project does not describe this as "clean-room". That term formally means two
 
 ## Verification
 
-None of the original code runs in the port, so its fidelity has to be measured ([why](../porting-by-reimplementation.md#fidelity-is-measured-not-inherited)). [The verification ladder](../tooling/verification-ladder.md) orders the checks below by the question each answers, from format docs to the full game. Open work is tracked by the [port catalog](../tooling/port-catalog.md), which cross-references every dumped function against its docs page and its `// PORT:` tag in `crates/`, and by the list of [open RE threads](../reference/open-rev-eng-threads.md).
+None of the original code runs in the port, so its fidelity has to be measured ([why](../tooling/retail-oracle-method.md#how-the-checks-work)). [The verification ladder](../tooling/verification-ladder.md) orders the checks below by the question each answers, from format docs to the full game. Open work is tracked by the [port catalog](../tooling/port-catalog.md), which cross-references every dumped function against its docs page and its `// PORT:` tag in `crates/`, and by the list of [open RE threads](../reference/open-rev-eng-threads.md).
 
 | Instrument | What it measures | Page |
 |---|---|---|

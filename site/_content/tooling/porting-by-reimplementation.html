@@ -1,198 +1,102 @@
 <header class="page-header">
-  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; porting by reimplementation</div>
-  <h1>Porting a game by engine reimplementation</h1>
-  <p class="lede">This project ports Legend of Legaia by writing a new engine that loads the original game's data, and by measuring the result against the original. The engine is fresh Rust, written from format docs and from routines traced in Ghidra (a disassembler). ScummVM and OpenRCT2 work the same way. It is not a decompilation, and it is not a static recompilation of the game's executable, <code>SCUS_942.54</code>.</p>
-  <p class="lede">The page gives an overview of the method, compares it with the two other ways to port a game, and then goes through its seven steps. <em>Retail</em> means the original game as it was sold. The user supplies the disc, no Sony-owned bytes are committed or shipped, and the engine extracts what it needs at runtime (<a href="../subsystems/engine.html#at-a-glance">legal posture</a>).</p>
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; the porting method</div>
+  <h1>The porting method, step by step</h1>
+  <p class="lede">This project ports Legend of Legaia by writing a new engine in Rust that loads the original game's data. The engine contains none of the original's code. Each behaviour has to be found in the original, written down, written again in Rust, and compared with the original. This page goes through that work in seven steps. <a href="decomp-recomp-reimplementation.html">Three ways to port a game</a> compares this route with the others.</p>
+  <p class="lede"><em>Retail</em> means the original game as it was sold. The user supplies the disc, no Sony-owned bytes are committed or shipped, and the engine extracts what it needs when it runs. The <a href="../reference/glossary.html">glossary</a> defines the project's other terms.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance" data-doc="contents,overview-of-the-method">
-  <h2>Overview of the method</h2>
-  <p>The seven steps are listed in the order in which each first becomes possible. They are not done once each: a subsystem goes through steps 1 to 4 many times, and steps 5 and 6 keep sending work back.</p>
+<section class="doc-section" id="at-a-glance" data-doc="overview">
+  <h2>Overview</h2>
   <figure class="diagram">
-    <table class="fig-table">
-      <thead><tr><th scope="col">Step</th><th scope="col">Its gate</th><th scope="col">What it sends back</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">1. Document the disc</th><td data-label="Its gate">Byte accounting, round trips</td><td data-label="What it sends back">Nothing: it is the first step</td></tr>
-        <tr><th scope="row">2. Port from the disassembly</th><td data-label="Its gate">Port catalog, kernel differential</td><td data-label="What it sends back">Nothing: other steps return to it</td></tr>
-        <tr><th scope="row">3. Connect the ports</th><td data-label="Its gate">Live audit, runtime coverage</td><td class="is-accent" data-label="What it sends back">To step 2, when a mechanism is missing</td></tr>
-        <tr><th scope="row">4. Replace the toolchain</th><td data-label="Its gate">Layering gate, host drift</td><td data-label="What it sends back">Nothing of its own</td></tr>
-        <tr><th scope="row">5. Play the whole game</th><td data-label="Its gate">Full-game ladder, over a seed set</td><td class="is-accent" data-label="What it sends back">To step 3, when the run stalls</td></tr>
-        <tr><th scope="row">6. Measure against retail</th><td data-label="Its gate">Stills, films, sound, the loosening ledger</td><td class="is-accent" data-label="What it sends back">To step 2 for a difference, to step 1 for a misread format</td></tr>
-        <tr><th scope="row">7. Keep iteration quick</th><td data-label="Its gate">The same output, at a counted cost</td><td data-label="What it sends back">Faster rounds of every other step</td></tr>
-      </tbody>
-    </table>
-    <figcaption>The seven steps, the checks that guard each, and where each one returns work. <a href="method-overview.html">Overview of the method</a> follows one round of the loop.</figcaption>
+    <ol class="fig-flow fig-ring">
+      <li><b><a href="#step-1">1. Document the disc</a></b><span>data and machine code, as bytes with a known layout</span></li>
+      <li><b><a href="#step-2">2. Port the functions</a></b><span>from the instructions of each routine</span></li>
+      <li><b><a href="#step-3">3. Connect the ports</a></b><span>so that the running game calls them</span></li>
+      <li><b><a href="#step-4">4. Replace the libraries</a></b><span>sound, graphics, disc and memory card</span></li>
+      <li class="is-accent"><b><a href="#step-5">5. Play the whole game</a></b><span>on button presses alone</span></li>
+      <li class="is-accent"><b><a href="#step-6">6. Measure against retail</a></b><span>picture, camera, sound, timing</span></li>
+      <li class="is-accent"><b><a href="#step-7">7. Keep iteration quick</a></b><span>so that the checks are run often</span></li>
+      <li><b><a href="#returns">Next question</a></b><span>what a difference points to</span><span class="fig-return">Then back to an earlier step.</span></li>
+    </ol>
+    <figcaption>Steps 1 to 4 make code from the original. Steps 5 and 6 test it, and step 7 keeps the tests fast.</figcaption>
   </figure>
-  <h3 id="returns">Returns to an earlier step</h3>
-  <ul class="bullets">
-    <li><strong>From the corpus to porting.</strong> When the engine and retail differ on a captured moment, the pattern of the difference shows whether the measuring tool or the engine is wrong. If it is the engine, the mechanism goes back to step 2.</li>
-    <li><strong>From the corpus to formats.</strong> If the disc's bytes were misread, the work goes back to step 1.</li>
-    <li><strong>From the ladder to wiring.</strong> When the whole-game run stalls, the report names the waiting script instruction and the flag that was never set. The cause is usually a port with no caller, or a routine that was never ported.</li>
-    <li><strong>From wiring to porting.</strong> When a port cannot be given a caller, something above it is missing, such as the constructor in <a href="#step-3-example">step 3's example</a>.</li>
-    <li><strong>From the corpus to itself.</strong> <a href="retail-compare.html#capture-coverage">Capture coverage</a> compares the corpus with the disc's contents and ranks what to capture next.</li>
-    <li><strong>From quicker iteration to every step.</strong> Performance work lets the other loops run more often. It does not change their results.</li>
-  </ul>
-  <p><a href="#loops">Feedback between the steps</a> gives more of these returns and an example.</p>
-  <p>Every step has a gate. A <em>gate</em> is a check that fails on its own, usually against a ratchet (<a href="ratchet-integrity.html">ratchet integrity</a>). A passing gate shows only what that gate measures.</p>
-  <p><span id="layout"></span>Each step below says what is done, what comes out of it, which gate keeps it from regressing, and gives an example from this repository.</p>
-
-  <details class="disclosure" id="terms">
-    <summary>Terms: dump, overlay, port, kernel, corpus, oracle, ratchet and others</summary>
-  <dl class="kv terms">
-    <dt>Disassembly, decompiled C</dt><dd>The <em>disassembly</em> is the game's machine instructions (MIPS, for the PlayStation's R3000 CPU) listed one per line at their addresses. <em>Decompiled C</em> is Ghidra's reconstruction of those instructions as C. It can be wrong where the instructions are not.</dd>
-    <dt><a href="../reference/glossary.html#t-dump">Dump</a></dt><dd>A text file holding one retail function's disassembly and decompiled C, written out of Ghidra. Dumps are reference material and are never committed.</dd>
-    <dt><a href="../reference/glossary.html#t-overlay">Overlay</a></dt><dd>Code the game loads from the disc into RAM while it runs. Most of the game's own logic lives in overlays, not in the executable.</dd>
-    <dt><a href="../reference/glossary.html#t-port">Port</a>, <a href="../reference/glossary.html#t-kernel">kernel</a></dt><dd>A <em>port</em> is a Rust function that reimplements one retail routine and says so with a <code>// PORT: FUN_&lt;addr&gt;</code> comment naming the routine's retail address. A <em>kernel</em> is a port written as a pure function of its inputs, with none of the engine's <code>World</code> (its whole game state) behind it, so a test can call it directly.</dd>
-    <dt><a href="../reference/glossary.html#t-host">Host</a></dt><dd>A program the engine runs inside: the native window, the browser play page, the minigames page.</dd>
-    <dt><a href="../reference/glossary.html#t-save-state">Save state</a></dt><dd>An emulator's snapshot of the running retail game, RAM and video memory included, which can be read offline.</dd>
-    <dt><a href="../reference/glossary.html#t-corpus">Corpus</a></dt><dd>The catalogued set of retail save states the engine is scored against.</dd>
-    <dt><a href="../reference/glossary.html#t-oracle">Oracle</a>, instrument</dt><dd>An <em>oracle</em> is a check that compares the port with something retail produced, as opposed to with the port's own earlier output. <em>Instrument</em> is a general word for any tool that measures the port.</dd>
-    <dt><a href="../reference/glossary.html#t-ratchet-baseline">Ratchet</a>, report</dt><dd>A <em>ratchet</em> is a gate whose committed baseline may only improve. A <em>report</em> prints numbers for a person to read and fails nothing.</dd>
-    <dt><a href="../reference/glossary.html#t-full-game-ladder">Ladder</a></dt><dd>The full-game ladder: the test that plays the port from New Game to the credits (<a href="#step-5">step 5</a>).</dd>
-    <dt><a href="../reference/glossary.html#t-arm">Arm</a></dt><dd>One of the paths at a branch: one side of a conditional, or one case of a dispatcher.</dd>
-    <dt><code>rand()</code></dt><dd>The game's random number generator. Two runs that draw from it in a different order diverge even when every routine is right.</dd>
-  </dl>
-  </details>
-</section>
-
-<section class="doc-section" id="three-ways" data-doc="three-ways-to-port-a-game">
-  <h2>Three ways to port a game</h2>
-  <p>The methods differ in what they start from and in what still has to be done.</p>
-<!--SHARED:three-routes:porting-->
-  <div class="pr-compare">
-    <article class="pr-col">
-      <h3>Decompilation</h3>
-      <p class="pr-what">Works from the executable, rewritten as source. Matching source must compile to the retail bytes; non-matching source gives up that proof for speed.</p>
-      <div class="pr-have"><span class="pr-tag">Starts with</span>A check on every function, when matching. The byte match proves the source says what the game does.</div>
-      <div class="pr-earn"><span class="pr-tag">Still needs</span>Coverage, names and types, the original compiler and flags, then a platform layer for retargeting.</div>
-      <div class="pr-exec"><span class="pr-tag">What executes</span>The original's logic, recompiled from source.</div>
-      <div class="pr-when"><span class="pr-tag">Right when</span>Understanding the original exactly is the goal in itself, or source-level modding is the aim, and the original compiler can be identified.</div>
-    </article>
-    <article class="pr-col">
-      <h3>Static recompilation</h3>
-      <p class="pr-what">Works from the executable's machine code, translated to host code mechanically, over a runtime for the hardware it used.</p>
-      <div class="pr-have"><span class="pr-tag">Starts with</span>The whole game running early, with most of its retail behaviour, quirks and timing included.</div>
-      <div class="pr-earn"><span class="pr-tag">Still needs</span>Indirect jumps and overlays, a faithful hardware model, readable structure and the freedom to change it, usually through hooks.</div>
-      <div class="pr-exec"><span class="pr-tag">What executes</span>The original's code, translated.</div>
-      <div class="pr-when"><span class="pr-tag">Right when</span>Retail behaviour on modern machines is the goal, and the game's code can be translated.</div>
-    </article>
-    <article class="pr-col pr-col-this">
-      <h3>Engine reimplementation <span class="pr-this">this project</span></h3>
-      <p class="pr-what">Works from format docs and the traced behaviour: a new engine that loads the original's data and behaves like the original.</p>
-      <div class="pr-have"><span class="pr-tag">Starts with</span>Free choice of structure, language and platform, with new rendering, audio and mechanics as ordinary features.</div>
-      <div class="pr-earn"><span class="pr-tag">Still needs</span>Everything else: a long time before the game is playable, every behaviour found, written and measured, and evidence that it matches.</div>
-      <div class="pr-exec"><span class="pr-tag">What executes</span>New code. The original's code is reference only.</div>
-      <div class="pr-when"><span class="pr-tag">Right when</span>The goal goes beyond the original's behaviour, the target cannot carry the original's code, and much of the game is data the engine can load, rather than logic it has to rewrite.</div>
-    </article>
-  </div>
-  <p id="three-ways-detail">No other method gives the proof that a matching decompilation gives. Its work is in reproducing the original compiler and its flags and in matching each function; a <em>non-matching</em> decompilation has to test equivalence some other way. People add the names and types in both. Moving the source to another platform is a separate project.</p>
-  <p>The difficult parts of a <a href="../reference/glossary.html#t-static-recomp">static recompilation</a> are indirect jumps, overlays and an accurate hardware model. In this game, overlays share virtual addresses, so an address alone does not identify a function (<a href="../reference/re-do-not-re-walk.html">VA aliasing</a>). The output has the shape of machine code, behaviour is changed with hooks over it, and the original executable stays part of the build or the run.</p>
-  <p>A reimplementation has the reverse difficulties: nothing works until it is built, and if a routine is misread the game still runs but behaves slightly differently. It gives up the early start of a recompilation and the proof of a decompilation for an engine with its own structure, and has to establish its accuracy by measurement.</p>
-  <p>None of the three is best in general. <a href="decomp-recomp-reimplementation.html">A separate case study</a> compares this engine with a static recompilation of the same game.</p>
-</section>
-
-<section class="doc-section" id="why" data-doc="why-this-project-reimplements">
-  <h2>Why this project reimplements</h2>
-  <p>The project has two parts: preserving and documenting every asset, and a port that users run with their own disc. Three things favour reimplementation:</p>
-  <ul class="bullets">
-    <li>Format documentation is a goal in itself, and the disc patcher and language packs are built on it.</li>
-    <li>The port is meant to go beyond the original, with retail behaviour one toggle away (<a href="../subsystems/engine.html#fidelity">settings and enhancements</a>).</li>
-    <li>Much of Legaia is data. Field scripts, effects and moves are bytecode on the disc, so porting one <a href="../subsystems/vm-inventory.html">VM</a> (the interpreter for one kind of script) makes every script of that kind work.</li>
-  </ul>
-  <h3 id="costs">Costs</h3>
-  <ul class="bullets">
-    <li><strong>Accuracy.</strong> A recompilation inherits retail behaviour. This port has to reach it one mechanism at a time and show by measurement that it has. Most of the tools linked below exist for that.</li>
-    <li><strong>Time to a playable game.</strong> Formats, VMs, a renderer, an audio stack and a battle system all have to exist before the game can be played at all.</li>
-    <li><strong>Measuring tools.</strong> Setting the engine up from retail RAM, scoring frames and keeping baselines correct is continuing engineering work.</li>
-    <li><strong>A faithful mode that stays faithful.</strong> Every enhancement must leave the faithful mode bit-identical when it is off. Otherwise the claim cannot be tested.</li>
-    <li><strong>Remaining differences.</strong> The first playable game still differs from retail in many places. Every scene, cast and menu screen that has not been captured is unmeasured, and a match elsewhere says nothing about it (<a href="#step-6">step 6</a>).</li>
-    <li><strong>Careful reading of the disassembly.</strong> Each routine the port depends on is read as exactly as a decompilation would read it: the arithmetic, the order of random draws, the timing. The matching work is not needed, which is most of the cost of a matching decompilation: no compilable source, no reproduced compiler and flags, no byte match, and no need to read routines that the port never relies on. Without the byte match, a misreading is not noticed at once, and the checks below exist to find it.</li>
-  </ul>
-  <h3 id="buys">Benefits</h3>
-  <ul class="bullets">
-    <li><strong>New rendering.</strong> Enhanced lighting, volumetric fog, the camera-occlusion fade and SSAO are ordinary passes in the <a href="../subsystems/renderer-port.html">wgpu renderer</a>. A PSX mode on the native <code>320 x 240</code> target is kept beside them and is what the retail comparison scores.</li>
-    <li><strong>New audio stack.</strong> An <a href="../subsystems/audio.html">SPU and sequencer</a> written for the port play the game's banks in the window and in the browser, and expansion packs can add their own music.</li>
-    <li><strong>More hosts.</strong> The same session runs in a native window and <a href="../subsystems/browser-host.html">in the browser</a>, with <a href="../subsystems/vr-mode.html">VR</a> on the site's 3D pages.</li>
-    <li><strong>Modding by game concept.</strong> An <a href="../formats/expansion-pack.html">expansion pack</a> is TOML that names monsters, formations, maps, quests, arts and items instead of addresses and byte patches. <a href="../subsystems/run-rules.html">Run rules</a> add difficulty settings and a randomizer, and <a href="../subsystems/expansion-modes.html">game modes</a> and <a href="../subsystems/netplay.html">netplay</a> are the port's own. Features that the disc patcher proves on retail with MIPS hooks can become engine toggles (<a href="../subsystems/gameplay-tweaks.html">gameplay tweaks</a>).</li>
-    <li><strong>Readable rules.</strong> A damage formula, an AI choice or a script opcode is a named Rust function of its inputs, with no access to the engine's <code>World</code> state. Its <code>// PORT:</code> tag gives the retail address it was read from, and the <a href="port-catalog.html">port catalog</a> uses the tags to list what is ported.</li>
-    <li><strong>No original code at play time.</strong> The engine parses data tables out of <code>SCUS_942.54</code> and the overlays on the user's disc, and reads a cast module's image to find which presentation calls each arm makes (<code>legaia_overlay_images::cast_presentation</code>), but it executes no MIPS code. Retail routines do execute in the test suite, in an interpreter, as the check on their ports (<a href="#step-2">step 2</a>).</li>
-  </ul>
-  <h3 id="measured">Measuring fidelity</h3>
-  <p>Nothing of the original runs at play time, so the port's accuracy has to be measured. Each check compares one aspect with retail, and most keep their result as a <em>ratchet</em>: a baseline committed to the repository that may only improve. The main ones are:</p>
-  <ul class="bullets">
-    <li><strong>Stills:</strong> the engine is put in the situation of each catalogued save state and scored (<a href="retail-compare.html">retail comparison corpus</a>).</li>
-    <li><strong>Films:</strong> a spell or a field walk is recorded on both sides and compared frame by frame (<a href="cast-sequence-oracle.html">cast-sequence oracle</a>, <a href="walk-film.html">walk film</a>).</li>
-    <li><strong>Routines:</strong> a retail routine runs from the user's disc in an interpreter, beside the Rust function that ports it (<a href="retail-kernel-differential.html">retail kernel differential</a>).</li>
-    <li><strong>The whole game:</strong> a test plays New Game to the credits on pad input (<a href="full-game-ladder.html">full-game ladder</a>). It compares nothing with retail.</li>
-  </ul>
-  <p>None of these is a proof in the sense of a matching decompilation's byte match, and each measures only what it samples. For that reason <a href="capture-coverage.html">capture coverage</a> compares the samples with everything on the disc, and a baseline cannot be loosened without a recorded reason (<a href="ratchet-integrity.html">ratchet integrity</a>).</p>
-  <p><a href="#coverage">Checks and what each one covers</a> sorts all of them by the question they answer. <a href="verification-ladder.html">The verification ladder</a> arranges them in six levels and gives the limits of each.</p>
-  <h3 id="boundary">Use of the original's code</h3>
-  <p>The project does not call this "clean-room". That term means two separate teams, and here the same people read the Ghidra output and write the Rust. The rules it does enforce can be checked: the dumps in <code>ghidra/scripts/funcs/</code> stay reference material and are never committed, no Sony-derived bytes are committed, and no code is mechanically translated (<a href="../subsystems/engine.html#at-a-glance">legal posture</a>).</p>
-  <h3 id="complement">Combining the methods</h3>
-  <p>This project also uses the other methods as tools:</p>
-  <ul class="bullets">
-    <li><strong>A static recompilation to compare with.</strong> The <a href="recomp-differential.html">recomp differential</a> runs a local recompiled build beside the engine, records the same state trace from both, and reports the first frame where each channel differs. A save state holds one instant, and a recompilation gives a continuous run, down to <a href="recomp-differential.html#note-differential">the stream of key-ons</a> that a sequencer asks for. The recompilation's workspace and traces stay out of the repository.</li>
-    <li><strong>A decompiler, to find the code.</strong> Ghidra's C shows where to look, and the disassembly is what the port follows (<a href="#step-2">step 2</a>).</li>
-    <li><strong>An emulator, for the reference data.</strong> Emulator save states make up the retail corpus (<a href="#step-6">step 6</a>).</li>
-    <li><strong>The disc patcher, to try features on retail first.</strong> Randomizer logic and softlock fixes are examples (<a href="../subsystems/gameplay-tweaks.html">gameplay tweaks</a>).</li>
-  </ul>
-  <p>The format docs, the disc and save-state readers and the measuring method are written so that other projects can use them too, whichever method they chose.</p>
+  <span id="loop"></span><span id="terms"></span>
+  <p>The steps are listed in the order in which each first becomes possible. They are not done once each. A part of the game goes through steps 1 to 4 many times, and steps 5 and 6 keep sending work back.</p>
+  <p><span id="layout"></span>Each step below says what is done, what comes out of it, and which check keeps the result from getting worse, and gives an example from this repository. Most of the checks compare a number with a <em>baseline</em>, the best value so far, which is committed to the repository and may only improve (<a href="ratchet-integrity.html">ratchet integrity</a>). A check that passes shows only what it measures.</p>
 </section>
 
 <section class="doc-section" id="step-1" data-doc="step-1-document-the-disc-and-parse-its-formats">
   <h2>Step 1: document the disc and parse its formats</h2>
-  <p>The disc is read from its sectors down to each sub-asset. Every format is traced in Ghidra to the routine that reads it, described byte by byte on its own page, and given a parser, which can also write the format where a tool needs that. Each format has a <a href="../formats/index.html">confidence level</a>: Confirmed, Inferred or Unknown.</p>
+  <p>Everything starts from a disc image that the user supplies. The tools read it from the sectors inward: the files, the archive that holds nearly all of the game's data, the entries in that archive, and the models, sounds, scripts and code inside them (<a href="../architecture.html#pipeline">how the layers stack</a>). Every format is traced in Ghidra, a disassembler, to the routine that reads it. It is then described byte by byte on its own page and given a parser, which can also write the format where a tool needs that. Each format has a <a href="../formats/index.html">confidence level</a>: Confirmed, Inferred or Unknown.</p>
   <h3>Output</h3>
   <p><a href="../formats/index.html">Format pages</a>, one parser per format, the <a href="extraction.html">extraction pipeline</a>, viewers, and the disc patcher, which uses the same parsers. All of this is useful before any engine exists.</p>
-  <h3>Gate</h3>
-  <p>Coverage is counted against the whole disc, and both counts are ratchets:</p>
+  <h3 id="denominator">Check</h3>
+  <p>Progress that is counted over the work already started always looks good. Coverage is therefore counted against everything on the disc:</p>
+  <figure class="rom-den" aria-label="The same finished work reads as nearly complete when divided by the work started, and as far less when divided by what the disc contains.">
+    <div class="rom-den-row"><span>Done, out of what was started</span><div class="rom-den-bar"><i style="width:92%"></i></div></div>
+    <div class="rom-den-row"><span>The same work, out of what is on the disc</span><div class="rom-den-bar"><i style="width:46%"></i></div></div>
+    <figcaption>Schematic. Only the second bar shows that there are parts nobody has looked at yet.</figcaption>
+  </figure>
+  <p>Two counts have a baseline:</p>
   <ul class="bullets">
-    <li><a href="disc-coverage.html">Disc coverage</a> counts the code bytes inside dumped functions, and the archive entries with a known format.</li>
-    <li><a href="byte-accounting.html">Byte accounting</a> counts the bytes that a parser reads, so an undocumented format appears as a large remainder at the top of a list.</li>
+    <li><a href="disc-coverage.html">Disc coverage</a> counts, for the executable and each overlay, the code bytes inside functions that have been <a href="../reference/glossary.html#t-dump">dumped</a> (written out of Ghidra to a file). It lists the largest uncovered runs first. It also counts the archive entries with a known format.</li>
+    <li><a href="byte-accounting.html">Byte accounting</a> counts, for each archive entry, the bytes that a parser reads. An undocumented format appears as a large remainder at the top of a list.</li>
   </ul>
-  <p>The patcher's disc-gated tests (tests that need the user's disc and skip without it) patch a scratch copy of the disc and decode it again from the patched image.</p>
+  <p>The patcher's disc-gated tests (tests that need the user's disc and skip without it) patch a scratch copy of the disc and decode it again from the patched image. Any check that needs the disc is skipped where there is none.</p>
   <h3>Example</h3>
   <p>The bytes <code>0x01059B84</code> at the start of a scene's texture entry look like a format's magic number, and were once read as a third pack format. They are a DATA_FIELD chunk header, <code>(TIM_LIST &lt;&lt; 24) | payload_len</code>, around an ordinary pack. <a href="../formats/field-pack.html">The field-pack page</a> describes this and how the wrong reading came about. Similarly, an LZS stream that decompresses without an error is not necessarily LZS data, since the ring buffer starts as zeros and most inputs decode to something plausible (<a href="../formats/lzs.html">LZS</a>).</p>
 </section>
 
 <section class="doc-section" id="step-2" data-doc="step-2-port-functions-from-the-disassembly">
   <h2>Step 2: port functions from the disassembly</h2>
-  <p>A function is dumped from Ghidra, its instructions are read, and a new Rust function is written that does the same thing and is tagged with <code>// PORT: FUN_&lt;addr&gt;</code>. The port and its documentation follow the disassembly. Ghidra's decompiled C is used only to find where to look, because it is wrong in repeatable ways (<a href="ghidra.html#decompiler-artifacts">decompiler artifacts</a>):</p>
+  <p>The example in this step is <code>FUN_80019B28</code>. It works out the direction from one point on the ground to another, and battle code calls it whenever a character turns to face someone. <a href="porting-by-reimplementation-example.html">Worked examples</a> shows it in full.</p>
+  <h3 id="disassembly">Reading the instructions</h3>
+  <p>Ghidra turns the machine code into a list of instructions, the <em>disassembly</em>. One of the first instructions of the example routine is four bytes on the disc:</p>
+  <figure class="diagram">
+    <ol class="fig-flow">
+      <li><span class="fig-tag">Bytes at 0x80019B2C</span><b><code>23 30 C4 00</code></b></li>
+      <li><span class="fig-tag">Word, low byte first</span><b><code>0x00C43023</code></b></li>
+      <li><span class="fig-tag">Instruction</span><b><code>subu a2,a2,a0</code></b></li>
+      <li class="is-accent"><span class="fig-tag">Meaning here</span><b><code>dz = p2z - p1z</code></b></li>
+    </ol>
+    <figcaption>Four readings of one instruction. The first three are mechanical. The last is an interpretation: it depends on knowing what the caller put in <code>a0</code> and <code>a2</code>.</figcaption>
+  </figure>
+  <p><span id="decompiler-failures"></span>Ghidra also offers a version of each routine in C. It is useful for finding the right place, but it is wrong in repeatable ways, so ports and pages follow the instructions (<a href="ghidra.html#decompiler-artifacts">decompiler artifacts</a>):</p>
   <ul class="bullets">
     <li>register arguments are missing from calls</li>
     <li>stores are reordered or dropped</li>
-    <li>labels appear as calls</li>
+    <li>labels inside a large function appear as calls</li>
     <li>a module imported at the wrong base shows every address shifted by a constant</li>
+    <li>a note that someone typed into the database reads like evidence</li>
   </ul>
+  <h3 id="rule">Writing the rule</h3>
+  <p>What the instructions do is written on a page before or with the code. For the example: <em>the routine returns a direction in 4096ths of a turn, 0 towards +Z and <code>0x400</code> towards +X, from a table of arctangents, rounding towards zero.</em> The page also gives the address of the routine it was read from and an <a href="#grades">evidence grade</a>, so that a later reader can judge the claim.</p>
+  <h3 id="port">Writing the Rust function</h3>
+  <p>The rule becomes a new Rust function, called a <a href="../reference/glossary.html#t-port"><em>port</em></a> of the routine. A comment, <code>// PORT: FUN_80019B28</code>, ties it to the original. Where possible it is a <a href="../reference/glossary.html#t-kernel"><em>kernel</em></a>: a function of its inputs, with no access to <code>World</code>, the engine's whole game state, so that a test can call it directly.</p>
   <h3>Output</h3>
-  <p>Each ported routine gives:</p>
-  <ul class="bullets">
-    <li>a <em>kernel</em> in the engine's crates: a function of its inputs, with no access to <code>World</code>, the engine's whole game state, so that a test can call it directly</li>
-    <li>a citation in the docs</li>
-    <li>a row in the <a href="port-catalog.html">port catalog</a>, which works out each function's status from the source tree on every run and so does not go out of date</li>
-  </ul>
-  <h3>Gate</h3>
+  <p>Each ported routine gives a Rust function, a citation in the docs, and a row in the <a href="port-catalog.html">port catalog</a>. The catalog works out each function's status from the source tree on every run, so it does not go out of date.</p>
+  <h3>Check</h3>
   <p>Three checks answer three questions:</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Question</th><th>Check</th></tr></thead>
     <tbody>
-      <tr><td>What is ported?</td><td><code>port-catalog.py --check</code> holds the count to a ratchet. <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/worklist-classification.md" target="_blank" rel="noopener">Worklist classification</a> removes addresses that are not real function entries</td></tr>
+      <tr><td>What is ported?</td><td><code>port-catalog.py --check</code> fails when the count falls. <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/worklist-classification.md" target="_blank" rel="noopener">Worklist classification</a> removes addresses that are not real function entries</td></tr>
       <tr><td>Does the tag name the right routine?</td><td><a href="port-provenance.html">Port provenance</a> ranks suspicious tags. <code>check-port-provenance.py --check</code> fails a commit that adds a finding without a waiver, and each waiver records what the bytes showed</td></tr>
-      <tr><td>Does the Rust compute the same thing?</td><td>The <a href="retail-kernel-differential.html">retail kernel differential</a> runs the routine from the user's disc in an R3000 interpreter beside its kernel, on generated inputs and one scripted <code>rand()</code> stream, and compares the whole regions that both wrote</td></tr>
+      <tr><td>Does the Rust compute the same thing?</td><td>The <a href="retail-kernel-differential.html">retail kernel differential</a> runs both on the same inputs, as shown below</td></tr>
     </tbody>
   </table>
   </div>
-  <p>A test that takes one path through a routine counts as running the routine, so a second measurement, <a href="porting-by-reimplementation-checks.html#arms">branch coverage</a>, records which way each of retail's branches went. A direction that no test takes either gets a test or is left out by a written claim about the game, with a reason read from the disassembly.</p>
+  <!--SHARED:one-differential:method-->
+  <p>In the example, this test showed that the port's first arctangent table was rounded, where retail's is truncated. The two disagreed on about half of the inputs, by one 4096th of a turn, which nobody would have seen in a picture. The test does not show whether the engine calls the function at the right moment, or with the right values. That needs the whole game running. <a href="retail-oracle-method.html#differential">Checking a port against the original</a> describes this test in more detail, and how to count which branches of a routine it reached.</p>
   <h3 id="example-a-search-that-missed-a-writer">Example: a search that missed a writer</h3>
-  <p>A search for code that writes <code>_DAT_8007B8C2</code> looked for the absolute <code>lui</code> + offset form and found nothing. This was read as "BSS zero-init sets the value", then as "retail runs with the flag at 0", which is the opposite of the flag's documented meaning.</p>
-  <p>The writer is <code>0x80015F08 sh v0,0x5aa(gp)</code>, a store relative to the <a href="../reference/glossary.html#t-gp">global pointer</a>, which that search did not look for, and the executable's header clears no BSS at all. The full account is in <a href="ghidra.html#decompiler-artifacts">decompiler artifacts</a>. A negative result therefore needs the same evidence as a positive one.</p>
+  <p>A search for code that writes <code>_DAT_8007B8C2</code> looked for the absolute <code>lui</code> + offset form and found nothing. That was taken to mean that the start-up clearing of memory (BSS) sets the value, and then that retail runs with the flag at 0. The second reading is the opposite of the flag's documented meaning.</p>
+  <p>The writer is <code>0x80015F08 sh v0,0x5aa(gp)</code>, a store relative to the <a href="../reference/glossary.html#t-gp">global pointer</a>, which that search did not look for, and the executable's header clears no BSS at all. The full account is in <a href="ghidra.html#decompiler-artifacts">decompiler artifacts</a>. A claim that nothing writes a value needs the same evidence as any other claim: a search over the raw bytes, in every encoding an address can take (<a href="address-reference-scan.html">address reference scan</a>).</p>
 </section>
 
 <section class="doc-section" id="step-3" data-doc="step-3-connect-ports-to-the-engine">
   <h2>Step 3: connect ports to the engine</h2>
-  <p>Each port needs a caller that a host can reach. A <em>host</em> is a program the engine runs inside: the native window, the browser play page or the minigames page. A port without such a caller compiles and passes its own unit tests, but does nothing for a player. A port that has one is called <em>wired</em>.</p>
+  <p>Each port needs a caller that a host can reach. A <a href="../reference/glossary.html#t-host"><em>host</em></a> is a program the engine runs inside: the native window, the browser play page or the minigames page. A port without such a caller compiles and passes its own unit tests, but does nothing for a player. A port that has one is called <em>wired</em>.</p>
   <figure class="diagram">
     <ol class="fig-flow">
       <li><b>Dumped</b><span>its instructions are on file</span></li>
@@ -205,7 +109,7 @@
   </figure>
   <h3>Output</h3>
   <p>Ports that a host reaches. For the others, the source says why not: <code>// NOT WIRED:</code> names what has to exist first, and <code>// REPLACED-BY:</code> names the different mechanism that does the routine's job.</p>
-  <h3>Gate</h3>
+  <h3>Check</h3>
   <p>Two measurements, one from the source and one at runtime:</p>
   <ul class="bullets">
     <li><code>port-catalog.py --live</code> builds a call graph from the hosts' entry points. When a call is ambiguous it is counted as reachable, so everything that <code>--not-live</code> lists really cannot run. <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/live-audit-triage.md" target="_blank" rel="noopener">Live-audit triage</a> gives each row a verdict: <code>WIRE</code>, <code>DISCLOSE</code>, <code>DELETE</code>, <code>REPLACE</code> or <code>FALSE INERT</code> (an error in the audit, fixed there).</li>
@@ -213,14 +117,14 @@
   </ul>
   <p>Two more lists start from retail. <a href="playthrough-coverage.html">Playthrough coverage</a> plays a scripted segment of retail with a breakpoint on every dumped function that no page explains. The <a href="field-op-census.html">field-op census</a> shows whether any scene on the disc uses a given opcode arm.</p>
   <a id="hosts"></a>
-  <p>Three hosts run one engine, so the <a href="host-drift.html">host drift</a> gates look for features that are connected in only one of them. Those gates read source code. The <a href="host-drift.html#host-pair">host pair run</a> plays one pad script in the native window and the browser page, and compares picture and state for each world frame. It is the only check that covers the page's JavaScript and GL state.</p>
+  <p>Three hosts run one engine, so the <a href="host-drift.html">host drift</a> checks look for features that are connected in only one of them. Those checks read source code. The <a href="host-drift.html#host-pair">host pair run</a> plays one pad script in the native window and the browser page, and compares picture and state for each world frame. It is the only check that covers the page's JavaScript and GL state.</p>
   <h3 id="step-3-example">Example</h3>
-  <p>Three field effect handlers are never entered in any coverage run. It looked as if a longer test run would reach them. It would not: no production path constructs an actor on any of the three, so a constructor is missing (<a href="../reference/re-do-not-re-walk.html#measurement">measurement readings</a>). The opposite case has the highest priority: a port tagged <code>NOT WIRED</code> that a passing test did execute, because that test may be approving behaviour that nothing implements.</p>
+  <p>Three field effect handlers are never entered in any coverage run. A longer test run would not reach them either. No path in the game code constructs an actor on any of the three, so a constructor is missing (<a href="../reference/re-do-not-re-walk.html#measurement">measurement readings</a>). The opposite case is a port tagged <code>NOT WIRED</code> that a passing test did execute. It has the highest priority, because that test may be approving behaviour that nothing implements.</p>
 </section>
 
 <section class="doc-section" id="step-4" data-doc="step-4-replace-the-toolchain-under-the-game">
   <h2>Step 4: replace the toolchain under the game</h2>
-  <p>The game's own logic is kept and ported. The PlayStation toolchain it was built on is replaced with new libraries. Sony's PsyQ libraries are statically linked into <code>SCUS_942.54</code>, where they form recognisable address clusters. The game's own logic lies above them, and most of it is in <em>overlays</em>, code that the game loads from the disc while it runs.</p>
+  <p>The game's own logic is kept and ported. The PlayStation toolchain it was built on is replaced with new libraries. Sony's PsyQ libraries are statically linked into <code>SCUS_942.54</code>, where they form recognisable address clusters. The game's own logic lies above them. Most of it is in <a href="../reference/glossary.html#t-overlay"><em>overlays</em></a>, code that the game loads from the disc while it runs, so a routine with no caller in the executable may still be called from an overlay.</p>
   <figure class="diagram">
     <ul class="fig-rows" style="--name-col: 6rem">
       <li class="fig-head" aria-hidden="true"><span></span><div><span>Retail</span><span>The port</span></div></li>
@@ -260,8 +164,8 @@
     <li><strong>A library's documented format may differ from the game's.</strong> Legaia's SEQ differs from stock PsyQ SEQ, and reading it as stock plays music about three times too fast (<a href="../formats/seq.html">SEQ</a>).</li>
   </ul>
   <h3>Output</h3>
-  <p>Libraries that run on systems the original was not made for. Some instruction-level reference functions (such as <code>seq_calc</code>) are kept beside the practical implementation to test it.</p>
-  <h3>Gate</h3>
+  <p>New libraries that run on systems the original was not made for. Some instruction-level reference functions (such as <code>seq_calc</code>) are kept beside the practical implementation to test it.</p>
+  <h3>Check</h3>
   <p><a href="../subsystems/engine.html#crate-layout">The layering gate</a> stops kernel crates from depending on the session, the renderer or a host, and a <code>wasm32</code> type-check keeps native dependencies out of the shared session. The behaviour of the replacement is measured in step 6: the <a href="retail-compare.html#image">image channel</a> at the <a href="retail-compare.html#image">native target</a>, and audio through the <a href="../subsystems/audio-internals.html#audio-trace-oracle">audio-trace oracle</a> and <a href="../subsystems/audio-internals.html#real-pcm">real retail PCM</a>.</p>
   <h3>Example</h3>
   <p>Both hosts run the same audio core, and only the output differs. Each host has to follow the same sequence on entering a scene, and the docs describe <a href="../subsystems/audio.html#scene-entry">what each missing step sounds like</a>.</p>
@@ -284,7 +188,7 @@
   </table>
   </div>
   <p>The <a href="full-game-ladder.html#continuous">continuous run</a> plays one session from New Game without reloading, so it reaches each part with the levels and items it has earned. The <a href="soak-harness.html">soak harness</a> sends seeded random input to every scene and minigame.</p>
-  <h3>Gate</h3>
+  <h3>Check</h3>
   <ul class="bullets">
     <li>The tiers are held to a committed baseline, and a failing run may not be fixed by lowering them.</li>
     <li>A fight can be won by luck on one random stream, and a change that shifts one draw changes every later encounter. <a href="full-game-ladder.html#continuous">The seed set</a> therefore repeats the whole run on other streams, each with its own baseline row.</li>
@@ -292,63 +196,28 @@
     <li>Each fixed finding of the soak harness stays as a replay that has to pass.</li>
   </ul>
   <h3>Limits</h3>
-  <p>The ladder shows that the game can be finished and compares nothing with retail. The soak harness checks only for internal consistency. <a href="gate-replay.html">Gate replay</a> connects a ladder run to retail: it plays the engine's button presses on retail beat by beat, synchronised again at each state gate, and reports the gaps, positions and random draws for each beat.</p>
-  <p>The ladder can also miss a softlock if its scripted player writes something that the pad could not (<a href="porting-by-reimplementation-mistakes.html#a-test-player-can-do-what-a-person-cannot">common mistakes</a>). Its button presses therefore go through the hosts' own pad handling, and every other write of that kind is a named, counted <a href="full-game-ladder.html#shortcuts">shortcut</a>.</p>
+  <p>The ladder shows that the game can be finished and compares nothing with retail. The soak harness checks only for internal consistency. <a href="gate-replay.html">Gate replay</a> connects a ladder run to retail: it plays the engine's button presses on retail in short stretches, waits for retail at each change of game state, and reports the gaps, positions and random draws for each stretch.</p>
+  <p>The ladder can also miss a softlock if its scripted player does something that a person with a controller could not (<a href="retail-oracle-method.html#a-test-player-can-do-what-a-person-cannot">test players</a>).</p>
   <h3>Example</h3>
   <p>When a run stalls, the report names the script instruction that is waiting, the door that refused, the story flag that was never set, and the disc records that set it (<a href="full-game-ladder.html#stall">reading a stall</a>). The ladder's page also lists what it does not test. For example, the tier that places the player on doors tests doors and scripts but not walking (<a href="full-game-ladder.html#limits">limits</a>).</p>
 </section>
 
-<section class="doc-section" id="step-6" data-doc="step-6-measure-against-a-retail-corpus">
-  <h2>Step 6: measure against a retail corpus</h2>
-  <p>The <em>corpus</em> is a catalogued set of emulator save states from the original game. For each state, a script:</p>
-  <ol>
-    <li>reads from the state's memory what retail was doing</li>
-    <li>puts the engine in the same situation through its own loading code</li>
-    <li>scores the difference per channel, and lists the worst state first</li>
-  </ol>
-  <p>The <a href="retail-compare.html#channels">channels</a> cover what a player notices: the frame on screen, player position, camera, NPC placement, facing, the music track, story flags, party, enemies and more. <a href="retail-oracle-method.html">The retail-oracle method</a> describes the method for any game.</p>
+<section class="doc-section" id="step-6" data-doc="step-6-measure-against-retail">
+  <h2>Step 6: measure against retail</h2>
+  <p>An emulator runs the retail disc and records what happens. The engine is then put into the same situation, and the two are compared: the picture, the camera, the characters, the sound and the timing. <a href="retail-oracle-method.html">Checking a port against the original</a> describes how to do this for any game.</p>
   <h3>Output</h3>
-  <p>The <a href="retail-compare.html">retail comparison corpus</a> and related checks:</p>
+  <p>A list of differences, worst first, which serves as a worklist. In this project it comes from:</p>
   <ul class="bullets">
+    <li>the <a href="retail-compare.html">retail comparison corpus</a>, a set of <a href="../reference/glossary.html#t-corpus">catalogued save states</a>, for single moments</li>
     <li>the <a href="cast-sequence-oracle.html">cast-sequence oracle</a> and the <a href="walk-film.html">walk film</a>, for what happens over time</li>
     <li>the <a href="../subsystems/audio.html#state-sweep">audio sweep and real PCM comparison</a>, for sound</li>
     <li>the <a href="retail-kernel-differential.html">retail kernel differential</a>, for single routines run from the disc</li>
     <li>the <a href="recomp-differential.html">recomp differential</a>, for continuous traces</li>
   </ul>
-  <p>The reports serve as a worklist. A <a href="retail-compare.html#divergence">catalogue of divergence shapes</a> says what each pattern of difference usually means.</p>
-  <h3>Gate</h3>
-  <p>Scores are kept per state and per channel and <a href="retail-compare.html#ratchet">may only rise</a>. Two rules protect the baselines (<a href="ratchet-integrity.html">ratchet integrity</a>):</p>
-  <ul class="bullets">
-    <li>a value that moved the wrong way needs a reason in a ledger that is never pruned</li>
-    <li>a test that skipped because its data was missing is not counted as passed</li>
-  </ul>
-  <p>No tool updates its own baseline. <code>--propose</code> writes a candidate beside the committed one, for review.</p>
-  <h3 id="films">Films</h3>
-  <p>A film's recordings contain retail pixels and are never committed. Its block score changes a little with every change to the engine, so it is only reported. The values that repeat exactly are held to a baseline:</p>
-  <ul class="bullets">
-    <li><strong>Sound cues</strong>: whether a cast plays the cue that retail plays, at the same point on the game's clock (<a href="cast-sequence-oracle-scores.html#cue-ratchet"><code>film-cues.py</code></a>).</li>
-    <li><strong>Identical pixels</strong>: under one fixed configuration, <a href="cast-sequence-oracle-scores.html#strict-score"><code>film-strict.py</code></a> counts identical pixels and frames and ranks the worst moments.</li>
-    <li><strong>Random draws, battle ends, field sound and cutscenes</strong>: a walk film's <code>rand()</code> words, the battle-end set, the field sound set and the cutscene set (<a href="verification-ladder.html#rung-5-ratcheted">level 5 of the verification ladder</a>).</li>
-  </ul>
-  <h3 id="order-and-timing">Order and timing</h3>
-  <p>A film can score low when every routine is right. If the engine reaches an arm after a different number of <code>rand()</code> draws, the arm looks different, because its look depends on the draws.</p>
-  <p>To separate this from a wrong routine, the film logs retail's seed word on every vsync and can set the engine's stream to it at a named phase (<a href="cast-sequence-oracle-alignment.html#rand">the rand stream</a>). A forced run sets it at the start of every pass. It is read together with the free run, because forcing hides a wrong number of draws (<a href="cast-sequence-oracle-scores.html#strict-rand">the rand ledger</a>). Frames are paired on the game's own clock and never on wall time (<a href="cast-sequence-oracle.html#pairing">the pairing rule</a>).</p>
-  <h3 id="shadows">Shadow walks</h3>
-  <p>A differential for one routine chooses its inputs, and sees nothing of the engine around the function. A save state covers the whole engine, but only at one instant. The shadow walks cover the range between them.</p>
-<!--SHARED:comparison-grains:porting-->
-  <p>A whole retail module runs in the interpreter for the length of a walk, for example a <a href="../reference/glossary.html#t-cast-module">cast module</a> from its first <a href="../reference/glossary.html#t-pass">pass</a> to its last. (A <em>pass</em> is one run of the game's per-frame logic.) Beside it, an engine <code>World</code> set up from the same records runs the engine's own code in the same phase. After every pass, the test compares what each side wrote: the battle actors' slots (<a href="../reference/glossary.html#t-seat">seats</a>), the rates, the rows and the polls (<a href="retail-kernel-differential-cast-walks.html#the-summon-band-shadow">the summon band shadow</a>, <a href="retail-kernel-differential-frame-steps.html#the-tick-body-walk">the tick-body walk</a>).</p>
-  <p>This finds defects in the order in which the engine calls its routines, and in what it carries from one pass to the next. Tests of single routines do not show these. In the examples below, a <a href="../subsystems/cast-module-rules.html#the-side-band-poll-arm"><em>poll</em></a> is a check that an arm repeats once per pass until something has finished:</p>
-  <ul class="bullets">
-    <li>An arm that does not advance after its poll makes every later arm one pass late.</li>
-    <li>A tint on a hit makes an actor visible again that an earlier pass had hidden or defeated.</li>
-    <li>A poll that was held runs a second countdown when it is released.</li>
-    <li>A trail that retracts after a fixed count of ticks moves at a different rate from retail's, which retracts once per pass.</li>
-  </ul>
-  <p>In each case, every routine can match its own differential. Whatever a walk stubs or leaves out (a wrapper whose finisher never runs, or a camera that the shadow does not have) is named in the test.</p>
-  <h3 id="wide">Extending the corpus</h3>
-  <p>States are captured where it is easy to capture them, and a match there says nothing about the rest of the game. <a href="capture-coverage.html">Capture coverage</a> lists every scene, monster, enemy attack, player cast and menu screen on the disc, and ranks what no state shows yet. As the engine comes to match the existing states, new ones are added.</p>
+  <h3>Check</h3>
+  <p>Each score is kept and <a href="retail-compare.html#ratchet">may only rise</a>. A fall needs a recorded reason (<a href="retail-oracle-method.html#ratchet">baselines</a>). <a href="porting-by-reimplementation-checks.html">The table of checks</a> lists every check with what it covers.</p>
   <h3>Example</h3>
-  <p>On <code>noaru_field_card_walk</code>, the engine's frame is black where retail shows a floor, and every other channel is exact. That pattern means that a part of the scenery with its own mesh is placed away from its anchor. Noaru's ice floor follows the camera focus through move-VM extension op <code>0x24</code> (<a href="../subsystems/move-vm-overlay-ext.html#world-position-lerp-0x24--0x2a-and-box-gates-0x06--0x07">world position lerp</a>). The comparison showed where the problem was, and the mechanism was then read from the move VM's overlay extension.</p>
+  <p>On the save state <code>noaru_field_card_walk</code>, the engine's frame is black where retail shows a floor, and every other value is exact. That pattern means that a part of the scenery with its own mesh is placed away from its anchor. Noaru's ice floor follows the camera focus through move-VM extension op <code>0x24</code> (<a href="../subsystems/move-vm-overlay-ext.html#world-position-lerp-0x24--0x2a-and-box-gates-0x06--0x07">world position lerp</a>). The comparison showed where the problem was, and the mechanism was then read from the move VM's overlay extension.</p>
 </section>
 
 <section class="doc-section" id="step-7" data-doc="step-7-keep-iteration-quick">
@@ -357,168 +226,103 @@
   <h3>Output</h3>
   <p><a href="frame-bench.html">Frame benchmarks</a> on both hosts cover frame time, allocations and scene entry. <a href="build-and-test-speed.html">Build and test profiles</a> include the <code>dev-fast</code> profile for editing, a result cache on the corpus, and a parallel <a href="build-and-test-speed.html#full-gate">full gate</a>.</p>
   <p>Timings are compared before and after on one machine and are not committed, because a frame-time gate on a shared machine fails at random. Counts do not vary, so the <a href="frame-bench.html#cost-ratchet">cost ratchet</a> commits those: draws and allocations per frame on tick-locked runs, and the size of the shipped bundle.</p>
-  <p>The differential's tools are built for the same purpose. A branch-coverage record comes from one run of the interpreter suite, and its worksheet lists a routine's branches beside the ranges that its <code>// PORT:</code> tags cite, so an arm can be classified without a rebuild. The scope rows are split by area across files, so that parallel branches do not conflict (<a href="retail-kernel-differential.html#branch-coverage">branch coverage</a>).</p>
-  <h3>Gate</h3>
+  <p>The tools of the retail kernel differential are built for the same purpose. One run of the interpreter suite records which <a href="retail-oracle-method.html#arms">branches</a> were taken. A worksheet lists a routine's branches beside the ranges that its <code>// PORT:</code> tags cite, so a branch can be classified without a rebuild. The list of excluded branches is split by area across files, so that parallel work does not conflict (<a href="retail-kernel-differential.html#branch-coverage">branch coverage</a>).</p>
+  <h3>Check</h3>
   <p>A speedup is accepted when the output is unchanged:</p>
   <ul class="bullets">
     <li>The ladder's trace without its wall-clock fields must match line for line, and a patcher feature's <code>.ppf</code> from a fixed seed must have the same hash (<a href="build-and-test-speed.html#profiling">profiling</a>).</li>
     <li>A cache key must include everything its result depends on. The corpus's <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/retail-compare/running.md#parallel-states-and-the-result-cache" target="_blank" rel="noopener">result cache</a> hashes the binary, disc, state, memory card, manifest row, frame mode and environment. A baseline update or a check never reads it.</li>
     <li>In the browser, the <a href="frame-hash.html">frame hash</a> steps the play page tick by tick on a scripted pad and compares two bundles frame by frame.</li>
-    <li>A rise in a ratcheted count needs a ledger entry like any other loosening.</li>
+    <li>A rise in a committed count needs a recorded reason, like any other baseline that gets worse.</li>
   </ul>
   <h3>Example</h3>
-  <p>The <code>readPixels</code> on the battle transition's first frame is expensive, and an asynchronous read would remove the wait. It would also deliver the captured frames later and so move the transition, so it was not used (<a href="frame-bench.html#shapes">what the numbers have shown</a>). The work that was deferred depends only on what the load captured, so its result is the same.</p>
+  <p>The <code>readPixels</code> on the battle transition's first frame is expensive, and an asynchronous read would remove the wait. It was not used, because it would also deliver the captured frames later and so move the transition (<a href="frame-bench.html#shapes">what the numbers have shown</a>). The work that was deferred depends only on what the load captured, so its result is the same.</p>
 </section>
 
-<section class="doc-section" id="one-routine" data-doc="worked-example-porting-one-routine">
-  <h2>Worked example: porting one routine</h2>
-  <p><code>FUN_80019B28</code> computes the heading from one point on the ground to another. It is small enough to follow through every step: four pieces of arithmetic in 138 instructions, the Rust that repeats them, and a test that runs the original routine from the disc on twenty thousand random pairs of points beside the port.</p>
-  <p>The test found that the port's first arctangent table rounded where retail truncates, which made half of the headings one 4096th of a turn off. No picture would have shown that. Reading the callers then turned up a second defect, a caller that measured its angle from the wrong axis and whose unit test expected the wrong answer.</p>
-  <p><a href="porting-by-reimplementation-example.html">The worked example</a> has the instructions, the Rust and the test.</p>
-</section>
-
-<section class="doc-section" id="coverage" data-doc="checks-and-what-each-one-covers">
-  <h2>Checks and what each one covers</h2>
-  <p>Each check answers one of five questions, and each has a blind spot that another check covers.</p>
+<section class="doc-section" id="returns" data-doc="returning-to-an-earlier-step">
+  <h2>Returning to an earlier step</h2>
+  <span id="loops"></span><span id="next"></span>
+  <p>Most of the work comes from a later step sending something back to an earlier one. The pattern of a difference usually shows where to look:</p>
   <figure class="diagram">
-    <table class="fig-table">
-      <thead><tr><th scope="col">Question</th><th scope="col">Compared with</th><th scope="col">Does not cover</th></tr></thead>
+    <table class="fig-table" data-no-stack>
+      <thead><tr><th>What is found</th><th>Usual cause</th><th>Back to</th></tr></thead>
       <tbody>
-        <tr><th scope="row">Is it read, ported and wired?<small>steps 1 to 3</small></th><td data-label="Compared with">The disc's bytes and the hosts' call graph</td><td class="is-warn" data-label="Does not cover">What the code computes</td></tr>
-        <tr><th scope="row">Is it the right routine, computing the right result?<small>step 2</small></th><td class="is-accent" data-label="Compared with">Retail's own routine, run in an R3000 interpreter</td><td class="is-warn" data-label="Does not cover">When the engine calls it</td></tr>
-        <tr><th scope="row">Does it look, move and sound like retail?<small>step 6</small></th><td data-label="Compared with">Save states, recordings and the emulator's audio output</td><td class="is-warn" data-label="Does not cover">What no capture shows</td></tr>
-        <tr><th scope="row">Does it work as a program?<small>steps 3, 5 and 7</small></th><td data-label="Compared with">The port itself: another host, another seed, the same input twice, a phone beside the desktop</td><td class="is-warn" data-label="Does not cover">Retail</td></tr>
-        <tr><th scope="row">Are the measurements sound?<small>every step</small></th><td data-label="Compared with">Baselines at the base revision, and a count of what was skipped</td><td class="is-warn" data-label="Does not cover">A value that was wrong when it was accepted</td></tr>
+        <tr><th scope="row">Data that makes no sense, such as a wrong model or stat</th><td data-label="Usual cause">A layout was misread</td><td class="is-accent" data-label="Back to"><a href="#step-1">Step 1</a></td></tr>
+        <tr><th scope="row">One routine gives a wrong value</th><td data-label="Usual cause">An instruction was misread</td><td class="is-accent" data-label="Back to"><a href="#step-2">Step 2</a></td></tr>
+        <tr><th scope="row">A port cannot be given a caller</th><td data-label="Usual cause">Something above it is missing, such as the constructor in <a href="#step-3-example">step 3's example</a></td><td class="is-accent" data-label="Back to"><a href="#step-2">Step 2</a></td></tr>
+        <tr><th scope="row">Every routine is right and the result is not</th><td data-label="Usual cause">The port is called late, with other values, or not at all</td><td class="is-accent" data-label="Back to"><a href="#step-3">Step 3</a></td></tr>
+        <tr><th scope="row">The whole-game run stops</th><td data-label="Usual cause">A port with no caller, or a routine that was never ported</td><td class="is-accent" data-label="Back to"><a href="#step-3">Step 3</a></td></tr>
+        <tr><th scope="row">Only the copied start values differ</th><td data-label="Usual cause">The recording or its setup, not the engine</td><td class="is-accent" data-label="Back to"><a href="retail-oracle-method.html#seed">The setup</a></td></tr>
+        <tr><th scope="row">A phone differs from the desktop</th><td data-label="Usual cause">A driver, or a limit of the device</td><td class="is-accent" data-label="Back to"><a href="retail-oracle-method.html#device">The device</a></td></tr>
       </tbody>
     </table>
-    <figcaption>What each row leaves out is covered by the next row. The exception is the fourth, which compares the port with itself. Only the second row runs retail's code.</figcaption>
+    <figcaption>Where a difference usually sends the work.</figcaption>
   </figure>
-  <p>Checks that run retail's own code can disagree with the port in ways their author did not expect. Checks that compare the port with itself say nothing about retail, however often they pass. <a href="porting-by-reimplementation-checks.html">The table of checks</a> lists each one with the problem it finds, what it compares with, what it does not cover, and how it fails.</p>
+  <p>When nothing differs, the next question is what has not been measured. The coverage counts of step 1 find code and data that nobody has looked at. <a href="retail-oracle-method.html#wide">Capture coverage</a> ranks the scenes, monsters and spells that no recording shows. If the worklist grows after more functions are dumped, the measurement became wider; nothing got worse (<a href="disc-coverage.html#why">disc coverage</a>).</p>
+  <h3 id="loop-notes">Example: a difference that came from the measurement</h3>
+  <p>Sometimes the comparison is wrong and the engine is right. On the Sol Tower stair walks, the <code>camera</code> score is off by an amount that depends on position, which looks like a defect in how the camera follows the player. The engine's camera equals retail's staging descriptor to the unit. Retail's live camera position falls short of it, because the camera only eases towards it while the player moves. The difference comes from what the score compares with (<a href="../reference/re-do-not-re-walk.html#measurement">measurement readings</a>).</p>
 </section>
 
-<section class="doc-section" id="loops" data-doc="feedback-between-the-steps">
-  <h2>Feedback between the steps</h2>
-  <p>Most of the work comes from a later step sending something back to an earlier one. The <a href="#at-a-glance">overview</a> shows the main returns: the corpus sends a mechanism back to porting, the ladder a missing caller back to wiring, and wiring a missing constructor back to porting. Three more are less visible:</p>
-  <ul class="bullets">
-    <li><strong>From coverage to the worklist.</strong> Coverage of the disc finds new work. If the worklist grows after more functions are dumped, the measurement became wider; nothing got worse (<a href="disc-coverage.html#why">disc coverage</a>).</li>
-    <li><strong>From every step to the register of disproved readings.</strong> A disproved reading is kept with its reasoning: the reading, the instruction, capture or count that disproved it, and what is true instead (<a href="../reference/re-do-not-re-walk.html">do not re-walk</a>). Without it, other people would arrive at the same wrong readings for the same reasons.</li>
-    <li><strong>From branch coverage to a shadow walk.</strong> An arm with its effect in the engine's host code counts as covered once retail takes it, so a shadow walk compares the host's part pass by pass (<a href="#step-6">step 6</a>).</li>
-  </ul>
-  <a id="loop-notes"></a>
-  <p>The measurements are corrected in the same way. On the Sol Tower stair walks, the <code>camera</code> channel is off by an amount that depends on position, which looks like a defect in how the camera follows the player. The engine's camera equals retail's staging descriptor to the unit. Retail's live pose falls short of it, because the ease only runs while the player moves. The difference comes from what the channel compares with, and the wrong reading is in the register (<a href="../reference/re-do-not-re-walk.html#measurement">measurement readings</a>).</p>
-  <h3 id="yield">Diminishing returns</h3>
-  <p>A new kind of check finds the most defects at first. Tests of single arms find defects quickly while most ported directions are untested. Once most of them are tested, a new arm test mostly ends as a scope row, because the arm is unreachable or deliberately unported. The shadow walks and the captures keep finding defects after that. What is left is mostly in how the engine combines its routines, which a shadow walk shows, and in timing, which only a running retail game shows.</p>
-  <figure class="pr-yield" aria-label="Schematic of what a new test tends to produce. Arm tests while most arms are undriven: mostly defects. Arm tests once most arms are driven: mostly scope rows. Shadow walks and captures at the same point: still mostly defects, because what is left lies in composition and timing.">
-    <div class="pr-yield-row"><span>Arm tests, most arms undriven</span><div class="pr-yield-bar"><i class="pr-y-def" style="width:70%"></i><i class="pr-y-row" style="width:30%"></i></div></div>
-    <div class="pr-yield-row"><span>Arm tests, most arms driven</span><div class="pr-yield-bar"><i class="pr-y-def" style="width:12%"></i><i class="pr-y-row" style="width:88%"></i></div></div>
-    <div class="pr-yield-row"><span>Shadows and captures, same point</span><div class="pr-yield-bar"><i class="pr-y-def" style="width:75%"></i><i class="pr-y-row" style="width:25%"></i></div></div>
-    <figcaption>Schematic, not measured shares. <span class="pr-y-key pr-y-def"></span> a defect found &nbsp; <span class="pr-y-key pr-y-row"></span> a scope row or an agreement.</figcaption>
-  </figure>
-  <p>When one check finds fewer defects, effort moves to the next one. It does not mean that the port is right in the places which that check cannot test. The scope rows remain useful, since each one records a reasoned claim about the game.</p>
-</section>
-
-<section class="doc-section" id="grades" data-doc="evidence-grades">
-  <h2>Evidence grades</h2>
-  <p>Every claim about the original has a grade that says what it rests on. A claim takes the grade of the weakest evidence it depends on (<a href="../reference/re-settled-threads.html#grades">the evidence column</a>).</p>
+<section class="doc-section" id="grades" data-doc="evidence-for-each-claim">
+  <h2>Evidence for each claim</h2>
+  <p>Every claim about the original has a grade that says what evidence it has. A claim takes the grade of the weakest evidence it depends on (<a href="../reference/re-settled-threads.html#grades">the evidence column</a>).</p>
   <ol class="pr-grades" aria-label="Evidence grades from strongest to weakest">
     <li style="--w:100%"><code>disassembly</code><span>Instructions at stated addresses, branch and store sequences. The strongest grade, but only as good as the addresses it cites.</span></li>
-    <li style="--w:78%"><code>capture</code><span>A save state, a probe log, a disc-derived oracle.</span></li>
+    <li style="--w:78%"><code>capture</code><span>A save state, a log from the running game, or a value measured from the disc.</span></li>
     <li style="--w:48%"><code>decompiled-C</code><span>Ghidra's C, an inferred signature, or a label that someone typed into the database. Nobody has confirmed the claim against the instructions, so it is due for another check. It is not necessarily wrong.</span></li>
     <li style="--w:28%"><code>inference</code><span>Reasoning from surrounding facts or from absence, usually stated as such.</span></li>
   </ol>
   <p>A docs page is not a grade. A statement on a page has the grade of what it cites, and a statement with no citation is a hypothesis until someone reads the listing again. The grades show a reader how far to trust a claim. They also make audits easier, because most claims that turn out to be false are graded <code>decompiled-C</code>.</p>
+  <h3 id="falsified">Register of disproved readings</h3>
+  <p>An undocumented format leads different people to the same wrong readings, for the same reasons. A reading that turns out to be wrong is therefore kept, in <a href="../reference/re-do-not-re-walk.html">the register of disproved readings</a>. Each entry has three parts:</p>
+  <ol class="steps">
+    <li><b>The wrong reading</b><span>What it said, and why it looked right.</span></li>
+    <li><b>The evidence</b><span>The instruction, capture or count that disproved it.</span></li>
+    <li><b>The correct reading</b><span>What is true instead.</span></li>
+  </ol>
+  <p>An entry's verdict is not rewritten. New evidence moves it back to the <a href="../reference/open-rev-eng-threads.html">open questions</a>, which say what would settle them. The register is most useful for the readings that took the most work to disprove. Examples are a data block that looks like geometry, an opcode named after its least typical caller, and a global variable named after the most interesting of its readers instead of the main one.</p>
 </section>
 
-<section class="doc-section" id="traps" data-doc="common-mistakes">
-  <h2>Common mistakes</h2>
-  <p>Each of these has produced a wrong conclusion in this project. <a href="porting-by-reimplementation-mistakes.html">The page of common mistakes</a> has the cases and what is done about each.</p>
+<section class="doc-section" id="other-games" data-doc="starting-on-another-game">
+  <h2>Starting on another game</h2>
+  <p>First decide whether a new engine is the right route: <a href="decomp-recomp-reimplementation.html#choosing">choosing a route</a> has the questions to ask. Then do a small part of each step instead of finishing one step at a time:</p>
   <ul class="bullets">
-    <li>A passing test shows only what its author thought to check. A test that skipped, or that compares the port with itself, also passes (<a href="porting-by-reimplementation-mistakes.html#green-tests">passing tests</a>).</li>
-    <li>A test is only known to work once it has failed on the defect it guards (<a href="porting-by-reimplementation-mistakes.html#could-have-failed">tests that could not have failed</a>).</li>
-    <li>One good frame says nothing about the order or timing around it (<a href="porting-by-reimplementation-mistakes.html#still-cast">judging a cast by a still</a>).</li>
-    <li>A score with a tolerance reaches <code>1.000</code> before the pictures are the same (<a href="porting-by-reimplementation-mistakes.html#tolerance">scores with a tolerance</a>).</li>
-    <li>A save state carries the RAM of the disc that booted it, so a disc edit can look absent (<a href="porting-by-reimplementation-mistakes.html#old-ram">save states and patched discs</a>).</li>
-    <li>A function with no visible caller is not necessarily unused (<a href="porting-by-reimplementation-mistakes.html#no-static-caller">functions with no static caller</a>).</li>
-    <li>A scripted player can pass a point where a person would be stuck (<a href="porting-by-reimplementation-mistakes.html#a-test-player-can-do-what-a-person-cannot">test players</a>).</li>
-    <li>A cache that leaves out one of its inputs returns an old answer (<a href="porting-by-reimplementation-mistakes.html#speedup">speedups</a>).</li>
-    <li>A score can fall because a fix is right (<a href="porting-by-reimplementation-mistakes.html#score-fall">scores that fall</a>).</li>
+    <li>one format that can be read and written back</li>
+    <li>one script interpreter connected to a program that runs the engine</li>
+    <li>one value compared with the original over a few save states (<a href="retail-oracle-method.html#start">the order in which to build the checks</a>)</li>
   </ul>
-</section>
-
-<section class="doc-section" id="other-games" data-doc="applying-this-to-another-game">
-  <h2>Applying this to another game</h2>
-  <p>Most of the method and a good part of the code can be used for another game. <a href="reusing-for-other-ps1-games.html">Reusing for other PS1 games</a> sorts the crates and scripts by how far they can be reused, and names each assumption about Legaia that would be wrong for a second title. <a href="retail-oracle-method.html">The retail-oracle method</a> describes the measuring part for any game, with <a href="retail-oracle-method.html#start">an adoption order</a>.</p>
-  <p>Three questions to answer before starting:</p>
-  <ul class="bullets">
-    <li><strong>How much of the game is data?</strong> The more of its logic is bytecode and tables, the more a ported VM covers, and the stronger the case for reimplementing.</li>
-    <li><strong>Is there an emulator whose save states you can read?</strong> Without them there is no corpus, and nothing to measure accuracy with.</li>
-    <li><strong>What is the goal?</strong> If it is only retail behaviour on modern machines, another method may get there sooner.</li>
-  </ul>
-  <p>Then do a small part of each step instead of finishing one step at a time: one format that can be read and written back, one VM connected to a host, and one state channel over a few states. Start the evidence grades and the register of disproved readings on the first day, since they cost nothing to begin.</p>
+  <p>Start the evidence grades and the register of disproved readings on the first day, since they cost nothing to begin. If the game is on the PlayStation, part of this project's code can be used as it is (<a href="reusing-for-other-ps1-games.html">reusing the code</a>).</p>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="see-also">
   <h2>See also</h2>
-  <ul class="bullets">
-    <li><a href="method-overview.html">Overview of the method</a>: a short introduction that follows one round of the loop, up to a test on a real phone.</li>
-    <li><a href="../subsystems/engine.html">Engine reimplementation</a>: the port itself, with crate layering, hosts, fidelity, legal posture and how it is verified.</li>
-    <li><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/overview.md" target="_blank" rel="noopener">Overview</a>: the project in four parts, and the layers from the disc to its sub-assets.</li>
-    <li><a href="retail-oracle-method.html">The retail-oracle method</a>: the measuring part, written for any game.</li>
-    <li><a href="verification-ladder.html">The verification ladder</a>: every check from format docs to the full-game ladder, with its limits.</li>
-    <li><a href="ratchet-integrity.html">Ratchet integrity</a>: the rules for changing a committed baseline.</li>
-    <li><a href="reusing-for-other-ps1-games.html">Reusing for other PS1 games</a>: which crates and scripts can be reused.</li>
-    <li><a href="../reference/open-rev-eng-threads.html">Open RE threads</a> and <a href="../reference/re-do-not-re-walk.html">falsified readings</a>.</li>
-  </ul>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
+    <a href="porting-by-reimplementation-example.html">Worked examples</a>
+    <a href="retail-oracle-method.html">Checking a port against the original</a>
+    <a href="verification-ladder.html">The verification ladder</a>
+    <a href="../subsystems/engine.html">The engine itself</a>
+    <a href="../architecture.html">How the layers stack</a>
     <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/porting-by-reimplementation.md" target="_blank" rel="noopener">This page's source</a>
-    <a href="measuring-parity.html">Measuring against retail</a>
-    <a href="decomp-recomp-reimplementation.html">The case study</a>
   </div>
 </section>
 
 <style>
-
-  .pr-compare { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto auto auto auto auto; gap: 0 0.85rem; margin: 1rem 0 1.25rem; }
-  .pr-col { display: grid; grid-row: span 6; grid-template-rows: subgrid; gap: 0.6rem; border: 1px solid var(--border); background: var(--bg-card); border-radius: 8px; padding: 0.95rem 1rem; min-width: 0; }
-  .pr-col-this { border-color: var(--accent-line); }
-  .pr-col h3 { margin: 0; font-size: 1.02rem; }
-  .pr-this { display: inline-block; margin-left: 0.2rem; padding: 0 0.45rem; border-radius: 999px; background: var(--accent-soft); color: var(--text-bright); font-family: var(--font-mono); font-size: 0.7rem; font-weight: 500; vertical-align: 0.1em; white-space: nowrap; }
-  .pr-what { margin: 0; color: var(--text-muted); font-size: 0.92rem; line-height: 1.5; }
-  .pr-have, .pr-earn, .pr-exec, .pr-when { padding: 0.55rem 0.7rem; border-radius: 5px; border: 1px solid transparent; font-size: 0.92rem; line-height: 1.5; }
-  .pr-have { background: var(--ok-soft); border-color: var(--ok); }
-  .pr-earn { background: var(--warn-soft); border-color: var(--warn); }
-  .pr-exec, .pr-when { border-color: var(--border); }
-  .pr-tag { display: block; margin-bottom: 0.15rem; color: var(--text-bright); font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.04em; text-transform: uppercase; }
-
-
-
-
-
   .pr-grades { list-style: none; margin: 1rem 0 1.25rem; padding: 0; display: grid; gap: 0.7rem; }
   .pr-grades li { margin: 0; padding: 0 0 0.55rem; display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 0.2rem 0.9rem; line-height: 1.5; position: relative; }
   .pr-grades code { justify-self: start; align-self: start; }
   .pr-grades li::before { content: ""; position: absolute; left: 0; bottom: 0; height: 4px; width: var(--w); border-radius: 2px; background: var(--accent-line); }
-
-  .pr-yield { display: grid; gap: 0.5rem; margin: 1rem 0 1.25rem; }
-  .pr-yield-row { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: 0.75rem; align-items: center; font-size: 0.9rem; }
-  .pr-yield-bar { display: flex; height: 1.1rem; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; background: var(--bg-card); }
-  .pr-yield-bar i { display: block; height: 100%; }
-  .pr-y-def { background: var(--accent-line); }
-  .pr-y-row { background: var(--border-hi); }
-  .pr-y-key { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 2px; vertical-align: -0.1em; }
-  .pr-yield figcaption { color: var(--text-dim); font-size: 0.82rem; }
-
-  @media (max-width: 1000px) {
-    .pr-compare { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 0.85rem; }
-    .pr-col { grid-row: auto; grid-template-rows: none; }
-  }
-  @media (max-width: 720px) {
-    .pr-grades li { grid-template-columns: minmax(0, 1fr); }
-    .pr-yield-row { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
-  }
+  .rom-den { margin: 1rem 0 1.25rem; display: grid; gap: 0.5rem; }
+  .rom-den-row { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: 0.8rem; align-items: center; font-size: 0.9rem; }
+  .rom-den-bar { height: 0.9rem; border: 1px solid var(--border); border-radius: 3px; background: var(--bg-card); overflow: hidden; }
+  .rom-den-bar i { display: block; height: 100%; background: var(--accent-line); }
+  .rom-den figcaption { color: var(--text-dim); font-size: 0.82rem; }
+  @media (max-width: 720px) { .pr-grades li { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 620px) { .rom-den-row { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; } }
 </style>
-<span class="moved-ids" data-moved="porting-by-reimplementation-mistakes.html"><span id="a-test-player-can-do-what-a-person-cannot"></span><span id="could-have-failed"></span><span id="green-tests"></span><span id="no-static-caller"></span><span id="old-ram"></span><span id="score-fall"></span><span id="speedup"></span><span id="still-cast"></span><span id="tolerance"></span></span>
-<span class="moved-ids" data-moved="porting-by-reimplementation-checks.html"><span id="arms"></span><span id="coverage-patterns"></span></span>
-<span class="moved-ids" data-moved="porting-by-reimplementation-example.html"><span id="one-routine-caught"></span><span id="one-routine-check"></span><span id="one-routine-instructions"></span><span id="one-routine-rust"></span></span>
+
+<span class="moved-ids" data-moved="decomp-recomp-reimplementation.html"><span id="three-ways"></span><span id="three-ways-detail"></span><span id="why"></span><span id="costs"></span><span id="buys"></span><span id="boundary"></span><span id="complement"></span></span>
+<span class="moved-ids" data-moved="porting-by-reimplementation-example.html"><span id="one-routine"></span><span id="one-routine-caught"></span><span id="one-routine-check"></span><span id="one-routine-instructions"></span><span id="one-routine-rust"></span></span>
+<span class="moved-ids" data-moved="retail-oracle-method.html"><span id="measured"></span><span id="films"></span><span id="order-and-timing"></span><span id="shadows"></span><span id="wide"></span><span id="yield"></span><span id="arms"></span><span id="traps"></span><span id="a-test-player-can-do-what-a-person-cannot"></span><span id="could-have-failed"></span><span id="green-tests"></span><span id="no-static-caller"></span><span id="old-ram"></span><span id="score-fall"></span><span id="speedup"></span><span id="still-cast"></span><span id="tolerance"></span></span>
+<span class="moved-ids" data-moved="porting-by-reimplementation-checks.html"><span id="coverage"></span><span id="coverage-patterns"></span></span>
 <script src="../js/moved-ids.js"></script>
