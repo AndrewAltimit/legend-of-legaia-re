@@ -3,10 +3,12 @@
 //! game's launcher (`legaia-engine` with no subcommand) and the play
 //! window's own chrome (the key hint, the toggle notices, the `F12` panel).
 //!
-//! The dark palette is the launcher's: a deep blue-grey ground, lighter card
-//! and button tones, and the gold of the game's title lettering for the
-//! accent and the primary button. The light palette carries the same hues on
-//! a white ground, with the accent darkened until it reads on white.
+//! Both palettes are the project site's (the custom properties of
+//! `site/css/styles.css`): its blue-grey surfaces, its blue for the accent
+//! and the primary button, its green and amber. A test reads the stylesheet
+//! and holds the shared colours to it. The gold of the game's title lettering
+//! is kept for the one thing the site leaves to the browser: the ring round
+//! the control with keyboard focus.
 //!
 //! [`game_exit`] is the wording the launcher and Explorer share for a game
 //! that stopped with an error.
@@ -157,7 +159,7 @@ pub struct Palette {
     /// on every surface text sits on, and stays visibly dimmer than
     /// [`Self::ink_dim`].
     pub ink_faint: Rgb,
-    /// The title gold: headings, links, the selection outline.
+    /// The site's blue: headings, links, the selection outline.
     pub accent: Rgb,
     /// The primary button's fill.
     pub accent_fill: Rgb,
@@ -167,13 +169,13 @@ pub struct Palette {
     pub on_accent: Rgb,
     /// A selected row's fill.
     pub selection: Rgb,
-    /// A selected row's outline.
+    /// A selected row's outline, and its text in Explorer.
     pub selection_stroke: Rgb,
     /// The outline of a widget under the pointer.
     pub hover_stroke: Rgb,
     /// The ring round the control that has keyboard (or controller) focus:
-    /// a hue no fill uses, so a focused control never reads as the selected
-    /// one beside it (both of those are gold), at least 3:1 against every
+    /// gold, a hue no fill uses, so a focused control never reads as the
+    /// selected one beside it (which is blue), at least 3:1 against every
     /// surface it sits on.
     pub focus: Rgb,
     /// Success lines.
@@ -186,67 +188,66 @@ pub struct Palette {
     pub info: Rgb,
 }
 
-/// The dark palette: the launcher's.
+/// The dark palette: the site's default theme.
 pub const DARK: Palette = Palette {
-    ground: Rgb(14, 15, 24),
-    stage: Rgb(46, 50, 74),
-    band: Rgb(22, 24, 38),
-    card: Rgb(28, 31, 46),
-    stripe: Rgb(28, 31, 46),
-    raised: Rgb(38, 41, 61),
-    hover: Rgb(51, 59, 92),
-    focus_fill: Rgb(46, 52, 82),
-    pressed: Rgb(70, 62, 40),
-    open: Rgb(46, 50, 74),
-    rule: Rgb(61, 66, 92),
-    outline: Rgb(110, 118, 150),
-    ink: Rgb(237, 237, 245),
-    ink_dim: Rgb(153, 163, 189),
-    ink_faint: Rgb(128, 136, 160),
-    accent: Rgb(255, 209, 92),
-    accent_fill: Rgb(224, 179, 66),
-    accent_fill_focus: Rgb(255, 214, 102),
-    on_accent: Rgb(26, 20, 10),
-    selection: Rgb(120, 92, 30),
-    selection_stroke: Rgb(255, 209, 92),
-    hover_stroke: Rgb(200, 160, 70),
-    focus: Rgb(179, 217, 255),
-    good: Rgb(128, 219, 133),
-    warn: Rgb(255, 148, 92),
-    error: Rgb(255, 120, 120),
-    info: Rgb(179, 217, 255),
+    ground: Rgb(15, 17, 21),
+    stage: Rgb(58, 65, 80),
+    band: Rgb(20, 23, 29),
+    card: Rgb(26, 30, 38),
+    stripe: Rgb(26, 30, 38),
+    raised: Rgb(32, 37, 47),
+    hover: Rgb(44, 52, 68),
+    focus_fill: Rgb(40, 48, 63),
+    pressed: Rgb(31, 58, 110),
+    open: Rgb(44, 52, 68),
+    rule: Rgb(51, 58, 72),
+    outline: Rgb(111, 120, 138),
+    ink: Rgb(232, 235, 241),
+    ink_dim: Rgb(169, 177, 192),
+    ink_faint: Rgb(128, 137, 153),
+    accent: Rgb(107, 163, 255),
+    accent_fill: Rgb(47, 111, 230),
+    accent_fill_focus: Rgb(42, 102, 214),
+    on_accent: Rgb(255, 255, 255),
+    selection: Rgb(31, 68, 136),
+    selection_stroke: Rgb(169, 200, 255),
+    hover_stroke: Rgb(143, 184, 255),
+    focus: Rgb(255, 209, 92),
+    good: Rgb(70, 201, 141),
+    warn: Rgb(217, 168, 98),
+    error: Rgb(232, 138, 140),
+    info: Rgb(143, 211, 232),
 };
 
-/// The light palette: the same hues on white, the accent darkened to read
-/// on it.
+/// The light palette: the site's light theme.
 pub const LIGHT: Palette = Palette {
-    ground: Rgb(255, 255, 255),
-    stage: Rgb(196, 200, 214),
-    band: Rgb(244, 244, 248),
-    card: Rgb(250, 250, 252),
-    stripe: Rgb(234, 235, 242),
-    raised: Rgb(231, 231, 239),
-    hover: Rgb(214, 217, 230),
-    focus_fill: Rgb(224, 227, 238),
-    pressed: Rgb(246, 226, 180),
-    open: Rgb(222, 224, 234),
-    rule: Rgb(200, 203, 215),
-    outline: Rgb(128, 132, 148),
-    ink: Rgb(24, 26, 36),
-    ink_dim: Rgb(80, 86, 104),
-    ink_faint: Rgb(94, 100, 116),
-    accent: Rgb(132, 87, 8),
-    accent_fill: Rgb(224, 179, 66),
-    accent_fill_focus: Rgb(240, 196, 84),
-    on_accent: Rgb(26, 20, 10),
-    selection: Rgb(246, 214, 140),
-    selection_stroke: Rgb(110, 72, 0),
-    hover_stroke: Rgb(190, 140, 40),
-    focus: Rgb(30, 90, 170),
-    good: Rgb(28, 112, 38),
-    warn: Rgb(160, 74, 8),
-    error: Rgb(176, 32, 32),
-    info: Rgb(30, 90, 170),
+    ground: Rgb(246, 247, 249),
+    stage: Rgb(195, 202, 214),
+    band: Rgb(255, 255, 255),
+    card: Rgb(255, 255, 255),
+    stripe: Rgb(238, 242, 248),
+    raised: Rgb(230, 234, 241),
+    hover: Rgb(216, 223, 234),
+    focus_fill: Rgb(226, 233, 245),
+    pressed: Rgb(188, 208, 245),
+    open: Rgb(221, 227, 236),
+    rule: Rgb(201, 208, 219),
+    outline: Rgb(124, 133, 149),
+    ink: Rgb(16, 21, 28),
+    ink_dim: Rgb(75, 85, 99),
+    ink_faint: Rgb(98, 108, 123),
+    accent: Rgb(29, 91, 204),
+    accent_fill: Rgb(34, 100, 220),
+    accent_fill_focus: Rgb(29, 91, 204),
+    on_accent: Rgb(255, 255, 255),
+    selection: Rgb(207, 223, 251),
+    selection_stroke: Rgb(29, 91, 204),
+    hover_stroke: Rgb(91, 139, 224),
+    focus: Rgb(154, 74, 0),
+    good: Rgb(23, 118, 75),
+    warn: Rgb(143, 91, 0),
+    error: Rgb(173, 54, 54),
+    info: Rgb(15, 100, 120),
 };
 
 /// The palette for a dark or a light surface.
@@ -381,9 +382,9 @@ pub mod chrome {
     /// lines sit over the game itself, so the plate has to carry the text
     /// over the worst picture behind it: a light plate over a black screen
     /// (the title, a fade) greys far sooner than a dark plate over a bright
-    /// one, and at the dark plate's 0.7 the light inks fell under 3:1.
+    /// one. At 0.7 either palette's heading ink fell under 3:1.
     pub const fn notice_scrim_alpha(dark: bool) -> f32 {
-        if dark { 0.7 } else { 0.92 }
+        if dark { 0.85 } else { 0.92 }
     }
 
     /// The role an option row's value takes, one rule for the launcher's list
@@ -524,6 +525,10 @@ mod tests {
             p.ink.contrast(p.selection) >= 4.5,
             "{name}: selected row text"
         );
+        assert!(
+            p.selection_stroke.contrast(p.selection) >= 4.5,
+            "{name}: selected tab text"
+        );
         // The focused row of an option list: its label and every value ink
         // at AA, a faint row's text over the 3:1 an inactive control's text
         // is held to, and the band visibly apart from the card it crosses.
@@ -549,12 +554,12 @@ mod tests {
         );
         for f in [p.accent_fill, p.accent_fill_focus] {
             assert!(
-                p.on_accent.contrast(f) >= 7.0,
+                p.on_accent.contrast(f) >= 4.5,
                 "{name}: primary button text"
             );
         }
         // The focus ring stands off every surface and every button state it
-        // rings, the selected (gold) row among them: WCAG's 3:1 for a
+        // rings, the selected row among them: WCAG's 3:1 for a
         // control's boundary.
         for s in [
             p.ground,
@@ -568,9 +573,9 @@ mod tests {
         ] {
             assert!(p.focus.contrast(s) >= 3.0, "{name}: focus ring on {s:?}");
         }
-        // ... and is not the gold of a selection or the pointer's outline.
-        for gold in [p.selection_stroke, p.hover_stroke, p.accent] {
-            assert_ne!(p.focus, gold, "{name}: focus ring is a gold");
+        // ... and is not the blue of a selection or the pointer's outline.
+        for other in [p.selection_stroke, p.hover_stroke, p.accent] {
+            assert_ne!(p.focus, other, "{name}: focus ring looks selected");
         }
     }
 
@@ -618,9 +623,9 @@ mod tests {
                 );
             }
         }
-        // The light plate at the dark one's alpha is the defect this holds
+        // A thinner light plate is the defect this holds
         // off: the heading ink under 3:1 over a black screen.
-        let weak = over(LIGHT.ground, Rgb(0, 0, 0), chrome::notice_scrim_alpha(true));
+        let weak = over(LIGHT.ground, Rgb(0, 0, 0), 0.7);
         assert!(LIGHT.get(chrome::HEADING).contrast(weak) < 3.0);
     }
 
@@ -642,19 +647,51 @@ mod tests {
         assert!((Rgb(0x77, 0x77, 0x77).contrast(white) - 4.48).abs() < 0.02);
     }
 
+    /// The programs and the site are one product: a colour both have is one
+    /// colour. The rest (the ring, the pressed tones, the brighter secondary
+    /// text a small bitmap font wants) is this crate's own.
     #[test]
-    fn launcher_values_survive_the_round_trip() {
-        // The launcher's palette was written as floats; the tokens are those
-        // floats to the nearest 8-bit step.
-        let close = |c: Rgb, f: [f32; 3]| {
-            let g = c.to_f32();
-            (0..3).all(|i| (g[i] - f[i]).abs() <= 0.5 / 255.0 + 1e-6)
+    fn the_shared_colours_are_the_sites() {
+        let css = include_str!("../../../site/css/styles.css");
+        let theme = |opens: &str| {
+            let at = css.find(opens).unwrap_or_else(|| panic!("no {opens}"));
+            &css[at..at + css[at..].find("\n}").unwrap()]
         };
-        assert!(close(DARK.accent, [1.0, 0.82, 0.36]));
-        assert!(close(DARK.ground, [0.055, 0.06, 0.095]));
-        assert!(close(DARK.card, [0.11, 0.12, 0.18]));
-        assert!(close(DARK.ink, [0.93, 0.93, 0.96]));
-        assert!(close(DARK.accent_fill, [0.88, 0.70, 0.26]));
+        let token = |block: &str, name: &str| {
+            let line = block
+                .lines()
+                .find_map(|l| l.trim().strip_prefix(name)?.strip_prefix(':'))
+                .unwrap_or_else(|| panic!("no {name}"));
+            let hex = line.trim().strip_prefix('#').unwrap();
+            let byte = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).unwrap();
+            Rgb(byte(0), byte(2), byte(4))
+        };
+        let (dark, light) = (theme("\n:root {"), theme("\n:root[data-theme=\"light\"] {"));
+        for (block, name, ours) in [
+            (dark, "--bg", DARK.ground),
+            (dark, "--bg-raised", DARK.band),
+            (dark, "--bg-card", DARK.card),
+            (dark, "--bg-card-hi", DARK.raised),
+            (dark, "--border-hi", DARK.rule),
+            (dark, "--text-bright", DARK.ink),
+            (dark, "--text-dim", DARK.ink_faint),
+            (dark, "--accent", DARK.accent),
+            (dark, "--acc-fill", DARK.accent_fill),
+            (dark, "--ok", DARK.good),
+            (dark, "--warn", DARK.warn),
+            (light, "--bg", LIGHT.ground),
+            (light, "--bg-raised", LIGHT.band),
+            (light, "--bg-card", LIGHT.card),
+            (light, "--text-bright", LIGHT.ink),
+            (light, "--text-dim", LIGHT.ink_faint),
+            (light, "--accent", LIGHT.accent),
+            (light, "--acc-fill", LIGHT.accent_fill),
+            (light, "--ok", LIGHT.good),
+            (light, "--warn", LIGHT.warn),
+            (light, "--trap", LIGHT.error),
+        ] {
+            assert_eq!(token(block, name), ours, "{name}");
+        }
         assert_eq!(palette(true), &DARK);
         assert_eq!(palette(false), &LIGHT);
     }

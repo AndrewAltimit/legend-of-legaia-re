@@ -71,7 +71,7 @@
 //! The screen is keyboard-first: arrows move, Enter activates, Left / Right
 //! change a value, Tab jumps between the columns, Page Up / Page Down / Home
 //! / End move through the option list, Delete puts the focused option back
-//! on its default (a changed row carries a gold dot), Esc goes back a level
+//! on its default (a changed row carries a blue dot), Esc goes back a level
 //! as Circle does and quits from the options; the mouse
 //! hovers, clicks (right-click steps a value back, middle-click restores the
 //! default) and its wheel scrolls the option list.
@@ -524,10 +524,10 @@ use legaia_app_theme::Role;
 const INK: Role = Role::Ink;
 const DIM: Role = Role::InkDim;
 const FAINT: Role = Role::InkFaint;
-const GOLD: Role = Role::Accent;
+const ACCENT: Role = Role::Accent;
 const GOOD: Role = Role::Good;
 const WARN: Role = Role::Warn;
-const ON_GOLD: Role = Role::OnAccent;
+const ON_ACCENT: Role = Role::OnAccent;
 const BODY: Role = Role::Ground;
 const BAND: Role = Role::Band;
 const CARD: Role = Role::Card;
@@ -537,9 +537,9 @@ const FOCUS: Role = Role::Hover;
 const ROW_FOCUS: Role = Role::FocusFill;
 const BUTTON: Role = Role::Raised;
 const PRIMARY_FOCUS: Role = Role::AccentFillFocus;
-/// The ring round the button with keyboard or controller focus: the blue
-/// Explorer rings its focused control in, a hue no fill uses. A gold ring
-/// read the same as the *Update* button's resting one beside it.
+/// The ring round the button with keyboard or controller focus: the gold
+/// Explorer rings its focused control in, a hue no fill uses, so it never
+/// reads as the *Update* button's resting ring beside it.
 const FOCUS_RING: Role = Role::Focus;
 const RULE: Role = Role::Rule;
 const KEY: Role = legaia_app_theme::chrome::KEY;
@@ -960,6 +960,9 @@ struct LauncherApp {
     asking: Option<(Receiver<Answer>, Asked)>,
     /// The patched copy being made ([`patching`]).
     patching: Option<patching::PatchJob>,
+    /// When the last patch run ended: an `Esc` meant to stop it that comes
+    /// a moment late does not quit the launcher.
+    patch_ended: Option<Instant>,
     font: legaia_font::Font,
     /// Whether [`Self::font`] is the disc's own (vs the built-in one).
     disc_font: bool,
@@ -1230,6 +1233,7 @@ impl LauncherApp {
             starting: false,
             asking: None,
             patching: None,
+            patch_ended: None,
             pad: None,
             controllers: Vec::new(),
             nav_repeat: NavRepeat::default(),
@@ -1379,9 +1383,9 @@ impl LauncherApp {
             return;
         }
         // Black letter shadows smear into dark ink: on a light card, and on
-        // the dark palette's one gold fill (the focused Play). The light
+        // the dark palette's one accent fill (the focused Play). The light
         // palette draws every glyph from the shadowless atlas; the dark one
-        // stacks that atlas under the shadowed one, and dark-on-gold text
+        // stacks that atlas under the shadowed one, and text on that fill
         // samples the lower copy ([`Canvas::plain_dy`]).
         let plain = self.font.atlas_rgba_without_shadow();
         let (w, h) = self.font.atlas_dimensions();
@@ -1395,6 +1399,10 @@ impl LauncherApp {
             (plain, h)
         };
         if let Some(r) = self.win.renderer() {
+            // The palette as written: the console's 5-bit tint, right for the
+            // game's own menus, moved every surface here off the shade the
+            // other programs and the site draw.
+            r.set_ui_psx_tint(false);
             let uploaded = r.upload_font_atlas(&pixels, w, rows);
             match uploaded {
                 Ok(a) => self.atlas = Some(a),
@@ -1539,7 +1547,7 @@ impl LauncherApp {
                     format!("Disc ready. Press {} to play.", self.play_key()),
                     GOOD,
                 )];
-                status.extend(note.map(|n| (n, GOLD)));
+                status.extend(note.map(|n| (n, ACCENT)));
                 self.status = Some(status);
             }
             Err(p) => {
@@ -1655,7 +1663,10 @@ impl LauncherApp {
     /// ([`Self::poll_asking`]).
     fn wait_for_file(&mut self, answer: Receiver<Answer>, what: Asked) {
         self.asking = Some((answer, what));
-        self.status = Some(vec![(ASKING.into(), GOLD), (asking_hint(what).into(), DIM)]);
+        self.status = Some(vec![
+            (ASKING.into(), ACCENT),
+            (asking_hint(what).into(), DIM),
+        ]);
         self.win.request_redraw();
     }
 
@@ -3060,7 +3071,7 @@ impl LauncherApp {
         !matches!(self.updater.state(), State::Checking | State::UpToDate)
     }
 
-    /// The *Update* button beside *Play online*: gold while a newer release
+    /// The *Update* button beside *Play online*: blue while a newer release
     /// is on offer (`hits` gets it), its progress while it installs. Draws
     /// nothing when there is no update.
     fn update_button(&self, c: &mut Canvas, hits: &mut Vec<(Item, Rect)>) {
@@ -3078,21 +3089,21 @@ impl LauncherApp {
             c.rect(r, BUTTON);
         }
         if !button {
-            c.outline(r, GOLD);
-            c.text_centered(r, &label, GOLD);
+            c.outline(r, ACCENT);
+            c.text_centered(r, &label, ACCENT);
             return;
         }
         hits.push((Item::Update, r));
         let focused = self.focus == Item::Update;
         let failed = matches!(self.updater.state(), State::Failed(..));
-        // Ringed in gold even unfocused, so it stands out from the plain
-        // buttons; a gold fill stays the focus's alone (beside a focused
+        // Ringed in the accent even unfocused, so it stands out from the plain
+        // buttons; an accent fill stays the focus's alone (beside a focused
         // *Play*, two filled buttons left no telling which held it). A
         // failure rings and letters it in the warning colour. Focused, it
         // takes the focus ring every button does.
         let (bg, ink, ring) = match (failed, focused) {
-            (false, true) => (PRIMARY_FOCUS, ON_GOLD, FOCUS_RING),
-            (false, false) => (BUTTON, GOLD, GOLD),
+            (false, true) => (PRIMARY_FOCUS, ON_ACCENT, FOCUS_RING),
+            (false, false) => (BUTTON, ACCENT, ACCENT),
             (true, true) => (FOCUS, WARN, FOCUS_RING),
             (true, false) => (BUTTON, WARN, WARN),
         };
@@ -3662,7 +3673,7 @@ impl LauncherApp {
         if launcher::is_disc_patch_file(path) {
             return (
                 "Patch",
-                GOLD,
+                ACCENT,
                 "Apply this patch or language pack to a copy of your disc, and play that.".into(),
             );
         }
@@ -4627,7 +4638,7 @@ impl LauncherApp {
         let sq = c.stage.squeeze;
         c.band_to_top(HEADER_H, BAND);
         c.full_width(HEADER_H, 1, RULE);
-        c.text_scaled(PAD, 7 + sq / 2, TITLE, GOLD, 2);
+        c.text_scaled(PAD, 7 + sq / 2, TITLE, ACCENT, 2);
         let key_hint = self.key_hint();
         let head = header_right(
             c,
@@ -4675,11 +4686,11 @@ impl LauncherApp {
             let enabled = self.patching.is_none()
                 && (!matches!(item, Item::Play | Item::Online) || self.can_play());
             let (bg, ink) = match (*item == Item::Play, enabled, focused) {
-                // Unfocused, Play keeps its gold in the label only: a gold
+                // Unfocused, Play keeps its accent in the label only: an accent
                 // fill a shade off the focused one read as the focus itself
                 // while the hand was on another button.
-                (true, true, false) => (BUTTON, GOLD),
-                (true, true, true) => (PRIMARY_FOCUS, ON_GOLD),
+                (true, true, false) => (BUTTON, ACCENT),
+                (true, true, true) => (PRIMARY_FOCUS, ON_ACCENT),
                 (_, false, f) => (if f { FOCUS } else { BUTTON }, FAINT),
                 (false, true, true) => (FOCUS, INK),
                 (false, true, false) => (BUTTON, INK),
@@ -4687,7 +4698,7 @@ impl LauncherApp {
             c.rect(r, bg);
             if *item == page {
                 // Marked as the focused row of a list is: the page's button.
-                c.rect(Rect::new(r.x, r.y, 3, r.h), GOLD);
+                c.rect(Rect::new(r.x, r.y, 3, r.h), ACCENT);
             }
             if focused {
                 c.outline(r, FOCUS_RING);
@@ -4844,7 +4855,7 @@ impl LauncherApp {
             Rect::new(help.x + 4, index.top, help.w - 8, ROW_PITCH - 1),
             BAND,
         );
-        c.text(help.x + 8, index.top, "Sections", GOLD);
+        c.text(help.x + 8, index.top, "Sections", ACCENT);
         let here = match self.focus {
             Item::Opt(row) => launcher::group_of(row),
             _ => "",
@@ -4863,7 +4874,7 @@ impl LauncherApp {
             }
             let ink = if hovered || here == *name { INK } else { DIM };
             if here == *name {
-                c.rect(Rect::new(r.x, r.y, 2, r.h), GOLD);
+                c.rect(Rect::new(r.x, r.y, 2, r.h), ACCENT);
             }
             // How many of its rows are off their default, with the list's
             // own mark for one.
@@ -4871,8 +4882,8 @@ impl LauncherApp {
             if changed > 0 {
                 let note = changed.to_string();
                 let x = r.x + r.w - 8 - c.width(&note);
-                c.text(x, r.y, &note, GOLD);
-                c.rect(Rect::new(x - 7, r.y + 4, 3, 3), GOLD);
+                c.text(x, r.y, &note, ACCENT);
+                c.rect(Rect::new(x - 7, r.y + 4, 3, 3), ACCENT);
                 room = x - 9 - (r.x + 6);
             }
             c.text(r.x + 6, r.y, &c.ellipsize_right(name, room), ink);
@@ -5095,7 +5106,7 @@ impl LauncherApp {
                 ),
             ),
             (None, Some(DiscProblem::NotSet)) | (None, None) => {
-                (GOLD, "Choose your Legend of Legaia disc image".into())
+                (ACCENT, "Choose your Legend of Legaia disc image".into())
             }
             // The remembered disc broke: say so, not "that file".
             (None, Some(p)) => (
@@ -5116,11 +5127,11 @@ impl LauncherApp {
                     Some(DiscProblem::Missing(_) | DiscProblem::Moved(_))
                 ) =>
             {
-                (GOLD, "Found your disc in another folder".to_string())
+                (ACCENT, "Found your disc in another folder".to_string())
             }
             // The release it is, as the ready headline names it.
             (None, Some(found)) => (
-                GOLD,
+                ACCENT,
                 format!(
                     "Found your disc: Legend of Legaia ({})",
                     found.version().name()
@@ -5130,7 +5141,7 @@ impl LauncherApp {
         };
         // A path being typed after one that failed is not the one refused.
         let (accent, head) = if self.disc.is_none() && !self.typed.is_empty() && !self.typed_tried {
-            (GOLD, TYPED_PATH_HEAD.to_string())
+            (ACCENT, TYPED_PATH_HEAD.to_string())
         } else {
             (accent, head)
         };
@@ -5155,7 +5166,7 @@ impl LauncherApp {
             }
         }
         let (line, ink) = if !self.typed.is_empty() {
-            (format!("Path: {}_", self.typed), GOLD)
+            (format!("Path: {}_", self.typed), ACCENT)
         } else if let Some(d) = self.disc.as_ref().or(self.found_disc.as_ref()) {
             (d.path.display().to_string(), DIM)
         } else {
@@ -5217,7 +5228,7 @@ impl LauncherApp {
         let (value, ink) = if !self.find.is_empty() {
             (format!("{} found", self.shown_rows().len()), DIM)
         } else if self.changed_only.is_some() {
-            ("Changed only".to_string(), GOLD)
+            ("Changed only".to_string(), ACCENT)
         } else {
             match self.changed_rows().len() {
                 0 => ("All".to_string(), DIM),
@@ -5235,7 +5246,7 @@ impl LauncherApp {
         if !self.find.is_empty() {
             // The end of a long text is what is being typed.
             let text = c.ellipsize_left(&format!("Find: {}_", self.find), room);
-            c.text(panel.x + 10, y, &text, GOLD);
+            c.text(panel.x + 10, y, &text, ACCENT);
             return;
         }
         let label = if self.pad_last.is_some() || crate::platform::get().is_some() {
@@ -5277,7 +5288,7 @@ impl LauncherApp {
                     // group reads as one block without a rule crowding the
                     // row above it.
                     c.rect(Rect::new(panel.x + 4, y, panel.w - 14, ROW_PITCH - 1), BAND);
-                    c.text(panel.x + 8, y, h, GOLD);
+                    c.text(panel.x + 8, y, h, ACCENT);
                     y += ROW_PITCH;
                     continue;
                 }
@@ -5343,11 +5354,11 @@ impl LauncherApp {
                 self.back_arrow
                     .set(Some(Rect::new(vx - 5, y - 1, w, ROW_PITCH)));
             }
-            // A row moved off its first-start value carries a gold dot
+            // A row moved off its first-start value carries a blue dot
             // before its value, so a player can see at a glance what they
             // changed (`Delete` puts it back).
             if !muted && !row.is_default(&self.options, &self.settings) {
-                c.rect(Rect::new(vx - 8, y + 4, 3, 3), GOLD);
+                c.rect(Rect::new(vx - 8, y + 4, 3, 3), ACCENT);
             }
             y += ROW_PITCH;
         }
@@ -5390,9 +5401,9 @@ impl LauncherApp {
             Rect::new(panel.x + 4, y - 1, panel.w - 8, ROW_PITCH - 1),
             BAND,
         );
-        c.text(panel.x + 10, y - 1, "Button", GOLD);
-        c.text(keys_right - c.width("Keyboard"), y - 1, "Keyboard", GOLD);
-        c.text(right - c.width(PAD_HEADING), y - 1, PAD_HEADING, GOLD);
+        c.text(panel.x + 10, y - 1, "Button", ACCENT);
+        c.text(keys_right - c.width("Keyboard"), y - 1, "Keyboard", ACCENT);
+        c.text(right - c.width(PAD_HEADING), y - 1, PAD_HEADING, ACCENT);
         y += ROW_PITCH;
         for (i, row) in self
             .rebind
@@ -5410,11 +5421,11 @@ impl LauncherApp {
             }
             c.text(panel.x + 10, y, button_label(row.button.name()), INK);
             // Key names take the key ink the play window's F12 panel and
-            // Explorer's shortcut list use (`chrome::KEY`); gold is for
+            // Explorer's shortcut list use (`chrome::KEY`); the accent is for
             // headings and values here.
             if waiting == Some(i as u8) {
                 let shown = "Press a key or button...";
-                c.text(right - c.width(shown), y, shown, GOLD);
+                c.text(right - c.width(shown), y, shown, ACCENT);
             } else {
                 let (keys, ink) = match keys_for_button(mapping, row.button.name()) {
                     k if k.is_empty() => ("No key".to_string(), WARN),
@@ -5466,7 +5477,7 @@ impl LauncherApp {
             let index = match *line {
                 RecentLine::Heading(h) => {
                     c.rect(Rect::new(panel.x + 4, y, panel.w - 14, ROW_PITCH - 1), BAND);
-                    c.text(panel.x + 8, y, h, GOLD);
+                    c.text(panel.x + 8, y, h, ACCENT);
                     y += ROW_PITCH;
                     continue;
                 }
@@ -5556,7 +5567,7 @@ impl LauncherApp {
                 } else if self.disc.is_some() && self.panel == Panel::Options {
                     "Start the game at the title screen. In game, F12 or Select+Start \
                      opens these options. Values in green differ from the original game; \
-                     gold ones are the port's own settings."
+                     blue ones are the port's own settings."
                         .into()
                 } else if self.disc.is_some() {
                     // Beside the Controls, Recent or Mods page there are no
@@ -5777,7 +5788,7 @@ impl LauncherApp {
         {
             if !row.is_default(&self.options, &self.settings) {
                 // The default note names the original's value too.
-                lines.push((default_note(row), GOLD));
+                lines.push((default_note(row), ACCENT));
             } else if !(self.settings.switches.retail && row.overridden_by_retail())
                 && let Some(note) = original_note(row, &self.options, &self.settings)
             {
@@ -5818,7 +5829,7 @@ impl LauncherApp {
             canvas.fill_surface(BODY);
             let k = 2;
             let x = (STAGE_W - canvas.width(STARTING) * k) / 2;
-            canvas.text_scaled(x, STAGE_H / 2 - 12, STARTING, GOLD, k);
+            canvas.text_scaled(x, STAGE_H / 2 - 12, STARTING, ACCENT, k);
         } else {
             self.layout(&mut canvas, &mut hits);
         }
@@ -6218,7 +6229,11 @@ impl ApplicationHandler for LauncherApp {
                         if typing {
                             self.typed.clear();
                             self.typed_tried = false;
-                        } else if !self.go_back() {
+                        } else if !self.go_back()
+                            && self
+                                .patch_ended
+                                .is_none_or(|t| t.elapsed() > Duration::from_millis(1500))
+                        {
                             evl.exit();
                         }
                     }
@@ -6479,8 +6494,8 @@ struct Canvas<'a> {
     /// Set the built-in font 6 px a character instead of its 8 (its glyphs
     /// are 5 px wide; the wider pitch is for the game HUD's fallback).
     condense: bool,
-    /// Atlas rows from a glyph to its shadowless copy, which dark-on-gold
-    /// text ([`Role::OnAccent`]) is drawn from.
+    /// Atlas rows from a glyph to its shadowless copy, which text on an
+    /// accent fill ([`Role::OnAccent`]) is drawn from.
     plain_dy: u32,
     stage: Stage,
     draws: Vec<TextDraw>,
@@ -6527,14 +6542,14 @@ impl Canvas<'_> {
         });
     }
 
-    /// The focused row's mark: a lighter band with a gold bar down its left
+    /// The focused row's mark: a lighter band with a blue bar down its left
     /// edge, drawn *under* the list's rows. Rows sit closer than the font's
     /// descenders reach, so a band drawn in row order cut the bottom off the
     /// row above it.
     fn focus_row(&mut self, r: Rect) {
         let above = self.draws.split_off(self.list_mark.min(self.draws.len()));
         self.rect(r, ROW_FOCUS);
-        self.rect(Rect::new(r.x, r.y, 2, r.h), GOLD);
+        self.rect(Rect::new(r.x, r.y, 2, r.h), ACCENT);
         self.draws.extend(above);
     }
 
@@ -7095,7 +7110,7 @@ fn saves_left_status(old: &Path) -> Vec<Message> {
     vec![
         (
             "Portable: your earlier saves are not here yet.".into(),
-            GOLD,
+            ACCENT,
         ),
         (
             format!(
@@ -7443,7 +7458,7 @@ const FULL_BUTTONS: i32 = 3;
 /// and [`Stage::extra_w`] columns wider than the base one.
 /// The *UI layout* row's preset previews along the bottom of the help box
 /// `help`, each a schematic 16:9 frame (`ui_layout::preset_thumbnail`) over
-/// its name, the chosen one ringed in gold. Returns the stage row the help
+/// its name, the chosen one ringed in the accent. Returns the stage row the help
 /// text must stop above.
 fn ui_layout_previews(
     c: &mut Canvas,
@@ -7477,7 +7492,7 @@ fn ui_layout_previews(
         let frame = Rect::new(x, top, w, h);
         c.outline(
             Rect::new(x - 1, top - 1, w + 2, h + 2),
-            if p == chosen { GOLD } else { FAINT },
+            if p == chosen { ACCENT } else { FAINT },
         );
         let st = c.stage;
         let mut quad = |r: [f32; 4], color: [f32; 4]| {
@@ -7504,7 +7519,7 @@ fn ui_layout_previews(
             quad(r.rect, color);
         }
         let name = p.title();
-        let ink = if p == chosen { GOLD } else { DIM };
+        let ink = if p == chosen { ACCENT } else { DIM };
         c.text(
             cell_x + (cells[i] - c.width(name)) / 2,
             top + h + 2,
@@ -8038,16 +8053,16 @@ mod tests {
         assert!(with > count(&app), "the note adds its glyphs");
     }
 
-    /// Dark-on-gold text takes its glyphs from the shadowless copy of the
+    /// Text on the accent fill takes its glyphs from the shadowless copy of the
     /// atlas; every other ink keeps the shadowed one.
     #[test]
-    fn text_on_the_gold_fill_draws_without_letter_shadows() {
+    fn text_on_the_accent_fill_draws_without_letter_shadows() {
         let font = legaia_font::Font::placeholder();
         let mut c = canvas(&font);
         c.plain_dy = 64;
         c.text(0, 0, "Play", INK);
         let shadowed: Vec<_> = c.draws.drain(..).map(|d| d.src).collect();
-        c.text(0, 0, "Play", ON_GOLD);
+        c.text(0, 0, "Play", ON_ACCENT);
         let plain: Vec<_> = c.draws.iter().map(|d| d.src).collect();
         assert_eq!(shadowed.len(), plain.len());
         for (a, b) in shadowed.iter().zip(&plain) {
@@ -8519,7 +8534,7 @@ mod tests {
             out.push((row.label().into(), one(row.help())));
             out.push((
                 format!("{} (changed)", row.label()),
-                vec![(row.help().to_string(), DIM), (default_note(row), GOLD)],
+                vec![(row.help().to_string(), DIM), (default_note(row), ACCENT)],
             ));
             if let Some(orig) = row.original_value() {
                 out.push((
@@ -8539,7 +8554,7 @@ mod tests {
         for what in [Asked::Finder(FinderTarget::Disc), Asked::UiLayout] {
             out.push((
                 format!("file dialog open ({what:?})"),
-                vec![(ASKING.into(), GOLD), (asking_hint(what).into(), DIM)],
+                vec![(ASKING.into(), ACCENT), (asking_hint(what).into(), DIM)],
             ));
         }
         out.push((
@@ -8631,7 +8646,7 @@ mod tests {
             "experimental disc ready".into(),
             vec![
                 ("Disc ready. Press Enter to play.".into(), GOOD),
-                (EXPERIMENTAL_DISC_NOTE.into(), GOLD),
+                (EXPERIMENTAL_DISC_NOTE.into(), ACCENT),
             ],
         ));
         out.push((

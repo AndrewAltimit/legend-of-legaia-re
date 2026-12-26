@@ -164,6 +164,12 @@ impl Patch {
             }
         };
         let stem = stem.unwrap_or_else(|| copy_name(&self.name));
+        // The copy was whole when the player stopped it: still not wanted.
+        let wanted = || match stop.load(Ordering::Relaxed) {
+            true => Err(PatchProblem::plain("stopped")),
+            false => Ok(()),
+        };
+        wanted()?;
         let written =
             |e: std::io::Error| PatchProblem::plain(format!("the copy could not be written ({e})"));
         // Checked before it replaces a copy that plays.
@@ -176,6 +182,7 @@ impl Patch {
                 "The patch is likely for another disc, or changes what the port relies on.",
             )
         })?;
+        wanted()?;
         let bin = out_dir.join(format!("{stem}.bin"));
         let cue = out_dir.join(format!("{stem}.cue"));
         std::fs::rename(&part.0, &bin).map_err(written)?;

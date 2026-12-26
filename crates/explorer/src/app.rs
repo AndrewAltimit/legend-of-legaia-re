@@ -551,7 +551,7 @@ pub struct App {
     asking: Option<(DialogAnswer, crate::file_browser::Purpose)>,
     /// The in-app file browser while it is open (`crate::file_browser`).
     file_browser: Option<crate::file_browser::FileBrowser>,
-    /// The disc offered on the start page's gold button: the one the game
+    /// The disc offered on the start page's main button: the one the game
     /// itself boots while it is not on the recent list
     /// ([`crate::launch::engine_disc_offer`]), the disc opened last found
     /// in another folder, or a dump found on a first run.
@@ -598,7 +598,7 @@ impl App {
         let open = initial.or_else(|| last.clone().filter(|p| p.exists()));
         // A disc that moved is looked for under its own name in the usual
         // folders, as the game's launcher looks for its remembered disc: found,
-        // it takes the start page's gold button in place of the warning.
+        // it takes the start page's main button in place of the warning.
         let mut moved = None;
         if open.is_none()
             && let Some(gone) = last.filter(|p| !p.exists())
@@ -1440,6 +1440,9 @@ impl App {
     /// [`default_export_dir`]. A controller's export lands here; the save
     /// window opens here.
     fn export_dir(&self) -> PathBuf {
+        if let Some(dir) = &self.auto.export_dir {
+            return dir.clone();
+        }
         self.explorer
             .settings
             .last_export_dir
@@ -4830,7 +4833,7 @@ impl App {
                         let mut first_focus: Option<egui::Response> = None;
                         // A disc already on this computer (found by name, or
                         // the one the game uses) is the first-run's one-press
-                        // way in: it takes the gold button, and the file
+                        // way in: it takes the main button, and the file
                         // dialog steps beside it.
                         let offer = self.game_disc.clone().map(|disc| {
                             let name = disc.file_name().map_or_else(

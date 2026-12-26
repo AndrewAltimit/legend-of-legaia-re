@@ -49,14 +49,16 @@ still-sRGB-encoded `[r, g, b, 1.0]` a texture-modulating draw expects. Each
 `Palette` names roles, not hues: `ground` / `band` / `card` / `stripe` for
 surfaces from deepest up, `stage` for the mid-tone backdrop behind a preview
 (Explorer's 3D view: a near-black mesh and a bright one both stand off it), `raised` / `hover` / `pressed` / `open` for a
-button's states, `focus_fill` for the band under the focused row of an option list (the launcher's, the `F12` pages'), `rule` for separators, `outline` for a control's edge and `focus` for the ring round the control with keyboard or controller focus (a blue no fill uses, so focus never reads as the gold of a selection; Explorer's focused widget and the launcher's focused button both wear it, the launcher's through `Role::Focus`),
-`ink` / `ink_dim` / `ink_faint` for text, `accent` (the gold of the game's
-title lettering) with `accent_fill` / `on_accent` for the one primary button a
+button's states, `focus_fill` for the band under the focused row of an option list (the launcher's, the `F12` pages'), `rule` for separators, `outline` for a control's edge and `focus` for the ring round the control with keyboard or controller focus (a gold no fill uses, so focus never reads as the blue of a selection; Explorer's focused widget and the launcher's focused button both wear it, the launcher's through `Role::Focus`),
+`ink` / `ink_dim` / `ink_faint` for text, `accent` (the site's
+blue) with `accent_fill` / `on_accent` for the one primary button a
 screen has, and `good` / `warn` / `error` / `info` for status lines.
 
-`DARK` is the launcher's palette, each of its original float colours rounded
-to the nearest 8-bit step. `LIGHT` carries the same hues on white, with the
-accent darkened until it reads there. Explorer's themes apply the
+`DARK` and `LIGHT` are the project site's two themes: surfaces, accent, primary
+button, body text, hint text, green and amber are the custom properties of
+`site/css/styles.css`, and a test reads the stylesheet and compares them. What
+the site has no colour for (the focus ring, the pressed and focused tones, the
+secondary ink) is chosen here. Explorer's themes apply the
 surface, button (`raised` / `hover` / `pressed` / `open`), accent, selection,
 error, outline and text roles: a label is `ink_dim` (the launcher's help box),
 a button's label and strong text `ink` (the launcher's buttons), separators

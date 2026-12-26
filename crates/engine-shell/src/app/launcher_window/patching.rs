@@ -89,9 +89,11 @@ impl LauncherApp {
             // The copy is written, but putting the patch on it and checking
             // that it plays take as long again on a slow drive: a full bar
             // that stood there read as stuck.
-            let how_far = if job.stop.load(Ordering::Relaxed) {
-                "Stopping...".to_string()
-            } else if job.shown >= 100 {
+            if job.stop.load(Ordering::Relaxed) {
+                self.status = Some(vec![("Stopping...".into(), DIM)]);
+                return;
+            }
+            let how_far = if job.shown >= 100 {
                 format!("Applying {}... almost done", job.name)
             } else {
                 format!("Applying {}... {}%", job.name, job.shown)
@@ -100,7 +102,7 @@ impl LauncherApp {
                 .pad_last
                 .map_or_else(|| "Esc".to_string(), |g| self.pad_label("Circle", g));
             self.status = Some(vec![
-                (how_far, GOLD),
+                (how_far, ACCENT),
                 (
                     format!(
                         "Making a copy of your disc with it. Your own disc is not changed. {esc} \
@@ -158,6 +160,7 @@ impl LauncherApp {
         let name = job.name.clone();
         let stopped = job.stop.load(Ordering::Relaxed);
         self.patching = None;
+        self.patch_ended = Some(Instant::now());
         match made {
             Err(_) if stopped => {
                 self.status = Some(vec![(

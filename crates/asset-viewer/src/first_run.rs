@@ -20,14 +20,13 @@ const TITLE: &str = "Legend of Legaia asset viewer";
 
 /// The dialog's text: what the viewer needs and the two ways on.
 pub(crate) const NOTHING_TO_OPEN: &str = "\
-The asset viewer shows the files legaia-extract unpacks from your disc; it \
-does not read a disc image itself, and found no extracted folder beside it.
+This viewer opens files already unpacked from your disc, not the disc image \
+itself, and there are none beside it.
 
-Choose folder: pick the extracted folder (the one holding PROT.DAT), or the \
-folder that holds it.
+To look around your disc, open Legaia Explorer: it needs only the disc image.
 
-Legaia Explorer: browse, preview and extract your disc image with buttons, \
-no terminal needed.";
+If you have unpacked the disc before, press Choose folder and pick the folder \
+that holds PROT.DAT.";
 
 const CHOOSE: &str = "Choose folder...";
 const EXPLORER: &str = "Legaia Explorer";
