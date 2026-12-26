@@ -74,7 +74,7 @@ The touch controls in the game, at the default 50% opacity.
 
 ![The in-game settings over the village: Look and feel focused and Picture, then the touch controls' rows, On-screen controls Auto, Show them on touch, Hide them for a controller, Controls opacity 50%, Controls size 100% and Vibrate on touch, then the window's rows, with the focused row's help under them](../../site/img/guides/android-settings.jpg)
 
-The settings that the menu button opens. The *Touch controls* rows come first.
+The settings that the menu button opens. The *Touch controls* rows come near the top.
 
 You can change them in the **Touch controls** section of the launcher's
 options or of the in-game settings:
