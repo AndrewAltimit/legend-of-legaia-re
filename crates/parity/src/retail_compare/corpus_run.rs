@@ -596,7 +596,7 @@ pub(super) fn run_one(
                             ));
                         }
                     }
-                    if let Some(n) = retail.hud_countdown {
+                    if let Some(n) = retail.still_countdown() {
                         env.push(("LEGAIA_HUD_COUNTDOWN", n.to_string()));
                     }
                     if let Some(b) = &retail.camera_block {
@@ -627,7 +627,7 @@ pub(super) fn run_one(
                     opts.out_dir,
                     &entry.label,
                     save,
-                    retail.hud_countdown,
+                    retail.still_countdown(),
                     retail.camera_block.as_ref(),
                     retail.seat_focus,
                     &retail.seat_env(opts.out_dir, &entry.label),

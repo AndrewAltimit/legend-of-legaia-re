@@ -26,6 +26,23 @@ pub const HUD_Y_BOTTOM: i16 = 0xAA;
 /// Projected screen `y` below which the panel moves out of the way.
 pub const HUD_DODGE_THRESHOLD: i16 = 0x30;
 
+/// The stage row the readout's band test reads for a player at clip `y` / `w`
+/// (NDC `y` up, 240 lines).
+///
+/// A player behind the lens still has a row. `RTPS` clamps `SZ3` to zero and
+/// its quotient to `0x1FFFF`, so the row runs to the edge of `SY`'s range on
+/// the side the eye-space `y` is on: below the lens it reads `1023` and the
+/// panel stays on top. `garmel_zeto_threshold` stands its camera two rooms
+/// off the player (eye `z` `-23780`, `y` `23258`) and draws the panel there.
+///
+/// REF: FUN_800195A8
+pub fn hud_stage_row(clip_y: f32, clip_w: f32) -> i16 {
+    if clip_w <= 0.0 {
+        return if clip_y > 0.0 { -1024 } else { 1023 };
+    }
+    ((1.0 - clip_y / clip_w) * 120.0).clamp(-1024.0, 1023.0) as i16
+}
+
 /// Horizontal stride between party members' panels.
 pub const HUD_MEMBER_PITCH: i16 = 0x64;
 
@@ -148,4 +165,20 @@ pub fn field_hud_tick(input: HudInput) -> (i16, HudDecision) {
         None => HUD_Y_BOTTOM,
     };
     (0, HudDecision::Draw { y })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::hud_stage_row;
+
+    #[test]
+    fn a_player_behind_the_lens_saturates_the_row() {
+        assert_eq!(hud_stage_row(0.0, 1.0), 120);
+        assert_eq!(hud_stage_row(1.0, 1.0), 0);
+        // Below the lens and behind it: the panel stays on top.
+        assert_eq!(hud_stage_row(-0.4, -1.0), 1023);
+        assert_eq!(hud_stage_row(0.4, -1.0), -1024);
+        // In front, far off the stage: `SY` saturates.
+        assert_eq!(hud_stage_row(-100.0, 1.0), 1023);
+    }
 }

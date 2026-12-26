@@ -275,6 +275,11 @@ image child of a dance state takes these seats, none of which changes the game:
 - `LEGAIA_SEAT_DANCE_PROPS`: the `+0x68` cursor of each animated prop's clip (the hall's beams,
   fixtures and curtain), taken back by the lag's passes (`HallProps::seat_passes_back`).
 
+A still of the contest hub behind a leg takes `LEGAIA_SEAT_DOME_LEG=<turns>,<outcome>`: the child
+decides the first leg as the capture's was once the hub is up, as the headless seed does. The
+heading ramps `4` a vsync, so a level of `16` or less in RAM was not up yet two passes back, and the
+frame is the hub's unlit first one (`minigame_muscle_dome_retail_interval`).
+
 ### Not seeded
 
 - **A decided spin** (`minigame_slot_machine_retail_spin_decided`, state `4`): the reel stops and

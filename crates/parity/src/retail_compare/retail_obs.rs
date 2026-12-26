@@ -105,6 +105,9 @@ pub struct RetailObs {
     /// channel lands the engine's countdown on it at the capture tick, so
     /// the readout is up in the engine frame exactly when it is in retail's.
     pub hud_countdown: Option<i16>,
+    /// The countdown the displayed frame held, where [`Self::hud_countdown`]
+    /// was still running down at the RAM's pass ([`displayed_countdown`]).
+    pub hud_countdown_shown: Option<i16>,
     /// The position pair the HUD's countdown compares the player's against
     /// (`_DAT_801F3488` / `_DAT_801F348A`), beside [`Self::hud_countdown`].
     pub hud_cached: Option<(i16, i16)>,
@@ -694,6 +697,22 @@ pub struct ActorFacing {
     pub ambient_op: Option<u8>,
 }
 
+/// The Field HP Display option (`_DAT_800845C4`), which picks the readout's
+/// idle.
+const FIELD_HP_DISPLAY: u32 = 0x8008_45C4;
+
+/// The readout's idle countdown two passes of `step` before `n`, the lag of
+/// the frame on screen, no higher than the idle it starts from. `None` for a
+/// finished countdown, which says nothing of when it ended.
+///
+/// `FUN_801D0D38` takes `DAT_1F800393` off `_DAT_801F348C` a pass and draws
+/// on the pass that reaches zero, so a state read one step short of its end
+/// shows a frame still two more short of it.
+pub(crate) fn displayed_countdown(n: i16, step: i16, option: i32) -> Option<i16> {
+    let idle = legaia_engine_field::world_map_panel_actors::hud_idle_frames(option, false);
+    (n > 0).then(|| n.saturating_add(2 * step).min(idle.max(n)))
+}
+
 impl RetailObs {
     pub(super) fn from_ram(ram: &[u8], frame: Option<Frame>) -> Self {
         let scene = game_anchors::scene_name(ram);
@@ -777,6 +796,7 @@ impl RetailObs {
             save,
             hud_countdown: matches!(class, StateClass::Field | StateClass::WorldMap)
                 .then(|| rd16(ram, HUD_COUNTDOWN)),
+            hud_countdown_shown: None,
             hud_cached: matches!(class, StateClass::Field | StateClass::WorldMap)
                 .then(|| (rd16(ram, HUD_COUNTDOWN - 4), rd16(ram, HUD_COUNTDOWN - 2))),
             camera_block: matches!(class, StateClass::Field | StateClass::WorldMap)
@@ -1892,6 +1912,12 @@ impl RetailObs {
                 legaia_engine_capture::field_seeds::view_window_env(w),
             ));
         }
+        if let Some(b) = &self.region_box {
+            env.push((
+                "LEGAIA_SEAT_REGION_BOX",
+                legaia_engine_capture::field_seeds::region_box_env(b),
+            ));
+        }
         if let Some(ladder) = &self.floor_ladder {
             env.push((
                 "LEGAIA_SEAT_FLOOR_LADDER",
@@ -2235,6 +2261,7 @@ impl RetailObs {
         self.class = StateClass::classify(self.game_mode, &self.scene, self.player.is_some());
         if !matches!(self.class, StateClass::Field | StateClass::WorldMap) {
             self.hud_countdown = None;
+            self.hud_countdown_shown = None;
             self.hud_cached = None;
             self.camera_block = None;
             self.camera_block_after_snap = None;
@@ -2579,6 +2606,16 @@ impl RetailObs {
             let step = i16::from(crate::retail_compare_battle::frame_step(ram).max(1));
             self.hud_countdown = Some(2 * step);
         }
+        let step = i16::from(crate::retail_compare_battle::frame_step(ram).max(1));
+        self.hud_countdown_shown = self
+            .hud_countdown
+            .and_then(|n| displayed_countdown(n, step, rd32(ram, FIELD_HP_DISPLAY)));
+    }
+
+    /// The idle countdown a still's child is aligned on: the displayed
+    /// frame's, else the RAM's own.
+    pub(crate) fn still_countdown(&self) -> Option<i16> {
+        self.hud_countdown_shown.or(self.hud_countdown)
     }
 
     /// Read the field menu lock off a state's scratchpad story word
@@ -3008,5 +3045,20 @@ mod overlap_tests {
         assert!(rects_overlap((512, 0, 128, 256), (512, 0, 64, 255)));
         assert!(!rects_overlap((512, 0, 64, 256), (576, 0, 64, 256)));
         assert!(!rects_overlap((504, 112, 8, 128), (512, 0, 128, 256)));
+    }
+}
+
+#[cfg(test)]
+mod countdown_tests {
+    use super::displayed_countdown;
+
+    /// `koin1_coin_counter_open_retail`: a step of 3 with one tick left shows
+    /// a frame six ticks earlier, which has no readout up yet.
+    #[test]
+    fn a_running_countdown_shows_two_passes_back() {
+        assert_eq!(displayed_countdown(1, 3, 0), Some(7));
+        assert_eq!(displayed_countdown(0, 3, 0), None);
+        let idle = legaia_engine_field::world_map_panel_actors::hud_idle_frames(0, false);
+        assert_eq!(displayed_countdown(idle - 1, 3, 0), Some(idle));
     }
 }

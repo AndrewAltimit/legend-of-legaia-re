@@ -677,12 +677,9 @@ impl LegaiaRuntime {
                 // Column-major 4x4: row 1 is the Y row, row 3 the W row.
                 let cy = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13];
                 let cw = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15];
-                if cw > 0.0 {
-                    // NDC has +Y up; the stage is 240 lines with +Y down.
-                    ((1.0 - cy / cw) * 120.0).clamp(-4096.0, 4096.0) as i32
-                } else {
-                    crate::runtime::NO_FIELD_PROJECTION
-                }
+                i32::from(legaia_engine_field::world_map_panel_actors::hud_stage_row(
+                    cy, cw,
+                ))
             }
             _ => crate::runtime::NO_FIELD_PROJECTION,
         };

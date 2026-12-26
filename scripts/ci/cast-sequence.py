@@ -2993,7 +2993,10 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         def seated(e: str) -> str:
             f = e.split(":")
             slot = int(f[0])
-            if slot in cast_hp and int(f[1]) > 0:
+            # The recorder's own write (`--monster-hp`) lands as the recording
+            # opens: a monster it lowered stands on the state's HP till then.
+            written = 0 < a.monster_hp and cast_hp.get(slot) == a.monster_hp < int(f[1])
+            if slot in cast_hp and int(f[1]) > 0 and not written:
                 f[1] = str(cast_hp[slot])
                 # A monster dead on retail's cast begin stands faded out
                 # (`d0`: the defeat fade's lanes at black), as the corpus
@@ -3012,12 +3015,17 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         # the state's word.
         gauge = ram_u32(ram, ram_u32(ram, 0x801C9370 + 4 * 3) + 0x170) & 0xFFFF
         env["LEGAIA_BATTLE_BARS"] = re.sub(r":g\d+", f":g{gauge}", env["LEGAIA_BATTLE_BARS"])
+    if a.monster_hp:
+        # A monster the recorder's write lowered keeps the state's HP until the
+        # recording opens: Cort's Mystic Shield breaks on the pass that reads it.
+        env["LEGAIA_SEAT_CAST_MONSTER_HP"] = str(a.monster_hp)
     if a.monster_hp and env.get("LEGAIA_BATTLE_BARS"):
         # `slot:hp:mp[:..]`, engine slots: the party's first, `129+` empty seats.
         pc = max(1, sum(1 for g in done.get("ground", "").split(",")[:3] if g not in ("", "-")))
         def raised(e: str) -> str:
             f = e.split(":")
-            if pc <= int(f[0]) < 129 and int(f[1]) > 0:
+            lowered = int(f[1]) > a.monster_hp
+            if pc <= int(f[0]) < 129 and int(f[1]) > 0 and not lowered:
                 f[1] = str(a.monster_hp)
             return ":".join(f)
         env["LEGAIA_BATTLE_BARS"] = ",".join(raised(e) for e in env["LEGAIA_BATTLE_BARS"].split(","))

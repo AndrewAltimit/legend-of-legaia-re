@@ -1013,6 +1013,28 @@ impl PlayWindowApp {
             self.session.host.world.arm_retail_step_track();
             self.session.host.world.arm_retail_rand_track();
         }
+        // `LEGAIA_SEAT_CAST_MONSTER_HP`: the recorder writes this HP into
+        // every living monster as the recording opens (`--monster-hp`). One
+        // the write lowers takes it here, not from the fight's start: Cort's
+        // Mystic Shield breaks on the pass that reads it.
+        if self
+            .screenshot
+            .as_ref()
+            .is_some_and(|sc| sc.cast_monster_hp.get().is_some())
+            && self.cast_step_track_begins()
+            && let Some(hp) = self
+                .screenshot
+                .as_ref()
+                .and_then(|sc| sc.cast_monster_hp.take())
+        {
+            let world = &mut self.session.host.world;
+            let party = world.party.party_count as usize;
+            for a in world.actors.iter_mut().skip(party) {
+                if a.battle_monster_id.is_some() && a.battle.hp > hp {
+                    a.battle.hp = hp;
+                }
+            }
+        }
     }
 
     /// Where a step track opens. `LEGAIA_DIAG_CAST_STEP_ARM=state,phase,word`
@@ -1557,6 +1579,20 @@ impl PlayWindowApp {
             }
             Ok(_) => {}
             Err(e) => log::error!("session tick: {e:#}"),
+        }
+        if let Some((turns_taken, outcome)) = self.screenshot.as_ref().and_then(|sc| sc.dome_leg) {
+            let world = &mut self.session.host.world;
+            // Behind the step, as the headless seed decides it. The hub's
+            // first visit ends with the leg, so this lands once.
+            if world.minigames.muscle_dome.is_some()
+                && world.minigames.muscle_hub.first_visit.is_some()
+            {
+                world.seat_decided_muscle_leg(legaia_engine_minigames::muscle_dome::LegReport {
+                    survived: true,
+                    outcome,
+                    turns_taken,
+                });
+            }
         }
         #[cfg(feature = "oracles")]
         if let Some(film) = self.film_window.as_mut() {

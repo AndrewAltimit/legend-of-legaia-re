@@ -8591,6 +8591,16 @@ ram_poked = ["MAN region rows (formation pick) and party / monster HP at round p
 topics = ["battle", "party strike", "arts", "garmel", "harvest"]
 
 [[scenarios]]
+label = "battle_garmel_party_noa_frost_breath_open_displayed"
+backup_fingerprint = "61807db5e48f3ba4252ea44c2fa38419f3b86d3e29a248fe5015dfd3437782f0"
+description = "garmel battle, formation [64, 11], party strike: Noa, Frost Breath (Hyper), six vsyncs into the strike loop, recaptured with its displayed-frame sidecar. RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS=1221;1122;1221, LEGAIA_PARTY_HOLDS=6,30, LEGAIA_PARTY_ONLY=1, LEGAIA_SPIRIT_ROUNDS=0, formation row picked by LEGAIA_WANT=64+11, party and monster HP restored at round prompts (LEGAIA_TOUGH=1, LEGAIA_MONSTER_TOUGH=1). Saved 1074 vsyncs in, on the interpreter's own timing: another fight's frame of the same action. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a staged copy of the retail image): the sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "arts", "garmel", "harvest", "displayed sidecar"]
+
+[[scenarios]]
 label = "battle_jou_party_vahn_chain_open"
 backup_fingerprint = "a99eef4667a4f42fa3918c2f4876c1b292696c871f07454a54ee868e496c8f0f"
 description = "jou battle, formation [27, 27, 27], party strike: Vahn, a raw 4-arrow chain (Down Right Up Left), six vsyncs into the strike loop, late-game equipment. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS (the party's Arts entered on the pad), formation row picked by LEGAIA_WANT (the MAN region rows point at it), party and monster HP restored at round prompts (LEGAIA_TOUGH=1, LEGAIA_MONSTER_TOUGH=1). Saved 3172 vsyncs in."
@@ -8621,6 +8631,16 @@ ram_poked = ["MAN region rows (formation pick) and party / monster HP at round p
 topics = ["battle", "party strike", "arts", "jou", "harvest"]
 
 [[scenarios]]
+label = "battle_jou_party_noa_chain_mid_displayed"
+backup_fingerprint = "81cf9d77f163894064aa56a01d04b20b33e34af307e6c6307cb723d560012d1e"
+description = "jou battle, formation [27, 27, 27], party strike: Noa, a raw 4-arrow chain (Up Up Left Down), thirty vsyncs in, recaptured with its displayed-frame sidecar. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS=3241;4413;4331, LEGAIA_PARTY_HOLDS=6,30, LEGAIA_PARTY_ONLY=1, LEGAIA_SPIRIT_ROUNDS=0, formation row picked by LEGAIA_WANT=27+27+27, party and monster HP restored at round prompts (LEGAIA_TOUGH=1, LEGAIA_MONSTER_TOUGH=1). Saved 1640 vsyncs in, on the interpreter's own timing: another fight's frame of the same action. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a staged copy of the retail image): the sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "arts", "jou", "harvest", "displayed sidecar"]
+
+[[scenarios]]
 label = "battle_jou_party_gala_chain_open"
 backup_fingerprint = "e1a7c64eecbb716d849cc2a51512cfb3ce7c300a7a64b36ffd8e474398fd9ca2"
 description = "jou battle, formation [27, 27, 27], party strike: Gala, a raw 4-arrow chain, six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS (the party's Arts entered on the pad), formation row picked by LEGAIA_WANT (the MAN region rows point at it), party and monster HP restored at round prompts (LEGAIA_TOUGH=1, LEGAIA_MONSTER_TOUGH=1). Saved 3996 vsyncs in."
@@ -8639,6 +8659,16 @@ expected_game_mode = 0x15
 expected_active_scene = "jou"
 ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
 topics = ["battle", "party strike", "arts", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_gala_chain_mid_displayed"
+backup_fingerprint = "b1b363134df618e97a2abb7bcb4d33d7e3e3e8de37b7eea363ede7efd9cbe47c"
+description = "jou battle, formation [27, 27, 27], party strike: Gala, the same chain, thirty vsyncs in, recaptured with its displayed-frame sidecar. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS=3241;4413;4331, LEGAIA_PARTY_HOLDS=6,30, LEGAIA_PARTY_ONLY=1, LEGAIA_SPIRIT_ROUNDS=0, formation row picked by LEGAIA_WANT=27+27+27, party and monster HP restored at round prompts (LEGAIA_TOUGH=1, LEGAIA_MONSTER_TOUGH=1). Saved 2006 vsyncs in, on the interpreter's own timing: another fight's frame of the same action. Captured with LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a staged copy of the retail image): the sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "arts", "jou", "harvest", "displayed sidecar"]
 
 [[scenarios]]
 label = "battle_ropeway_party_gala_flying_knee_mid"
@@ -9063,6 +9093,15 @@ phase = "field"
 expected_game_mode = 0x03
 expected_active_scene = "conc3"
 topics = ["field", "story beat", "conc3", "Conkram", "cutscene", "dialog"]
+
+[[scenarios]]
+label = "conc3_ceremony_nebular_box_displayed"
+backup_fingerprint = "4dcf96bf47dd5af205459f42351a793208290bece785bdf332fd480316332eae"
+description = "conc3_ceremony_nebular_box recaptured two vsyncs earlier with its displayed-frame sidecar, while the page still scrolls (pager arm 0x0E; that state's pager already waits, which leaves the scroll its screen shows out of RAM). The replay is that recording's own: the same run saved at vsync 900 holds its VRAM bit for bit. RETAIL disc, pad only, no pokes: conc3_field_inn_night walked by autorun_walk_route.lua out of the inn onto conc3 P2[10]'s gate-1 tile (24, 21), boxes paged with Cross; saved 898 vsyncs into the run (LEGAIA_FILM_SHOT_EVERY=449). LEGAIA_DISPLAYED_SIDECAR=1 (interpreter, headless, a scratch copy of the retail image): the displayed-frame sidecar beside the state holds the words its screen was drawn with (docs/tooling/retail-compare/seeding.md#the-displayed-frames-sidecar)."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "conc3"
+topics = ["field", "story beat", "conc3", "Conkram", "cutscene", "dialog", "displayed sidecar"]
 
 [[scenarios]]
 label = "conc3_ceremony_pedestal"

@@ -231,6 +231,26 @@ The replay fights its own round before the gate and can bring a seat there at ze
 
 A member can also be alive on the downed kneel: `battle_noaru_approach_m179_06040405` holds Gala at full HP on clip `8`. The clip seat puts him there whatever his HP.
 
+## A state saved ahead of its cast
+
+A state on the round prompt or in the fight's intro (`0x00`, `0x0A..0x0C`) stands on an action
+state the engine's fresh fight passes too, so a seed landed on that state's first pass rolls
+through the whole intro. `pre_cast_lead` reads the recording's step track instead. The rects land
+on the pass that opens the cast (`LEGAIA_SEAT_VRAM_RECTS_UNTIL_STATE`), rolled on by the vsyncs
+the recording runs up to it (`LEGAIA_SEAT_VRAM_RECTS_LEAD`, with the shortest pass in
+`LEGAIA_SEAT_VRAM_RECTS_LEAD_STEP`). The colour bands of Cort's Mystic Shield are such a page: with
+the rects landed this way the three films that hit the shielded Cort (Mushura, Swordie, Theeder)
+match retail on every frame.
+
+The turns played before the cast can also raise or cure an ailment. Each living seat's ailment bits
+(`+0x16E`) come from the RAM image at the cast begin where the recording has one
+(`bars_with_status`). In `tunnelb_approach_m024_07_death_m024` the Mush Mush curse Vahn, and a cursed
+seat's idle advances at half rate (`FUN_80047430`, `andi 0x1000`).
+
+A `--monster-hp` write lands as the recording opens. A monster it lowers keeps the state's HP until
+that pass (`LEGAIA_SEAT_CAST_MONSTER_HP`), because a rule can read the drop: Cort's Mystic Shield
+breaks, and sounds its cue, on the pass that finds his HP at half its maximum or under.
+
 ## Scroller seed of a gate film
 
 A gate film (`--physical`) starts on the capture's gate. A state saved partway into its action

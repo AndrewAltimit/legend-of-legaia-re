@@ -197,6 +197,16 @@ walk:
   they floor once (`cop2 0x480012` at `0x801F76F8` / `0x801F7058`). The draw's
   `DRAW_ORDER_CELL` word says so.
 
+The two walks also build the rotation differently. An actor's `RT` is the camera
+matrix times its one Euler matrix (`FUN_80026988`). A decoration cell has no matrix of
+its own: the walk turns the loaded camera matrix about `X`, `Y` and `Z` in turn (`jal`
+to `0x800461A4`, `0x8004629C`, `0x8004638C` at `0x801F77AC..0x801F77DC`), each turn a
+product floored to q3.12. A cell turned about one axis reads the same either way; a
+leaning one can differ by a few units of an entry, a pixel on some corners
+(`tunnela_room_99_22`'s rock). The kernel reads the three angles back out of the cell's
+matrix. Two trios build one matrix and it takes the one that leans less; at a quarter
+turn of `Y` the angles do not separate and the cell keeps the single product.
+
 The field, the overworld (a scripted shot over it is a `1x` frame like the
 field's), the dance hall, the Baka duel and the fishing pond draw this way. The
 play page draws the same way: each frame it asks

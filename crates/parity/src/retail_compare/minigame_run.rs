@@ -807,7 +807,7 @@ fn seat_dome_leg(world: &mut legaia_engine_core::world::World, mg: &RetailMiniga
 
 /// Whether the engine's session stands at the phase the capture holds.
 fn at_captured_phase(world: &legaia_engine_core::world::World, mg: &RetailMinigame) -> bool {
-    use legaia_engine_minigames::muscle_dome::HUB_FADE_STEP_SLOW;
+    use legaia_engine_minigames::muscle_dome::{HUB_FADE_STEP_FAST, HUB_FADE_STEP_SLOW};
     use legaia_engine_minigames::muscle_ringside::{FirstVisitArm, HUB_FRAME_STEP, ReentryArm};
     let m = &world.minigames;
     match (mg.minigame(), mg.phase) {
@@ -883,9 +883,16 @@ fn at_captured_phase(world: &legaia_engine_core::world::World, mg: &RetailMiniga
                 return m.muscle_settlement.is_some() && world.mode == SceneMode::Field;
             }
             if arm == 0xA {
-                return m.muscle_hub.reentry.as_ref().is_some_and(|h| {
-                    h.arm() == ReentryArm::HeadingIn && h.words()[1] >= count as i32
-                });
+                // The heading ramps at the fast rate.
+                let shown = count as i32
+                    - i32::from(crate::retail_compare_battle::DISPLAY_LAG_PASSES)
+                        * i32::from(HUB_FRAME_STEP)
+                        * HUB_FADE_STEP_FAST;
+                return m
+                    .muscle_hub
+                    .reentry
+                    .as_ref()
+                    .is_some_and(|h| h.arm() == ReentryArm::HeadingIn && h.words()[1] >= shown);
             }
             world.mode == SceneMode::MuscleDome
                 && m.muscle_hub
@@ -1483,6 +1490,12 @@ pub(super) fn run_minigame(
             // attract state holds still, its frame sampled where the capture
             // stood.
             Some(MinigameSubId::Dance) => ("K", engine.reached.unwrap_or(0) + 1),
+            // The re-entry's heading takes its first level on the tick behind
+            // the leg's end, and a RAM level the display lag spans was not up
+            // on the frame on screen: that frame is the hub's unlit one.
+            Some(MinigameSubId::MuscleDome) if matches!(mg.phase, Some((0xA, n)) if n <= 16) => {
+                ("M", engine.reached.unwrap_or(0))
+            }
             Some(MinigameSubId::MuscleDome) => ("M", engine.reached.unwrap_or(0) + 1),
             // An exchange screen: the drive's last press plus its settle.
             Some(MinigameSubId::Fishing) => (
@@ -1548,6 +1561,11 @@ pub(super) fn run_minigame(
                     mg.slot_legend.1
                 ),
             ));
+        }
+        // The hub behind a leg: the child decides the leg the capture's was.
+        if mg.minigame() == Some(MinigameSubId::MuscleDome) && matches!(mg.phase, Some((0xA, _))) {
+            let (turns, outcome) = mg.dome_leg;
+            seats.push(("LEGAIA_SEAT_DOME_LEG", format!("{turns},{outcome}")));
         }
         // The pond's water is a clock of the frames since the venue opened.
         if let Some(angle) = mg.fishing_swell {

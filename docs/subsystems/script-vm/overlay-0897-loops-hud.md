@@ -143,6 +143,13 @@ a truncated alias; the full body is in the cutscene-dialogue / cutscene-mapview
 field captures.
 `see ghidra/scripts/funcs/overlay_cutscene_dialogue_801d0d38.txt`.
 
+The panel sits at the top of the screen, or at the bottom while the player's projected row is under
+`0x30`. A player behind the camera still has a row: `RTPS` clamps `SZ3` to `0` and caps the
+quotient, so `SY` runs to the edge of its range on the side the eye-space `Y` is on
+(`world_map_panel_actors::hud_stage_row`). `garmel_zeto_threshold` stands its camera two rooms away
+from the player, who is behind and below it. His row reads `1023` and the panel stays on top. Grade
+`disassembly` + `capture`.
+
 ## The passive-ability indicator HUD (`FUN_801D095C`)
 
 `801D095C` is not a money / counter variant of `801D0D38`. The body at

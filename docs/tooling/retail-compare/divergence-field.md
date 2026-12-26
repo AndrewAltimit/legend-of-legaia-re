@@ -75,6 +75,11 @@ region the player last walked through, so where no op `0x46` has run since the e
 state's own window is seated (`LEGAIA_SEAT_VIEW_WINDOW`, `Camera::seat_unset_view_window`). The
 region flags stay unseated: a region test the engine fails still shows in the `flags` channel.
 
+The box of the last walk region is latched the same way, and it picks which of a map's decoration
+zones draw. The capture frame takes the state's box (`LEGAIA_SEAT_REGION_BOX`,
+`World::seat_region_box`). `garmel_zeto_threshold` stands outside every region behind the save
+room's: without the box the engine drew the decorations of another zone.
+
 The windowed static objects stand on an older ladder: the sweep `FUN_801D7B50` fixes each one's
 height when it spawns it, and a door moves the player before the region's record installs the new
 rungs. Each actor's height less its descriptor's own offset names the rung it was spawned on

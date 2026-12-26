@@ -91,6 +91,11 @@ readout that retail's frame does not have yet. The countdown is read from the st
 at the capture tick (`world_map_panel_host::hud_phase_hold`). A state whose countdown has expired
 (`0`) shows the readout on both sides.
 
+A countdown still running in RAM belongs to a pass newer than the frame on screen. The image child
+is aligned on the value two passes back (`displayed_countdown`: `DAT_1F800393` a pass, no higher
+than the idle). `koin1_coin_counter_open_retail` holds `1` under a step of `3`: its screen has no
+readout yet, and the next pass draws one.
+
 The overworld runs the same HUD on its far idle (`0xA0` frames), which is longer than the run
 before the capture. There the running countdown is also limited to what it can still hold
 (`hud_countdown_cap`). Without the limit no overworld capture drew the readout that retail's frame

@@ -75,7 +75,7 @@ Port: `THEEDER_BACKOFF_SPEED`, `World::write_clip_root_speed`. `s82` reads `.980
 
 **Light column.** Arm 3 spawns record `0x801F8EE4` on the seat-to-be at `y = 0`, turned to the facing (`0x801F6D64`): the glow on the ground and the light column. On its leaving pass it raises a held `(0xC0, 0xC0, 0xFF)` additive fade over ten frames, parked at `ctx[+0x102C]` (`0x801F6DB4`). Arm 4's exit kills that fade before it spawns the `(0x80, 0x80, 0xFF)` fall to black over `0x5A` frames (`0x801F6E80..0x801F6EBC`). The two fades fire as [presentation calls](port-presentation.md).
 
-**Bolts.** Every holding pass of arms 4 and 5 draws four streak ribbons (`FUN_801E1D98`, trail `0`, `0x801F70BC..0x801F7104`) on the camera focus `0x80089118` / `0x80089120` negated back to a world point, at height `-0x80` (arm 4) or `-0x15E` (arm 5). Arms 0 and 3 aim the focus at the seat-to-be, so the bolts stand where the creature appears.
+**Bolts.** Every holding pass of arms 4 and 5 draws four streak ribbons (`FUN_801E1D98`, trail `0`, `0x801F70BC..0x801F7104`) on the camera focus `0x80089118` / `0x80089120` negated back to a world point, at height `-0x80` (arm 4) or `-0x15E` (arm 5). Arms 0 and 3 aim the focus at the seat-to-be, so the bolts stand where the creature appears. The pass that spends the countdown draws none: the arm takes the whole pass off the word in one `subu` ahead of the gate (`0x801F6E50..0x801F6E5C`).
 
 **Mouth records.** Arm 7's pass seats records `0x801F8F70` and `0x801F9014` at the creature's mouth (`0x5C` ahead, `y = -0x11D`) on its angle trio. Ports: the director's `THEEDER_RISE_SPAWNS` and `theeder_bolt_hold`, and the host's arm-7 pass (`THEEDER_ATTACK_SPAWNS`).
 
