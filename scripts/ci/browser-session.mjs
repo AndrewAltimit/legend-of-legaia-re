@@ -69,7 +69,14 @@ export async function launchChromium({ gl = 'egl', vsync = false } = {}) {
     ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
     : ['--use-gl=angle', `--use-angle=${realGpu}`, '--ignore-gpu-blocklist'];
   const pacing = vsync ? [] : ['--disable-frame-rate-limit', '--disable-gpu-vsync'];
+  /* playwright's defaults put Chromium's shared memory (command buffers, pictures, sound) in files
+   * under /tmp. With /tmp on a disk, any process there that writes makes the page and the GPU
+   * process wait for the filesystem's journal, for up to a second. A player's browser keeps it in
+   * /dev/shm, and so does this one where that has room. LEGAIA_DIAG_SHM_ON_DISK=1 keeps the default. */
+  const shmRoom = () => { try { const s = fs.statfsSync('/dev/shm'); return s.bavail * s.bsize > 2 ** 30; } catch (e) { return false; } };
+  const inRam = process.platform === 'linux' && !process.env.LEGAIA_DIAG_SHM_ON_DISK && shmRoom();
   return chromium.launch({ executablePath: exe, headless: true,
+    ignoreDefaultArgs: inRam ? ['--disable-dev-shm-usage'] : [],
     args: [...glArgs, '--enable-webgl', ...pacing, '--autoplay-policy=no-user-gesture-required'] });
 }
 

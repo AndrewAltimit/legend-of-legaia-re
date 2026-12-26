@@ -4,7 +4,8 @@
 //
 //   scripts/ci/start-stall-web.mjs [--site site] [--gl swiftshader|egl] [--cpu-throttle n]
 //       [--title-wait ms] [--rules-wait ms] [--cache dir] [--no-prepare]
-//       [--gpu-delay ms] [--sync-draws] [--json out.json] [--check]
+//       [--gpu-delay ms] [--sync-draws] [--json out.json] [--trace out.json]
+//       [--fault main|gpu] [--check]
 //
 // Drives the page as a player's browser runs it (`navigator.webdriver` reads false, so the
 // loading window and the screen gate are on) from a disc on, with LEGAIA_DISC_BIN, on a new
@@ -27,13 +28,22 @@
 //
 // `--check` fails (exit 1) when a screen that looks interactive stands still for more than
 // MAX_GAP_MS or the title's music has a hole of more than MAX_HOLE_MS before it fades.
+// A second browser beside the page's shows an empty page with one small canvas. When that one
+// stands still for at least half of a freeze too, the freeze is the machine's (another process
+// on the GPU, the disk or the CPUs): the check prints it as MACHINE and runs again, up to TRIES
+// times. A machine that never gave a clean run is exit 2, not a pass, and a freeze the empty page
+// did not share fails at once. On Linux each freeze also comes with what the threads that make a
+// picture did in it: time on a CPU, in the queue for one, and blocked in the kernel on a disk.
+//
+// `--fault main|gpu` puts a freeze of its own on the rules screen, on the page's thread or with
+// a shader on the GPU: the check has to fail (or give up with exit 2) with it.
 // Without LEGAIA_DISC_BIN or a built bundle it says so and passes.
 
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { launchChromium, playBundle, rendererString, serveSite } from './browser-session.mjs';
+import { chromiumProcesses, largestOf, launchChromium, playBundle, rendererString, serveSite } from './browser-session.mjs';
 
 const arg = (name, dflt) => {
   const i = process.argv.indexOf('--' + name);
@@ -49,6 +59,105 @@ const SYNC_DRAWS = !!arg('sync-draws', false);
 /* The longest a screen that takes presses may stand still, and the longest hole in the music. */
 const MAX_GAP_MS = 150;
 const MAX_HOLE_MS = 60;
+/* The share of a freeze the empty page has to share to blame the machine, and how often a run
+ * spoiled that way is made. */
+const MACHINE_SHARE = 0.5;
+const TRIES = 3;
+
+/* Samples the threads a picture passes through (the page's main thread and compositor, the GPU
+ * process's main thread and display compositor) every 10 ms: `{ samples, stop }`. */
+function watchThreads() {
+  const samples = [];
+  if (process.platform !== 'linux') return { samples, stop() {} };
+  const procs = chromiumProcesses();
+  const watched = [];
+  for (const [role, names] of [['renderer', ['Compositor']], ['gpu-process', ['VizCompositorTh']]]) {
+    const p = largestOf(procs, role);
+    if (!p) continue;
+    watched.push([`${role} main`, `/proc/${p.pid}/task/${p.pid}`]);
+    for (const tid of fs.readdirSync(`/proc/${p.pid}/task`)) {
+      try {
+        const name = fs.readFileSync(`/proc/${p.pid}/task/${tid}/comm`, 'latin1').trim();
+        if (names.includes(name)) watched.push([`${role} ${name}`, `/proc/${p.pid}/task/${tid}`]);
+      } catch (e) { /* gone */ }
+    }
+  }
+  const timer = setInterval(() => {
+    const threads = {};
+    for (const [name, dir] of watched) {
+      try {
+        const stat = fs.readFileSync(`${dir}/stat`, 'latin1');
+        const [ran, queued] = fs.readFileSync(`${dir}/schedstat`, 'latin1').split(' ');
+        threads[name] = { disk: stat[stat.lastIndexOf(')') + 2] === 'D', ran: ran / 1e6, queued: queued / 1e6 };
+      } catch (e) { /* gone */ }
+    }
+    samples.push([Date.now(), threads]);
+  }, 10);
+  return { samples, stop: () => clearInterval(timer) };
+}
+
+/* What the watched threads did in [from, to] (the page's clock). */
+function threadsIn(r, from, to) {
+  const inside = (r.threads || []).filter(([t]) => t >= r.origin + from - 15 && t <= r.origin + to + 15);
+  if (inside.length < 2) return 'threads not sampled';
+  const first = inside[0][1], last = inside[inside.length - 1][1];
+  return Object.keys(first).filter((k) => last[k]).map((k) => {
+    let disk = 0;
+    for (let i = 1; i < inside.length; i++) if (inside[i][1][k] && inside[i][1][k].disk) disk += inside[i][0] - inside[i - 1][0];
+    return `${k}: ran ${Math.round(last[k].ran - first[k].ran)}, queued ${Math.round(last[k].queued - first[k].queued)}, disk ${Math.round(disk)}`;
+  }).join('; ');
+}
+
+/* How long the empty page stood still inside [from, to], counting its gaps over two frames. */
+export function witnessed(r, from, to) {
+  const a = r.origin + from, b = r.origin + to;
+  return (r.witness || []).reduce((n, [x, y]) => n + Math.max(0, Math.min(b, y) - Math.max(a, x)), 0);
+}
+
+/* The empty page: its gaps over two frames as `[from, to]` on the wall clock. */
+async function openWitness(gl) {
+  const browser = await launchChromium({ gl, vsync: true });
+  const page = await browser.newPage({ viewport: { width: 640, height: 480 } });
+  await page.setContent('<canvas width="320" height="240"></canvas>');
+  await page.evaluate(() => {
+    const ctx = document.querySelector('canvas').getContext('2d');
+    window.gaps = [];
+    let last = performance.now(), n = 0;
+    const frame = () => {
+      const t = performance.now();
+      if (t - last > 40) window.gaps.push([performance.timeOrigin + last, performance.timeOrigin + t]);
+      last = t;
+      ctx.fillStyle = `hsl(${n++ % 360} 50% 50%)`;
+      ctx.fillRect(n % 300, 100, 20, 20);
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+  return { gaps: () => page.evaluate(() => window.gaps), close: () => browser.close() };
+}
+
+/* `--fault`: a freeze of the page's own, for the check to catch. */
+function freeze(kind) {
+  if (kind === 'main') { const t = performance.now(); while (performance.now() - t < 400) { /* held */ } return; }
+  const gl = document.createElement('canvas').getContext('webgl2');
+  gl.canvas.width = gl.canvas.height = 2048;
+  gl.viewport(0, 0, 2048, 2048);
+  const p = gl.createProgram();
+  for (const [type, src] of [
+    [gl.VERTEX_SHADER, 'void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1., 0., 1.); }'],
+    [gl.FRAGMENT_SHADER, 'uniform int n; out vec4 o; void main() { float a = gl_FragCoord.x; for (int i = 0; i < n; i++) a = sin(a + gl_FragCoord.y); o = vec4(a); }'],
+  ]) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, `#version 300 es\nprecision highp float;\n${src}`);
+    gl.compileShader(sh);
+    gl.attachShader(p, sh);
+  }
+  gl.linkProgram(p);
+  gl.useProgram(p);
+  gl.uniform1i(gl.getUniformLocation(p, 'n'), 20000);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+}
 
 /* Runs in the page ahead of its scripts. */
 function instrument([gpuDelay, syncDraws]) {
@@ -166,14 +275,17 @@ export async function run() {
   const disc = process.env.LEGAIA_DISC_BIN;
   if (!disc || !fs.existsSync(disc)) { say('skipped: LEGAIA_DISC_BIN is not set'); return null; }
   if (!playBundle(site)) { say('skipped: no play bundle (scripts/ci/build-wasm.sh --only play)'); return null; }
-  /* The driver's shader cache is a file per user: a new one makes the start a first one. */
+  /* The driver's shader cache is a file per user: a new one makes the start a first one. In RAM:
+   * the GPU process writes it, and would wait for whatever else the machine has on its disk. */
   const kept = arg('cache', '');
   if (kept) fs.mkdirSync(kept, { recursive: true });
-  const cache = kept ? path.resolve(kept) : fs.mkdtempSync(path.join(os.tmpdir(), 'legaia-stall-'));
+  const cache = kept ? path.resolve(kept) : fs.mkdtempSync(path.join(fs.existsSync('/dev/shm') ? '/dev/shm' : os.tmpdir(), 'legaia-stall-'));
   process.env.__GL_SHADER_DISK_CACHE_PATH = cache;
   process.env.MESA_SHADER_CACHE_DIR = cache;
   const srv = await serveSite(site);
   const browser = await launchChromium({ gl: arg('gl', 'egl'), vsync: true });
+  const witness = await openWitness(arg('gl', 'egl'));
+  let watch = null;
   try {
     const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
     page.on('pageerror', (e) => say(`page error: ${e.message}`));
@@ -193,6 +305,13 @@ export async function run() {
       const look = () => (window.__stallScreen() !== '' ? done(Math.round(performance.now() - window.__stall.disc)) : requestAnimationFrame(look));
       look();
     }));
+    const trace = arg('trace', '');
+    if (trace) {
+      await browser.startTracing(page, { path: path.resolve(trace), categories: TRACED });
+      /* One moment on both clocks, the trace's and the page's. */
+      await page.evaluate(() => { window.__stall.marked = performance.mark('stall-clock').startTime; });
+    }
+    watch = watchThreads();
     await page.waitForTimeout(1800);
     await press('Enter');
     await at('title');
@@ -204,19 +323,25 @@ export async function run() {
     for (let t = 0, n = 0; t < RULES_WAIT; t += 400, n++) {
       await page.waitForTimeout(340);
       await press(n % 2 ? 'ArrowUp' : 'ArrowDown');
+      if (n === 7 && arg('fault', '')) await page.evaluate(freeze, arg('fault'));
       if (shot && n === 1) await page.screenshot({ path: path.join(shot, 'rules.png') });
     }
     await page.waitForTimeout(600);
     const begun = await page.evaluate(() => performance.now());
+    if (trace) await browser.stopTracing();
     await press('Enter');
     await page.waitForTimeout(500);
     if (shot) await page.screenshot({ path: path.join(shot, 'loading.png') });
     await at('game');
     await page.waitForTimeout(6000);
     if (shot) await page.screenshot({ path: path.join(shot, 'game.png') });
-    const raw = await page.evaluate(() => window.__stall);
+    const raw = await page.evaluate(() => ({ ...window.__stall, origin: performance.timeOrigin }));
+    raw.threads = watch.samples;
+    raw.witness = await witness.gaps();
     return { gl: await rendererString(page), toLogos, picked, begun, ...raw };
   } finally {
+    if (watch) watch.stop();
+    await witness.close();
     await browser.close();
     srv.stop();
     if (!kept) fs.rmSync(cache, { recursive: true, force: true });
@@ -268,28 +393,56 @@ export function judge(r) {
   };
 }
 
+/* Every freeze and hole past the limits, as `{ text, machine }`. A hole is the machine's when it
+ * goes with a freeze that is, or with one of the empty page's. */
+export function faults(r, v) {
+  const out = [];
+  const judged = (text, from, to, need) => {
+    const shared = witnessed(r, from, to);
+    out.push({ text: `${text} (the empty page stood still for ${Math.round(shared)} ms of it; ${threadsIn(r, from, to)})`, machine: shared >= need });
+  };
+  for (let i = 1; i < r.frames.length; i++) {
+    const [t, screen] = r.frames[i], from = r.frames[i - 1][0];
+    if (!['title', 'rules', 'continue'].includes(screen) || t - from <= MAX_GAP_MS) continue;
+    judged(`the ${screen} screen stood still for ${Math.round(t - from)} ms at ${Math.round(from - r.picked)}`, from, t, MACHINE_SHARE * (t - from));
+  }
+  if (v.musicHole.ms > MAX_HOLE_MS) {
+    const at = v.musicHole.at + r.picked, to = at + v.musicHole.ms;
+    judged(`the music stopped for ${Math.round(v.musicHole.ms)} ms at ${Math.round(v.musicHole.at)} on the rules screen`, at - 200, to, MACHINE_SHARE * v.musicHole.ms);
+  }
+  return out;
+}
+
+function report(r, v) {
+  say(`GL: ${v.gl}`);
+  if (process.platform !== 'win32') say(`load average ${os.loadavg().map((x) => x.toFixed(1)).join(' ')}`);
+  for (const [s, g] of Object.entries(v.gaps)) {
+    say(`${s.padEnd(8)} ${String(g.frames).padStart(5)} frames, longest gap ${Math.round(g.longest)} ms (at ${Math.round(g.at)} ms from New Game), ${g.over100} over 100 ms, ${Math.round(g.stood)} ms of them`);
+  }
+  const still = (r.witness || []).map(([a, b]) => [a - r.origin, b - a]).filter(([a, d]) => a > r.picked - TITLE_WAIT && a < r.begun && d > 100);
+  say(`empty page: ${still.length} over 100 ms under the title and the rules: ${still.map(([a, d]) => `${Math.round(d)} at ${Math.round(a - r.picked)}`).join(', ') || 'none'}`);
+  say(`disc picked to the logos: ${v.toLogos} ms`);
+  say(`rules: presses answered after ${v.answers.join(', ')} ms`);
+  say(`music: longest hole ${Math.round(v.musicHole.ms)} ms (at ${Math.round(v.musicHole.at)}) from New Game to Begin, ${Math.round(v.loadHole.ms)} ms from Begin to the game's first frame`);
+  say(`Begin to the game's first frame: ${v.beginToGame === null ? 'never' : Math.round(v.beginToGame) + ' ms'}`);
+  say(`longest main-thread task ${Math.round(v.longestTask[1])} ms (at ${Math.round(v.longestTask[0])})`);
+  say(`calls over 30 ms: ${v.blockers.join('; ') || 'none'}`);
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const r = await run();
-  if (r) {
+  const check = !!arg('check', false);
+  for (let n = 1; ; n++) {
+    const r = await run();
+    if (!r) break;
     const v = judge(r);
     if (arg('json', '')) fs.writeFileSync(arg('json'), JSON.stringify({ verdict: v, raw: r }));
-    say(`GL: ${v.gl}`);
-    for (const [s, g] of Object.entries(v.gaps)) {
-      say(`${s.padEnd(8)} ${String(g.frames).padStart(5)} frames, longest gap ${Math.round(g.longest)} ms (at ${Math.round(g.at)} ms from New Game), ${g.over100} over 100 ms, ${Math.round(g.stood)} ms of them`);
-    }
-    say(`disc picked to the logos: ${v.toLogos} ms`);
-      say(`rules: presses answered after ${v.answers.join(', ')} ms`);
-    say(`music: longest hole ${Math.round(v.musicHole.ms)} ms (at ${Math.round(v.musicHole.at)}) from New Game to Begin, ${Math.round(v.loadHole.ms)} ms from Begin to the game's first frame`);
-    say(`Begin to the game's first frame: ${v.beginToGame === null ? 'never' : Math.round(v.beginToGame) + ' ms'}`);
-    say(`longest main-thread task ${Math.round(v.longestTask[1])} ms (at ${Math.round(v.longestTask[0])})`);
-    say(`calls over 30 ms: ${v.blockers.join('; ') || 'none'}`);
-    if (arg('check', false)) {
-      const bad = ['title', 'rules', 'continue'].filter((s) => v.gaps[s] && v.gaps[s].longest > MAX_GAP_MS)
-        .map((s) => `the ${s} screen stood still for ${Math.round(v.gaps[s].longest)} ms`);
-      if (v.musicHole.ms > MAX_HOLE_MS) bad.push(`the music stopped for ${Math.round(v.musicHole.ms)} ms on the rules screen`);
-      for (const b of bad) say(`FAIL ${b}`);
-      if (bad.length) process.exit(1);
-      say('ok');
-    }
+    report(r, v);
+    if (!check) break;
+    const bad = faults(r, v);
+    for (const b of bad) say(`${b.machine ? 'MACHINE' : 'FAIL'} ${b.text}`);
+    if (bad.some((b) => !b.machine)) process.exit(1);
+    if (!bad.length) { say('ok'); break; }
+    if (n === TRIES) { say(`not judged: the machine held the browser up in all ${TRIES} runs`); process.exit(2); }
+    say(`run ${n} was held up by the machine; running again`);
   }
 }

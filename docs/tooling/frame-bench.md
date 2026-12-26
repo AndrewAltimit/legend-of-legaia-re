@@ -457,6 +457,17 @@ or `swiftshader`, `--cpu-throttle`, `--cache` for a second visit and `--no-prepa
 30 ms: a driver that compiles at the draw is charged there and not to a later call.
 Its other figures are not a player's.
 
+The page's half opens a second browser with an empty page beside the game. A freeze that the
+empty page shares for at least half its length comes from the machine: another process on the
+GPU, the disk or the CPUs. `--check` prints it as `MACHINE` and runs again, three times at
+most; with no clean run by then it exits 2, which is not a pass. A freeze that the empty page
+does not share fails at once. `--fault main` and `--fault gpu` put a freeze on the rules
+screen to test that. `--trace` writes a Chromium trace from the logos to Begin.
+
+The browser drivers keep Chromium's shared memory in `/dev/shm`, as a player's browser does.
+Playwright's default puts it in files under `/tmp`, where the page and the GPU process wait
+for the disk whenever another process writes to it.
+
 Read the longest gap against the machine's load, and the music's hole against the
 recorder's own wait, which is printed beside it. The window's lines come from
 `LEGAIA_DIAG_STALL_TRACE=<file>`, one per redraw, written by a thread of their own: a write
