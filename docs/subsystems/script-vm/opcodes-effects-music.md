@@ -236,8 +236,8 @@ That is a **wait barrier** on the asynchronous asset load, not a hand-off to
 some later trigger. Once it clears, `sw v0,-0x4538(a1)` is byte-for-byte the
 store sub-op 1 makes: the track is selected there and then. The other
 difference from sub-op 1 is the flag word - sub-op 1 clears bit 1 (the pause
-bit), sub-op 9 sets bit 0 - and bit 0 decides when the selected track is
-heard. The swap poller `FUN_800243F0` leaves the field-BGM source alone while
+bit), sub-op 9 only sets bit 0 (`0x801E0240..0x801E0260`) - and bit 0 decides when the selected track is
+heard. A slot that a script paused before the select therefore stays paused until the commit. Retail's flag word goes from `2` to `3` at the select in the `attack_wall` cutscene. The swap poller `FUN_800243F0` leaves the field-BGM source alone while
 it is up (`0x80024630..0x80024640`) and, once the load has settled, returns
 without installing until the commit's release-ack bit 4
 (`0x800246D4..0x800246FC`). The old track therefore keeps the slot from the select to the [commit](#sub-op-0xa-is-the-swap-commit), and the new one starts at the commit. 204 of the disc's 205 sub-op 9 starts are committed
