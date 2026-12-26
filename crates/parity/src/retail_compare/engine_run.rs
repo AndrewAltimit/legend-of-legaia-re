@@ -355,18 +355,24 @@ fn seed_through_door(
     save: legaia_save::SaveFile,
     door: &psx_ram_image::scenarios::ScenarioArrival,
     retail: &RetailObs,
-    opts: &FieldLiveOpts,
     director: &mut RecordingDirector,
     mut listen: Option<&mut crate::audio_sweep::EngineAudio>,
+    sweep: bool,
 ) -> Result<()> {
+    use legaia_engine_field::scene_transition_actor::HeldTransition;
     use legaia_engine_system::input::PadButton;
-    super::save_flags::resume_state(session, save, &door.from, opts);
+    super::save_flags::resume_state(session, save, &door.from, &FieldLiveOpts::default());
     let here = session.host.scene.as_ref().map(|s| s.name.clone());
     anyhow::ensure!(
         here.as_deref() == Some(door.from.as_str()),
         "door replay: the card load landed in {here:?}, not {}",
         door.from
     );
+    // An entry into the captured scene ran on the state's own operand.
+    if door.from == retail.scene {
+        let (x, z) = retail.entry_operand;
+        session.host.debug_seat_standing(x, z);
+    }
     // The source scene's own entry runs first, as it did before the walk.
     for _ in 0..SETTLE_TICKS {
         session.tick()?;
@@ -379,9 +385,18 @@ fn seed_through_door(
     for &flag in &door.flags {
         session.host.world.system_flag_set(flag);
     }
+    if door.from == retail.scene {
+        let tile = door
+            .tile
+            .context("an arrival inside a scene names its tile")?;
+        return cross_scene_tile(session, tile, retail, director, listen);
+    }
+    // A door the capture rewrote runs as the disc has it, and its scene
+    // change is given the captured scene's name on the way.
+    let written = door.via.as_deref().unwrap_or(&retail.scene);
     let taken = session
         .host
-        .take_door_to(&retail.scene, door.door.map(usize::from))?;
+        .take_door_to(written, door.door.map(usize::from))?;
     log::info!("door replay {} -> {}: {taken:?}", door.from, retail.scene);
     for t in 0..DOOR_REPLAY_DEADLINE {
         // A door record that talks waits on the pad: page it on.
@@ -397,9 +412,50 @@ fn seed_through_door(
         if let Some(audio) = listen.as_deref_mut() {
             crate::audio_sweep::listen_frame(session, audio);
         }
+        if let Some(via) = &door.via
+            && let Some(hold) = session.host.world.scene_transition_hold.as_mut()
+            && let HeldTransition::Named(name, ..) = &mut hold.request
+            && name == via
+        {
+            name.clone_from(&retail.scene);
+        }
         if session.host.scene.as_ref().map(|s| s.name.as_str()) == Some(retail.scene.as_str()) {
             session.host.world.input.set_pad(0);
-            return Ok(());
+            // The scene is swapped in while its field init still holds the
+            // screen. Its entry script, which names the track, runs behind
+            // that hold: a sweep that sampled inside it would read the scene
+            // the door left. A state inside a running record is timed by its
+            // script gate instead.
+            if sweep || door.tile.is_some() {
+                let mut waited = 0;
+                while session.host.world.field_init_hold > 0 {
+                    anyhow::ensure!(
+                        waited < DOOR_REPLAY_DEADLINE,
+                        "door replay: {} never ended its load",
+                        retail.scene
+                    );
+                    session.tick()?;
+                    session.field_vram_tick();
+                    route_bgm(session, director)?;
+                    if let Some(audio) = listen.as_deref_mut() {
+                        crate::audio_sweep::listen_frame(session, audio);
+                    }
+                    waited += 1;
+                }
+            }
+            let Some(tile) = door.tile else {
+                return Ok(());
+            };
+            // The scene's own entry runs before the walk to its tile.
+            for _ in 0..SETTLE_TICKS {
+                session.tick()?;
+                session.field_vram_tick();
+                route_bgm(session, director)?;
+                if let Some(audio) = listen.as_deref_mut() {
+                    crate::audio_sweep::listen_frame(session, audio);
+                }
+            }
+            return cross_scene_tile(session, tile, retail, director, listen);
         }
     }
     session.host.world.input.set_pad(0);
@@ -408,6 +464,96 @@ fn seed_through_door(
         door.from,
         retail.scene
     )
+}
+
+/// Ticks a door inside a scene may take from the push that opens it to its
+/// landing, and the ticks behind the landing for the track its record
+/// committed: two frames and the fade back in.
+const TILE_REPLAY_DEADLINE: u64 = 600;
+const TILE_REPLAY_TAIL: u64 = 60;
+/// Ticks a side of the tile is pushed from, on each pad line, with a press
+/// half way: `autorun_room_sweep.lua`'s own approach.
+const TILE_REPLAY_PUSH: u64 = 24;
+
+/// Take the door that stands on `tile` of the captured scene, as the room
+/// sweep took it: the player is put on each side of the tile in turn and
+/// walked into it, with a press, until its record carries him to the state's
+/// own position. The record runs as the disc has it, its track change
+/// included.
+fn cross_scene_tile(
+    session: &mut NativeSession,
+    tile: [u8; 2],
+    retail: &RetailObs,
+    director: &mut RecordingDirector,
+    mut listen: Option<&mut crate::audio_sweep::EngineAudio>,
+) -> Result<()> {
+    use legaia_engine_system::input::PadButton;
+    /// World units from the landing to the state's player, either axis.
+    const REACH: i32 = 0x180;
+    const SIDES: [(i16, i16); 4] = [(128, 0), (-128, 0), (0, 128), (0, -128)];
+    const LINES: [PadButton; 4] = [
+        PadButton::Up,
+        PadButton::Right,
+        PadButton::Down,
+        PadButton::Left,
+    ];
+    let [x, _, z] = retail.player.context("the state holds no player")?;
+    let centre = |t: u8| (i16::from(t) << 7) + 0x40;
+    let landed = |session: &NativeSession| {
+        session
+            .host
+            .world
+            .player_field_position()
+            .is_some_and(|(px, pz)| {
+                (i32::from(px) - i32::from(x)).abs() <= REACH
+                    && (i32::from(pz) - i32::from(z)).abs() <= REACH
+            })
+    };
+    let mut tick = |session: &mut NativeSession, pad: u16| -> Result<()> {
+        session.host.world.input.set_pad(pad);
+        session.tick()?;
+        session.field_vram_tick();
+        route_bgm(session, director)?;
+        if let Some(audio) = listen.as_deref_mut() {
+            crate::audio_sweep::listen_frame(session, audio);
+        }
+        Ok(())
+    };
+    for (dx, dz) in SIDES {
+        for line in LINES {
+            if !session
+                .host
+                .debug_seat_standing(centre(tile[0]) + dx, centre(tile[1]) + dz)
+            {
+                continue;
+            }
+            for t in 0..TILE_REPLAY_PUSH {
+                let press = if (12..16).contains(&t) {
+                    PadButton::Cross.mask()
+                } else {
+                    0
+                };
+                tick(session, line.mask() | press)?;
+            }
+            // The record holds the player from its first frame to its last.
+            let mut waited = 0;
+            while !landed(session)
+                && session.host.world.script_context_engages_player()
+                && waited < TILE_REPLAY_DEADLINE
+            {
+                tick(session, 0)?;
+                waited += 1;
+            }
+            if landed(session) {
+                for _ in 0..TILE_REPLAY_TAIL {
+                    tick(session, 0)?;
+                }
+                return Ok(());
+            }
+        }
+    }
+    session.host.world.input.set_pad(0);
+    anyhow::bail!("the tile {tile:?} never carried the player to ({x}, {z})")
 }
 
 /// Hand the tick's op-`0x35` events to the session's own director when it
@@ -459,6 +605,49 @@ pub(super) fn route_bgm(
         None => session.host.route_bgm_events(director)?,
     };
     Ok(())
+}
+
+/// Stand the settled seed's player at `seat` with the heading and the camera
+/// zone the state holds; `arriving` leaves the seat's own walk-on tile to
+/// fire. A cast (`cast`) keeps the heading its entry gave it.
+fn seat_player(
+    session: &mut NativeSession,
+    retail: &RetailObs,
+    [x, _, z]: [i16; 3],
+    arriving: bool,
+    cast: bool,
+) {
+    let seated = if arriving {
+        session.host.debug_seat_arriving(x, z)
+    } else {
+        session.host.debug_seat_standing(x, z)
+    };
+    if !seated {
+        return;
+    }
+    // A heading the pad turned is walk history exactly as the position
+    // is: stand the player in retail's, as the arrival facing so an
+    // entry script's `4C 3A` in the settle window hands over the same
+    // heading. One still on retail's arrival facing is left to the
+    // engine's own entry, which the facing channel scores.
+    if let Some(h) = retail.seat_heading().filter(|_| !cast) {
+        session.host.world.locomotion.arrival_facing = h;
+        session.host.world.apply_arrival_facing();
+    }
+    match retail.camera_block {
+        Some(block) => session.camera.zone.arm_arrival_over(block),
+        None => session.camera.zone.arm_arrival(),
+    }
+    if let Some(block) = retail.camera_block_after_snap {
+        session.camera.zone.seat_block_after_snap(block);
+    }
+    // A focus retail left behind (a poked or script-carried player the
+    // follow ease never ran for) is walk history like the block: the
+    // snap lands it, as the image child's `LEGAIA_SEAT_FOCUS` does, and
+    // the engine's own ease leaves it until the player moves.
+    if let Some(focus) = retail.seat_focus {
+        session.camera.zone.seat_focus_after_snap(focus);
+    }
 }
 
 fn seed_and_settle(
@@ -538,6 +727,15 @@ fn seed_and_settle_cut(
         &save,
         legaia_engine_core::world::MAN_LOAD_FIRST_SCENE_FLAG,
     );
+    // A capture inside a running script is compared at the script's phase,
+    // not after a fixed window ([`legaia_engine_capture::script_gate::ScriptGate`]):
+    // the session runs until its own context for the record holds retail's
+    // PC and wait, up to a deadline. The settle-window sample is kept as the
+    // fallback for a gate the engine never meets.
+    let gate = (retail.menu.is_none()
+        && matches!(retail.class, StateClass::Field | StateClass::WorldMap))
+    .then(|| crate::retail_compare_script::script_gate_from_retail(&retail.scripts))
+    .flatten();
     match order {
         // The engine's own card-load path: flags, landing, whole save.
         SeedOrder::Resume => match door {
@@ -552,9 +750,9 @@ fn seed_and_settle_cut(
                 save,
                 door,
                 retail,
-                &opts,
                 &mut director,
                 listen.as_deref_mut(),
+                caller_listens && gate.is_none(),
             )?,
         },
         SeedOrder::FlagsFirst => {
@@ -602,36 +800,21 @@ fn seed_and_settle_cut(
         Some(_) => Some([retail.entry_operand.0, 0, retail.entry_operand.1]),
         None => retail.player,
     };
-    if let Some([x, _, z]) = seat
-        && if arriving {
-            session.host.debug_seat_arriving(x, z)
-        } else {
-            session.host.debug_seat_standing(x, z)
-        }
-    {
-        // A heading the pad turned is walk history exactly as the position
-        // is: stand the player in retail's, as the arrival facing so an
-        // entry script's `4C 3A` in the settle window hands over the same
-        // heading. One still on retail's arrival facing is left to the
-        // engine's own entry, which the facing channel scores.
-        if let Some(h) = retail.seat_heading().filter(|_| stand.is_none()) {
-            session.host.world.locomotion.arrival_facing = h;
-            session.host.world.apply_arrival_facing();
-        }
-        match retail.camera_block {
-            Some(block) => session.camera.zone.arm_arrival_over(block),
-            None => session.camera.zone.arm_arrival(),
-        }
-        if let Some(block) = retail.camera_block_after_snap {
-            session.camera.zone.seat_block_after_snap(block);
-        }
-        // A focus retail left behind (a poked or script-carried player the
-        // follow ease never ran for) is walk history like the block: the
-        // snap lands it, as the image child's `LEGAIA_SEAT_FOCUS` does, and
-        // the engine's own ease leaves it until the player moves.
-        if let Some(focus) = retail.seat_focus {
-            session.camera.zone.seat_focus_after_snap(focus);
-        }
+    // A scene's entry script ran where the scene was entered, not where the
+    // state's player has walked to since: `koin1`'s and `doman`'s pick their
+    // track by a box test on the player, and a room behind an inner door lies
+    // outside both boxes. The first slice runs on the first tick, so the
+    // player stands on the state's own entry operand for it and takes his
+    // seat behind it.
+    let entry_at = (caller_listens
+        && door.is_none()
+        && stand.is_none()
+        && matches!(retail.class, StateClass::Field)
+        && retail.entry_operand != (0, 0))
+        .then_some(retail.entry_operand)
+        .filter(|&(x, z)| session.host.debug_seat_standing(x, z));
+    if let Some(seat) = seat.filter(|_| entry_at.is_none()) {
+        seat_player(&mut session, retail, seat, arriving, stand.is_some());
     }
     // A placement a finished cutscene beat stood on a script-literal tile is
     // history the card load does not replay ([`scripted_seats`]).
@@ -655,15 +838,6 @@ fn seed_and_settle_cut(
     if retail.menu_lock {
         session.host.world.flags.story_flags |= legaia_engine_core::world::FIELD_MENU_LOCK_BIT;
     }
-    // A capture inside a running script is compared at the script's phase,
-    // not after a fixed window ([`legaia_engine_capture::script_gate::ScriptGate`]):
-    // the session runs until its own context for the record holds retail's
-    // PC and wait, up to a deadline. The settle-window sample is kept as the
-    // fallback for a gate the engine never meets.
-    let gate = (retail.menu.is_none()
-        && matches!(retail.class, StateClass::Field | StateClass::WorldMap))
-    .then(|| crate::retail_compare_script::script_gate_from_retail(&retail.scripts))
-    .flatten();
     // A state taken with a scene change in flight (`pending_scene`) holds the
     // outgoing scene's records, which the engine leaves with the change the
     // gate's resume replays: `doman_arrival_from_korb2` holds map03's flat 49
@@ -716,6 +890,9 @@ fn seed_and_settle_cut(
         route_bgm(&mut session, &mut director)?;
         // The entry's first slice has started the scene's own track by now.
         if t == 1 {
+            if let (Some(_), Some(seat)) = (entry_at, seat) {
+                seat_player(&mut session, retail, seat, arriving, stand.is_some());
+            }
             kept_word = start_kept_bgm(&mut session, &mut director, retail)?;
         }
         // Once the swap has loaded the kept track, the scene's word latches

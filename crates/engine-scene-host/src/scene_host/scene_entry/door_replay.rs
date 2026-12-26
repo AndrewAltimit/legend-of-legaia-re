@@ -60,17 +60,8 @@ impl SceneHost {
             .find(|t| t.gate == 1 && usize::from(t.record) == record)
             .map(|t| (t.tile_x, t.tile_z));
         if let Some(tile) = tile {
-            let centre = |t: u8| ((i32::from(t) << 7) + 0x40) as i16;
-            anyhow::ensure!(
-                self.debug_seat_standing(centre(tile.0), centre(tile.1)),
-                "the door tile {tile:?} of P2[{record}] is not standable"
-            );
-            // The seat stamps the tile as the last one compared; clear it so
-            // the next dispatch reads the seat as a crossing.
-            self.last_trigger_tile = None;
-            // On the overworld the door is an entity auto-engage, and the
-            // seat holds its tile's portals the same way: release it.
-            self.world.world_map.seat_hold_tile = None;
+            self.cross_tile(tile)
+                .with_context(|| format!("the door of P2[{record}]"))?;
             return Ok(DoorTaken::WalkOn { record, tile });
         }
         let man_file = legaia_scene_formats::man_section::parse(&man)?;
@@ -79,5 +70,22 @@ impl SceneHost {
             "P2[{record}]'s story-flag gates refuse it"
         );
         Ok(DoorTaken::Scripted { record })
+    }
+
+    /// Stand the player on a walk-on tile of the running scene so that the
+    /// next tick's dispatch reads it as crossed.
+    pub fn cross_tile(&mut self, tile: (u8, u8)) -> Result<()> {
+        let centre = |t: u8| ((i32::from(t) << 7) + 0x40) as i16;
+        anyhow::ensure!(
+            self.debug_seat_standing(centre(tile.0), centre(tile.1)),
+            "the tile {tile:?} is not standable"
+        );
+        // The seat stamps the tile as the last one compared; clear it so
+        // the next dispatch reads the seat as a crossing.
+        self.last_trigger_tile = None;
+        // On the overworld the door is an entity auto-engage, and the
+        // seat holds its tile's portals the same way: release it.
+        self.world.world_map.seat_hold_tile = None;
+        Ok(())
     }
 }

@@ -360,3 +360,73 @@ fn a_park_in_the_install_slice_takes_back_its_start() {
     eprintln!("juui1 without the marker: {:?}", calls.0);
     assert_eq!(calls.0.last(), Some(&Call::Start(2011)));
 }
+
+/// `uru`'s own way into the dream, `P2[33]`, raises no sub-op 6: the init
+/// closes `uru`'s score and `urudre2`'s entry starts the dream's `2046`. The
+/// library's `urudre2_room_*` states hold `tunnelb`'s `2007` there because
+/// their capture rewrote a `tunnelb` door that does raise it.
+#[test]
+fn urus_dream_door_starts_the_dreams_own_track() {
+    use legaia_engine_system::input::PadButton;
+    let Some(mut host) = host() else { return };
+    let _ = enter(&mut host, "uru", 30);
+    host.take_door_to("urudre2", Some(33))
+        .expect("uru has the door");
+    let mut calls = Calls::default();
+    let mut behind = 0;
+    for t in 0..8000 {
+        // The record's lines wait on the pad.
+        let talks = host.world.dialogue_owns_input() && t % 2 == 0;
+        host.world
+            .input
+            .set_pad(if talks { PadButton::Cross.mask() } else { 0 });
+        let _ = host.tick();
+        host.route_bgm_events(&mut calls).expect("route");
+        if host.scene.as_ref().is_some_and(|s| s.name == "urudre2") {
+            behind += 1;
+        }
+        if behind > 0 && host.world.field_init_hold == 0 && behind > 400 {
+            break;
+        }
+    }
+    assert!(behind > 0, "the door never reached urudre2");
+    assert_eq!(host.bgm_track_word, Some(2046));
+    assert_eq!(calls.0.last(), Some(&Call::Start(2046)), "{:?}", calls.0);
+    assert!(calls.0.contains(&Call::Stop), "uru's score is closed");
+}
+
+/// A door inside a scene can change the track: `town0c`'s object at
+/// `(25, 29)` is bound to `P0[31]`, whose record selects `2004` with sub-op
+/// 9, moves the player and commits. The player walks into it.
+#[test]
+fn town0cs_inner_door_changes_the_track() {
+    use legaia_engine_system::input::PadButton;
+    let Some(mut host) = host() else { return };
+    let _ = enter(&mut host, "town0c", 30);
+    assert_ne!(host.bgm_track_word, Some(2004));
+    let mut calls = Calls::default();
+    let centre = |t: i16| (t << 7) + 0x40;
+    for (dx, dz) in [(128, 0), (-128, 0), (0, 128), (0, -128)] {
+        for line in [
+            PadButton::Up,
+            PadButton::Right,
+            PadButton::Down,
+            PadButton::Left,
+        ] {
+            if calls.0.contains(&Call::Start(2004))
+                || !host.debug_seat_standing(centre(25) + dx, centre(29) + dz)
+            {
+                continue;
+            }
+            for t in 0..300 {
+                host.world
+                    .input
+                    .set_pad(if t < 24 { line.mask() } else { 0 });
+                let _ = host.tick();
+                host.route_bgm_events(&mut calls).expect("route");
+            }
+        }
+    }
+    assert_eq!(calls.0.last(), Some(&Call::Start(2004)), "{:?}", calls.0);
+    assert_eq!(host.bgm_track_word, Some(2004));
+}

@@ -134,7 +134,9 @@
     <li><strong>Cutscene track changes.</strong> Sub-op 9 delays the new track until the script's <code>0xA</code> commit, as in retail. 91 of the disc's cutscene track changes use that form.</li>
     <li><strong>States reached through a door.</strong> These depend on earlier events that a card load does not reproduce. A scenario that names its door is seeded through it, and the track then comes from the engine's own door logic. The credits vignettes do the same over a chain of scenes: their own entries start no music, so the track is the one an earlier scene of the chain started.</li>
     <li><strong>Garmel's emitter.</strong> One looping pair in the scene <code>garmel</code> is keyed by no engine cue. An earlier cutscene installs the emitter, and a memory-card load does not replay that cutscene, so the comparison&rsquo;s setup places retail&rsquo;s live emitter in the engine, and the engine&rsquo;s emitter code plays it.</li>
-    <li><strong>Remaining difference.</strong> One ambient row differs, <code>tower</code>'s lift cue. It was triggered by a contact before the capture, which seeding does not replay.</li>
+    <li><strong>Doors inside a scene.</strong> An object's script can move the player to another room and change the track on the way. A state saved behind such a door is seeded by walking the player into that object.</li>
+    <li><strong>Tracks chosen by position.</strong> The entry scripts of <code>koin1</code> and <code>doman</code> choose their track by where the player stands, so the player first stands where the scene was entered and then moves to the saved position.</li>
+    <li><strong>Rewritten doors.</strong> Some captures of the dream scenes were reached through a <code>tunnelb</code> door with its destination changed, and they hold that scene's track. A player who goes through <code>uru</code>'s own doors hears the dream's track.</li>
   </ul>
 </section>
 

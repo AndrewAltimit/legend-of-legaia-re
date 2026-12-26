@@ -248,6 +248,16 @@ pub struct ScenarioArrival {
     /// The door's partition-2 record in `from`'s MAN.
     #[serde(default)]
     pub door: Option<u16>,
+    /// The scene the door leads to on the disc, where the capture rewrote it
+    /// (`autorun_room_sweep.lua`'s `LEGAIA_INTO`): the door runs as written,
+    /// with its own sound ops, and lands in the captured scene.
+    #[serde(default)]
+    pub via: Option<String>,
+    /// A walk-on tile of the captured scene the player crossed after the
+    /// entry: a door inside the scene, whose record may change the track.
+    /// With `from` the captured scene itself, the only step of the replay.
+    #[serde(default)]
+    pub tile: Option<[u8; 2]>,
     /// Story flags the arrival ran under that the destination's own beat
     /// cleared before the capture: raised for the replay, so the
     /// destination's entry script takes the branch it took on retail.

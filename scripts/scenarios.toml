@@ -14880,6 +14880,7 @@ topics = ["field", "conc3", "scene coverage", "room"]
 
 [[scenarios]]
 label = "concnow_room_102_120"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "5d6ebabd2bab0aa4c653b1adc4f09f01f6314ac3f667a6b5fb9c87b5cb75174e"
 description = "concnow: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -14889,6 +14890,7 @@ topics = ["field", "concnow", "scene coverage", "room"]
 
 [[scenarios]]
 label = "concnow_room_108_68"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "a6e816d0cf10d638da02fc1d2aca3ae0789a86bc9363426a839c6c48ac3c72bc"
 description = "concnow: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -14898,6 +14900,7 @@ topics = ["field", "concnow", "scene coverage", "room"]
 
 [[scenarios]]
 label = "concnow_room_112_82"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "6a895857aa9987a3f65652f6a8eadd8d1ce709e0991ab90049637efca3dd3e4c"
 description = "concnow: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -14907,6 +14910,7 @@ topics = ["field", "concnow", "scene coverage", "room"]
 
 [[scenarios]]
 label = "concnow_room_116_33"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "9243c816dc1d17eeb6d64e74ddc0eb0a8335537a2f54ce60c979f947bf13f57f"
 description = "concnow: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -14916,6 +14920,7 @@ topics = ["field", "concnow", "scene coverage", "room"]
 
 [[scenarios]]
 label = "concnow_room_116_69"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "b5cc974a01a543a0604fa7d95b5c6b5b4846c1037436ee64172988dc0c266ed8"
 description = "concnow: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -14925,6 +14930,7 @@ topics = ["field", "concnow", "scene coverage", "room"]
 
 [[scenarios]]
 label = "concnow_room_119_117"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "9c48cea8ea3b79abcc8da1bd79a496f1190b94cf67dd3c407ec6061a5ccae339"
 description = "concnow: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -14934,6 +14940,7 @@ topics = ["field", "concnow", "scene coverage", "room"]
 
 [[scenarios]]
 label = "concnow_room_29_64"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "18ffbe0510029d5878ec8f8356a4a56f3f7abe82fc6e8da91687fd02948e7b22"
 description = "concnow: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -14943,6 +14950,7 @@ topics = ["field", "concnow", "scene coverage", "room"]
 
 [[scenarios]]
 label = "concnow_room_30_104"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "e4267bb4733d961710da076410eb1c676b89fab2a49ba9feddd29b126596f0f5"
 description = "concnow: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -14952,6 +14960,7 @@ topics = ["field", "concnow", "scene coverage", "room"]
 
 [[scenarios]]
 label = "concnow_room_59_82"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "0a437d47421be99041bc9e95cd8850ba94c91787feb1c9732d2fc954628196b5"
 description = "concnow: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -14961,6 +14970,7 @@ topics = ["field", "concnow", "scene coverage", "room"]
 
 [[scenarios]]
 label = "concnow_room_68_100"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "808b3e9cbaa193ee3de6d8c80b68b8daa069673d1599fb3259fb0dab34d44e7d"
 description = "concnow: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -14970,6 +14980,7 @@ topics = ["field", "concnow", "scene coverage", "room"]
 
 [[scenarios]]
 label = "concnow_room_76_101"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "298f545441d1fc191ba33b3025e1d5ac1c79888e1049f0b6aeba0536e90d8176"
 description = "concnow: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -14979,6 +14990,7 @@ topics = ["field", "concnow", "scene coverage", "room"]
 
 [[scenarios]]
 label = "concnow_room_92_121"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "193e1987b67a8150491e19ddcbf902f3327718f8b3bcec10da49438bd2c8fe6b"
 description = "concnow: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -14988,6 +15000,7 @@ topics = ["field", "concnow", "scene coverage", "room"]
 
 [[scenarios]]
 label = "concnow_room_97_98"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "54118c2f177e3daeb08b7e72fad3420c0578ad24f82481af84b2649588aff6e8"
 description = "concnow: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -14997,6 +15010,7 @@ topics = ["field", "concnow", "scene coverage", "room"]
 
 [[scenarios]]
 label = "concnow_room_arrival"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "d1b38b604f6a1a4d54c6ac5c8c09b0f10a7519d159385edc04a8b41bfa2f394c"
 description = "concnow: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -16383,6 +16397,7 @@ topics = ["field", "geremi", "scene coverage", "room"]
 
 [[scenarios]]
 label = "geremi_room_83_29"
+arrival = { from = "geremi", tile = [13, 49] }
 backup_fingerprint = "ba5363e0619909ab311d3602265bb571d5a63c12f96d1d0147a27f7616fbd322"
 description = "geremi: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -16401,6 +16416,7 @@ topics = ["field", "geremi", "scene coverage", "room"]
 
 [[scenarios]]
 label = "geremi_room_96_78"
+arrival = { from = "geremi", tile = [28, 38] }
 backup_fingerprint = "7593278eb93f4fac7faa730d5c01ef4dd77d05f0830781db0530cfa80862d0db"
 description = "geremi: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -17760,6 +17776,7 @@ topics = ["field", "noaru", "scene coverage", "room"]
 
 [[scenarios]]
 label = "opstati_room_arrival"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "a9d0f331b9ae2137165d0c36c2e20bd2d3540872b526b520c2fe1df140648260"
 description = "opstati: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -18192,6 +18209,7 @@ topics = ["field", "retock", "scene coverage", "room"]
 
 [[scenarios]]
 label = "retockin_room_105_27"
+arrival = { from = "retock", door = 18 }
 backup_fingerprint = "4dbdb7fdb94189dd61e2da479df295cf2f6f8072c719a59d5fceff680cd6f871"
 description = "retockin: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -18201,6 +18219,7 @@ topics = ["field", "retockin", "scene coverage", "room"]
 
 [[scenarios]]
 label = "retockin_room_105_37"
+arrival = { from = "retock", door = 18 }
 backup_fingerprint = "2342100d9d6c86a68041330c2a387b626725333ffea6d50ea29ce7645ee8c68a"
 description = "retockin: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -18210,6 +18229,7 @@ topics = ["field", "retockin", "scene coverage", "room"]
 
 [[scenarios]]
 label = "retockin_room_105_7"
+arrival = { from = "retock", door = 18, tile = [53, 99] }
 backup_fingerprint = "fab946a6d29147f85562773bea212b00556491f120a27d8e51ff2f8545f4a8c8"
 description = "retockin: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -18219,6 +18239,7 @@ topics = ["field", "retockin", "scene coverage", "room"]
 
 [[scenarios]]
 label = "retockin_room_13_48"
+arrival = { from = "retock", door = 18 }
 backup_fingerprint = "b7d19b1780ccabcb9e4ea05e22cf32e6c8ee60932eb6fd3cb58348eb71a43f38"
 description = "retockin: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -18228,6 +18249,7 @@ topics = ["field", "retockin", "scene coverage", "room"]
 
 [[scenarios]]
 label = "retockin_room_13_56"
+arrival = { from = "retock", door = 18 }
 backup_fingerprint = "95dc8f8591e90187017e7e3012b9fdac5ec1682b34c71ca6340072b676924c54"
 description = "retockin: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -18237,6 +18259,7 @@ topics = ["field", "retockin", "scene coverage", "room"]
 
 [[scenarios]]
 label = "retockin_room_28_45"
+arrival = { from = "retock", door = 18 }
 backup_fingerprint = "84c35268e00b9c0c9f325b3bf8e6a2f155d2000d7292fcce842d51e552e0ec5e"
 description = "retockin: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -18246,6 +18269,7 @@ topics = ["field", "retockin", "scene coverage", "room"]
 
 [[scenarios]]
 label = "retockin_room_28_59"
+arrival = { from = "retock", door = 18 }
 backup_fingerprint = "33acc1b117df27dfac88a0ea2eceb6c219ef7f3c2880853793c2fb4116f6bcb7"
 description = "retockin: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -18255,6 +18279,7 @@ topics = ["field", "retockin", "scene coverage", "room"]
 
 [[scenarios]]
 label = "retockin_room_43_48"
+arrival = { from = "retock", door = 18 }
 backup_fingerprint = "b3908f25b1736629523235e03e22afa675e85159233c4fc7c4dcf77aaecc169f"
 description = "retockin: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -18264,6 +18289,7 @@ topics = ["field", "retockin", "scene coverage", "room"]
 
 [[scenarios]]
 label = "retockin_room_43_56"
+arrival = { from = "retock", door = 18 }
 backup_fingerprint = "5d08720ed26aacefac4f5db888a1e6ce4c67cc5612cd22c4ba28a59b0693a28a"
 description = "retockin: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -18273,6 +18299,7 @@ topics = ["field", "retockin", "scene coverage", "room"]
 
 [[scenarios]]
 label = "retockin_room_60_41"
+arrival = { from = "retock", door = 18 }
 backup_fingerprint = "e5cfe71ce91e9c646886628712f901c2d2e47454847c7c8d76c261d9a0201f9c"
 description = "retockin: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -18282,6 +18309,7 @@ topics = ["field", "retockin", "scene coverage", "room"]
 
 [[scenarios]]
 label = "retockin_room_60_55"
+arrival = { from = "retock", door = 18 }
 backup_fingerprint = "2f2f3af3f6558bf8fe6a1c614fc7cebd6334aa2f0118ac6a8cadb0a5a2545c13"
 description = "retockin: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -18291,6 +18319,7 @@ topics = ["field", "retockin", "scene coverage", "room"]
 
 [[scenarios]]
 label = "retockin_room_72_20"
+arrival = { from = "retock", door = 18 }
 backup_fingerprint = "b48fbe8acb5066022d308e30dca395e081497f9ffac58127bd164d625f2c060d"
 description = "retockin: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -18300,6 +18329,7 @@ topics = ["field", "retockin", "scene coverage", "room"]
 
 [[scenarios]]
 label = "retockin_room_72_6"
+arrival = { from = "retock", door = 18 }
 backup_fingerprint = "92f3a7a97eded0d5f7f657268b8ac5a36ddaf43ed406a95d76a6d57fcca18d2f"
 description = "retockin: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -18417,6 +18447,7 @@ topics = ["field", "retona", "scene coverage", "room"]
 
 [[scenarios]]
 label = "retona_room_62_70"
+arrival = { from = "retona", tile = [72, 98] }
 backup_fingerprint = "363d6ab7bd2da8da338c0aac9cc339677e0d45dae4a5878e30997dc009cc74a3"
 description = "retona: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -18885,6 +18916,7 @@ topics = ["field", "ropeway2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "son_room_arrival"
+arrival = { from = "koin2", door = 0, via = "kor" }
 backup_fingerprint = "08dd1e285f61b28d55b41128a6322f32702e3529002f929019688fb0d87e20b3"
 description = "son: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -18894,6 +18926,7 @@ topics = ["field", "son", "scene coverage", "room"]
 
 [[scenarios]]
 label = "station_room_101_113"
+arrival = { from = "ropeway", door = 27 }
 backup_fingerprint = "07ce1b6d3764928568347a2f64ac9dc845d2d66984420683821205e1a6c443e2"
 description = "station: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -18903,6 +18936,7 @@ topics = ["field", "station", "scene coverage", "room"]
 
 [[scenarios]]
 label = "station_room_117_86"
+arrival = { from = "ropeway", door = 27 }
 backup_fingerprint = "6413c71f462e7b43ab1d858b22e0229d1fd1701ffd9c8475ce075e8952b384bc"
 description = "station: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -18912,6 +18946,7 @@ topics = ["field", "station", "scene coverage", "room"]
 
 [[scenarios]]
 label = "station_room_52_100"
+arrival = { from = "ropeway", door = 27 }
 backup_fingerprint = "a6d7613b42e5d930b7b66d0181742e2420a683f6c75bb848c80860b9c4cec269"
 description = "station: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -19434,6 +19469,7 @@ topics = ["field", "town0c", "scene coverage", "room"]
 
 [[scenarios]]
 label = "town0c_room_32_83"
+arrival = { from = "town0c", tile = [25, 29] }
 backup_fingerprint = "12afdeee4639d6e38d04c0788d323a79ba50a7059c211cddb93cd00d206aeadd"
 description = "town0c: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20109,6 +20145,7 @@ topics = ["field", "uru", "scene coverage", "room"]
 
 [[scenarios]]
 label = "uru_room_119_91"
+arrival = { from = "uru", tile = [38, 63] }
 backup_fingerprint = "abf53c9d727db858c9735533b769436611180b4c0d3b5f07f7d0bf2dbaf7e014"
 description = "uru: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20136,6 +20173,7 @@ topics = ["field", "uru", "scene coverage", "room"]
 
 [[scenarios]]
 label = "uru_room_31_90"
+arrival = { from = "uru", tile = [30, 49] }
 backup_fingerprint = "4d5b4dec52d5965452430098e0142cd418101c6edbd418f1a35eb5582293d1f0"
 description = "uru: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20163,6 +20201,7 @@ topics = ["field", "uru", "scene coverage", "room"]
 
 [[scenarios]]
 label = "uru_room_83_4"
+arrival = { from = "uru", tile = [46, 49] }
 backup_fingerprint = "143228fece43597d52f1abb68a9b4ff72adb7b7549fbb65dd0a5fc06dd7d8cb2"
 description = "uru: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20280,6 +20319,7 @@ topics = ["field", "urudre1", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_102_120"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "6ab9daefdeca5f837d1ccbaae6f3e763e071ebfeb5626343c43ba69fa71d7e89"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20289,6 +20329,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_105_102"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "265f78612086c3eddfa85a4df9e52c354c8c4008549b52ba636652ec132a4e92"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20298,6 +20339,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_105_110"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "d19e30d7f642e94c4ce3d2975536651c84ff93aa445d684fd82bed75d1fdebdb"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20307,6 +20349,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_107_40"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "0c0e96597fe881f3e3c8caa6802c9ab42e3be8568edf199c7b7028e0104a3d22"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20316,6 +20359,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_107_68"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "0d40915c0bf9c63ced384c4ffd877034b7ce1cbf7d45abddb29cd3e1e7b565be"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20325,6 +20369,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_116_68"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "732c0a377ea104b65ba1e8519a9c15fac2013fd85b96d1266d3615a356445632"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20334,6 +20379,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_117_40"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "3a6fe7b7d6b3777bd0730ee6db643c813218391aee8201f392f9b9951111535d"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20343,6 +20389,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_12_104"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "c837b70f59e52c3b3fb407cdecc8b99e371097a66af2616f02bf26ae5ea2cc44"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20352,6 +20399,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_12_114"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "053193c65a0af0f6e3d89efab24372bf16b8a8e4e2a8892bc275fb90577595f8"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20361,6 +20409,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_14_78"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "b3521e066b80c3024a8d82e776715a768c8020e1649c34873dcc02cc20a18656"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20370,6 +20419,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_19_25"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "e0718d46ffca406abf022e7eadfc9337ebddaf174d2cf8a3019de51678b71f8d"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20379,6 +20429,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_20_95"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "121c334872b216a52e6f45f38eda3601a36d47bf102bef2597ccd9391b9e1db2"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20388,6 +20439,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_22_37"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "abebadf6c6db170d061410fd86c58ab5a0288fba15f4e4ee12fc6722dae71c06"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20397,6 +20449,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_25_105"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "a1858163d0d5022c9b3b334b33ee33e05156d2a5a5d88c4c4e33648b99c5a75d"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20406,6 +20459,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_32_64"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "80098018e701bc9fa640201ca47a1c60849f6ef8abea0e0e45728c7e3070d610"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20415,6 +20469,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_34_78"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "f775dc929723f373569409a2eae7f45fd47287acb50b38ef5ea8c07e9150cee0"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20424,6 +20479,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_36_94"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "d38bb6bc23917befe1e6d053bf214d46ed42369c9fe2b74c1ccbf113ddaf77e5"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20433,6 +20489,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_38_37"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "23e702a4ee4e92be4bff30ba6ba158f9b49ea68a9dcb1f50eaa9ca50fedc010a"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20442,6 +20499,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_40_102"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "4e4814e86e824676c6616a6ccd62c25c66344ee8752c2bf7e2bcc227316b3611"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20451,6 +20509,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_41_25"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "f8df81d41b9f03c163b3f01cb49df4dad5176fc50b0915e8add7f87484e88036"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20460,6 +20519,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_52_93"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "2a307b57303769714f85cdbf64cc6295b492582ca3253cd85238808aa67df311"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20469,6 +20529,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_63_115"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "f5a89c3b23e3fcd58b6e2e698742cf67b58ebb2ea0815d52b90973257ec836f2"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20478,6 +20539,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_66_21"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "03a2bcbba98e7644c24912e4e14701282fd131e3cf221a8eddf1e78f8ec71cc3"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20487,6 +20549,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_68_100"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "7cee413a3fa99c4d1d157d4b4f84a34a7b4eb24514c5bb8d40eb3c0d631b0dc5"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20496,6 +20559,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_71_116"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "34b0157be59a4474de29bf14e24d5f852b3b7d4b4e3bda7adac66aea3553cabe"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20505,6 +20569,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_77_101"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "c39b2902c6b17f46c074484e05656a29324ea4c8556cecddc8a318b967872b15"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20514,6 +20579,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_81_24"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "91e46ce0e230572ac14200f9f4caadfc6ea8bdb93de99349e763cba9f2d67030"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20523,6 +20589,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_86_65"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "9d3133e34440905553d5e2e833d000680dc25abec0b315dcc7c632e63287164d"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20532,6 +20599,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_88_109"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "48d792123e38d191727a91d5a59f461c4a767aad7c1f7f7f02e4ff24aa42396c"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20541,6 +20609,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_90_29"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "1b276192019c004ad5147f910ed92924f1b8b46a299d4fd0f683ac6ffe52f908"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20550,6 +20619,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_92_121"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "9946586507b0cb13472fcfb0b7ced4c3203c587706aec97d15a482208c88c92e"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20559,6 +20629,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_97_98"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "725f54fe711a1694a1c25d6e682c64490f04f9f74cb8688b39e78c0d8674557d"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20568,6 +20639,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre2_room_arrival"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "ce9a6ef33ef9ba46e651b76c50be68fd70dc356f9de40dd9f8a65afb21427b7f"
 description = "urudre2: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20577,6 +20649,7 @@ topics = ["field", "urudre2", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre3_room_115_98"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "f8a1b5eabfeab6257ece5bbda5b9301226c87410f6ed0e2124ee142ced94429d"
 description = "urudre3: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20586,6 +20659,7 @@ topics = ["field", "urudre3", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre3_room_118_115"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "5738acc58cc85e92d9abe8ee0d0ad51226a9613bf39598b2d8959710efce691c"
 description = "urudre3: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20595,6 +20669,7 @@ topics = ["field", "urudre3", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre3_room_119_82"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "d4130d0208dc672338cf4aee1b25badde310b3f3f301101da0c05c3c0d35dee5"
 description = "urudre3: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20604,6 +20679,7 @@ topics = ["field", "urudre3", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre3_room_14_82"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "1ff7a5f47726ec7ecbdd4a45b9914744ce43866c3f6cdf9865f63bce0c71ae4b"
 description = "urudre3: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20613,6 +20689,7 @@ topics = ["field", "urudre3", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre3_room_23_108"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "ef9241d3d6ab21dcbe71503055f2a6aacef8efbf8a8047844b49ff5cfe61543d"
 description = "urudre3: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20622,6 +20699,7 @@ topics = ["field", "urudre3", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre3_room_23_116"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "e220d7cd0c0474281f2a8b2ff639dfe49f3ccc62c7c205b4e7e866b4288bfd7f"
 description = "urudre3: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20631,6 +20709,7 @@ topics = ["field", "urudre3", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre3_room_33_108"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "6e49d172638638a6f0af2ed72350f280bdda473d4271f74f7cc6896aac75c7df"
 description = "urudre3: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20640,6 +20719,7 @@ topics = ["field", "urudre3", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre3_room_33_116"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "05d88c9f98436687c6a046163dc3349931e90226ad6583570f3b5c0faa75ccdb"
 description = "urudre3: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20649,6 +20729,7 @@ topics = ["field", "urudre3", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre3_room_34_40"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "9d2dfea19678083d4a3440538511e3b24483d21012857cd2b8cc75748ffa637a"
 description = "urudre3: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20658,6 +20739,7 @@ topics = ["field", "urudre3", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre3_room_55_40"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "07482de35f07ed5ed422345110dc750bc9f5c27170c45e797c77252b32592ae7"
 description = "urudre3: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20667,6 +20749,7 @@ topics = ["field", "urudre3", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre3_room_81_69"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "47d8e4e73e64d735522b4e5e1f92debfbf6709c081d54c2bf8c5dffffb4d75de"
 description = "urudre3: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20676,6 +20759,7 @@ topics = ["field", "urudre3", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre3_room_82_47"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "0d58f7fc19e03985c74f88660289289406b3bd629564defcb993fb06498e60bd"
 description = "urudre3: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20685,6 +20769,7 @@ topics = ["field", "urudre3", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre3_room_90_38"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "2981def3a033946dc54c455f74d270f96f34beb0a9a7eae27505cafd6b18fca3"
 description = "urudre3: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20694,6 +20779,7 @@ topics = ["field", "urudre3", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre3_room_90_89"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "363a730495139a8654832d47071219dd5abfaac30525a0f7dbedec11e9e17a30"
 description = "urudre3: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20703,6 +20789,7 @@ topics = ["field", "urudre3", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre3_room_94_63"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "63418a3234005d583566cfd6fe04555a63143a528ecf00cab33b281a955efdf9"
 description = "urudre3: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20712,6 +20799,7 @@ topics = ["field", "urudre3", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre3_room_98_47"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "da480aff38df90676c361ab131b9c67053fd30c0dbfcd6a39ee3cf5d307d35ed"
 description = "urudre3: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"
@@ -20721,6 +20809,7 @@ topics = ["field", "urudre3", "scene coverage", "room"]
 
 [[scenarios]]
 label = "urudre3_room_arrival"
+arrival = { from = "tunnelb", door = 36, via = "tunnelc" }
 backup_fingerprint = "adaffeca7978b7df9742b111e97b0d1286e589e364e8fe71b5b6390018b8b260"
 description = "urudre3: a room reached by standing the player on its door (autorun_room_sweep.lua)."
 phase = "field"

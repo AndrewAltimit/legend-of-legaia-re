@@ -178,6 +178,10 @@ pub struct RetailAudio {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct EngineAudio {
     pub track_word: Option<u16>,
+    /// A script's select waits for its commit
+    /// (`AudioState::start_pending_commit`, retail's sound flag bit 0).
+    #[serde(default)]
+    pub select_pending: bool,
     /// The attached track (`AudioDirector::last_started` while attached).
     pub track: Option<u16>,
     pub playing: bool,
@@ -640,6 +644,7 @@ pub fn finish_listen<S: AudioSink>(session: &BootSession<S>, obs: &mut EngineAud
     obs.bgm_voices_peak = obs.recent.iter().map(|c| c.1).max().unwrap_or(0);
     obs.sfx_loop_voices_peak = obs.recent.iter().map(|c| c.2).max().unwrap_or(0);
     obs.track_word = session.host.bgm_track_word;
+    obs.select_pending = session.host.world.audio.start_pending_commit();
     let Some(d) = session.bgm.as_ref() else {
         return;
     };
@@ -670,6 +675,22 @@ pub fn score(
         }
         _ => r_track == engine.track,
     };
+    let r_playing = music.is_some_and(|s| s.playing);
+    // Between a script's select (sub-op `9`, flag bit 0) and its commit a
+    // stopped slot has nothing left to play: the commit's arm rewinds and
+    // closes it (`FUN_801DE840` `0x801E0264`: `FUN_800266E0`, `FUN_80026520`)
+    // whatever it holds. The music there is the selected track, silent on
+    // both sides until the commit.
+    let select_waits = !r_playing
+        && !engine.playing
+        && retail.sound_flags & 1 != 0
+        && retail.swap.0 != retail.swap.1
+        && engine.select_pending;
+    let same_track = if select_waits {
+        engine.track_word == Some(retail.track_word)
+    } else {
+        same_track
+    };
     put(
         "track",
         same_track,
@@ -685,7 +706,6 @@ pub fn score(
             engine.track_word
         ),
     );
-    let r_playing = music.is_some_and(|s| s.playing);
     put(
         "playing",
         r_playing == engine.playing,
