@@ -4,7 +4,15 @@ One area of the [settled reverse-engineering threads](../../re-settled-threads.m
 one of the [battle area's pages](../battle.md). The evidence grades (`disassembly` / `capture` / `decompiled-C` / `inference`) are defined on
 [the index page](../../re-settled-threads.md#the-evidence-column).
 
-The battle camera's framings and orbits, the stage and intro, hit tints and ghosts, cues, voices and music.
+This page covers the battle camera, the battle stage and the start of a battle, the coloured
+flashes and after-images of fighters, and sounds. A *framing* is a camera position and direction
+chosen for one step of an action; the numbered *cases* are the camera routine's framings. A *walk*
+is a gradual move from one framing to the next, toward its *endpoint*. A *seat* is a fighter's
+place in the battle (0..2 party, 3 and up enemies), and `ctx` is the battle's main memory block.
+The *Done band* is the pair of action states `0x50` / `0x51` that end an action. A *still* is a
+saved state used as one frame of the picture comparison, and its *score* is the share of matching
+pixels (`1.000` = all). The picture on the screen is two passes older than the RAM in a saved
+state, so the comparison *walks back* the camera by two passes.
 
 ## Detailed write-ups
 
@@ -28,116 +36,141 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 
 | Thread | Status | Evidence | Answer |
 |---|---|---|---|
-| Where does the port's battle camera part from retail's? | resolved (nowhere on retail's steps and words; a plain run parts where the frame step does) | `disassembly` + `capture` | Driven by the recordings' frame steps and `rand()` words, the camera's mean sustained error is `0.000` px over `170` strike films and `29` Seru films, `0.001` over `163` enemy casts and `0.011` over `71` arts films. The last errors were the order in which a cast module frames and moves: PROT 0933's arm `0xC` reads its row mean ahead of the cut (`0x801F7CC4..0x801F7DA0`). On a plain run the fight's pace moves the camera, up to `18` px on the Seru set. [Films against retail](../../../subsystems/battle-stage-camera/camera-film-notes.md) |
-| What holds the screen black between a battle's intro and its first picture? | resolved (two stretches of reads, about `160` vsyncs) | `disassembly` + `capture` | Mode `0x14`'s init reads the first species (`37` vsyncs to the sweep's first pass), and the stage loader `FUN_800513F0` holds its own pass `95` to `125`: the party's assembly, each further species, two sectors of the sound index and the region's stage stream. Nothing draws `rand()` or drains a cue through them; the retail-faithful mode holds both within `5` vsyncs of six filmed entries ([the battle load](../../../subsystems/battle-stage-camera/intro.md#the-battle-load)). |
-| Which framing style did the earlier actor's Spirit leave? | resolved (the Spirit arm's coin; no word keeps it past the next seed) | `capture` + `disassembly` | A write watch on `ctx[+0xD]` through two Spirits and two strikes reads two writers in a running fight: the seed's roll (`0x801E2D30`) and the Spirit arm's `(rand() % 2) * 2` (`0x801E3024`), on the same pass. The byte stands through the Spirit's Done band until the next seed's roll. [Write-up](#random-framing-style-of-a-spirit). |
-| Why does a party seat the camera does not draw push a monster in the Done band? | resolved (an undrawn body keeps its last pair) | `disassembly` + `capture` | Only the pose decode `FUN_8004998C` stores `+0x3C` / `+0x40`, inside the draw `FUN_80048A08` (`0x80048A84`), which the draw tick reaches for a lit colour word (`0x800481CC`) and the dispatcher at view depth `0xA1` or more (`0x8001AEE8`). Noa, behind the lens after Doomsday's line-up, keeps that spot (a `--watch` shows no store after arm 12), and the separation pass pushes Cort until his drawn pair clears it. Port `World::refresh_drawn_battle_body_pairs` ([body pair](../../../subsystems/battle-action/port.md#where-an-action-leaves-its-combatants)). |
-| Where do the near-camera ghosts of two overworld strikes stand? | resolved (on the walk back's focus, the walker's ring slots the earlier passes chased) | `disassembly` + `capture` | Lip Kid's and Death Wings' strikes are on the arrival pass, whose case 6 arms on the walker's live pair before the pass moves it; walked back on those slots the ghosts are where retail's do (`.999`, `.994`). [Write-up](#a-walked-back-pose-about-twenty-units-of-yaw-off) |
-| Which battle limbs draw dark, and how? | resolved (a party seat's Rot limbs, per mesh object) | `disassembly` | `FUN_80048A08` reloads the colour word `+0x74` and blend `+0x78` for each object (`0x80048BEC..0x80048C00`) and, for a party seat (`+0x5A < 3`), overrides both when the seated actor's `+0x16E` has a Rot bit and the object falls in that bit's range from the five-byte row at `0x80077998 + (0x8007BD10[seat] - 1) * 5`: bit `0x08` objects `row[0]..=row[1]`, `0x10` `row[2]..=row[3]`, `0x20` from `row[4]` up ([`renderer.md`](../../../subsystems/renderer/battle-actor.md#rotted-limbs-draw-dark)). |
-| Does the arts-shout selector remember a last pick per character? | resolved (no - one byte party-wide) | `disassembly` | `FUN_8004C140` re-rolls while the draw equals `gp+0xA4A` = `0x8007BD62` (`beq` back to the `rand` call at `0x8004C3F8`), stores the pick there, then forces channel `0xC` when formation id `gp+0x9F4` is `0x4F` (`0x8004C400..0x8004C414`). A one-entry pool whose channel is the last pick would spin. |
-| Does the port draw retail's Rot / Curse marks over refused arms? | resolved (yes, on both hosts) | `disassembly` | The ring stamps Rot on the Attack chip under `+0x16E & 0x38 == 0x38` (`FUN_801DBD04(0xA0, 0x42)`) and lays the Curse plate on the Magic chip under `+0x16E & 0x1000` (`FUN_801DBEC4(0xF8, 0x42)`), `0x801D1314..0x801D1360`; the arts entry stamps each rotted direction with `FUN_801DBDDC(x, y, cost)` (`0x801D1DA8..0x801D1E54`). The texels are the `etim` page's blue "Rot" and "Curse"; both hosts draw them from `engine-battle-vm::battle_party_panel`. No library state has a Rot or Curse party member, so no retail frame confirms the draw. See [`arts-command-gauge.md`](../../../subsystems/arts-command-gauge.md#status-limb-gating). |
-| Does retail bound the sprite-stack append its fog sheets use? | resolved (no bounds check) | `disassembly` | `FUN_8001FA68` is an eight-instruction append whose store is in the `jr ra` delay slot; its caller loads a capacity into `a2` (`lh a2,2(a0)` at `0x8003F7FC`) that the callee never reads. Port `cutscene::sprite_stack_push`; `u16_list_append::list_append_u16` is the same address. |
-| Battle-intro tile shatter - the side-face shade page | resolved (a resident field asset, not a transition upload) | `capture` | [details ↓](#battle-intro-tile-shatter---the-side-face-shade-page) |
-| How long does a field-to-battle transition run (`DAT_801D2458`)? | resolved (132 frames; 252 for the swirl) | `disassembly` | [details ↓](#battle-intro-transition-length---dat_801d2458) |
-| Battle ground grid depth cue - the far colour | resolved (captured at the draw; port fogs the grid) | `capture` | [details ↓](#battle-ground-grid-depth-cue---the-far-colour) |
-| Does the battle ground grid roll per-cell randomness? | resolved (no - a four-entry table walk) | `disassembly` | `func_0x801d02c0` builds sixteen literal UV words into scratchpad `0x1f800034` (`0x801d0304..0x801d03a0`) and the emit loop reads group `n` for quad `n`, advancing `0x10` each time. They decode to four fixed 32x32 sub-tiles of the `(192..=255)^2` window in `sub_row * 2 + sub_col` order, copied verbatim - no roll, no corner mirror. The grid origin has an extra `-0x200` on `z`, and pass 1's cull is a view-`z` bracket with **no** screen-space term (that is pass 2's). See [battle.md](../../../subsystems/battle.md#the-grids-own-constants-read-off-the-emitter). |
-| Endless camera orbit (Gaza 2 softlock) - the `0x19` attack-approach park | resolved (caught live; root-caused; disc fix shipped) | `capture` + `disassembly` | [details ↓](#endless-camera-orbit---the-0x19-attack-approach-park) |
-| Which framing the Done band (`0x50` / `0x51`) takes, and the idle-orbit rate at the Begin/Run prompt | resolved | `capture` + `disassembly` | [details ↓](#the-done-band-framing-and-the-two-orbit-writers) |
-| Battle stage backdrop: which `scene_tmd_stream` a scene fights in | resolved | `capture` | A scene bundle has one stage stream per sub-area, and the battle's is not always the block's first - `map01` uses bundle slot 5 (entry 88), Rim Elm `town01` slot 6 (entry **7**). Engine `ProtIndex::battle_stage_entry_for_scene`. [details ↓](../../../subsystems/battle.md#which-stage-stream-a-scene-fights-in) |
-| Battle stage backdrop: is the authored half completed, and how | resolved (two actors; per-stage transform; object 1 dropped) | `capture` + `disassembly` | `FUN_800513F0` allocates **two** actors from one shell TMD (`0x80051A7C..0x80051AC0`, `ctx+0x106C` / `+0x1070`), both drawn. Copy B takes a half turn (`0x80051BC0`) unless the stage is on the `DAT_80078B50` table (`0x80051BCC..0x80051C18`), which mirrors it in X instead (`0x80051CC4..0x80051CE4`). In 15 battle saves both pointers are distinct and the split matches the table. Not "drawn once" ([re-do-not-re-walk.md](../../re-do-not-re-walk/containers.md#the-backdrop-shell-is-drawn-once-so-no-completion-exists)). [details ↓](../../../subsystems/battle.md#backdrop-shell---two-copies-of-one-mesh). |
-| Battle-stage overlay band (`+0x47`) | resolved | `disassembly` | `FUN_800520F0` pages a per-stage slot-B overlay via `FUN_8003EC70(_DAT_8007B64A + 0x47)` (`0x8005267C..0x800526A0`), skipped on id `0` (every catalogued battle but the Tetsu tutorial). Engine `engine-scene::overlay_loader::battle_stage_overlay_entry`. [details ↓](../../../subsystems/battle.md#stage-overlay-dispatch-the-0x47-loader-band) |
-| Battle-intro tutorial boxes (Tetsu sparring fight) | resolved (machine pinned, ported and wired) | `disassembly` (machine exclusivity byte-anchored; prompt pool shared with 0968) | [details ↓](#tutorial-prompt-machine-exclusivity) |
-| What arms the battle-stage id `1` (sparring tutorial) | resolved | `disassembly` + disc bytes | A one-shot system-flag arm, not the formation, scene or monster: `FUN_801DA51C`'s battle-entry tail defaults the stage-id byte to `0` in a delay slot, tests flag `0x19`, and on a set flag writes `1` and clears the flag (`0x801DA67C..0x801DA6B0`). The disc's only setter is town01's Tetsu record (`50 19`, two ops before its `3E FF` battle-entry op). Port `battle_tutorial::TUTORIAL_ARM_FLAG`. [details ↓](../../../subsystems/battle.md#who-writes-stage-id-1---the-one-shot-arm-flag-0x19) |
-| Mid-battle second `_DAT_8007B64A` stage-id writer (the `0x801fd514` phantom) | resolved (coordinate re-keyed) | `disassembly` | `FUN_801E6968`'s tail arm (the Lost Grail Final Heal sweep's epilogue; `sb` at `0x801E6D2C`, battle-SM cleanup state `0x50`): formation head still `0xB5` (Cort) + first monster seat dead → stage id `3` (entry 969, the form-transition module), slot-B page-in issued same-frame. Port `engine-battle::battle_stage_module::boss_transition_stage_id` via `World::battle_stage_id`. `0x801fd514` is a phantom print off a base-tag-less dump; see [re-do-not-re-walk.md](../../re-do-not-re-walk/field.md#a-second-stage-id-writer-at-0x801fd514-in-the-0897-band). [details ↓](../../../subsystems/battle.md#stage-overlay-dispatch-the-0x47-loader-band) |
-| The arena backdrop's object-1 dust decal | resolved (trimmed by the SCUS battle loader unless `_DAT_8007B64B` is set) | `disassembly` + `capture` | `FUN_800513F0` spawns two backdrop actors and, when `_DAT_8007B64B` is zero (`0x80051ABC`), decrements both part counts and shifts each list down from index 1 (`0x80051AD4..0x80051BAC`). The disc's one writer is `FUN_801D9E1C` at `0x801DA0AC`; the arena leaves it clear: `autorun_w4d_dome_decal_flag.lua` reads `0x00` at the test `0x80051ACC` on the contest's one loader entry and logs no write to the byte ([`minigame-muscle-dome.md`](../../../subsystems/minigame-muscle-dome.md#object-1-is-trimmed-by-the-loader-_dat_8007b64b)). |
-| What is the byte at `actor[+0x22C] + 0x80` the SFX-cue router folds into the category? | resolved (the actor's display object's sound-bank category, values `{0, 7, 8}` - not an element byte) | `disassembly` | [details ↓](#the-display-objects-sound-bank-category) |
-| Do the renderer's light-capable prim kinds 8..11 ever execute? | resolved-negative (no live light path) | `capture` | Zero hits on `0x8004409C` / `0x8004423C` / `0x80044434` / `0x800445B0` over 1111 `map03` overworld frames, 347 + 470 field frames (`map02`, `ropeway`) and ~1160 battle frames. The control depends on the scene: a kingdom overworld never enters the SCUS prim-dispatch family (13 handlers armed, zero hits) - it renders through PROT 0901's eight replacements, all of which fired in the same run. Probe `autorun_w4d_light_kind_hits.lua`; [`renderer.md`](../../../subsystems/renderer.md). |
-| Does the battle tutorial's wait state draw anything? | resolved-negative (kind `0xD` draws nothing) | `disassembly` | The tutorial's wait record is widget kind `0xD` at `0x801F75F0`, and `FUN_80031D00`, which dispatches on the kind alone, has no draw arm for it: the pause between beats is a timer with no picture. |
+| Where does the port's battle camera differ from retail's? | resolved (nowhere, if it runs with retail's frame steps and random numbers; in a normal run it differs where the frame step does) | `disassembly` + `capture` | With the frame steps and `rand()` words of the recordings, the mean sustained error of the camera is `0.000` px over `170` strike films and `29` Seru films, `0.001` over `163` of enemy casts and `0.011` over `71` of arts. The last errors came from the order of camera and fighter moves in a cast module: arm `0xC` of PROT 0933 reads the mean position of its row before the cut (`0x801F7CC4..0x801F7DA0`). In a normal run the fight's pace moves it, by up to `18` px in the Seru films. [Films against retail](../../../subsystems/battle-stage-camera/camera-film-notes.md) |
+| Why does the screen stay black between the intro of a battle and its first picture? | resolved (retail reads the disc in two stretches, about `160` vsyncs together) | `disassembly` + `capture` | The init of mode `0x14` reads the first monster species (`37` vsyncs until the first pass of the camera sweep). The stage loader `FUN_800513F0` then takes `95` to `125` vsyncs in one pass to put the party's models together and read each further species, two sectors of the sound index and the stage data of the region. During this time `rand()` is not called and no sound cue is processed. The port's retail-faithful mode waits equally long, within `5` vsyncs in six filmed battles ([the battle load](../../../subsystems/battle-stage-camera/intro.md#the-battle-load)). |
+| Which style of framing did the Spirit of an earlier actor use? | resolved (a random choice made when the Spirit is prepared; no variable keeps it after the next action is prepared) | `capture` + `disassembly` | A write watch on `ctx[+0xD]` over two Spirits and two strikes finds two writers during a fight, in the same pass: the random value stored when any action is prepared (`0x801E2D30`) and, for a Spirit, `(rand() % 2) * 2` (`0x801E3024`). The byte keeps its value through the end of the Spirit until the next action is prepared. [Write-up](#random-framing-style-of-a-spirit). |
+| Why does a party member outside the picture push a monster aside at the end of an action? | resolved (a body that is not drawn keeps the position at which it was last drawn) | `disassembly` + `capture` | Only `FUN_8004998C` stores the drawn position `+0x3C` / `+0x40`. It runs inside the draw `FUN_80048A08` (`0x80048A84`), which needs a colour word other than zero (`0x800481CC`) and a view depth of at least `0xA1` (`0x8001AEE8`). After Doomsday lines up the party, Noa is behind the camera and keeps that position (a `--watch` shows no store after arm 12). The code that keeps fighters apart then pushes Cort until his drawn position is clear of it. Port `World::refresh_drawn_battle_body_pairs` ([body pair](../../../subsystems/battle-action/port.md#where-an-action-leaves-its-combatants)). |
+| Where are the see-through bodies near the camera drawn in two strikes on the overworld? | resolved (where the camera of the displayed frame puts them; that camera followed the attacker's earlier positions) | `disassembly` + `capture` | The captures of Lip Kid's and Death Wings' strikes are from the pass in which the attacker arrives. In that pass case 6 takes the attacker's position before the pass moves it. If the camera is walked back over the attacker's stored earlier positions, the bodies are where retail draws them (`.999`, `.994`). [Write-up](#a-walked-back-pose-about-twenty-units-of-yaw-off) |
+| Which limbs are drawn dark in battle, and how? | resolved (the limbs of a party member that have Rot, per mesh object) | `disassembly` | `FUN_80048A08` loads the colour word `+0x74` and the blend `+0x78` again for each object (`0x80048BEC..0x80048C00`). For a party member (`+0x5A < 3`) it replaces both if the actor's `+0x16E` has a Rot bit and the object is in the range of that bit. The ranges come from a row of five bytes at `0x80077998 + (0x8007BD10[seat] - 1) * 5`: bit `0x08` is objects `row[0]..=row[1]`, `0x10` is `row[2]..=row[3]`, and `0x20` everything from `row[4]` up ([`renderer.md`](../../../subsystems/renderer/battle-actor.md#rotted-limbs-draw-dark)). |
+| Does the code that picks a shout for an art remember the last pick for each character? | resolved (no; it keeps one byte for the whole party) | `disassembly` | `FUN_8004C140` picks again while the result equals `gp+0xA4A` = `0x8007BD62` (`beq` back to the `rand` call at `0x8004C3F8`) and stores the pick there. It then uses channel `0xC` if the formation id `gp+0x9F4` is `0x4F` (`0x8004C400..0x8004C414`). A list with only one entry whose channel was the last pick would loop forever. |
+| Does the port draw retail's Rot and Curse marks over commands that are not available? | resolved (yes, in the native and the web player) | `disassembly` | The ring puts Rot on the Attack chip if `+0x16E & 0x38 == 0x38` (`FUN_801DBD04(0xA0, 0x42)`) and the Curse plate on the Magic chip if `+0x16E & 0x1000` (`FUN_801DBEC4(0xF8, 0x42)`), at `0x801D1314..0x801D1360`. The arts entry marks each direction with Rot through `FUN_801DBDDC(x, y, cost)` (`0x801D1DA8..0x801D1E54`). The pictures are the blue "Rot" and "Curse" of the `etim` page, drawn from `engine-battle-vm::battle_party_panel`. No state in the library has a party member with Rot or Curse, so no retail frame confirms the drawing. See [`arts-command-gauge.md`](../../../subsystems/arts-command-gauge.md#status-limb-gating). |
+| Does retail check the size of the sprite list to which its fog sheets are added? | resolved (no) | `disassembly` | `FUN_8001FA68` adds an entry with eight instructions; the store is in the delay slot of the `jr ra`. Its caller loads the capacity into `a2` (`lh a2,2(a0)` at `0x8003F7FC`), but the function never reads it. Port `cutscene::sprite_stack_push`; `u16_list_append::list_append_u16` is the same address. |
+| Which texture shades the side faces of the tiles when the screen shatters at the start of a battle? | resolved (one that the field always keeps in VRAM; the transition uploads nothing) | `capture` | [details ↓](#battle-intro-tile-shatter---the-side-face-shade-page) |
+| How long is the transition from field to battle (`DAT_801D2458`)? | resolved (132 frames; 252 for the swirl) | `disassembly` | [details ↓](#battle-intro-transition-length---dat_801d2458) |
+| Toward which colour does the ground grid of a battle fade with distance? | resolved (read at the moment of drawing; the port fades the grid the same way) | `capture` | [details ↓](#battle-ground-grid-depth-cue---the-far-colour) |
+| Does the ground grid choose its tiles at random? | resolved (no; it goes through a table of four) | `disassembly` | `func_0x801d02c0` writes sixteen constant UV words to the scratchpad at `0x1f800034` (`0x801d0304..0x801d03a0`), and the drawing loop uses group `n` for quad `n`, `0x10` further each time. They are four fixed 32x32 tiles of the window `(192..=255)^2` in the order `sub_row * 2 + sub_col`, copied as they are, neither random nor mirrored. The origin of the grid has an extra `-0x200` on `z`. Pass 1 leaves out quads by a range of view `z` and has **no** test on screen position; pass 2 has that one. See [battle.md](../../../subsystems/battle.md#the-grids-own-constants-read-off-the-emitter). |
+| Why does the camera circle forever in some fights (the Gaza 2 freeze in state `0x19`)? | resolved (caught in play, cause found, disc fix available) | `capture` + `disassembly` | [details ↓](#endless-camera-orbit---the-0x19-attack-approach-park) |
+| Which framing do states `0x50` / `0x51` use, and how fast does the camera circle at the Begin/Run prompt? | resolved | `capture` + `disassembly` | [details ↓](#the-done-band-framing-and-the-two-orbit-writers) |
+| Which `scene_tmd_stream` is the battle stage of a scene? | resolved | `capture` | A scene bundle has one stage stream per area, and the one for battle is not always the first. `map01` uses bundle slot 5 (entry 88), Rim Elm `town01` slot 6 (entry **7**). Engine `ProtIndex::battle_stage_entry_for_scene`. [details ↓](../../../subsystems/battle.md#which-stage-stream-a-scene-fights-in) |
+| The model of a battle stage covers only half the horizon. Is the other half drawn, and how? | resolved (yes, by a second actor with a transform chosen per stage; object 1 is dropped) | `capture` + `disassembly` | `FUN_800513F0` creates **two** actors from one TMD (`0x80051A7C..0x80051AC0`, `ctx+0x106C` / `+0x1070`), and both are drawn. The second gets a half turn (`0x80051BC0`), or is mirrored in X (`0x80051CC4..0x80051CE4`) if the stage is in the table `DAT_80078B50` (`0x80051BCC..0x80051C18`). 15 battle saves agree with this. It is not "drawn once" ([re-do-not-re-walk.md](../../re-do-not-re-walk/containers.md#the-backdrop-shell-is-drawn-once-so-no-completion-exists)). [details ↓](../../../subsystems/battle.md#backdrop-shell---two-copies-of-one-mesh). |
+| How is the code overlay of a battle stage loaded (`+0x47`)? | resolved | `disassembly` | `FUN_800520F0` loads one into slot B through `FUN_8003EC70(_DAT_8007B64A + 0x47)` (`0x8005267C..0x800526A0`). Id `0` loads nothing, which is the case in every catalogued battle except the Tetsu tutorial. Engine `engine-scene::overlay_loader::battle_stage_overlay_entry`. [details ↓](../../../subsystems/battle.md#stage-overlay-dispatch-the-0x47-loader-band) |
+| What shows the tutorial boxes at the start of the sparring fight with Tetsu? | resolved (the routine is found, ported and in use) | `disassembly` (the routine exists in one file only, by byte comparison; the texts are shared with 0968) | [details ↓](#tutorial-prompt-machine-exclusivity) |
+| What sets the battle-stage id to `1` (the sparring tutorial)? | resolved | `disassembly` + disc bytes | A system flag that is used once sets it, not the formation, the scene or the monster. The end of `FUN_801DA51C`, where it enters a battle, sets the stage id to `0` in a delay slot and tests flag `0x19`. If the flag is set, it writes `1` and clears the flag (`0x801DA67C..0x801DA6B0`). The only place on the disc that sets the flag is Tetsu's record in town01 (`50 19`, two ops before its op `3E FF`, which starts the battle). Port `battle_tutorial::TUTORIAL_ARM_FLAG`. [details ↓](../../../subsystems/battle.md#who-writes-stage-id-1---the-one-shot-arm-flag-0x19) |
+| What writes the stage id `_DAT_8007B64A` a second time, in the middle of a battle? | resolved (one store; the earlier address was wrong) | `disassembly` | The end of `FUN_801E6968` (`sb` at `0x801E6D2C`, battle state `0x50`), after the Final Heal of the Lost Grail. If the formation still starts with `0xB5` (Cort) and the first monster is dead, it becomes `3` (entry 969, the change of form), and the module is loaded in the same frame. Port `engine-battle::battle_stage_module::boss_transition_stage_id` through `World::battle_stage_id`. `0x801fd514` is from a dump with a wrong base; see [re-do-not-re-walk.md](../../re-do-not-re-walk/field.md#a-second-stage-id-writer-at-0x801fd514-in-the-0897-band). [details ↓](../../../subsystems/battle.md#stage-overlay-dispatch-the-0x47-loader-band) |
+| Is object 1 of the stage model, the dust on the ground, drawn in the arena? | resolved (no; the battle loader in SCUS removes it unless `_DAT_8007B64B` is set) | `disassembly` + `capture` | `FUN_800513F0` creates two background actors. If `_DAT_8007B64B` is zero (`0x80051ABC`), it lowers both part counts by one and shifts each list from index 1 down (`0x80051AD4..0x80051BAC`). The only writer on the disc is `FUN_801D9E1C` at `0x801DA0AC`. In the arena the byte stays clear: `autorun_w4d_dome_decal_flag.lua` reads `0x00` at `0x80051ACC` the one time the loader runs for a contest, and logs no write to it ([`minigame-muscle-dome.md`](../../../subsystems/minigame-muscle-dome.md#object-1-is-trimmed-by-the-loader-_dat_8007b64b)). |
+| What is the byte at `actor[+0x22C] + 0x80` that is added to the category of a sound cue? | resolved (the sound-bank category of the actor's display object, values `{0, 7, 8}`; it is not an element) | `disassembly` | [details ↓](#the-display-objects-sound-bank-category) |
+| Are the renderer's primitive kinds 8..11, which can be lit, ever used? | resolved-negative (no lighting is ever run) | `capture` | `0x8004409C` / `0x8004423C` / `0x80044434` / `0x800445B0` were not reached once in 1111 overworld frames of `map03`, 347 + 470 field frames (`map02`, `ropeway`) and ~1160 battle frames. The control depends on the scene. A kingdom overworld never uses the SCUS primitive routines (13 breakpoints, no hits). It draws through eight replacements in PROT 0901, and all of those were reached in the same run. Probe `autorun_w4d_light_kind_hits.lua`; [`renderer.md`](../../../subsystems/renderer.md). |
+| Does the waiting step of the battle tutorial draw anything? | resolved-negative (widget kind `0xD` draws nothing) | `disassembly` | The record of the waiting step at `0x801F75F0` has widget kind `0xD`. `FUN_80031D00` branches on the kind alone and has no drawing code for it, so the pause between two texts is only a timer. |
 
 <a id="a-spirits-framing-style-is-a-coin-no-word-keeps"></a>
 
 ### Random framing style of a Spirit
 
-Grade: `capture` + `disassembly`. A write watch on `ctx[+0xD]` (`autorun_battle_end_film.lua` with `LEGAIA_WATCH_CTX=0xD`, from `battle_jou_party_gala_chain_mid`, two Spirits and an Attack a round) names every store over `2600` vsyncs. In a running fight there are two: the action seed's roll (`sb v0,0xd(a0)` at `0x801E2D30`, `rand() % 4`) and, on the same pass, the Spirit arm's `(rand() % 2) * 2` (`0x801E3024`). The results sequencer's three sites (`0x8004E628`, `0x8004EE24` / `0x8004EF40` storing `1`, `0x8004FC8C` storing `0`) are the only others.
+Grade: `capture` + `disassembly`. A write watch on `ctx[+0xD]` (`autorun_battle_end_film.lua` with
+`LEGAIA_WATCH_CTX=0xD`, from `battle_jou_party_gala_chain_mid`, two Spirits and an Attack a round)
+lists every store over `2600` vsyncs. Two of them happen during a fight, in the same pass. When an
+action is prepared, the byte becomes `rand() % 4` (`sb v0,0xd(a0)` at `0x801E2D30`). For a Spirit
+it is then replaced by `(rand() % 2) * 2` (`0x801E3024`). The only other stores are three places
+in the results code (`0x8004E628`, `0x8004EE24` / `0x8004EF40` storing `1`, `0x8004FC8C` storing
+`0`).
 
-One Spirit drew `0` and framed at pitch `0`, TR y `1280`; the next drew `2` and framed at pitch `128`, TR y `1024`, the style-`2` body of [the style fork](../../../subsystems/battle-action/inner-dispatch.md#ctx0xd---the-per-action-camera-angle-variant). Each held its byte through `0x48`, `0x50`, `0x51`, `0x5A`, `0x0A` and `0x0C`, and the next actor's seed rolled over it on the `0x0C` pass. Once a later action has seeded, only the camera's live pose has the earlier Spirit's style, and the later action's walk eases it away.
+One Spirit got `0` and was framed at pitch `0`, TR y `1280`. The next got `2` and was framed at
+pitch `128`, TR y `1024`, which is the code for style `2` in [the style
+fork](../../../subsystems/battle-action/inner-dispatch.md#ctx0xd---the-per-action-camera-angle-variant).
+Each kept its byte through `0x48`, `0x50`, `0x51`, `0x5A`, `0x0A` and `0x0C`, and was overwritten
+when the next actor's action was prepared in the `0x0C` pass. After that only the camera's current
+position shows the style of the earlier Spirit, and the walk of the later action gradually removes
+it.
 
-A capture inside that walk shows a frame two passes older than its RAM, and the walker tasks the actor pool still holds name that frame's pose, pitch and TR y included ([the walker tasks](../../../tooling/retail-compare/displayed-frame.md#the-walker-tasks-name-the-root)), so the style needs no word of its own.
+A capture taken during that walk shows a frame two passes older than its RAM. The camera-walk
+tasks that are still in the actor pool give the pose of that frame, including pitch and TR y ([the
+walker tasks](../../../tooling/retail-compare/displayed-frame.md#the-walker-tasks-name-the-root)),
+so the comparison does not need to know the style.
 
 <a id="the-battle-hit-tint---what-a-landing-hit-writes-and-how-it-reaches-the-pixel"></a>
 
 ### Battle hit tint
 
-*Status:* resolved. Evidence: `capture` (the triple, its ease rate and the pixel rule read off two
-consecutive save states; every write and gate also in disassembly).
+*Status:* resolved. Evidence: `capture` (the three words, the speed at which they change and the
+rule for the pixels, read from two consecutive save states; every write and test also in
+disassembly).
 
-A landing hit stamps a three-word tint triple on the struck actor, selected by the acting record's
-`+0x7A` (party melee / arts) or the move-power `+0x0A` (monster specials); the presentation SM eases
-it back, and the draw stages the words as GTE far colour + `IR0`, modulating the texel.
+A hit that connects writes three colour words on the actor that was hit. They are chosen by
+`+0x7A` of the acting record (party melee and arts) or by `+0x0A` of the move-power record
+(monster specials). The code that shows hits then moves them back to neutral, and the draw passes
+them to the GTE as far colour + `IR0`, which multiplies the texel.
 
-- **Stamp.** `FUN_801EC3E4` `0x801EE3D4..0x801EE43C`: `+0x04 = 0x801F53D4[sel - 1]`, `+0x21F = sel`,
-  `+0x0C = 0x1000`, with `sel = record[+0x7A]`, a `beq zero` past the arm and `sltiu v0,v0,0x6`
-  bounding it. No exit precedes the arm, so every connecting swing (a Stone-absorbed one included)
-  reaches it.
-- **The bound is a route, not a table guard.** Six archive entries have `6`, the tint-less Curse arm
-  (`0x801EE690`, a 1-in-4 `+0x16E |= 0x1000` roll). Test: `battle_afterimage_gate_real.rs`.
-- **Other stampers.** `FUN_801E09F8` `0x801E15AC..0x801E15EC` is the monster-special twin off
-  `move_power[+0x0A]`, at each arm's impact phase (`ctx[+0x24E + i] == 3`); the clip-`0x18` arms of
-  `FUN_8004CE2C` stamp the same three words (`0x8004D1D4..0x8004D1E4`, `0x8004D28C..0x8004D29C`).
-- **Ease.** `FUN_80050120` arm 0 (`0x800501A4..0x80050210`) eases the word to `0x20080200` at
-  `1 * dt * 8` lane units per frame, then drains `+0x0C` by `dt << 5`, then clears `+0x21F`. The jump
-  table at `0x8001532C` routes states `1` / `3` / `4` / `6..=10` to fixed colours with `+0x0C = 0x1000`,
-  `2` to the capture fade, `5` to a hold.
-- **Capture.** `battle_gimard_tail_fire_b` -> `_a` hold Vahn at `+0x21F = 1`, `+0x0C = 0x1000`, red lane
-  `0x35F` then `0x31F` - eight frames of the ease. `battle_melee_hit_spark` (Vahn's Somersault on
-  Gimard) holds Gimard at the neutral word, `+0x0C = 0`, `+0x21F = 0`: selector `0` tints nothing.
-- **Disc census.** Every player-file basic entry and Somersault-class art is selector `0`; only five
-  Vahn art records (selector `1`) and two Gala records (selector `2`) tint their target.
-- **Pixel.** `FUN_8004A908` packs the lanes into the render node's `+0x74` and copies `+0x0C` into
-  `+0x78`; `FUN_80048A08` stages them as far colour + `IR0` (`gp[0x9D8]` / `gp[0x9DC]`). The struck
-  Vahn reads red `160..248` over green / blue `8..80` across his texture - modulation, not a flat fill.
+- **Writing the words.** `FUN_801EC3E4` `0x801EE3D4..0x801EE43C` stores
+  `+0x04 = 0x801F53D4[sel - 1]`, `+0x21F = sel` and `+0x0C = 0x1000`, with `sel = record[+0x7A]`.
+  A `beq zero` skips it for selector zero, and `sltiu v0,v0,0x6` limits the selector. Nothing
+  returns earlier, so every hit that connects gets here, including one absorbed by Stone.
+- **What the limit is for.** It does not protect the table. Six archive entries have the value
+  `6`, which means a chance of Curse without a tint (`0x801EE690`, a 1-in-4 `+0x16E |= 0x1000`
+  roll). Test: `battle_afterimage_gate_real.rs`.
+- **Other places that write them.** `FUN_801E09F8` `0x801E15AC..0x801E15EC` does the same for
+  monster specials from `move_power[+0x0A]`, in the impact phase of each arm
+  (`ctx[+0x24E + i] == 3`). The code for clip `0x18` in `FUN_8004CE2C` stores the same three words
+  (`0x8004D1D4..0x8004D1E4`, `0x8004D28C..0x8004D29C`).
+- **Return to neutral.** State 0 of `FUN_80050120` (`0x800501A4..0x80050210`) moves the word
+  toward `0x20080200` by `1 * dt * 8` per colour and frame, then lowers `+0x0C` by `dt << 5`, then
+  clears `+0x21F`. The jump table at `0x8001532C` gives states `1` / `3` / `4` / `6..=10` fixed
+  colours with `+0x0C = 0x1000`, state `2` the fade of a capture, and state `5` no change.
+- **Capture.** `battle_gimard_tail_fire_b` -> `_a` have Vahn at `+0x21F = 1`, `+0x0C = 0x1000`,
+  with red `0x35F` and then `0x31F`, which is eight frames of the return. `battle_melee_hit_spark`
+  (Vahn's Somersault on Gimard) has Gimard at the neutral word, `+0x0C = 0`, `+0x21F = 0`:
+  selector `0` gives no tint.
+- **All records on the disc.** Every basic attack in the player files and every art like
+  Somersault has selector `0`. Only five records of Vahn's arts (selector `1`) and two of Gala's
+  (selector `2`) tint their target.
+- **The pixels.** `FUN_8004A908` packs the colours into `+0x74` of the render node and copies
+  `+0x0C` into `+0x78`. `FUN_80048A08` passes them on as far colour + `IR0` (`gp[0x9D8]` /
+  `gp[0x9DC]`). Vahn, when hit, has red `160..248` and green / blue `8..80` across his texture, so
+  the colour is multiplied with the texture and does not cover it.
 
-Port: `engine-battle-vm::battle_formulas::tint_sm_step`, `World::arm_impact_tint` at the three hit
-seats, `MonsterAnimation::impact_class` carrying `+0x7A`; both hosts stage `IR0 = blend / 0x1000`
-toward the unpacked lanes (`battle_impact_fx::tint_ir0`).
+Port: `engine-battle-vm::battle_formulas::tint_sm_step`, `World::arm_impact_tint` at the three
+places where a hit connects, and `MonsterAnimation::impact_class` for `+0x7A`. Both players use
+`IR0 = blend / 0x1000` toward the unpacked colours (`battle_impact_fx::tint_ir0`).
 
-Owning page: [battle.md](../../../subsystems/battle.md#how-the-tint-words-reach-the-pixel).
+This is described in full in
+[battle.md](../../../subsystems/battle.md#how-the-tint-words-reach-the-pixel).
 
 <a id="what-a-normal-party-attack-sounds-like"></a>
 
 ### Sound of a normal party attack
 
-*Status:* resolved. Evidence: `disassembly` throughout; the live gate by `capture` (N = 4, probe
-`autorun_w4d_melee_grunt_gate.lua`).
+*Status:* resolved. Evidence: `disassembly` throughout; the first condition also by `capture` (N =
+4, probe `autorun_w4d_melee_grunt_gate.lua`).
 
-An ordinary swing emits **neither** cue. The `XA30` grunt needs a strike that commits the defender's
-`+0x1F3` reaction; the `0x10C` sting needs a non-null effect handle `_DAT_8007BD84`.
+A normal attack plays **neither** of the two possible sounds. The grunt from `XA30` needs a strike
+that sets the defender's reaction from `+0x1F3`. The sting `0x10C` needs an effect handle in
+`_DAT_8007BD84` that is not null.
 
-- **The fork** (`FUN_801EC3E4`, on `_DAT_8007BD84`). Zero takes `FUN_8003D53C(0x1D, chan, dur)` at
-  `0x801EEB44` (per-character `(0,0x26)` / `(4,0x2E)` / `(6,0x1A)` off `DAT_8007BD10[seat]`) and the
-  re-read at `0x801EEB60` skips the cue. Non-zero branches over the grunt (`0x801EEAC8`) into
-  `FUN_8004FE5C(0x10C, seat)` at `0x801EEBE8`, whose voice leg is gated on `FUN_8003DE7C(1) == 0`
-  (`0x8004FE9C`). The grunt's seat is `s6` (`0x801EEA70`), the sting's `s4`.
-- **The gate ahead of both.** `0x801EEA88` / `0x801EEAA0` require `s7 != 0` and
-  `s7 == actor[s4][+0x1F3]`, `s7` being the staged pose byte committed to `+0x1DA` at `0x801EEC6C`;
-  one of the fourteen definitions reaching the compare loads `+0x1F3`. That reaction is behind
-  `sltu s0,s1` at `0x801EC878`, whose threshold is not known.
-- **Third gate.** `0x801EEAB8 slti v0,v0,0x2` reads `_DAT_8007BC20`, the executable's `xa_flag` debug
-  counter (XA-drive state: `FUN_80016B6C` prints it at `0x80016EB8..0x80016EC0`, `FUN_8004DA00` zeroes
-  it on five arms) - not a character level.
-- **`_DAT_8007BD84` is an effect-instance handle**, not a mode word, and the cell the damage finisher
-  reads as the enemy-defender halve. An all-forms sweep (the `gp` form `0xA6C(gp)` yields zero) over
-  SCUS, all 1233 PROT entries and the overlay images finds three stores: `0x8004D658` and
-  `0x80056080`, both `sw zero` (battle start, round reset), and PROT 0940 file `+0xCA0` =
-  `0x801F7678`, the Cort "Mystic Shield" stager saving the `FUN_80021B04` handle it spawned.
-  `FUN_8004CE2C` dereferences it (`0x8004D548`; `+0x56` / `+0x72` written, `+0x10` read) and
-  consume-releases it at `0x8004D658` alongside cue `0x10D`. An ordinary swing pages in no capture
-  module, so the cell reads null.
-- **Banks** (disc demux). `XA27` is an eight-channel stereo sting bank, `XA30` a ten-channel mono
-  grunt bank.
-- **Live.** All four captured party swings skip the gate: `s7` comes from the `+0x1EF` / `+0x1F0` /
-  `+0x1F1` reaction-pose loads, never `+0x1F3`, and neither `FUN_8003D53C` nor `FUN_8004FE5C` is
-  called.
+- **Which sound** (`FUN_801EC3E4`, by `_DAT_8007BD84`). If it is zero,
+  `FUN_8003D53C(0x1D, chan, dur)` plays the grunt at `0x801EEB44` (per character `(0,0x26)` /
+  `(4,0x2E)` / `(6,0x1A)` from `DAT_8007BD10[seat]`), and a second read at `0x801EEB60` skips the
+  sting. If it is not zero, the code jumps over the grunt (`0x801EEAC8`) to
+  `FUN_8004FE5C(0x10C, seat)` at `0x801EEBE8`, whose voice part needs `FUN_8003DE7C(1) == 0`
+  (`0x8004FE9C`). The seat for the grunt is in `s6` (`0x801EEA70`), for the sting in `s4`.
+- **The condition before both.** `0x801EEA88` / `0x801EEAA0` require `s7 != 0` and
+  `s7 == actor[s4][+0x1F3]`. `s7` is the pose byte that is written to `+0x1DA` at `0x801EEC6C`. Of
+  the fourteen instructions that can set it before the comparison, one loads `+0x1F3`. That
+  reaction depends on `sltu s0,s1` at `0x801EC878`, whose threshold is not known.
+- **A third condition.** `0x801EEAB8 slti v0,v0,0x2` reads `_DAT_8007BC20`, a debug counter that
+  the executable calls `xa_flag`. It is the state of the XA drive (`FUN_80016B6C` prints it at
+  `0x80016EB8..0x80016EC0`, `FUN_8004DA00` clears it in five places) and not a character's level.
+- **`_DAT_8007BD84` is the handle of an effect** and not a mode. It is also the word the damage
+  code reads when it halves damage for an enemy defender. A search for every form of access (the
+  `gp` form `0xA6C(gp)` gives none) in SCUS, all 1233 PROT entries and the overlay images finds
+  three stores. `0x8004D658` and `0x80056080` are `sw zero` (start of a battle, start of a round).
+  The third is PROT 0940 file `+0xCA0` = `0x801F7678`, where the stager of Cort's "Mystic Shield"
+  keeps the handle that `FUN_80021B04` returned. `FUN_8004CE2C` uses the handle (`0x8004D548`; it
+  writes `+0x56` / `+0x72` and reads `+0x10`) and releases it at `0x8004D658` together with cue
+  `0x10D`. A normal attack loads no capture module, so the word is null.
+- **Sound banks** (read from the disc). `XA27` is a bank of stings with eight stereo channels,
+  `XA30` a bank of grunts with ten mono channels.
+- **In a running game.** All four captured party attacks fail the condition: `s7` comes from the
+  reaction poses at `+0x1EF` / `+0x1F0` / `+0x1F1` and never from `+0x1F3`, and neither
+  `FUN_8003D53C` nor `FUN_8004FE5C` is called.
 
 Port: `World::fire_melee_impact_cue` + `read_battle_xa_clip_bank`.
 
@@ -145,195 +178,234 @@ Port: `World::fire_melee_impact_cue` + `read_battle_xa_clip_bank`.
 
 *Status:* resolved. Evidence: `capture`.
 
-The shade page is a resident field asset, not a transition upload.
+The shading texture belongs to the field and is always in VRAM. The transition does not upload it.
 
-- **The page.** The 4bpp page at VRAM `(448, 0)` under the shatter's four semi-transparent side faces
-  is the top-left `64 x 64` corner of `legaia_actor_formats::field_char_textures` **entry 0** (PROT
-  0874 §2), a `256 x 256` 4bpp TIM declared at `(448, 0)` and resident for the whole field session.
-- **CLUT and blend.** `clut 0x7641` = `(16, 473)`, CLUT index 1 of the same entry's 16-CLUT block (a
-  `256 x 1` black-to-bright, STP-set ramp). `tpage 0x0027` is ABR mode 1, so the side faces **add**
-  the ramp over their opaque siblings.
-- **Capture.** `scripts/pcsx-redux/autorun_tile_shatter_page.lua` walks `karisto_sol_pre_encounter`
-  into a random encounter, exec-breaks on the style-2 tick `FUN_801D0D24`, saves states on shatter
-  frames 1 / 8 / 24 and logs every `LoadImage` / `MoveImage` rect. The `(448, 0)` rect and row-473
-  CLUT are byte-identical to the pack entry before, during and across two field scenes; **no upload
-  touches them in the transition window**.
-- **Emitter inputs (same capture).** The per-tile view matrix at scratch `0x1F8003C8` is identity with
-  zero translation from the second shatter frame on; frame one still holds the field camera's, so the
-  first frame draws no tiles (`_DAT_8007B6CC`, the "not the first frame" flag). The FT4 near cutoff
-  `0x1F80037E` reads `0x10`; `ZSF4` is `0x400`, so OT depth is the plain four-corner SZ average.
+- **The texture.** The four semi-transparent side faces of each tile use the 4bpp page at VRAM
+  `(448, 0)`. It is the top-left `64 x 64` corner of **entry 0** of
+  `legaia_actor_formats::field_char_textures` (PROT 0874 §2), a `256 x 256` 4bpp TIM at `(448, 0)`
+  that stays in VRAM while the field runs.
+- **CLUT and blend.** `clut 0x7641` = `(16, 473)`, CLUT index 1 of the 16 CLUTs of the same entry
+  (a `256 x 1` ramp from black to bright with STP set). `tpage 0x0027` is ABR mode 1, so the side
+  faces **add** the ramp to the opaque faces next to them.
+- **Capture.** `scripts/pcsx-redux/autorun_tile_shatter_page.lua` walks
+  `karisto_sol_pre_encounter` into a random encounter, stops on `FUN_801D0D24`, which runs style
+  2, saves states on frames 1 / 8 / 24 of the shatter and logs every `LoadImage` / `MoveImage`
+  rectangle. The rectangle at `(448, 0)` and the CLUT on row 473 are byte-identical to the pack
+  entry before and during the transition and across two field scenes. **No upload touches them
+  during the transition.**
+- **Inputs of the drawing code (same capture).** The view matrix of each tile at scratch
+  `0x1F8003C8` is the identity without translation from the second frame of the shatter on. In the
+  first frame it is still the field camera's, so no tiles are drawn (`_DAT_8007B6CC` marks "not
+  the first frame"). The near limit for the FT4s at `0x1F80037E` is `0x10`. `ZSF4` is `0x400`, so
+  the OT depth is the plain average of the four corner depths.
 
-Owning page: [`cutscene/battle-intro-styles.md`](../../../subsystems/cutscene/battle-intro-styles.md#what-style-2s-emitter-builds).
+This is described in full in
+[`cutscene/battle-intro-styles.md`](../../../subsystems/cutscene/battle-intro-styles.md#what-style-2s-emitter-builds).
 
 ### Battle-intro transition length - `DAT_801D2458`
 
 *Status:* resolved. Evidence: `disassembly`.
 
-132 display frames for every style, 252 for the swirl.
+The transition lasts 132 display frames in every style except the swirl, which lasts 252.
 
-- The intro overlay's init stores `0x84` unconditionally (`addiu v0,zero,0x84` at `0x801CED14`,
-  `sw v0,0x2458(v1)` at `0x801CED2C`), two instructions before the `sltiu v0,a0,0x5` style switch on
-  `DAT_801D2460`. Jump-table slot `4` (the swirl; table `0x801CE840`, body `0x801CEFEC`) re-stores
-  `0xFC` at `0x801CEFF4` / `0x801CEFFC`.
-- Read off PROT 0979's instruction words at load base `0x801CE818`; the decompiled `FUN_801ce8cc`
-  reaches past that dump's window, so the C alone does not settle it.
-- It is the denominator of the whole transition (fade leads, ready bits at `- 0x1E` / `- 6`, shatter
-  records held until `delay < elapsed * 0x3C` with `delay = rand() % 5000`): the grid needs ~84 frames
-  to finish starting.
+- The init of the intro overlay always stores `0x84` (`addiu v0,zero,0x84` at `0x801CED14`,
+  `sw v0,0x2458(v1)` at `0x801CED2C`), two instructions before the `sltiu v0,a0,0x5` that selects
+  the style from `DAT_801D2460`. Slot `4` of the jump table (the swirl; table `0x801CE840`, code
+  `0x801CEFEC`) then stores `0xFC` at `0x801CEFF4` / `0x801CEFFC`.
+- This was read from the instruction words of PROT 0979 at load address `0x801CE818`. The
+  decompiled `FUN_801ce8cc` goes past the end of that dump, so the C code alone does not settle
+  it.
+- The whole transition is timed by this number: the start of the fades, the ready bits at `- 0x1E`
+  / `- 6`, and the tiles, which wait until `delay < elapsed * 0x3C` with `delay = rand() % 5000`.
+  It takes ~84 frames until all tiles have started.
 
-Port: `render-kernels::battle_intro_styles::intro_duration_frames`. Owning page:
+Port: `render-kernels::battle_intro_styles::intro_duration_frames`. This is described in full in
 [`cutscene/battle-intro.md`](../../../subsystems/cutscene/battle-intro.md#how-long-a-transition-runs-dat_801d2458).
 
 ### Battle ground grid depth cue - the far colour
 
 *Status:* resolved. Evidence: `capture` (control registers read at the grid draw).
 
-The grid's far colour is the backdrop's staged far colour; there is no separate grid base.
+The far colour of the grid is the one that is set for the background. The grid has no colour of
+its own.
 
-- **The emitter.** `func_0x801d02c0` runs `DPCS` per projected lattice vertex with `IR0 = SZ >> 2`
-  loaded bare (`srl` + `mtc2`, no saturation: past `SZ = 0x4000` the blend extrapolates until the
-  DPCS output clamp bounds it) and contains **zero `ctc2`**, so it consumes whatever far colour the
-  control file holds on entry and a save-state read cannot attribute it (snapshots read `(0, 0, 0)` or
-  `(4096, 4096, 4096)` depending on what ran last).
-- **The probe.** `scripts/pcsx-redux/autorun_grid_far_colour.lua` breaks on the emitter entry and its
-  first `DPCS` site (`0x801d061c`) and dumps control regs 21-23 at the draw.
-- **The rule.** Every battle hit shows `FC` = the backdrop far-colour staging word at `0x8007BB48`,
-  times 16 into the 28.4 control registers.
-- **Values.** `(0x40, 0x40, 0x40)` on ordinary stages (two town01 battles, stage ids `0x15` / `0x0C`)
-  and `(0xFE, 0xFE, 0xFE)` on an overworld battle (stage id `0x55`, on the 13-id `DAT_80078C1C`
-  outdoor table at SCUS file `0x6941C`): the neutral base `0x808080` through `FUN_80050120`'s two
-  derivation arms, `>> 1` indoor, `(c - 0x010101) * 2` outdoor.
-- **Intro ramp.** The battle-intro fade ramps the staged word up from near-black at `+0x020202` per
-  frame for ~28 frames; a Queen Bee sample reading `(6, 6, 6)` is frame 1 of that ramp.
-- **Other constants.** `DQA = -64` / `DQB = 320 << 16` at every hit. A field state never enters the
-  emitter: the aliased field-overlay code at the same VA idles at the white `(4096)^3` field FC.
+- **The drawing code.** `func_0x801d02c0` runs `DPCS` for each projected vertex with
+  `IR0 = SZ >> 2`, without a limit (`srl` + `mtc2`; past `SZ = 0x4000` the blend goes beyond the
+  far colour until `DPCS` limits its output). It contains **no `ctc2`**, so it uses whatever far
+  colour is in the GTE's control registers when it starts. A save state cannot show which one that
+  was: snapshots read `(0, 0, 0)` or `(4096, 4096, 4096)`, depending on what ran last.
+- **The probe.** `scripts/pcsx-redux/autorun_grid_far_colour.lua` stops at the start of the
+  routine and at its first `DPCS` (`0x801d061c`) and prints control registers 21-23 at that
+  moment.
+- **The rule.** In every battle `FC` is the background's far colour at `0x8007BB48`, times 16 for
+  the 28.4 control registers.
+- **Values.** `(0x40, 0x40, 0x40)` on ordinary stages (two battles in town01, stage ids `0x15` /
+  `0x0C`) and `(0xFE, 0xFE, 0xFE)` in an overworld battle (stage id `0x55`, one of the 13 ids in
+  the outdoor table `DAT_80078C1C` at SCUS file `0x6941C`). Both come from the neutral `0x808080`
+  in `FUN_80050120`: `>> 1` indoors, `(c - 0x010101) * 2` outdoors.
+- **Fade at the start.** The fade-in of a battle raises the colour from nearly black by
+  `+0x020202` per frame for ~28 frames. A sample from the Queen Bee battle with `(6, 6, 6)` is
+  frame 1 of this fade.
+- **Other constants.** `DQA = -64` / `DQB = 320 << 16` every time. The field never runs this
+  routine: the field overlay has other code at the same address, which runs with the field's white
+  far colour `(4096)^3`.
 
 Port: `legaia_engine_battle_vm::battle_ground_grid` has the rules (`grid_ir0`, `grid_far_colour`,
-`OutdoorCueTable`, the ramp constants), the SCUS table checked by
-`crates/engine-battle-vm/tests/battle_grid_cue_scus_real.rs`. `engine-render` stages a per-draw `DrawCue`
-(retail sets the DPCS inputs per drawn object); the browser play page takes the same far colour from
-`play_battle_ground_cue_json` as a per-draw cue.
+`OutdoorCueTable`, the constants of the fade), and
+`crates/engine-battle-vm/tests/battle_grid_cue_scus_real.rs` checks the SCUS table.
+`engine-render` sets a `DrawCue` for each draw, as retail sets the `DPCS` inputs for each object.
+The play page in the browser takes the same far colour from `play_battle_ground_cue_json`.
 
 ### Endless camera orbit - the `0x19` attack-approach park
 
-*Status:* resolved; a one-word disc fix ships as `legaia-patcher --approach-softlock-fix`. Evidence:
-`capture` (the fingerprinted scenario `battle_gaza2_park_0x19`, caught from ordinary play under the
-poll-only hunter `autorun_gaza2_park_hunter.lua`; interpreter replay
-`autorun_gaza2_range_wedge.lua`; RAM-table read of the parked save) + `disassembly`
+*Status:* resolved; a disc fix of one word is available as
+`legaia-patcher --approach-softlock-fix`. Evidence: `capture` (the scenario
+`battle_gaza2_park_0x19`, caught in ordinary play with the polling script
+`autorun_gaza2_park_hunter.lua`; a replay in the interpreter with `autorun_gaza2_range_wedge.lua`;
+tables read from the RAM of the frozen save) + `disassembly`
 (`overlay_battle_action_801e295c.txt`, `0x801E31F4..0x801E32DC`).
 
-The community-reported "endless camera orbit" (Gaza rematch; JP exhibit too) is the battle-action SM
-parked in state `0x19` while the idle camera azimuth sweep (`FUN_801D0748`) keeps orbiting.
+Players report a camera that circles forever in the Gaza rematch, and the Japanese version shows
+it too. The battle code is then stuck in state `0x19`, while the idle camera (`FUN_801D0748`)
+keeps circling.
 
-- **The park.** State `0x14` (attack approach setup), finding the target out of range, looks up the
-  walk animation (action tag `0x20`) via `FUN_80050E2C`. A table without one - bosses generally;
-  Gaza's 12 tags read `[00 01 02 03 04 05 0B 0E 13 0C 23 23]` - stages the tag-`1` "Move" float loop
-  and drops into `0x19`, the range re-poll, **whose arm has no movement code and no timeout** (its
-  not-in-range edge only bumps `ctx[+0x6D4]`, read solely by the arms-resolver roll).
-- **Why it usually works.** The staged Move clip's playback, not the SM, still approaches during
-  `0x19` (~19 units/vsync). In the captured freezes the drive stops ~12 vsyncs in (anim pair back to
-  `0/0`), frozen beyond reach.
-- **Trigger.** A summon immediately followed by the boss's melee (scenario
-  `battle_gaza2_park_0x19_summon_melee`); the stale field is actor `+0x1DC` bit 2
-  ([details ↓](casts.md#the-summon-then-melee-park-trigger---the-stale-field-is-0x1dc-bit-2)). The disc fix is
-  indifferent to it.
-- **Stale sentinels.** The `+0x1DD == 8` targets on the idle party actors are stale all-target
-  sentinels; the round is stuck on the boss's action alone.
-- **The sibling `0x51` HP-settle park** is decoded but **injection-only**: three retail captures
-  (twelve Lost-Grail revives, no harness HP writes) rule out both of its candidate generators
-  ([re-do-not-re-walk.md](../../re-do-not-re-walk.md#battle--arts--level-up)), and the `0x19` class
-  explains the community exhibits without any HP desync. No retail sequence is known to produce a
-  `0x51` park, and nothing observed requires one.
+- **How it gets stuck.** State `0x14` prepares the approach of an attack. If the target is out of
+  range, it looks up the walk animation (action tag `0x20`) through `FUN_80050E2C`. Bosses usually
+  have none; Gaza's 12 tags are `[00 01 02 03 04 05 0B 0E 13 0C 23 23]`. In that case it starts
+  the "Move" clip (tag `1`) and goes to `0x19`, which tests the range again each frame. **State
+  `0x19` has no movement code and no time limit.** While the target is out of range it only
+  increments `ctx[+0x6D4]`, which nothing but the roll of the arms resolver reads.
+- **Why it usually works.** The Move clip itself still moves the boss closer during `0x19`, by ~19
+  units/vsync. In the captured freezes the clip stops after ~12 vsyncs (both clip bytes back to
+  `0/0`), and the boss stays out of reach.
+- **Trigger.** A summon followed immediately by the boss's melee attack (scenario
+  `battle_gaza2_park_0x19_summon_melee`). The field with the old value is bit 2 of actor `+0x1DC`
+  ([details ↓](casts.md#the-summon-then-melee-park-trigger---the-stale-field-is-0x1dc-bit-2)). The
+  disc fix works regardless of it.
+- **Old target codes.** The party members who are idle still have `+0x1DD == 8`, the code for "all
+  targets", from an earlier action. Only the boss's action is blocking the round.
+- **The similar freeze in `0x51`**, where the battle waits for HP to settle, has been decoded but
+  was seen **only when a script changed memory**. Three retail captures (twelve revivals by the
+  Lost Grail, no HP written by a script) rule out both possible causes
+  ([re-do-not-re-walk.md](../../re-do-not-re-walk.md#battle--arts--level-up)). The freeze in
+  `0x19` explains the players' reports without any difference in HP. No sequence in retail is
+  known to cause the `0x51` freeze, and nothing that was observed requires one.
 
-Owning page (anatomy, fix, engine-port note):
+The details, the fix and a note for the port are in
 [battle-action-exit-gates.md](../../../subsystems/battle-action-exit-gates.md#the-0x19-attack-approach-park---a-second-distinct-softlock-class).
 
 ### The Done band framing and the two orbit writers
 
 *Status:* resolved. Evidence: `capture` + `disassembly`.
 
-After an action resolves, `FUN_801E295C` is in `0x50` / `0x51` for the `ctx[+0x6D8]` tail (`0x3C`
-display frames by default) on a **per-action framing chosen by category**, not the far framing; the
-Begin/Run prompt orbits at `−2` yaw units per display frame (`−4` per two-frame camera step).
+When an action is over, `FUN_801E295C` stays in `0x50` / `0x51` while `ctx[+0x6D8]` counts down
+(`0x3C` display frames by default). Its framing there is **chosen by the category of the action**
+and is not the far framing. At the Begin/Run prompt the camera turns by `−2` yaw units per display
+frame (`−4` per camera step of two frames).
 
-- **The selection.** Both Done arms read `actor[+0x1DE]` before the framing call
-  (`0x801E5E90..0x801E5EF4` in `0x50`, `0x801E5FC0..0x801E6018` in `0x51`), re-armed every pass:
+- **The choice.** Both states read `actor[+0x1DE]` before they set the framing
+  (`0x801E5E90..0x801E5EF4` in `0x50`, `0x801E5FC0..0x801E6018` in `0x51`), again in every pass:
 
 | Condition | Framing |
 |---|---|
-| category `5` (Run) | none; runs the yaw orbit |
+| category `5` (Run) | none; the camera circles |
 | category `3` (Attack) | `li a1,0x8` |
 | a party slot whose target's live HP `+0x14C` is zero | `li a1,0x8` |
 | anything else | `li a1,0x6` |
 
-- **The far framing** returns with the next round's prompt. Between two actors the last shot stands:
-  `0x5A` re-arms the category's framing (`0x801E6428..0x801E6470`) and the setup states arm nothing.
-- **Done-band capture.** `zora_glare_petrify_post` (mednafen, `ctx[7] == 0x51`, slot 3 acting after a
-  spell, `ctx[+0x6D0] = 0xC00`, `ctx[+0x6DA] = 1966`, Zora at `(649, −47)` facing `3297`) reads pitch
-  `0`, yaw `2735`, `TR (0, 1275, 4820)`, focus the negated `(624, 0, −40)`: case 6's in-fight pose
-  `(0, 0x500, 4915)` on the caster's seat one tween step short, chasing yaw
-  `(1966 − 3297) & 0xFFF = 2765`.
-- **A round's first actor.** `evil_medallion_rage_battle` (`ctx[7] == 0x0A`, flow byte `0xFF`) reads
-  pitch `32`, `TR (0, 1280, 7920)`, focus at the origin - case 9 over `±825` seats, the prompt's
-  framing.
-- **A later actor.** `kor_ghost_knight_pre_v_windhash` (`ctx[7] == 0x0A`, `ctx[+0x13] = 1` with a spent
-  key) reads pitch `128`, `TR (0, 1024, 3276)`, focus Noa's seat: her Spirit's case 6, landed.
-- **Orbit writers.** `scripts/pcsx-redux/autorun_battle_cam_orbit.lua` on `battle_gaza2_prompt` (240
-  vsyncs, `ctx[+6] == 0x1E`, `ctx[7] == 0x00`) with Exec breakpoints on both `sh v0,0x2(a0)` stores:
-  the SM's at `0x801E2A6C` never fires; the battle tick's at `0x801D07CC` fires once per tick, the yaw
-  dropping `2 × DAT_1F800393` each time (`−6` per 3 vsyncs at the interpreter's `step = 3`).
+- **The far framing** returns with the prompt of the next round. Between two actors the last shot
+  stays: `0x5A` sets the framing of the category again (`0x801E6428..0x801E6470`), and the states
+  that prepare an action set none.
+- **A capture at the end of an action.** `zora_glare_petrify_post` (mednafen, `ctx[7] == 0x51`,
+  slot 3 acting after a spell, `ctx[+0x6D0] = 0xC00`, `ctx[+0x6DA] = 1966`, Zora at `(649, −47)`
+  facing `3297`) has pitch `0`, yaw `2735`, `TR (0, 1275, 4820)` and the focus at the negated
+  `(624, 0, −40)`. That is one step before the end of the walk to case 6's pose `(0, 0x500, 4915)`
+  on the caster, with the yaw moving toward `(1966 − 3297) & 0xFFF = 2765`.
+- **The first actor of a round.** `evil_medallion_rage_battle` (`ctx[7] == 0x0A`, flow byte
+  `0xFF`) has pitch `32`, `TR (0, 1280, 7920)` and the focus at the origin. This is case 9 over
+  seats at `±825`, the framing of the prompt.
+- **A later actor.** `kor_ghost_knight_pre_v_windhash` (`ctx[7] == 0x0A`, `ctx[+0x13] = 1`, whose
+  order key is used up) has pitch `128`, `TR (0, 1024, 3276)` and the focus on Noa. This is case 6
+  of her Spirit after its walk has ended.
+- **What turns the camera.** `scripts/pcsx-redux/autorun_battle_cam_orbit.lua` ran on
+  `battle_gaza2_prompt` (240 vsyncs, `ctx[+6] == 0x1E`, `ctx[7] == 0x00`) with breakpoints on both
+  `sh v0,0x2(a0)` stores. The one in the action code at `0x801E2A6C` was never reached. The one in
+  the battle tick at `0x801D07CC` was reached once per tick, and the yaw fell by
+  `2 × DAT_1F800393` each time (`−6` per 3 vsyncs at the interpreter's `step = 3`).
 
-Port: `legaia_engine_battle_vm::battle_cam_script::done_band_phase` over `DoneBandInputs` (category / party
-seat / dead target), filled by both hosts; `DONE_STATES` is split from `ACTION_END_STATES`; the orbit
-rate is `ORBIT_STEP = 4` per camera step.
+Port: `legaia_engine_battle_vm::battle_cam_script::done_band_phase` with `DoneBandInputs`
+(category, whether the actor is in the party, whether the target is dead), filled by both players.
+`DONE_STATES` is separate from `ACTION_END_STATES`, and the speed of the circling is
+`ORBIT_STEP = 4` per camera step.
 
 ### Tutorial prompt machine exclusivity
 
-*Status:* resolved - the machine is byte-exclusive to 0967; the prompt pool is shared with 0968. Evidence: `disassembly`
+*Status:* resolved; the routine exists only in 0967, and its texts are shared with 0968. Evidence:
+`disassembly`
 
-The sparring-tutorial prompts are resident in stage overlay 967, so the battle SM alone never emits
+The texts of the sparring tutorial come from stage overlay 967. The battle code alone never shows
 them.
 
-- Machine: `FUN_801F6B70` is entry 967 file `+0x198` (`0x801F69D8 + 0x198` reproduces the VA), a
-  91-entry jump-table hook on `ctx[+0x06]` with nine live slots, each switching on `ctx[+0x28A]`.
-- Exclusivity: five needles from 48 to 2316 bytes - one a 116-byte window free of `lui` / `j` /
-  `jal`, which a relinked copy could not evade - return one physical copy across every PROT entry,
-  SCUS and DMY.DAT (967 is stored raw).
-- Pool: entry 0968 has a byte-identical 852-byte prefix of the prompt pool at the same offset
-  `0xCAC`, inside a `0x5D8`-byte run the two entries share; 0968 has its own 7-entry dispatcher and
-  no copy of the machine.
-- Port: `engine-battle::battle_tutorial`.
-
-[details ↓](../../../subsystems/battle.md#the-sparring-tutorial-prompt-machine-overlay-967)
+- The routine `FUN_801F6B70` is at file `+0x198` of entry 967 (`0x801F69D8 + 0x198` gives the
+  address). It is called for `ctx[+0x06]` through a jump table of 91 entries, nine of them in use,
+  and each of those branches on `ctx[+0x28A]`.
+- To show that no other file has it, five byte patterns of 48 to 2316 bytes were searched in every
+  PROT entry, SCUS and DMY.DAT (967 is stored raw). Each was found once. One of them is a range of
+  116 bytes without `lui` / `j` / `jal`, which would also match a copy linked to another address.
+- Entry 0968 has the first 852 bytes of the texts, byte-identical and at the same offset `0xCAC`,
+  inside a run of `0x5D8` bytes that both entries share. It has its own jump table with 7 entries
+  and no copy of the routine.
+- Port: `engine-battle::battle_tutorial`. This is described in full in [`battle.md`](../../../subsystems/battle.md#the-sparring-tutorial-prompt-machine-overlay-967).
 
 ### The display object's sound-bank category
 
 *Status:* resolved. Evidence: `disassembly`
 
-`actor[+0x22C]` points at the actor's spawned display object, whose `+0x80` is the sound-bank
-category.
+`actor[+0x22C]` points at the display object created for the actor, and the object's `+0x80` is
+its sound-bank category.
 
-- The pointer comes from `FUN_80024C88` → `FUN_80020DE0`, installed at `0x800515E8` / `0x8005196C` in
-  `FUN_800513F0`.
-- `+0x80` is zeroed at spawn (`0x80020F50`) and set at battle setup to `7` (party arm, `0x80051548`)
-  or `7` / `8` (the four enemy seats, loops at `0x80052238..` and `0x800522D0..`), each loop paired
-  with `jal 0x8003E104` carrying the same literal in `a1` - the bank-load slot.
-- The router copies it into the descriptor's category column (`0x8004FFD8..0x8004FFE4`,
-  `0x80050070..0x8005007C`). The monster element byte is record `+0x1D`, a different field.
+- The pointer comes from `FUN_80024C88` → `FUN_80020DE0` and is stored at `0x800515E8` /
+  `0x8005196C` in `FUN_800513F0`.
+- `+0x80` is cleared when the object is created (`0x80020F50`). When the battle is set up it
+  becomes `7` for the party (`0x80051548`) and `7` / `8` for the four enemies (loops at
+  `0x80052238..` and `0x800522D0..`). Each loop also calls `jal 0x8003E104` with the same number
+  in `a1`, the slot into which the bank is loaded.
+- The code that plays a cue copies it into the category column of the descriptor
+  (`0x8004FFD8..0x8004FFE4`, `0x80050070..0x8005007C`). The element of a monster is another field,
+  record `+0x1D`.
 
 ### The case `0xA` yaw clock
 
-Grade: disassembly and capture. The word `0x801DC8B8` reads is the anim node's `+0x68` cursor, signed, in sixteenths of a keyframe, and each state in the magic band that runs the case holds an endpoint of `ring[1] * 2 + 0x700 - facing`, slot `1` of the cursor ring being the pass's value ahead of its anim tick. The case and `FUN_801D71B8`'s arms take the sixteenths: a cursor rounded down to a whole keyframe aims Rugi's Poisonous Breath `17` units short and Devil Pump's Multi Cutter `24`. A moving endpoint also takes the displayed frame's walk back: the capture channel's `clip_clock_end_shift` gives the walk its `24` a pass, and Poisonous Breath's `3350` under `3368` walks to the `3320` an image scan of the frame finds independently.
+Grade: disassembly and capture. Case `0xA` turns the camera with the animation of the caster. The
+word that `0x801DC8B8` reads is the cursor `+0x68` of the animation node, signed, in sixteenths of
+a keyframe. Every captured state of a cast that runs this case is at an endpoint of
+`ring[1] * 2 + 0x700 - facing`, where slot `1` of the stored cursors is the value the pass had
+before its animation tick. The case and `FUN_801D71B8` both use the sixteenths. If the cursor is
+rounded down to a whole keyframe, the camera is `17` units off in Rugi's Poisonous Breath and `24`
+in Devil Pump's Multi Cutter.
 
-Owning page: [`battle-stage-camera.md`](../../../subsystems/battle-stage-camera/camera-action-shots.md#the-cast-drivers-clip-clock).
+Because the endpoint moves, walking the camera back to the displayed frame must take that movement
+into account. `clip_clock_end_shift` in the capture channel moves the endpoint by `24` a pass. The
+yaw `3350` of Poisonous Breath, with endpoint `3368`, is then walked back to `3320`, the value
+that a scan of the picture finds independently.
+
+This is described in full in
+[`battle-stage-camera.md`](../../../subsystems/battle-stage-camera/camera-action-shots.md#the-cast-drivers-clip-clock).
 
 <a id="what-a-hidden-seat-draws"></a>
 
 ### Drawing of a hidden seat
 
-Grade `disassembly`. The draw tick `FUN_800480D8` reaches the after-image walk only past its word-zero test (`0x800481CC`), so a hide takes the ghosts too. A body hidden with its ghosts left walking reads as a pink double of the caster on V-Windhash's far shot and, as the camera passes it, an olive wash over the frame.
+Grade `disassembly`. When a fighter is hidden, its after-images are hidden too, because the draw
+tick `FUN_800480D8` draws them only after its test that the colour word is not zero
+(`0x800481CC`). If a port hides the body but keeps drawing the after-images, V-Windhash shows a
+pink double of the caster in the far shot and an olive colour over the whole frame when the camera
+passes it.
 
-Owning pages: [`cast-sequence-oracle.md`](../../../tooling/cast-sequence-oracle/clock-and-waits.md#the-capture-bands-reads), [`battle-actor-rendering.md`](../../../subsystems/battle-actor-rendering.md#the-after-image-ghost-walk-fun_80049348).
+This is described in full in
+[`cast-sequence-oracle.md`](../../../tooling/cast-sequence-oracle/clock-and-waits.md#the-capture-bands-reads)
+and
+[`battle-actor-rendering.md`](../../../subsystems/battle-actor-rendering.md#the-after-image-ghost-walk-fun_80049348).
 
 <a id="a-walked-back-pose-about-twenty-units-of-yaw-off"></a>
 
@@ -341,61 +413,138 @@ Owning pages: [`cast-sequence-oracle.md`](../../../tooling/cast-sequence-oracle/
 
 Grade `capture` unless a paragraph says otherwise.
 
-The frame on screen in a capture is two passes older than the camera in its RAM. To compare a still, the tooling walks the camera back those two passes. The yaw moves by `ceil(gap / 12)` a vsync toward an endpoint, and the endpoint moves as well: each pass chases the endpoint of that pass. A walk back that uses the RAM's endpoint for both passes is therefore wrong by some units. With each pass's own endpoint it lands on the displayed frame.
+The frame on screen in a capture is two passes older than the camera in its RAM. To compare a
+still, the tooling walks the camera back by those two passes. The yaw moves by `ceil(gap / 12)` a
+vsync toward an endpoint, and the endpoint moves as well, so each pass has its own. Walking back
+with the RAM's endpoint for both passes is therefore wrong by some units. With the endpoint of
+each pass the result is the camera of the displayed frame.
 
 #### Yaw
 
-`battle_map01_gomboo_steal_mid_cast` (action state `0x6F`) holds yaw `3757` on increment `21` toward `3940`. Its frame matches best at yaw `3610`, and a walk back on a fixed endpoint gives `3631`. A PCSX-Redux film from the state (`autorun_cast_sequence.lua`, `LEGAIA_PHYSICAL=1`, recompiler) shows why. The next pass re-arms case 6 before it steps, on an endpoint four units on (`3944`, increment `ceil(187 / 12) = 16`, the yaw `3805`). The endpoint is the yaw counter `ctx[+0x6DA]` plus `1864` on every pass, and the counter climbs `4` a pass at step `3`.
-The pass before the RAM's therefore chased `3936` from `3694`, and the pass before that was at `3610` (increment `ceil(326 / 12) = 28`). The capture channel's walk back lands there (`image` `1.000`).
+`battle_map01_gomboo_steal_mid_cast` (action state `0x6F`) is at yaw `3757`, moving by `21` toward
+`3940`. Its frame matches best at yaw `3610`, but walking back with a fixed endpoint gives `3631`.
+A PCSX-Redux film started from the state (`autorun_cast_sequence.lua`, `LEGAIA_PHYSICAL=1`,
+recompiler) shows why. The next pass sets case 6 again before it moves, with an endpoint four
+units further (`3944`, step `ceil(187 / 12) = 16`, the yaw `3805`). In every pass the endpoint is
+the yaw counter `ctx[+0x6DA]` plus `1864`, and the counter rises by `4` a pass at step `3`. The
+pass before the RAM's therefore moved toward `3936` from `3694`, and the pass before that was at
+`3610` (step `ceil(326 / 12) = 28`). The capture channel now gives this value (`image` `1.000`).
 
-A case-6 framing that is re-armed on every pass also chases an endpoint that moves with the counter's prologue drift, a pass's own drift less on each pass back. Walked back against it, the ghost pose of `battle_taiku_topaz_hyper_heal_mid_cast` matches retail's ghost bits, with a one-unit edge on Vahn ([retail-compare](../../../tooling/retail-compare/displayed-frame-shots.md#a-case-6-framings-yaw-walks-with-the-counter), `1.000`). Grade `disassembly`.
+The endpoint of a case-6 framing that is set again in every pass also moves with the drift of the
+counter, by one pass's drift for each pass walked back. With this correction the ghost of
+`battle_taiku_topaz_hyper_heal_mid_cast` matches retail's, except for a difference of one unit at
+Vahn's edge
+([retail-compare](../../../tooling/retail-compare/displayed-frame-shots.md#a-case-6-framings-yaw-walks-with-the-counter),
+`1.000`). Grade `disassembly`.
 
 #### Focus
 
-The focus follows the same rule, with an endpoint that the bodies move. A film of `battle_ropeway_party_gala_flying_knee_mid` from the strike loop to the fade-down holds `focus = previous + step * ceil((endpoint - previous) / 12)` on `42` of `48` pass edges through `0x1E`, `0x1F` and the return `0x20`. The rest land within a unit of the endpoint, or split a pass across two rows. Walked back two passes on each pass's own endpoint, the focus lands within `8` units of the frame's. On the RAM's endpoint alone it is up to `36` units off during the return.
+The focus follows the same rule, and its endpoint moves with the fighters. In a film of
+`battle_ropeway_party_gala_flying_knee_mid` from the strike to the fade-out, `42` of `48` steps
+between passes in `0x1E`, `0x1F` and the return `0x20` satisfy
+`focus = previous + step * ceil((endpoint - previous) / 12)`. The other steps end within a unit of
+the endpoint, or are one pass split over two rows. Walked back two passes with the endpoint of
+each pass, the focus is within `8` units of the frame's. With the RAM's endpoint alone it is up to
+`36` units off during the return.
 
-The return's held passes arm case 8 on the knocked-back target. Each pass's focus endpoint is the target's body pair as that pass read it, so the endpoint moves the whole of the target's slide. `walker_end_shift` reads the return state too, taking case 8's whole target step there and case 7's half step as on the strike loop ([retail-compare](../../../tooling/retail-compare.md#battle-states)). Of the corpus's four `0x20` captures it moves two: `battle_melee_hit_spark` to `image` `.954` and `rim_elm_gimard_seru_capture_before` to `.984`.
+During the return, case 8 is set in each pass on the target that was knocked back. The endpoint of
+the focus is the target's position as that pass read it, so it moves as far as the target slides.
+`walker_end_shift` also handles the return state, with the whole step of the target for case 8 and
+half of it for case 7, as in the strike
+([retail-compare](../../../tooling/retail-compare.md#battle-states)). Of the four captures in
+`0x20` this changes two: `battle_melee_hit_spark` reaches `image` `.954` and
+`rim_elm_gimard_seru_capture_before` `.984`.
 
 #### Near-camera ghosts
 
-A body near the lens is drawn as a ghost, and which body that is depends on where the camera stands on the displayed frame ([battle-actor-rendering](../../../subsystems/battle-actor-rendering.md#the-near-camera-ghost-pass-fun_8004dc68)).
+A body close to the camera is drawn see-through (a *ghost*). Which body that is depends on the
+position of the camera in the displayed frame
+([battle-actor-rendering](../../../subsystems/battle-actor-rendering.md#the-near-camera-ghost-pass-fun_8004dc68)).
 
-On `battle_map02_lip_kid_strike` and `battle_map02_death_wings_strike` the near body is about `500` world units from the eye, so the eye's position decides the ghost and its yaw does not. Both captures are on the arrival pass, where the poll's case 6 arms ahead of the pass's anim tick and re-face. Each earlier pass framed the walker's live pair one position-ring slot further back (`arrival_end_shift`). Lip Kid draws focus `(255, 687)` on the RAM's endpoint and `(243, 657)` on the walker's slots. On the walker's slots the near ghost is on retail's: `image` `.999` on Lip Kid and `.994` on Death Wings, `camera` `1.000` on both ([retail-compare](../../../tooling/retail-compare/battle-walks.md#the-walk-phase)). Grade `disassembly` for the arm order, `capture` for the stills.
+In `battle_map02_lip_kid_strike` and `battle_map02_death_wings_strike` the near body is about
+`500` world units from the camera, so the camera's position decides the ghost and its yaw does
+not. Both captures are from the pass in which the attacker arrives. There case 6 is set before the
+pass moves the animation and turns the attacker. Each earlier pass used the attacker's position
+one slot further back in the list of stored positions (`arrival_end_shift`). For Lip Kid the focus
+is `(255, 687)` with the RAM's endpoint and `(243, 657)` with the stored positions. With the
+stored positions the ghost agrees with retail: `image` `.999` for Lip Kid and `.994` for Death
+Wings, `camera` `1.000` for both
+([retail-compare](../../../tooling/retail-compare/battle-walks.md#the-walk-phase)). Grade
+`disassembly` for the order, `capture` for the stills.
 
-On `battle_ropeway_party_gala_flying_knee_late` the ghost reads `.985` on the walk back with the arm before's heading, which a retail film shows (yaw `2152`). No RAM image of the capture holds that heading, since a hit's re-face overwrites the target's and the rings keep no older one. The same run's `_mid` state does: decoded on it, the target's older slot is on the film's `(28, -21)` and the walk back lands on `2149` ([retail-compare](../../../tooling/retail-compare.md#battle-states)). With the attacker's slot taken by the ring pairing that rebuilds the arm's heading it lands on the film's `2152`.
+`battle_ropeway_party_gala_flying_knee_late` scores `.985` when it is walked back with the heading
+of the arm before, which a retail film shows (yaw `2152`). No RAM image of the capture contains
+that heading, because the target is turned when it is hit and the stored positions keep no older
+one. The `_mid` state of the same run does. With it, the target's older slot is at the film's
+`(28, -21)` and the walk back gives `2149`
+([retail-compare](../../../tooling/retail-compare.md#battle-states)). If the attacker's slot is
+chosen by the pairing that rebuilds the heading, the result is the film's `2152`.
 
 #### Strikes whose difference is elsewhere
 
 | Capture | Cause | Reads |
 |---|---|---|
-| `battle_rikuroa_party_vahn_chain_open` | The make-way step is still moving its ghosted monster inside the display lag ([retail-compare](../../../tooling/retail-compare/divergence-field.md#bystanders-the-make-way-step-is-still-moving)). | - |
-| `battle_geremi_ogre_strike` (`190` against `168`) | A locked walker nearest on ring slot `3`, whose displayed pass is the walk's last and whose table chased the walk's bearing ([retail-compare](../../../tooling/retail-compare.md#battle-states)). | walk back on `189` |
-| `battle_jou_cort_181_strike` | Cort's body, drawn on the displayed frame's ring pair once placed there ([retail-compare](../../../tooling/retail-compare.md#battle-states)). The peak is about `10` units past the walk back. | `.957`; a yaw sweep `.963` at `826` |
-| `battle_nilboa_aluru_v2_strike` | The readout bar and actor plaque are one pass short of landing on screen ([retail-compare](../../../tooling/retail-compare/battle-standing.md#hud-glides-the-capture-had-landed)). | `0.988` |
-| Both Bloody Horns stills | A walk-in body's capture one pass past arm 0 walks back across arm 0, once per style arm 0 may have rolled, and the replay names the style ([retail-compare](../../../tooling/retail-compare/displayed-frame.md)). | `1.000` |
-| `battle_noaru_gilium_lv2_strike` | The peak is already on the walk back (`652`, on the idle's cursor `0`, which a sweep of `0..40` confirms). | - |
-| `battle_korb2_medusa_strike` | The peak is already on the walk back. | - |
+| `battle_rikuroa_party_vahn_chain_open` | The bystander stepping out of the way is still moving in the two passes between RAM and picture, and it is the one drawn as a ghost ([retail-compare](../../../tooling/retail-compare/divergence-field.md#bystanders-the-make-way-step-is-still-moving)). | - |
+| `battle_geremi_ogre_strike` (`190` against `168`) | The nearest body is an attacker with a locked heading, at stored position `3`. The displayed pass is the last of its walk, and its camera followed the bearing of the walk ([retail-compare](../../../tooling/retail-compare.md#battle-states)). | walk back on `189` |
+| `battle_jou_cort_181_strike` | Cort's body, which is drawn at the stored position of the displayed frame once it is placed there ([retail-compare](../../../tooling/retail-compare.md#battle-states)). The best match is about `10` units past the walk back. | `.957`; a yaw sweep `.963` at `826` |
+| `battle_nilboa_aluru_v2_strike` | The bar and the actor's plate are one pass before the end of their slide onto the screen ([retail-compare](../../../tooling/retail-compare/battle-standing.md#hud-glides-the-capture-had-landed)). | `0.988` |
+| Both Bloody Horns stills | The attacker walks in, and the capture is one pass past arm 0, so the walk back crosses arm 0. It is tried once for each style that arm 0 may have chosen, and the replay shows which one it was ([retail-compare](../../../tooling/retail-compare/displayed-frame.md)). | `1.000` |
+| `battle_noaru_gilium_lv2_strike` | The best match is already at the walk back (`652`, with the idle clip at cursor `0`, confirmed by trying `0..40`). | - |
+| `battle_korb2_medusa_strike` | The best match is already at the walk back. | - |
 
-The frame step does not hold these strikes low. Lowering it (`LEGAIA_BATTLE_PARTY_STEP=0`) leaves Aluru, Cort 181, Poisonous Worm, Gilium Lv2, `battle_melee_hit_spark` and Moldy Worm unchanged (Moldy Worm's difference is the walk back's endpoint, [retail-compare](../../../tooling/retail-compare.md#battle-states)).
+The frame step does not cause the lower scores of these strikes. Lowering it
+(`LEGAIA_BATTLE_PARTY_STEP=0`) changes nothing for Aluru, Cort 181, Poisonous Worm, Gilium Lv2,
+`battle_melee_hit_spark` and Moldy Worm. The difference of Moldy Worm is the endpoint of the walk
+back ([retail-compare](../../../tooling/retail-compare.md#battle-states)).
 
 #### `battle_map02_poisonous_worm_strike`
 
-The camera is right here too: the still peaks on its walk back (`3328`; focus `+-20` reads no better). The difference is a translucent body where retail has none, monster seat `4`, ghosted (`+0x08 = 0x83000000`). The `3328` camera puts it at the frame's centre (root `SX` about `182`, `SZ` about `1939`, far from every GTE limit), and the older of retail's two ordering tables (OT `0x800F4B08`, CLUT row `485`) holds it at the right edge, `x = 262..339`.
+The camera is right here too: the still matches best at its walk back (`3328`; moving the focus by
+`+-20` is no better). The difference is a see-through body where retail has none, monster seat `4`
+(`+0x08 = 0x83000000`). With the camera at `3328` it is in the middle of the frame (root `SX`
+about `182`, `SZ` about `1939`, far from every GTE limit). In the older of retail's two ordering
+tables (OT `0x800F4B08`, CLUT row `485`) it is at the right edge, `x = 262..339`.
 
-That table belongs to the frame between the displayed one and the RAM's. Its ground-grid packets (`POLY_GT4`, CLUT `0x77C0`) fit a camera between yaw `2880` and `3050` (the lattice fit has more than one minimum), and the newer table's (`0x800F099C`) fit the RAM's own `2551` to under a pixel. The VRAM buffer at `y = 4` shows that framing, while the displayed one at `y = 244` shows the walk back's `3328`.
-The displayed frame's packets are gone from RAM, so the ghost's screen position has to be read off the image. There the walk back holds: a focus sweep of `+-120` round `(-298, 331)` at yaw `3328` peaks on it (`.867`, the next best `.863`), and the yaw follows the chase rule (`2551` back two passes of `ceil(gap / 12)` a vsync at step `3`, `2882` then `3323`; the older table's grid fits `2883`).
+That table belongs to the frame between the displayed one and the RAM's. The packets of its ground
+grid (`POLY_GT4`, CLUT `0x77C0`) fit a camera with a yaw between `2880` and `3050` (the fit has
+more than one minimum). Those of the newer table (`0x800F099C`) fit the RAM's own `2551` to under
+a pixel. The VRAM buffer at `y = 4` shows that framing, while the displayed one at `y = 244` shows
+`3328`, the walk back. The packets of the displayed frame are no longer in RAM, so the position of
+the ghost must be read from the picture. The picture confirms the walk back. Moving the focus by
+`+-120` around `(-298, 331)` at yaw `3328` gives the best match there (`.867`, the next best
+`.863`), and the yaw follows the rule (`2551` walked back two passes of `ceil(gap / 12)` a vsync
+at step `3` gives `2882`, then `3323`; the grid of the older table fits `2883`).
 
 #### The overworld sky
 
-The three `map02` strikes share a sky that was too bright. Without the backdrop's depth cue, the top rows of every `map01` / `map02` / `map03` battle state read about `+7` per channel over retail's (an offset, not a gain: `e = 0.99 r + 7.3` on red), where every other stage reads within `2`, bright ones included (`town01`, `noaru`, `stone`). That is under the block tolerance on its own, and under the near-camera ghosts it goes past it.
+The three strikes on `map02` share a sky that was too bright. Without the depth cue of the
+background, the top rows of every battle state on `map01` / `map02` / `map03` are about `+7` per
+channel over retail's (an offset and not a factor: `e = 0.99 r + 7.3` on red). Every other stage
+is within `2`, including bright ones (`town01`, `noaru`, `stone`). The offset alone is within the
+tolerance of a block, but under the ghosts near the camera it is not.
 
-The dispatcher cues a backdrop at `IR0 = weight | 1` and the `DPCS` floors, so its `0x80` words reach the GPU as `0x7F`, a 5-bit step under the texel ([cue depth](../../../subsystems/battle-stage-camera/background.md#the-grids-near-colour-and-cue-depth)). With the cue applied the offset is gone. Grade `disassembly` + `capture`.
+The background is drawn with `IR0 = weight | 1`, and `DPCS` rounds down, so its `0x80` words reach
+the GPU as `0x7F`, one 5-bit step darker than the texel ([cue
+depth](../../../subsystems/battle-stage-camera/background.md#the-grids-near-colour-and-cue-depth)).
+With this cue applied the offset is gone. Grade `disassembly` + `capture`.
 
 #### Floor brightness
 
-The same cue darkens a block by a unit on captures that are not on the overworld (`battle_jou_vera_v3_heal_mid_cast` the most), in blocks that already read `10` to `20` darker than retail's. That darkness has more than one source. On `jou_vera_v3_heal` it is the floor grid. Retail's newer table's `POLY_GT4` packets predict the buffer at `y = 4` to under half a 5-bit step, and the displayed buffer at `y = 244` reads `1.6` steps brighter, so the frame on screen was drawn on a higher ambient base than the RAM's floor `0x20`.
-`displayed_ambient_base` keeps a floored base as read, and the backdrop weight (`576`, three step-`3` passes of the latch) bounds the base's start from above only. On the `bylon` / `kor` / `taiku` captures the blocks are on the edges of the slot-1 horizon mist band.
+The same cue darkens a block by one unit in captures that are not on the overworld (most in
+`battle_jou_vera_v3_heal_mid_cast`), in blocks that are already `10` to `20` darker than retail's.
+That darkness has more than one source. In `jou_vera_v3_heal` it is the floor grid. The `POLY_GT4`
+packets of retail's newer table predict the buffer at `y = 4` to under half a 5-bit step. The
+displayed buffer at `y = 244` is `1.6` steps brighter, so the frame on screen was drawn with a
+higher ambient base than the RAM's minimum `0x20`. `displayed_ambient_base` keeps a base that is
+at its minimum as it was read, and the weight of the background (`576`, three passes at step `3`)
+only limits the starting value from above. In the `bylon` / `kor` / `taiku` captures the blocks
+are at the edges of the mist on the horizon in slot 1.
 
-Drawn on the Spirit / Item band's displayed base (`56`, the RAM's word `96`; the [seat](../../../tooling/retail-compare/battle-drive-capture.md#placing-a-capture-inside-a-state) runs the dim from the latch on the replay's own band), `battle_jou_vera_v3_heal_mid_cast` reads `.997`. Every 16-row band of the frame is within `1` luma of retail's, and the floor's within `.5`.
+`battle_jou_vera_v3_heal_mid_cast` scores `.997` when it is drawn with the base that a Spirit or
+Item displays (`56`; the word in RAM is `96`), which [placing the capture in its
+state](../../../tooling/retail-compare/battle-drive-capture.md#placing-a-capture-inside-a-state)
+gets by running the dimming during the replay. Every band of 16 rows is then within `1` luma of
+retail's, and the floor within `.5`.
 
-Owning page: [`retail-compare.md`](../../../tooling/retail-compare.md#battle-states).
+This is described in full in
+[`retail-compare.md`](../../../tooling/retail-compare.md#battle-states).
