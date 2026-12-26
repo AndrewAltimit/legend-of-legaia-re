@@ -3888,9 +3888,7 @@ details.series-box[open] > summary { display: none; }
   padding: 1.05rem 1.2rem;
 }
 .cmp-card h3, .cmp-gaps h3 { margin: 0 0 0.7rem; font-size: 1.05rem; }
-.cmp-wide, .cmp-split { grid-column: 1 / -1; }
-.cmp-split .cmp-measure { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2rem; }
-.cmp-chart > .cmp-cap:first-child { margin-top: 0.3rem; }
+.cmp-wide, .cmp-full { grid-column: 1 / -1; }
 .cmp-wide .cmp-body { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.4rem; }
 .cmp-measure { min-width: 0; }
 .cmp-card p, .cmp-gaps p, .cmp-gaps li, .cmp-more li, .cmp-detail .cmp-key { font-size: 0.84rem; line-height: 1.5; }
@@ -3935,16 +3933,14 @@ details.series-box[open] > summary { display: none; }
 .cmp-more, .cmp-gaps ul { list-style: disc; margin: 0.8rem 0 0; padding-left: 1.1rem; color: var(--text-muted); }
 .cmp-more li, .cmp-gaps li { margin-bottom: 0.4rem; }
 .cmp-gaps { margin-top: 1rem; }
-.cmp-gaps ul { margin-top: 0; columns: 2; column-gap: 2rem; }
+.cmp-gaps ul { list-style: none; margin-top: 0; padding-left: 0; columns: 2; column-gap: 2rem; }
+.cmp-gaps summary { cursor: pointer; color: var(--text); font-weight: 600; }
 .cmp-gaps li { break-inside: avoid; }
-.cmp-gaps li b { color: var(--text); }
 .cmp-gaps p { margin: 0.5rem 0 0; }
 .cmp-research { margin-top: 0.9rem; font-size: 0.84rem; color: var(--text-muted); }
 @media (max-width: 860px) {
-  .cmp-grid, .cmp-wide .cmp-body, .cmp-split .cmp-measure { grid-template-columns: minmax(0, 1fr); }
+  .cmp-grid, .cmp-wide .cmp-body { grid-template-columns: minmax(0, 1fr); }
   .cmp-gaps ul { columns: 1; }
-  /* On a phone the largest difference is enough; the list has the rest. */
-  .cmp-chart .cmp-rows li:nth-child(n+2) { display: none; }
 }
 @media (max-width: 540px) { .cmp-card, .cmp-gaps { padding: 0.9rem 0.95rem; } }
 @media (forced-colors: active) {

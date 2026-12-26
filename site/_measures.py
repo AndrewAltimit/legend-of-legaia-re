@@ -21,7 +21,7 @@ import json
 import sys
 import tomllib
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import _scores
@@ -504,7 +504,7 @@ class Group:
     lead: tuple[str, ...]     # drawn in full
     more: tuple[str, ...] = ()  # one line each
     extra: Callable[[], str] | None = None
-    split: bool = False       # a full-width card: the words beside the largest differences
+    wide: bool = False        # a card over the whole width
 
 
 def _enemy_note() -> str:
@@ -513,12 +513,12 @@ def _enemy_note() -> str:
 
 
 GROUPS = (
-    Group("play", "Can I play it to the end?", ("story",), split=True),
-    Group("look", "Does it look the same?", ("stills",), split=True),
+    Group("play", "Can I play it to the end?", ("story",)),
+    Group("look", "Does it look the same?", ("stills",)),
     Group("move", "Does it move the same?", ("battle", "motion", "cutscenes")),
     Group("sound", "Does it sound the same?", ("mix",), ("cues", "events", "tracks")),
     Group("behave", "Do people and enemies behave the same?", ("talks",), ("casts", "blocks"), _enemy_note),
-    Group("speed", "Does it run at the same speed?", ("pace",), ("scene-length",), free_run, split=True),
+    Group("speed", "Does it run at the same speed?", ("pace",), ("scene-length",), free_run, wide=True),
 )
 
 
@@ -634,30 +634,29 @@ def _more_line(m: Measure, prefix: str) -> str:
             f'<a href="{prefix}tooling/score-distribution.html#{m.id}">What was compared</a></li>')
 
 
-def lead_html(m: Measure, prefix: str, names: dict, limit: int, split: bool = False) -> str:
-    has_strip = m.kind and any(r.strip for r in m.rows[:limit])
-    rows = rows_html(m, names, limit) if m.kind or m.id == "stills" else ""
-    notes = "".join(f"<p>{html.escape(x)}</p>" for x in m.notes)
-    if notes:
-        notes = f'<details class="cmp-about"><summary>More about this count</summary>{notes}</details>'
+def lead_html(m: Measure, prefix: str, names: dict, limit: int, extra: str = "") -> str:
+    """A measure on the home page: the count, its bar and the largest difference; the rest unfolds."""
+    drawn = m.rows[:limit] if m.kind or m.id == "stills" else []
+    has_strip = bool(m.kind) and any(r.strip for r in drawn)
+    first, rest = (rows_html(replace(m, rows=part), names, limit) if part else "" for part in (drawn[:1], drawn[1:]))
+    head = ""
+    if first:
+        head = f'<p class="cmp-cap">{"Largest difference, and when it happens" if has_strip else "Largest difference"}</p>'
+    about = [f"<p>{html.escape(m.compared)}</p>", f'<p class="cmp-not"><b>Not shown:</b> {html.escape(m.not_shown)}</p>',
+             *(f"<p>{html.escape(x)}</p>" for x in m.notes), f"<p>{extra}</p>" if extra else "",
+             f'<p class="cmp-cap">Next largest</p>{rest}' if rest else "", strip_key(m.kind) if has_strip else ""]
     listed = f'<a href="{prefix}tooling/score-distribution.html#{m.id}">List of differences</a> ' if m.rows else ""
     links = f'<p class="cmp-links">{listed}<a href="{_link(m.href, prefix)}">{html.escape(m.link)}</a></p>'
-    head = ""
-    if rows:
-        head = f'<p class="cmp-cap">{"Largest differences, and when they happen" if has_strip else "Largest differences"}</p>'
-    parts = [
-        f'<div class="cmp-measure" id="m-{m.id}"><div class="cmp-words">', count_html(m), f"<p>{html.escape(m.compared)}</p>",
-        f'<p class="cmp-not"><b>Not shown:</b> {html.escape(m.not_shown)}</p>',
-        notes if split else "", links if split else "", '</div><div class="cmp-chart">', bar_html(m), head, rows,
-        strip_key(m.kind) if has_strip else "", "" if split else notes, "" if split else links, "</div></div>"]
+    parts = [f'<div class="cmp-measure" id="m-{m.id}">', count_html(m), bar_html(m), head, first,
+             f'<details class="cmp-about"><summary>What this compares</summary>{"".join(about)}</details>', links, "</div>"]
     return "\n".join(p for p in parts if p)
 
 
 def gaps_html(ms: dict[str, Measure], prefix: str) -> str:
     out = []
     for g in _live_gaps(ms):
-        out.append(f'<li><b>{html.escape(g["title"])}.</b> {html.escape(g["text"])} '
-                   f'<a href="{_link(g["href"], prefix)}">{html.escape(g["link"])}</a></li>')
+        out.append(f'<li><details><summary>{html.escape(g["title"])}</summary><p>{html.escape(g["text"])} '
+                   f'<a href="{_link(g["href"], prefix)}">{html.escape(g["link"])}</a></p></details></li>')
     if not out:
         return ""
     return ('<div class="cmp-gaps" id="what-still-differs"><h3>What still differs</h3>'
@@ -714,21 +713,21 @@ def home_section(prefix: str = "") -> str:
         more = [ms[i] for i in g.more if i in ms]
         if not leads and not more:
             continue
-        body = [lead_html(m, prefix, names, 2, g.split) for m in leads]
+        extra = (g.extra() if g.extra else "").replace("{p}", prefix)
+        body = [lead_html(m, prefix, names, 2, extra if m is leads[-1] else "") for m in leads]
         if more:
             body.append(f'<ul class="cmp-more">{"".join(_more_line(m, prefix) for m in more)}</ul>')
-        if g.extra and (text := g.extra()):
-            body.append(f'<p class="cmp-extra">{text.replace("{p}", prefix)}</p>')
-        wide = " cmp-split" if g.split else " cmp-wide" if len(leads) > 1 else ""
+        wide = " cmp-wide" if len(leads) > 1 else " cmp-full" if g.wide else ""
         cards.append(f'<section class="cmp-card{wide}" id="compare-{g.id}"><h3>{html.escape(g.question)}</h3>'
                      f'<div class="cmp-body">{"".join(body)}</div></section>')
     return "\n".join([
         '<div class="cmp">', '<h2 id="how-it-compares">How it compares with the original</h2>',
         '<p class="cmp-lede">The port is tested against recordings of the original game. Each figure counts the '
-        "recordings that <em>differ</em>, so lower is better, and each says what it leaves out. The recordings were "
+        "recordings that <em>differ</em>, so lower is better. Open <em>What this compares</em> to see how it was "
+        "measured and what it leaves out. The recordings were "
         "made in emulators, not on a console, and most were chosen by the project, so a count describes this set and "
         "not the whole game.</p>",
-        gaps_html(ms, prefix), f'<div class="cmp-grid">{"".join(cards)}</div>', research_line(prefix), "</div>"])
+        f'<div class="cmp-grid">{"".join(cards)}</div>', gaps_html(ms, prefix), research_line(prefix), "</div>"])
 
 
 def score_section(prefix: str = "../", limit: int = 60) -> str:
