@@ -21,7 +21,7 @@
 //!
 //! REF: FUN_80062F98, FUN_800243F0
 
-use legaia_engine_audio::{PumpClock, Sequencer, Spu, VabBank};
+use legaia_engine_audio::{PumpClock, Sequencer, Spu, SpuAllocator, VabBank};
 use legaia_engine_core::world::field_frame_units::ScoreEvents;
 use legaia_engine_core::world::{BGM_PARK_SENTINEL, World};
 use legaia_engine_scene_host::scene_host::{SceneHost, bgm_bank_id};
@@ -32,8 +32,15 @@ pub struct ScoreShadow {
     /// The track word the shadow plays, `None` for silence.
     track: Option<u16>,
     sequencer: Option<Sequencer>,
-    /// Its own SPU: key-ons land here and nothing renders it.
+    /// Its own SPU: key-ons land here and nothing renders it. It holds the
+    /// track's samples for their lengths alone, which end a voice and free it
+    /// for the next note.
     spu: Option<Spu>,
+    /// The voices whose records a score has keyed, as of the calc the last
+    /// step returned. A track change keeps them: retail's records carry the
+    /// sequence's number, the same for every track of the slot, and only the
+    /// driver's start (`FUN_80065FE8`) clears it.
+    owned: u32,
     /// The script's pause bit as last read: a rise holds the calc, a fall
     /// replays the score from its top (sub-op `4`'s `FUN_80026478` resets
     /// the read cursor before it sets the play flag), with the clock the
@@ -65,7 +72,7 @@ pub struct ScoreShadow {
     /// returned, oldest first: it stands [`AHEAD`] vblanks past the world,
     /// so a frame priced as it opens can read the blanks its time will span
     /// ([`Self::blank_cycles`]).
-    ahead: std::collections::VecDeque<(u32, ScoreEvents)>,
+    ahead: std::collections::VecDeque<(u32, ScoreEvents, u32)>,
     /// The pump's clock ahead of each calc in [`Self::ahead`]: what a replay
     /// keeps, since the calcs in hand are ones retail has not run.
     clocks: std::collections::VecDeque<PumpClock>,
@@ -79,6 +86,11 @@ pub struct ScoreShadow {
 /// Vblanks the shadow's sequencer runs ahead of the world.
 const AHEAD: usize = 3;
 
+/// Where the shadow's own SPU keeps a track's samples: all of sound RAM past
+/// the capture buffers.
+const SAMPLE_BASE: u32 = 0x1010;
+const SAMPLE_ROOM: u32 = 0x8_0000 - SAMPLE_BASE;
+
 impl ScoreShadow {
     /// The track the world's score stands on: the occupant until the track
     /// word moves, and then the word's own, unless a swap is still walking
@@ -89,10 +101,14 @@ impl ScoreShadow {
     /// park is silence.
     fn wanted(&mut self, world: &World) -> Option<u16> {
         let audio = &world.audio;
-        if audio.bgm_swap_in_flight() && self.track.is_some() {
+        let by_slot = world.toggles.field_cost_counted_paths;
+        // An empty slot stays silent through the walk too: `attack_wall`'s
+        // record selects its battle track over silence, and retail's calc
+        // finds nothing playing until the install.
+        if audio.bgm_swap_in_flight() && (self.track.is_some() || by_slot) {
             return self.track;
         }
-        if !world.toggles.field_cost_counted_paths {
+        if !by_slot {
             return audio.current_bgm.filter(|&w| w != BGM_PARK_SENTINEL);
         }
         if self.word == audio.current_bgm {
@@ -111,7 +127,7 @@ impl ScoreShadow {
     /// a calc at a time, until the sequencer waits on `event` with `wait`
     /// left. `false`, with the shadow as it was, where the bank lacks the
     /// track or the position is never reached within `reach` calcs. A
-    /// harness seat.
+    /// harness seat; `owned` are the state's voices a score has keyed.
     pub fn seat(
         &mut self,
         host: &SceneHost,
@@ -119,17 +135,18 @@ impl ScoreShadow {
         event: usize,
         wait: i64,
         reach: usize,
+        owned: u32,
     ) -> bool {
-        let Some(mut seq) = Self::load(host, track) else {
+        let mut spu = Spu::new();
+        let Some(mut seq) = Self::load(host, track, &mut spu) else {
             return false;
         };
-        let mut spu = Spu::new();
         let mut calcs = 0;
         while seq.next_event() != event || seq.pump_wait() != Some(wait) {
             if calcs >= reach {
                 return false;
             }
-            seq.step_vsync(&mut spu);
+            seq.step_vsync_silent(&mut spu);
             calcs += 1;
         }
         let audio = &host.world.audio;
@@ -137,6 +154,7 @@ impl ScoreShadow {
             track: Some(track),
             sequencer: Some(seq),
             spu: Some(spu),
+            owned,
             paused: audio.bgm_script_paused(),
             starts: self.starts,
             stops: audio.bgm_slot_stops(),
@@ -149,16 +167,26 @@ impl ScoreShadow {
         true
     }
 
-    /// A sequencer over `word`'s score, `None` when the bank lacks it.
-    fn load(host: &SceneHost, word: u16) -> Option<Sequencer> {
+    /// A sequencer over `word`'s score with its instruments in `spu`, `None`
+    /// when the bank lacks it. The instruments decide how many voices a note
+    /// takes and how long it holds them.
+    fn load(host: &SceneHost, word: u16, spu: &mut Spu) -> Option<Sequencer> {
         let entry = host.music_bank_entry_bytes(bgm_bank_id(word)).ok()??;
         let split = legaia_engine_system::chunk_install::owned_bank_offsets(&entry)?;
         let seq = psx_seq::Seq::parse(entry.get(split.seq..)?).ok()?;
-        // The count reads the score's events alone; no voice needs a sample.
-        let bank = VabBank {
-            master_vol: 0,
-            samples: Vec::new(),
-            programs: Vec::new(),
+        let vab = entry.get(split.vab..)?;
+        spu.cut_voices(u32::MAX);
+        let bank = match psx_vab::parse(vab, 0) {
+            Ok(report) => {
+                let mut alloc = SpuAllocator::new(SAMPLE_BASE, SAMPLE_ROOM);
+                VabBank::upload(spu, &mut alloc, &report, vab)
+            }
+            // The notes and events still count without their instruments.
+            Err(_) => VabBank {
+                master_vol: 0,
+                samples: Vec::new(),
+                programs: Vec::new(),
+            },
         };
         Some(Sequencer::new(seq, bank))
     }
@@ -213,7 +241,8 @@ impl ScoreShadow {
         let started = changed || installed || (replay && !kept);
         if started {
             self.track = wanted;
-            self.sequencer = wanted.and_then(|w| Self::load(host, w));
+            let spu = self.spu.get_or_insert_with(Spu::new);
+            self.sequencer = wanted.and_then(|w| Self::load(host, w, spu));
             self.starts += 1;
             self.stopped = false;
             self.ahead.clear();
@@ -247,7 +276,7 @@ impl ScoreShadow {
         // (each of which drops the calcs in hand) moves the score.
         while self.ahead.len() <= AHEAD {
             self.clocks.push_back(seq.pump_clock());
-            seq.step_vsync(spu);
+            seq.step_vsync_silent(spu);
             self.ahead.push_back((
                 seq.vsync_note_ons(),
                 ScoreEvents {
@@ -258,9 +287,11 @@ impl ScoreShadow {
                     controls: seq.vsync_controls(),
                     extra_layers: seq.vsync_extra_layers(),
                 },
+                seq.owned_voices(),
             ));
         }
-        let (note_ons, events) = self.ahead.pop_front().unwrap_or_default();
+        let (note_ons, events, owned) = self.ahead.pop_front().unwrap_or_default();
+        self.owned |= owned;
         self.clocks.pop_front();
         self.events = events;
         self.keyed[0] = note_ons + events.extra_layers;
@@ -278,7 +309,8 @@ impl ScoreShadow {
         use legaia_engine_core::world::field_frame_units::score_vblank_cycles;
         let mut out = [0; 4];
         let mut flushed = self.keyed[1];
-        let calcs = std::iter::once((self.last, self.events)).chain(self.ahead.iter().copied());
+        let calcs = std::iter::once((self.last, self.events))
+            .chain(self.ahead.iter().map(|&(n, ev, _)| (n, ev)));
         for (slot, (note_ons, events)) in out.iter_mut().zip(calcs) {
             *slot = score_vblank_cycles(note_ons, flushed, events);
             flushed = note_ons + events.extra_layers;
@@ -293,10 +325,11 @@ impl ScoreShadow {
         self.events
     }
 
-    /// The voices whose records the score owns, which its volume fade walks
-    /// (`World::note_score_voices`).
+    /// How many voices' records the score owns, which its volume fade walks
+    /// (`World::note_score_voices`). A sound effect takes a voice's record over
+    /// on retail; the shadow does not see those, two to four a scene.
     pub fn voices(&self) -> u32 {
-        self.sequencer.as_ref().map_or(0, |s| s.owned_records())
+        self.owned.count_ones()
     }
 
     /// The track the shadow plays.

@@ -373,6 +373,53 @@ impl Voice {
         (left, right)
     }
 
+    /// Move the voice `n` output samples on without a sample of sound, for an
+    /// SPU that only keeps the envelopes a sequencer allocates by: the
+    /// envelope over `n` ticks and the pitch counter over the sample's block
+    /// flags. It ends or loops the sample to the block, and leaves the decoder
+    /// behind, so a voice moved this way must not be rendered from.
+    pub fn advance_silent(&mut self, ram: &SpuRam, mut n: u32) {
+        if !self.has_block || self.adsr.phase == Phase::Off {
+            return;
+        }
+        let wait = n.min(u32::from(self.start_delay));
+        self.start_delay -= wait as u8;
+        n -= wait;
+        if n == 0 {
+            return;
+        }
+        self.adsr.advance(&self.adsr_cfg, n);
+        let step = u32::from(self.pitch).min(0x4000);
+        let moved = self.sample_frac + step * n;
+        self.sample_frac = moved & 0xFFF;
+        let mut at = u32::from(self.sample_idx) + (moved >> 12);
+        let flags = |addr: u32| ram.slice(addr + 1, 1).first().copied().unwrap_or(1);
+        loop {
+            let flag = flags(self.cur_block_addr);
+            if flag & 0x04 != 0 {
+                self.loop_addr = Some(self.cur_block_addr);
+            }
+            let ends = flag & 0x03 == 0x01;
+            if at < SAMPLES_PER_BLOCK as u32 && !(ends && at >= u32::from(END_MUTE_TAP)) {
+                break;
+            }
+            let next = if flag & 0x01 == 0 {
+                Some(self.cur_block_addr + BLOCK_BYTES as u32)
+            } else if flag & 0x02 != 0 {
+                self.loop_addr
+            } else {
+                None
+            };
+            let Some(next) = next else {
+                self.cut();
+                return;
+            };
+            self.cur_block_addr = next;
+            at -= SAMPLES_PER_BLOCK as u32;
+        }
+        self.sample_idx = at as u8;
+    }
+
     /// Advance the fractional pitch counter and walk forward through samples,
     /// pushing each newly-reached sample into the interpolator history.
     fn step_pitch_counter(&mut self, ram: &SpuRam) {
@@ -489,6 +536,34 @@ mod tests {
         }
         // Silence block + any envelope -> still silence.
         assert_eq!(sum, 0);
+    }
+
+    /// A voice moved without sound stops where a rendered one does, to the
+    /// vsync, and one on a looping sample keeps going.
+    #[test]
+    fn a_silent_advance_ends_with_the_sample() {
+        for (repeat, pitch) in [(false, 0x1000), (false, 0x0633), (true, 0x1000)] {
+            let mut stream = synth_silence_stream(64, repeat);
+            stream[1] = 0x04;
+            let mut ram = SpuRam::new();
+            ram.write_at(0x1000, &stream);
+            let mut heard = Voice {
+                start_addr: 0x1000,
+                pitch,
+                adsr_cfg: super::super::adsr::AdsrConfig::from_words(0x80FF, 0x5FD1),
+                ..Voice::default()
+            };
+            heard.key_on(&ram);
+            let mut silent = heard.clone();
+            for vsync in 0..12 {
+                for _ in 0..735 {
+                    heard.tick(&ram);
+                }
+                silent.advance_silent(&ram, 735);
+                assert_eq!(heard.is_off(), silent.is_off(), "{pitch:#x} vsync {vsync}");
+            }
+            assert_eq!(silent.is_off(), !repeat);
+        }
     }
 
     /// A rebased voice follows its sample to the new copy: it reads from the

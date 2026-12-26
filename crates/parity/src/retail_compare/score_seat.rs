@@ -82,7 +82,26 @@ pub(super) fn seat_shadow(
     let Ok(pos) = crate::pcm_retail::retail_position(ram, &bank, &bytes) else {
         return false;
     };
-    shadow.seat(host, pos.track, pos.event, pos.wait, SEARCH_VSYNCS)
+    let owned = owned_voices(ram);
+    shadow.seat(host, pos.track, pos.event, pos.wait, SEARCH_VSYNCS, owned)
+}
+
+/// The voices whose libsnd records a score keyed: the owner halfword (`+0x10`)
+/// of the 24 `0x36`-byte records at `0x801CDB50` holds the field slot's
+/// sequence, `0xFF` where nothing has keyed the voice and `0x21` where a cue
+/// did.
+///
+/// REF: FUN_80067E9C, FUN_80065FE8
+fn owned_voices(ram: &[u8]) -> u32 {
+    const RECORDS: usize = 0x1C_DB50;
+    const FIELD_SEQUENCE: u16 = 1;
+    (0..24)
+        .filter(|v| {
+            let at = RECORDS + v * 0x36 + 0x10;
+            ram.get(at..at + 2)
+                .is_some_and(|b| u16::from_le_bytes([b[0], b[1]]) == FIELD_SEQUENCE)
+        })
+        .fold(0, |mask, v| mask | 1 << v)
 }
 
 /// The score calc's cycles over a quiet vblank for each of the `ahead`

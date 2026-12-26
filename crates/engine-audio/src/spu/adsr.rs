@@ -279,6 +279,37 @@ impl AdsrState {
     }
 }
 
+impl AdsrState {
+    /// `n` ticks at once, for a voice nobody listens to: the state after them
+    /// is the one `n` calls of [`Self::tick`] leave, reached by going from one
+    /// level step to the next instead of a sample at a time.
+    pub fn advance(&mut self, cfg: &AdsrConfig, mut n: u32) {
+        while n > 0 && self.phase != Phase::Off {
+            if self.phase == Phase::Attack && self.level == 0x7FFF {
+                self.phase = Phase::Decay;
+            }
+            // A sustain that rises has nowhere to go from the peak. Its
+            // divider is left where it stands: the key-off that ends the
+            // phase zeroes it.
+            if self.phase == Phase::Sustain && !cfg.sustain_decrease && self.level == 0x7FFF {
+                return;
+            }
+            let inc = self.step_spec(cfg).divinco;
+            if inc == 0 {
+                return;
+            }
+            let carry = (0x8000 - self.divider).div_ceil(inc);
+            if carry > n {
+                self.divider += n * inc;
+                return;
+            }
+            self.divider += (carry - 1) * inc;
+            self.tick(cfg);
+            n -= carry;
+        }
+    }
+}
+
 /// One envelope step: the **signed** level delta and the divider increment
 /// that paces it (`0x8000` steps every tick).
 struct EnvStep {
@@ -340,6 +371,42 @@ mod tests {
     fn step(s: &mut AdsrState, cfg: &AdsrConfig) -> u16 {
         s.tick(cfg);
         s.level
+    }
+
+    /// Many ticks at once leave the envelope where the same ticks one by one
+    /// do, over every phase and rate class, with a key-off in between.
+    #[test]
+    fn advance_lands_where_single_ticks_do() {
+        let words = [
+            (0x80FF, 0x5FD1),
+            (0x0000, 0x0000),
+            (0xA8C7, 0xDFCC),
+            (0x3FA8, 0x4A2F),
+            (0xFF85, 0x9FE6),
+            (0x2B1F, 0x7FFF),
+        ];
+        for (a, b) in words {
+            let cfg = AdsrConfig::from_words(a, b);
+            let (mut one, mut many) = (AdsrState::default(), AdsrState::default());
+            one.key_on();
+            many.key_on();
+            for k in 0..400u32 {
+                if k == 150 {
+                    one.key_off();
+                    many.key_off();
+                }
+                let n = 1 + (k * 37) % 800;
+                for _ in 0..n {
+                    one.tick(&cfg);
+                }
+                many.advance(&cfg, n);
+                assert_eq!(
+                    (one.phase, one.level),
+                    (many.phase, many.level),
+                    "{a:04x} {b:04x} after {k}"
+                );
+            }
+        }
     }
 
     /// Default ADSR (all-zero shifts) ramps to peak in three ticks: each

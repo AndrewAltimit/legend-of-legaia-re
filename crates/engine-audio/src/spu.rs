@@ -315,6 +315,15 @@ impl Spu {
         (l as i16, r as i16)
     }
 
+    /// Move every voice `n` samples on with nothing mixed
+    /// ([`voice::Voice::advance_silent`]): what the voice allocation of a
+    /// sequencer that nobody hears reads.
+    pub fn advance_silent(&mut self, n: u32) {
+        for v in &mut self.voices {
+            v.advance_silent(&self.ram, n);
+        }
+    }
+
     /// Drain `n` samples into a stereo i16 buffer (pairs of left, right).
     /// Convenience for tests + the cpal callback's resampler.
     pub fn render_into(&mut self, out: &mut [i16]) {
