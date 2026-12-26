@@ -2101,11 +2101,41 @@ div.play-vis-head { cursor: default; }
       /* The scene program's first draw is the last step of the bar. */
       const count = (done, total) => bar.stage(null, done / (total + 1));
       prepareRenderer(alive, count).catch((e) => console.warn(e)).then(() => {
-        if (alive()) { panel.hidden = true; runBootTitle(onTitleOutcome, how); }
+        if (!alive()) return;
+        warmFrontEnd(rt);
+        panel.hidden = true;
+        runBootTitle(onTitleOutcome, how);
       });
       return;
     }
     runBootTitle(onTitleOutcome, how);
+  }
+  /* The atlases the title's screens draw their windows and labels off. */
+  function frontAtlas(rt, dims, rgba) {
+    const Blitter = window.LegaiaAtlasBlitter;
+    return dims[0] > 0 ? new Blitter(rgba(), dims[0], dims[1], Blitter.tinterFor(rt), true) : null;
+  }
+  const frontFont = (rt) => frontAtlas(rt, rt.play_menu_font_dims(), () => rt.play_menu_font_rgba());
+  const frontChrome = (rt) => (rt.play_menu_has_chrome()
+    ? frontAtlas(rt, rt.play_menu_chrome_dims(), () => rt.play_menu_chrome_rgba()) : null);
+  /* The rules screen drawn once out of sight, for the next title to take: its
+   * first picture tints every label and window, which stopped the title's music
+   * when it was done on the press. */
+  let warmFront = null;
+  function warmFrontEnd(rt) {
+    warmFront = null;
+    if (typeof rt.play_run_rules_preview_json !== 'function') return;
+    try {
+      const at = document.createElement('canvas');
+      at.width = menuCanvas.width; at.height = menuCanvas.height;
+      const d = JSON.parse(rt.play_run_rules_preview_json(at.width, at.height));
+      if (!d.open) return;
+      const font = frontFont(rt), chrome = frontChrome(rt), ctx = at.getContext('2d');
+      if (chrome) chrome.blit(ctx, d.sprites);
+      if (font) font.blit(ctx, d.texts);
+      ctx.getImageData(0, 0, 1, 1);   /* the draws are done, not queued */
+      warmFront = { rt, font, chrome };
+    } catch (e) { console.warn('front end atlases', e); }
   }
   /* The box is the page's own, remembered in this browser. */
   const PREWARM_TITLE_KEY = 'legaia-play-prewarm-title';
@@ -3398,12 +3428,12 @@ div.play-vis-head { cursor: default; }
        readiness problem the chrome blitter below has: `play_menu_font_dims()`
        is `[0, 0]` until the engine builds its menu assets, which nothing has
        asked it to do while the title card is up. Resolve on first use. */
+    const warm = warmFront && warmFront.rt === runtime ? warmFront : null;
+    warmFront = null;
+    if (warm) fontBlit = warm.font;
     const ensureFont = () => {
       if (fontBlit) return fontBlit;
-      try {
-        const fd = runtime.play_menu_font_dims();
-        if (fd[0] > 0) fontBlit = new window.LegaiaAtlasBlitter(runtime.play_menu_font_rgba(), fd[0], fd[1], window.LegaiaAtlasBlitter.tinterFor(runtime));
-      } catch (e) { console.warn('boot title font', e); }
+      try { fontBlit = frontFont(runtime); } catch (e) { console.warn('boot title font', e); }
       return fontBlit;
     };
     const pulse = new Set();
@@ -3612,16 +3642,10 @@ div.play-vis-head { cursor: default; }
      * `false` and left these two screens skinless. The same trap cost the
      * running page every chrome sprite once a per-frame caller was added; see
      * `_ensureMenuBlitters` in play-view-overlay.js. */
-    let chromeBlit = null;
+    let chromeBlit = warm ? warm.chrome : null;
     const ensureChrome = () => {
       if (chromeBlit) return chromeBlit;
-      try {
-        if (runtime.play_menu_has_chrome()) {
-          const cd = runtime.play_menu_chrome_dims();
-          if (cd[0] > 0)
-            chromeBlit = new window.LegaiaAtlasBlitter(runtime.play_menu_chrome_rgba(), cd[0], cd[1], window.LegaiaAtlasBlitter.tinterFor(runtime));
-        }
-      } catch (e) { console.warn('boot title chrome', e); }
+      try { chromeBlit = frontChrome(runtime); } catch (e) { console.warn('boot title chrome', e); }
       return chromeBlit;
     };
     /* Non-empty once the title handed off: 'continue' to the engine's
