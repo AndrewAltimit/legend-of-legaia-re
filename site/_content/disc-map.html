@@ -140,8 +140,8 @@ dl.dm-kv dd { margin: 0; font-family: var(--font-mono); color: var(--text); over
   <p class="lede">
     A map of every sector on the Legend of Legaia disc, drawn as nested boxes. Each box is one region of
     the disc image, and its area is its sector count. The largest box is <code>PROT.DAT</code>, the
-    game's main archive. Its 1233 entries are grouped by the blocks that the disc's name list,
-    <code>CDNAME.TXT</code>, gives them (one scene, one battle set, one sound bank) and coloured by
+    game's main archive. Its 1233 entries are grouped by the blocks in the disc's name list, <code>CDNAME.TXT</code> (a block is one
+    scene, one battle set or one sound bank), and coloured by
     file format. Hover over a box to see what it is and where it is documented. Click it to zoom in.
   </p>
 </header>
@@ -196,12 +196,11 @@ dl.dm-kv dd { margin: 0; font-family: var(--font-mono); color: var(--text); over
   </p>
   <p>
     An entry's colour is the format family that the project's categoriser gives it
-    (<code>legaia_disc_audit::categorize</code>). The colour shows what an entry is. How much
-    of each entry a parser reads is on the <a href="tooling/byte-accounting.html">byte accounting</a>
-    page. Grey boxes are padding, filler slots and entries that no detector recognises yet.
+    (<code>legaia_disc_audit::categorize</code>). The colour shows what an entry is. The <a href="tooling/byte-accounting.html">byte accounting</a>
+    page shows how much of each entry a parser reads. Grey boxes are padding, filler slots and entries that no detector recognises yet.
   </p>
   <p>
-    The map is drawn from <code>disc-map.json</code>, which holds names, LBAs (a sector's index on the disc), sector
+    The map is drawn from <code>disc-map.json</code>, which contains names, LBAs (a sector's index on the disc), sector
     counts and class names, and no bytes from the disc. <code>asset disc-map &lt;disc.bin&gt; --out
     site/disc-map.json</code> writes it.
   </p>

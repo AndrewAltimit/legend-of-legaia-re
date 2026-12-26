@@ -236,7 +236,7 @@
       <aside class="cm-card" id="cm-card" aria-live="polite">
         <div class="cm-empty cm-cols">
           <div>
-            <p>Pick a crate. Hovering over one lights the crates it uses and the crates that use it; clicking keeps the selection and fills this card.</p>
+            <p>Pick a crate. Hovering over one highlights the crates it uses and the crates that use it. Clicking keeps the selection and shows the crate's details here.</p>
             <p>Keyboard: Tab moves through the crates, Enter selects, Escape clears.</p>
           </div>
           <ul class="cm-tracks-key" id="cm-tracks-key"></ul>
@@ -262,7 +262,7 @@
 
 <section class="doc-section" id="three-hosts">
   <h2>Hosts</h2>
-  <p>All hosts run the same game code. The native window and the browser play page both run <code>BootSession</code> from <code>engine-session</code> over the same <code>World</code>, and differ in the window, the GPU API and the audio device. The browser minigames page has no <code>World</code> and calls the minigame rules engines directly. <a href="tooling/host-drift.html">Host drift</a> covers the checks that keep the hosts' features the same.</p>
+  <p>All hosts run the same game code. The native window and the browser play page both run <code>BootSession</code> from <code>engine-session</code> over the same <code>World</code>, and differ in the window, the GPU API and the audio device. The browser minigames page has no <code>World</code> and calls the crates with the minigame rules directly. <a href="tooling/host-drift.html">Host drift</a> describes the checks that keep the features of the hosts the same.</p>
   <figure class="cm-hosts">
     <svg viewBox="0 0 880 400" role="img" aria-labelledby="cm-hosts-t">
       <title id="cm-hosts-t">The native play-window and the browser play page both run engine-session over engine-core; the minigames page runs the minigame rules engines without a World.</title>
@@ -313,9 +313,9 @@
     <li>each crate's <code>Cargo.toml</code>, for the dependencies and binaries</li>
     <li>each crate's <code>src/lib.rs</code>, for the public modules</li>
     <li>the crate tables in <code>crates/README.md</code>, for the one-line scope</li>
-    <li><code>scripts/ci/crate-layering.toml</code>, for the kernel ranks, roles and coupling reasons. The ranks come from its table of allowed dependencies (<a href="subsystems/engine.html#crate-layout">the layering check</a>).</li>
+    <li><code>scripts/ci/crate-layering.toml</code>, for the kernel ranks, the roles and the reasons for each allowed coupling. The ranks come from its table of allowed dependencies (<a href="subsystems/engine.html#crate-layout">the layering check</a>).</li>
   </ul>
-  <p>Only the placement is written by hand, in <code>scripts/ci/crate-map-layout.toml</code>. The generator fails if a crate depends on a crate in a band above its own, if a crate is in no band or in two, or if it has no line in <code>crates/README.md</code>. The pre-commit hook and CI run <code>gen-crate-map.py --check</code>, so the page and the README diagrams have to be regenerated when a crate, dependency or module is added.</p>
+  <p>Only the placement is written by hand, in <code>scripts/ci/crate-map-layout.toml</code>. The generator fails if a crate depends on a crate in a band above its own, if a crate is in two bands or missing from the bands, or if it has no line in <code>crates/README.md</code>. The pre-commit hook and CI run <code>gen-crate-map.py --check</code>, so the page and the README diagrams have to be regenerated when a crate, dependency or module is added.</p>
 
   <div class="see-also">
     <span class="see-also-label">Reference</span>
