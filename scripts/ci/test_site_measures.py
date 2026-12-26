@@ -18,7 +18,6 @@ import _measures as m  # noqa: E402
 import _scores  # noqa: E402
 
 REAL_JSON, REAL_SCORES_JSON = m._json, _scores._json
-TIMELINES = m.timelines.load
 
 
 def text(html: str) -> str:
@@ -98,21 +97,19 @@ class Moving(unittest.TestCase):
         self.assertIn("complete playthroughs", self.render(lambda name, d: {}))
 
     def test_a_strip_of_another_score_is_left_out(self):
-        films = m.timelines.load().get("sections", {}).get("battle", {})
-        if not films:
-            self.skipTest("no battle strips are committed")
+        row = {"recording": "r", "off": 10, "of": 90, "mean": 0.002, "vsyncs": 180, "strip": "..11"}
+        doc = {"sections": {"motion": {"f": row}}}
+        for want, drawn in ((("r", 10, 90, 0.002), True), (("r", 40, 90, 0.002), False), (("r", 10, 90, 0.13), False),
+                            (("other", 10, 90, 0.002), False), (("r", 0, 90, 0.0), False)):
+            with mock.patch.object(m.timelines, "load", lambda: doc), \
+                    mock.patch.object(m.timelines, "baseline", lambda s, w=want: {"f": w}):
+                self.assertEqual("f" in m._strips("motion"), drawn, want)
 
-        def worse(name, d):
-            if name == "film-strict-baseline.json":
-                for v in d.values():
-                    if isinstance(v, dict) and v.get("identical", 0) < v.get("pairs", 0):
-                        v["identical"] = 0
-            return d
-        base = {k: dict(v, identical=0) for k, v in m.timelines.baseline("battle").items()}
-        real = m.timelines.baseline
-        with mock.patch.object(m.timelines, "baseline", lambda s: base if s == "battle" else real(s)):
-            self.assertLess(len(m._strips("battle")), len(films))
-            self.render(worse)
+    def test_an_empty_timelines_file(self):
+        with mock.patch.object(m.timelines, "load", lambda: {}):
+            page = m.home_section()
+        self.assertNotIn("<svg", page)
+        self.assertIn("still pictures differ", text(page))
 
 
 class Strips(unittest.TestCase):
