@@ -10,7 +10,7 @@ A field frame lasts as many vsyncs as its work needs. If the port prices a frame
 
 ## Films that differ
 
-Over the set the camera is off on `1161` of `194607` vsyncs on the model's own price, which is what play runs on and what the baseline holds, and on `5367` with the anchor (`--state-anchor`). On retail's own frames (`--seat step`) it is off on `19`, so what is left is frame length. Most field cost terms are on by default; the ones that are off are listed with their reasons in [decided defaults](../engine/decided-defaults.md). These films still differ:
+Over the set the camera is off on `1185` of `194607` vsyncs on the model's own price, which is what play runs on and what the baseline holds, and on `5367` with the anchor (`--state-anchor`). On retail's own frames (`--seat step`) and `rand()` words (`--seat step,rand`) it is off on `18`, so what is left is frame length. Most field cost terms are on by default; the ones that are off are listed with their reasons in [decided defaults](../engine/decided-defaults.md). These films still differ:
 
 | Film | Camera off, anchored | Unanchored | Where it differs on the model's own price |
 |---|---|---|---|
@@ -21,8 +21,8 @@ Over the set the camera is off on `1161` of `194607` vsyncs on the model's own p
 | `nilboa` `P2[11]` | `150` | `0` | |
 | `ropeway` `P2[31]` | `971` | `1` | |
 | `town0b` `P2[19]` | `544` | `0` | |
-| `uru` `P2[30]` | `262` | `185` | [frames near a rung](#frames-that-decide-the-uru-films) |
-| `uru` `P2[32]` | `877` | `396` | vsyncs `756` and `758` |
+| `uru` `P2[30]` | `262` | `105` | [frames near a rung](#frames-that-decide-the-uru-films) |
+| `uru` `P2[32]` | `877` | `500` | vsyncs `466` (`511` against `509`) and `758` (`507` against `513`) |
 | `uru` `P2[34]` | `816` | `355` | frames at the `0x2D1` rung, `3` to `6` hblanks low (vsyncs `770` and `1577..1673`) |
 
 Every op of `uru` `P2[34]`'s emitter beat runs on retail's vsync; what the count holds is the film's tail (vsyncs `1922..2336`), one frame's phase off. Grade `capture`.
@@ -148,17 +148,19 @@ The port's passes on the `P2[32]` frame were `2` hblanks short in the decoration
 
 ## Story films
 
-The [story list](../../tooling/walk-film.md#cutscene-films) holds the long scenes the main set leaves out. Its camera is off on `13933` of `144697` vsyncs, and `22` of its `29` films end within four vsyncs of retail. With retail's steps and `rand()` words seated the same films are off on a tenth of that, so most of it is frame length too. The largest:
+The [story list](../../tooling/walk-film.md#cutscene-films) holds the long scenes the main set leaves out. Its camera is off on `12479` of `144697` vsyncs, and `24` of its `27` films end within four vsyncs of retail. With retail's steps and `rand()` words seated the same films are off on `288`, so most of it is frame length too. The largest:
 
 | Film | Camera off | Lag on the last op |
 |---|---|---|
-| `attack_wall` | `2495` | `-7` |
-| `conc3_ceremony` | `2336` | `6` |
-| `credits_walkaway` | `1415` | `2` |
-| `genesis_vozz_touch` | `1363` | `-4` |
-| `credits_edbylon` | `1192` | `1` |
+| `attack_wall` | `2485` | `-6` |
+| `conc3_ceremony` | `2341` | `3` |
+| `credits_walkaway` | `1388` | `2` |
+| `genesis_vozz_touch` | `1145` | `-5` |
 | `zeto_defeat` | `1133` | `2` |
 | `urudre2_jette` | `1123` | `0` |
+| `op_newgame` | `614` | `0` |
+
+One cause spans the list: each film leaves retail on a frame priced on the wrong side of `0x1FE` or `0x2D0`. Three terms put it there: the note count of a score the slot has left, the score fade charged for eleven voices whatever sounds, and `1` to `3` hblanks of the passes. `WorldToggles::field_cost_counted_paths` counts the first two. With it and the other opt-in terms raised, `62.5%` of the frames price within a hblank of retail's against `32.8%`, and the cameras still get worse (`1185` to `2922`, `12858` to `13206`), because a film stands or falls on its few frames within a hblank or two of a rung. So the terms stay off until the passes are as exact. Grade `capture`.
 
 `op_newgame`'s load of `map01` takes `229` vsyncs on both sides; the two vsyncs it ends late are carried in from the scene before. Grade `capture`.
 

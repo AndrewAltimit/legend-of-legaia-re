@@ -430,25 +430,24 @@ film, with the first field frame past the fight on vsync `1268`:
 | the field's last voice ends | `61` | `57` |
 | the battle score's first voice | `179` | `179` |
 | the round prompt's Run and its confirm, `0x20` each | `522`, `564` | the same |
-| the field's track plays from its head | `1213` | `1209` |
-| its first key-on | `1229` | `1225` |
+| the field's track plays from its head | `1213` | `1214` |
+| its first key-on | `1229` | `1230` |
 
-The return itself runs at retail's length: the track plays `55` vsyncs ahead of the first field frame
-on both sides. The flee waits twice on the drive:
+The first field frame stands on `1269` in the engine, one vsync late. The flee waits twice on the drive:
 
 - **In action state `0x0B`.** The round start's pick raises the side-band stage `ctx[+0x276]` on
   vsync `501`, but the drive is still on the [fight's opening
   reads](../subsystems/battle-stage-camera/intro.md#reads-behind-the-opening) (`DAT_8007BD71` reaches `0xFF` on
   `543`). The two slots land by `615`, so a player who runs from the first prompt within a second waits
-  for them. The port's walk of the two slots steps once a battle pass and holds the state the same `33` vsyncs.
+  for them. The last read lands on `537`; the loader stores `0xFF` two passes on (step `14`,
+  `0x80052684`), its next pass is the first through the `0xFF` arm (`jal 0x801F17F8` at
+  `0x80052750`), which only asks for the slot, and the slot's read is issued on the pass after, `548`.
+  The port's walk steps once a battle pass through the same passes (`battle_load::LoaderWalk`).
 - **In the teardown read.** `ctx[+0xB]` stays set for `207` vsyncs here, at three a pass, and for
   `190` on `rugi`, at two ([escape
   exit](../subsystems/battle-round-loop/case-notes.md#escape-exit)): the loader steps a state a pass,
   and so does the port's. Its last read fills the largest free heap block, up to `197` sectors
   (`FUN_8002B790` at `0x801F6F08` of PROT 0978; `145` on `rugi`, `144` here).
-
-What is left of the offset comes from the fight's opening, where the port steps `3` on passes retail
-steps `2` (vsyncs `435` to `502`).
 
 ### The film set
 
@@ -727,6 +726,9 @@ and none between a stop and the next install, as retail's slot is silent then. T
   notes at `3746` and costs retail's frame `60` hblanks.
 - `korb3` `P2[2]`'s release fades and stops its score at `792`, and retail's slot is silent until
   the commit's install at `1130`.
+
+With `LEGAIA_FIELD_COST_COUNTED_PATHS=1` the shadow is seated on the state's sequence itself and
+follows the slot through parks, latches, commits and replays, so neither rule above applies.
 
 `LEGAIA_RC_NO_SCORE_HANDOVER=1` keeps the state's score to the film's end. With the second-lowest
 anchor, the term raises or keeps every film on the `rand()` ratchet: `doman_field_card_boot` reads
@@ -1146,7 +1148,10 @@ pool of each pass, as `LEGAIA_FILM_FOG=1` does on retail's side.
 
 A walking film runs on retail's recorded passes, frame steps and `rand()` words
 (`LEGAIA_SEAT_WALK_OPENS`, `LEGAIA_SEAT_WALK_STEP`, `LEGAIA_SEAT_WALK_RAND`), so a picture is judged
-apart from the pacing, which the [frame-cost gates](#the-frame-cost-gates) score. Three waits are read
+apart from the pacing, which the [frame-cost gates](#the-frame-cost-gates) score. A pass runs at the step
+on the row before it opened, because the pacer stores the next frame's step on the row this one's work
+ends: read off its own row, every fall in the step cost the film a vsync of motion, and the credits'
+photo panel (`end_son`, `end_stati`) shrank a pass behind retail's. Three waits are read
 from the same recording: the menu overlay's CD read, a scene load, and the frames of the overworld's
 [map display](../subsystems/world-map/map-display.md#frame-rate). The save state also supplies the
 blended pose of each ambient part in the keyframe mode (`World::seat_ambient_part_keyframes`), the

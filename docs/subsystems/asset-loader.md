@@ -152,6 +152,9 @@ The port keeps the actor's timing without the streaming. `SceneHost::tick` store
 
 A request a walk-on record posts on its first slice is parked the same way. The tile compare steps the record it spawns in place, after the tick's hold has looked, so an exit record that opens on its `0x3F` (`dolk` `P2[0]`, Drake Castle's gate to `map01`) parks on the crossing tick rather than entering the destination there. A walk film of `drake_castle_to_worldmap` (`--pad 0-30:UP`) crosses at vsync `3` on both sides; retail stays in mode `3` to vsync `76`, and the engine enters `map01` at tick `75`.
 
+The actor's first tick depends on which list walk spawned it. `FUN_80020DE0` appends it at the tail of `_DAT_8007C34C` (`FUN_80020454`), and the walk `FUN_8002519C` reads a node's link (`0x800251D8`) before it calls the node's tick (`0x800252B4`).
+A record that a trigger spawns inside the walk runs its first slice behind the point where the tail's link was read, so an actor it adds waits for the next frame's walk. That is one frame step, `2` or `3` vsyncs, on every walk-on door and overworld entrance. A departure sent by a context that is already on the list ticks in the same frame. `SceneTransitionHold::behind_the_walk` holds the first case back a frame in the retail-faithful mode. Nine recorded door hops seed their countdown one frame behind the packet. Grade `disassembly` + `capture`.
+
 #### The drive word holds a departure
 
 `_DAT_8007BC20` has two raised values and no other writer of a non-zero one:

@@ -139,6 +139,13 @@ A door's streamed pack in the init reads by the same rule, with one more vsync f
 town01's `180` sectors read `85.9` vsyncs from `FUN_8002541C`'s entry to its return, the drive's
 `84.8` from the read command.
 
+The walk behind that read is priced too. A chunk that is not a TIM goes through the byte loop
+`FUN_8001A8B0` at `14` cycles a byte, so a pack of meshes holds the init past its read: `nilboa`'s
+`347476` bytes take `8.6` vsyncs, and the door into it holds mode `2` for `271` vsyncs on both sides.
+A mode-`0x0A` pack (`urudre1`) is no chunk list. It is a table of offsets to TIMs
+(`0x80025484..0x800254C0`), and only the uploads are charged
+(`DoorFieldInit::pack_walk_cycles`). Grade `disassembly` + `capture`.
+
 <a id="a-door-on-a-seeking-drive"></a>
 ## Doors out of a movie
 
@@ -206,8 +213,11 @@ walks read `1`, `5` and `6` vsyncs against the `1.3`, `5.0` and `7.2` the breakp
 (`battle_return_pack_walk_cycles`).
 
 The overlay's read goes out when the exit pass's frame end returns from its `VSync`
-(`FUN_80016B6C`, `0x800171C0`), `step - 1` vsyncs after the first mode-`2` vsync. The model uses
-the lead of a step-`2` exit pass for every fight. The modelled and filmed lengths are compared in
+(`FUN_80016B6C`, `0x800171C0`), a frame step behind the store of mode `2`, and a second frame of
+that step ends behind the read, ahead of `FUN_80020118`. Cycle-stamped on eight returns the two read
+`2.03` and `2.09` vsyncs where the fight left on frames of two, `3.06` each where it left on frames of
+three. The length is summed in thousandths of a vsync from the reads and the measured gaps between
+them (`mode_entry_init::PcsxReturnReads`), the leads by the fight's last frame step. The modelled and filmed lengths are compared in
 the [case notes](case-notes.md#battle-return-times).
 
 <a id="a-return-on-a-seeking-drive"></a>

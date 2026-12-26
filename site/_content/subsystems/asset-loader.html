@@ -233,6 +233,7 @@
   <ul class="bullets">
     <li><code>SceneHost::tick</code> stores a named transition, or an overworld-portal crossing, in <code>scene_transition_actor::SceneTransitionHold</code>. It ticks the state machine once per world tick while the departing scene keeps running, with the player unable to move, because the door's script is still waiting.</li>
     <li>When a walk-on trigger's record requests a scene change in its first instruction, the hold starts on the tick of the crossing, so the old scene keeps running during the countdown (<a href="asset-loader-internals.html#case-notes">example</a>).</li>
+    <li>If the first slice of a walk-on record adds an actor, that actor first runs on the next frame. The list walk <code>FUN_8002519C</code> reads a node's link before it runs the node, and the record is spawned after that point. With real load times on, the port waits the same frame.</li>
     <li>The host commits the <code>Scene</code> load on the tick where state 4 writes the mode-2 hand-off: 72 ticks at a <a href="../reference/glossary.html#t-vsync-pass-frame-step">frame step</a> of 1.</li>
     <li>The wait for a voice line uses <code>World::field_xa_busy</code> (the span of the clip's read, or a pending seek), which the scene host passes to <code>SceneTransitionHold::start_gate</code> before each tick, in both load-timing modes.</li>
   </ul>

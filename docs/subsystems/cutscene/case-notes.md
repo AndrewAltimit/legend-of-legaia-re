@@ -412,12 +412,12 @@ ahead of the poll. Grade `disassembly` + `capture`.
 `garmel`'s boss and `gaza2` read one track block; the three with a streamed pack (`town0b`,
 `rikuroa`, `ropeway`) are the longest.
 
-`rugi`'s `3` short is the overlay's read going out a vsync later behind a flee's exit, a vsync
-more of the init's set-up and a vsync more of decode idle. The first is the pacer's. Seven
-cd-traced returns exit on a step-`2` pass and read the overlay a vsync in; the flee exits on a
-step-`3` pass (its teardown frames) and reads it two in. The model holds the step-`2` lead: priced
-off the engine's own exit pass, the lead read `rugi` `352` and moved `ropeway` to `430`, whose
-exit fade the engine runs at step `3` where retail's ring has aged to `2`.
+A return left on frames of three vsyncs starts its reads two vsyncs later: the frame that stores
+mode `2` and the one the overlay's read ends in each run a step. `rugi` and `map03`'s flee leave so.
+`ropeway` leaves on step `2` on retail and on step `3` in the port, whose exit-fade frames price over
+the rung ([below](#battle-fade-step)), so its load runs two vsyncs longer than its reads say.
+What the sum misses elsewhere is the decode: the walk of the main entry beside it is a flat
+`5.72` vsyncs, and the traced returns scatter about it by a vsync or two.
 
 ### Battle fade step
 
