@@ -16,7 +16,7 @@
 //! - `town0b` motion record 1 (actor `0x49`) CLEARs `0x23F` (575) under a
 //!   gate on the same flag - a one-shot "consume the moved marker" stream.
 //!
-//! Pinned negatives: the spine flags `0x142` (dolk clear), `0x482` (Drake
+//! Pinned negatives: the spine flags `0x142` (after the Caruban fight), `0x482` (Drake
 //! mist walls), `0x1BE`, and `0x225` (549, the town01 opening one-shot) have
 //! **no** motion-VM site anywhere on the disc - the motion-VM-writer
 //! hypothesis for those flags is falsified; their setters are direct

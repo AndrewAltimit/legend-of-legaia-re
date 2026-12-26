@@ -562,7 +562,7 @@ async fn run_stages<'a>(
 /// member's learned Seru-magic for a different one at a fixed level, on a
 /// time-bucketed schedule derived from the seed; all of it is hosted in the menu
 /// overlay, so it composes with every other option here. `enemy_ally` injects a
-/// code hook into battle setup so that, with a per-battle chance, a random enemy
+/// code hook into battle setup so that, with a per-battle chance, the frontmost enemy
 /// is charmed onto the party's side as an uncontrolled ally (works in any fight,
 /// bosses included), plus a one-word widen of the victory check so the ally isn't
 /// an enemy you must defeat. `enemy_hp_bar` draws a red HP gauge over every

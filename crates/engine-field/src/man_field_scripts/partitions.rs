@@ -1742,7 +1742,7 @@ impl Op49WindowSite {
 /// [`Op49WindowSite`] flag-window descriptor layout.
 ///
 /// This is the residual static probe for the spine flags whose writers are
-/// corpus-negative as LITERAL operands (`0x142` dolk-clear / `0x482` Drake
+/// corpus-negative as LITERAL operands (`0x142` after the Caruban fight / `0x482` Drake
 /// mist-walls, plus the same-family orphans `0x1BE` / `0x225`): a flag-window
 /// site writes `base + offset`, so a window whose arithmetic covers a target
 /// flag would explain the write with **no literal** anywhere in the corpus.

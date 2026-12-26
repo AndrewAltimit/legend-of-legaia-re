@@ -60,7 +60,7 @@ pub(super) fn enemy_ally(run: &mut Run<'_>) -> Result<()> {
     if args.enemy_ally {
         let report = apply::inject_enemy_ally(patcher, args.enemy_ally_pct)?;
         println!(
-            "enemy-ally: {}% chance per battle a random enemy fights on your side",
+            "enemy-ally: {}% chance per battle that the frontmost enemy fights on your side",
             report.pct
         );
         manifest.push("enemy_ally = true".to_string());

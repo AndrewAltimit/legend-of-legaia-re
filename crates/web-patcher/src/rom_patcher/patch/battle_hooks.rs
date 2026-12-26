@@ -51,7 +51,7 @@ pub(super) fn enemy_ally(run: &mut PatchRun<'_>) -> StepResult {
             apply::inject_enemy_ally(&mut run.patcher, legaia_patcher::enemy_ally::DEFAULT_PCT)
                 .map_err(|e| format!("enemy-ally: {e}"))?;
         run.summary.push_str(&format!(
-            "enemy-ally: {}% chance per battle a random enemy fights on your side\n",
+            "enemy-ally: {}% chance per battle that the frontmost enemy fights on your side\n",
             rep.pct
         ));
     } else {
