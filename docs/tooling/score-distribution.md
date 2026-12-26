@@ -4,10 +4,10 @@ The site's [score distribution page](https://andrewaltimit.github.io/legend-of-l
 publishes the spread of the port's picture scores against the original game,
 with the lowest-scoring scenes listed by name. The home page and the
 [verification ladder](verification-ladder.md#what-the-headline-numbers-show)
-give averages; this page shows how the scores fall around them.
+give averages; that page shows how the scores are distributed around them.
 
-The page is generated every time the site is built, so it carries no figure
-of its own. `python3 site/_scores.py` prints the same tables as Markdown from a
+The page is generated every time the site is built, so this document has no
+figures. `python3 site/_scores.py` prints the same tables as Markdown from a
 checkout.
 
 ## What it shows
@@ -20,7 +20,7 @@ checkout.
 | Battle-end films | `scripts/ci/battle-end-baseline.json` | The block score of each battle-end film |
 
 Only the retail-disc states are read; the states made on a patched disc
-(`patched_states`) are left out, as they are from the home page's figure.
+(`patched_states`) are left out. The home page's figure leaves them out too.
 
 ## Reading the scores
 
