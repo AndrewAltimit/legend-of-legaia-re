@@ -142,7 +142,7 @@ intro = "ash_king_intro"            # cutscenes.toml: played as the fight is cal
 outro = "ash_king_fallen"           # cutscenes.toml: played on the field after a win
 ```
 
-A boss is a formation plus staging. `no_escape` marks its formation scripted. `music` replaces the battle track for this fight (when the host's battle-music swap is on): a retail cue or a pack track, with `audio.toml`'s `music.boss` standing in when it is unset ([audio](expansion-pack-audio.md#boss-music-phases-and-telegraphs)). `reward_items` and `reward_gold` pay on victory on top of the formation's spoils, and land in the spoils' drops and gold; a reward item may be a pack item, which lands in the pack bag with a toast ([items](expansion-pack-items.md)). A `once` boss refuses a second start after a victory (`World::expansion_boss_cleared`).
+A boss is a formation plus staging. `no_escape` marks its formation scripted. `music` replaces the battle track for this fight (when the host's battle-music swap is on): a retail cue or a pack track, with `audio.toml`'s `music.boss` standing in when it is unset ([audio](expansion-pack-audio.md#boss-music-phases-and-warnings)). `reward_items` and `reward_gold` pay on victory on top of the formation's spoils, and land in the spoils' drops and gold; a reward item may be a pack item, which lands in the pack bag with a toast ([items](expansion-pack-items.md)). A `once` boss refuses a second start after a victory (`World::expansion_boss_cleared`).
 
 `intro` and `outro` stage the fight on the field. An intro is a [cutscene](expansion-pack-cutscenes.md) played when anything calls the fight - a dialogue choice, a quest start, a trigger, a cutscene's `boss` step - and the fight starts when it ends or is skipped (`World::start_expansion_boss` starts the cutscene and keeps the boss, the cutscene's end queues the fight). An intro bound to another map, or one that cannot start, gives way: the fight starts at once. An outro is queued as the won fight pays out and plays back on the field once the results and the quest's own lines are done. Neither may hold a `battle`, `boss` or `warp` step. The fight's own moments - a phase's banner, music and sound - are the [boss script's](#phases).
 
@@ -229,7 +229,7 @@ Phases run forward only: a monster healed back above a threshold stays in its ph
 | `element` | The monster's element (`0..=7`); the affinity matrix reads it as attacker and defender, so it changes what the monster resists. |
 | `heal_pct` | Restores this percent of maximum HP. |
 | `summon` | Monsters seated into free monster seats at the next turn boundary. |
-| `music`, `sound` | Music that cross-fades in as the phase begins, and a sound played then ([audio](expansion-pack-audio.md#boss-music-phases-and-telegraphs)). |
+| `music`, `sound` | Music that cross-fades in as the phase begins, and a sound played then ([audio](expansion-pack-audio.md#boss-music-phases-and-warnings)). |
 | `flash` | `{ color, frames }`: a full-screen flash of `color` fading out over `frames` (default `30`). |
 | `tint` | `{ color, frames, mode }`: a colour held over the battle from this phase on, ramped in over `frames` (default `40`), added (`mode = "add"`, a glow) or taken off (`"subtract"`, a shade); `[0, 0, 0]` clears an earlier phase's. |
 

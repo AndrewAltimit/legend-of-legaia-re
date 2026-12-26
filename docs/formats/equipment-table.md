@@ -26,8 +26,8 @@ into the equip-screen preview:
 ```
 
 The three accessory slots (`+0x19B..+0x19D`) are not summed here: a
-`kind == 1` item in one would not reach the preview. Retail accessories carry
-`kind == 2`, so nothing is lost.
+`kind == 1` item in one would not reach the preview. Retail accessories have `kind == 2`,
+so this has no effect.
 
 ## Record layout (8 bytes, stride `0x8`)
 
@@ -44,7 +44,7 @@ The three accessory slots (`+0x19B..+0x19D`) are not summed here: a
 | `+2` | u8 | **upper-body defence** (`UDF`) bonus (body armor + head accessories) |
 | `+3` | u8 | **lower-body defence** (`LDF`) bonus (body armor + boots) |
 | `+4` | u8 | **speed** (`SPD`) bonus (only boots/shoes set it) |
-| `+5` | u8 | **passive-effect index** slot - `0x40` (the no-passive sentinel) on every retail row; the `kind == 1` arm of the passive aggregator `FUN_80042558` reads it (see [accessory-passive-table.md](accessory-passive-table.md)) |
+| `+5` | u8 | **passive-effect index** slot - `0x40` (the no-passive value) on every retail row; the `kind == 1` arm of the passive aggregator `FUN_80042558` reads it (see [accessory-passive-table.md](accessory-passive-table.md)) |
 | `+6` | u8 | **equip character mask**: bit `1` Vahn/Meta, `2` Noa/Terra, `4` Gala/Ozma; `7` = any |
 | `+7` | u8 | **slot type** (`& 0x60`: `0x00` body, `0x20` head, `0x40` weapon, `0x60` footwear) + bit `0x01` = the [Genesis Tree set](#ra-seru-stages) |
 
@@ -91,7 +91,7 @@ byte-identical, which is what rules out a VA-aliasing mix-up):
 801cf72c  lbu v1,0x4(a0)   ->  sw 0x18(a1)    equip +4  ->  record +0x6E0  SPD
 ```
 
-The `equip +0` byte is added to the last accumulator, while `+1..+4` go to consecutive ones. The linearised decompiled C shows the five adds as a uniform run and hides this; assuming that order shifts every stat by one.
+The `equip +0` byte is added to the last accumulator, while `+1..+4` go to consecutive ones. The decompiled C shows the five adds as one regular sequence, which hides this. A reader who assumes that order gets every stat wrong by one position.
 
 There is no store to `0x8(a1)` anywhere in the function's 68 instructions,
 which is the positive form of the "never AGL" claim above rather than an
@@ -104,10 +104,9 @@ absence-of-evidence argument.
 All five `+0..+4` stat *targets* are **pinned** from the accumulator ->
 record-offset mapping above. The curated gamedata carries every record's five
 magnitudes (`int`, `atk`, `udf`, `ldf`, `spd` on armour; `attack` on weapons),
-its `+6` wearer mask and its `+7` slot, and
-`crates/gamedata/tests/equip_slots_vs_disc.rs` pins all of them byte-exact for
-every weapon and armour piece. The `+7` slot byte cleanly partitions weapons /
-body / head / footwear, with the Genesis Tree set's flag in bit `0x01`.
+its `+6` wearer mask and its `+7` slot, and `crates/gamedata/tests/equip_slots_vs_disc.rs`
+checks all of them against the disc for every weapon and armour piece. The `+7` slot byte separates weapons, body armour, head
+gear and footwear. Bit `0x01` is the Genesis Tree set's flag.
 
 Boots and shoes spread bonuses across `+1` (`ATK`), `+3` (`LDF`) and `+4`
 (`SPD`), and helmets across `+0` (`INT`) and `+2` (`UDF`). The walkthroughs list
@@ -120,27 +119,26 @@ curated table follows them.
 `legaia_game_tables::equip_stats::EquipStatTable::from_scus` resolves the property +
 bonus tables from a `SCUS_942.54` image at runtime (`t_addr -> file-offset` map,
 identical to the [item-name table](item-table.md) resolver). The disc-gated
-`equip_stats_real` test pins the attack / defense bytes, equip masks, and slot
-types against the real executable and the curated gamedata.
+`equip_stats_real` test checks the attack / defense bytes, equip masks, and slot types
+against the real executable and the curated gamedata.
 
 `EquipBonus::equips_party_slot(party_slot)` maps a party slot (`0` Vahn, `1`
-Noa, `2` Gala) to the mask bit `1 << party_slot`, matching the retail
-equip-screen gate (`a3 = 1 << char_index`).
+Noa, `2` Gala) to the mask bit `1 << party_slot`, matching the retail equip-screen check
+(`a3 = 1 << char_index`).
 
 ## Engine consumption
 
-`legaia_engine_menus::equipment::DiscEquipInfo` lifts the `+6` character mask and
-the `+7` slot category off the parsed table, keyed by real item ids:
-`can_equip(id, party_slot)` answers the per-character equip gate, `category(id)`
+`legaia_engine_menus::equipment::DiscEquipInfo` takes the `+6` character mask and the `+7`
+slot category from the parsed table, keyed by real item ids: `can_equip(id, party_slot)`
+tells whether a character can equip the item, `category(id)`
 returns the disc slot category. The equip session
 (`legaia_engine_menus::equip_session::EquipSession::new_with_restrictions`)
 filters each character's per-slot item list on it - a Vahn-only weapon no longer
-appears in Noa's weapon picker. For the four UI slots the `+7` byte resolves
-cleanly (weapon / body armor / helmet / boots) the list is also category-gated;
-the helmet/ring/accessory/hand-guard slots collapse to the disc "head" category
-(see below), so they are mask-gated only. The disc-gated
+appears in Noa's weapon picker. For the four UI slots that match one `+7` category (weapon
+/ body armor / helmet / boots) the list is also filtered by category; the
+helmet/ring/accessory/hand-guard slots all map to the disc "head" category (see below), so they are mask-gated only. The disc-gated
 `equip_modifiers_disc::disc_equip_restrictions_gate_equip_session_item_list`
-test drives the whole chain on the real executable.
+test runs all of these steps on the real executable.
 
 Slot model (resolved): the four `+7` categories *are* Legaia's four
 armour/weapon equip slots - there is no missing "8-slot" disambiguation. Cross-
@@ -159,18 +157,18 @@ seals / clips / crowns / bands / earring / helmet / plume), not a helmet +
 accessory mix - so there is no "helmet vs. ring vs. accessory" collision to
 resolve. Weapon is the only category that does not match one to one, because half
 of its ids are [Ra-Seru stages](#ra-seru-stages), which are not weapons. **None of the 77
-accessories ("Goods") appear in this table at all** - they are a separate
-system, so the `+7` byte was never meant to classify them. The accessory
+accessories ("Goods") appear in this table at all**. They are a separate system, and the
+`+7` byte does not classify them. The accessory
 system is resolved in [accessory-passive-table.md](accessory-passive-table.md):
 accessories are `kind == 2` items whose descriptor `+3` byte indexes the
-64-slot passive-effect space. Pinned by the disc-gated `legaia-gamedata`
-test `equip_slots_vs_disc`.
+64-slot passive-effect space. The disc-gated `legaia-gamedata` test `equip_slots_vs_disc`
+checks these categories.
 
 ## Ra-Seru stages
 
 Meta, Terra and Ozma are item ids, one per growth stage, and their rows here have
-the weapon slot type and their owner's mask. They are not weapons, and no bag ever
-holds one.
+the weapon slot type and their owner's mask. They are not weapons, and they are never in
+the bag.
 
 | Character | Stages | Ids | Byte of the [record](save-record.md) |
 |---|---|---|---|
@@ -178,7 +176,7 @@ holds one.
 | Noa | Ra-Seru Terra `$1..$8` | `0x0A..=0x11` (`0x12` is a blank row) | `+0x198` |
 | Gala | Ra-Seru Ozma `$1..$7` | `0x13..=0x19` | `+0x199` |
 
-A stage sits on the character's own Ra-Seru byte (`0x8007B424`), beside the weapon
+A stage is stored in the character's own Ra-Seru byte (`0x8007B424`), beside the weapon
 byte (`0x8007B42C`). Only scripts write it, with field op `0x3B`. The menus have no
 row for the byte. The shop's buy list skips every id below `0x1A` (`0x80030E28` and
 `0x80030EA0` in `FUN_80030628`), and the Status screen prints a stage as a level
@@ -214,16 +212,16 @@ it; doors, saves and a New Game do not. The rest of the party is the picker's st
 set: level 1, no spells, no accessories. Each Boss Rush fight takes its scene's stages
 the same way.
 
-Three things are easy to take for a stage and are ordinary equipment:
+Three things can be mistaken for a stage but belong to ordinary equipment:
 
 - Id `0x1A` is Vahn Fist (ATK 11, 500 G), his first weapon.
 - Bit `0x01` of `+7` marks the Genesis Tree set: Ra-Seru Blade (`0x1B`), Fangs
   (`0x1F`), Club (`0x21`) and the Ra-Seru armour, head gear and footwear. No stage
   has it.
-- The weapon slot type alone says nothing: retail's candidate filter would list a
-  stage as a weapon if the bag held one.
+- The weapon slot type does not identify a stage: retail's candidate filter would list a
+  stage as a weapon if one were in the bag.
 
-`legaia_game_tables::ra_seru` holds the rule: `is_stage`, `stage_owner`,
+`legaia_game_tables::ra_seru` implements the rule: `is_stage`, `stage_owner`,
 `weapon_byte`, `ra_seru_byte` and the story order above. Every pool, list and writer asks it. Disc-gated
 `ra_seru_stage_real` (`crates/patcher`) pins the ids, the script writes and the
 pools. `ra_seru_home_library` (`crates/parity`) checks every retail state and card
@@ -242,11 +240,12 @@ selects - then bounds the result with `slti ...,0x40` at `0x801D5CC4` before
 indexing the passive name / description table at `0x8007625C`. Class `2` takes
 the item-effect record's `+3` instead.
 
-The byte belongs to the bonus row. Several item ids resolve to one row, so a table keyed by item id repeats values. And because every retail row carries `0x40`, the class-`1`
-arm of that chain never produces a passive on an unmodified disc - every passive
-line window 39 prints comes from the class-`2` arm.
-The disc-gated `equip_stats_real` pins the column at the sentinel across all
-parsed rows so the premise stays measured rather than assumed.
+The byte belongs to the bonus row. Several item ids resolve to one row, so a table keyed by item id repeats values. Because
+every retail row has `0x40`, the class-`1` branch of that code never produces a passive on
+an unmodified disc. Every passive line that window 39 prints comes from the class-`2`
+branch.
+The disc-gated `equip_stats_real` test checks that every parsed row has `0x40` in this
+column.
 
 Parser side: `legaia_game_tables::equip_stats::EquipBonus::passive_index` /
 `has_passive`, mirrored row-keyed at

@@ -82,14 +82,14 @@ context pointer `0x8007BD30` and for the buffer pointer `0x8007BD5C` finds one r
 twice (`0x801E0820`, `0x801E097C`) and reads `+0..+3` byte-wise, the `+4` halfword and the
 `+6` byte; nothing loads `+7`. Grade `disassembly`.
 
-The texel rectangle is `(u, v)..(u+w-1, v+h-1)`. The atlas carries only VRAM
-coordinates; the pixels are blitted at battle load.
+The texel rectangle is `(u, v)..(u+w-1, v+h-1)`. The atlas has only VRAM coordinates; the
+pixels are copied to VRAM at battle load.
 
 The `+4` / `+6` order matters (emit at about `0x801E0980`). The common value
 `0x7680` is the **CLUT**: as a CBA it decodes to framebuffer `(0, 474)`, an
 effect-CLUT row. The tpage is the byte at `+6` (e.g. `0x25` = page `(320,0)`,
-4bpp). Not "billboards sample page `(0,0)` at 8bpp": that reading swaps the
-two fields. Engine: `engine-vm` `SpriteAtlasEntry`.
+4bpp). A reader that swaps the two fields gets billboards that sample page `(0,0)` at
+8bpp, which is wrong. Engine: `engine-vm` `SpriteAtlasEntry`.
 
 <a id="pack0-entry---animation-batch"></a>
 
@@ -123,17 +123,17 @@ Field roles come from the walker's spawn and frame-advance code
 | `+4` | N × 14 | spawn records | see below |
 
 Each spawn record is consumed once by `FUN_801E0088` pass 1 when its child
-spawns (`0x801E0184..0x801E03F0`). The two planar legs are rotated into world
-space by the master's spawn angle through the 4096-entry trig tables
+spawns (`0x801E0184..0x801E03F0`). The two horizontal offsets are rotated into world space
+by the master's spawn angle through the 4096-entry trig tables
 `_DAT_8007B81C` / `_DAT_8007B7F8`.
 
 | Offset | Size | Field | Meaning |
 |---|---|---|---|
 | `+0x00` | u8 | `anim_batch` | pack0 index: the child's sprite animation |
 | `+0x01` | u8 | `delay` | frames the master waits before the next record (`<<3`) |
-| `+0x02` | i16 | `offset_a` | planar spawn offset, leg A (rotated, `>>4`) |
+| `+0x02` | i16 | `offset_a` | horizontal spawn offset A (rotated, `>>4`) |
 | `+0x04` | i16 | `height` | vertical spawn offset (`<<8`, subtracted from Y) |
-| `+0x06` | i16 | `offset_b` | planar spawn offset, leg B (rotated, `>>4`) |
+| `+0x06` | i16 | `offset_b` | horizontal spawn offset B (rotated, `>>4`) |
 | `+0x08` | i16 | `vel_a` | planar velocity, leg A (rotated, `>>12`) |
 | `+0x0A` | i16 | `vel_y` | vertical velocity (copied to `child[+6]`) |
 | `+0x0C` | i16 | `vel_b` | planar velocity, leg B (rotated, `>>12`) |
@@ -151,7 +151,7 @@ scratch as much as data. Full lifecycle:
 `efect.dat` is one of four dev-named files in the retail `befect_data` CDNAME
 block: defines `872..875`, which are **extraction entries 0870..0873** under
 the [−2 numbering correction](cdname.md#numbering-space). The battle scene
-loader `FUN_800520F0` pulls them as a sequential state machine (sub-state byte
+loader `FUN_800520F0` loads them in order with a state machine (sub-state byte
 at `gp+0xa59`). Retail's dev-path open is a trap stub, so each load resolves
 through the **raw TOC index** (`FUN_8003e8a8`; raw = extraction + 2). Read off
 `ghidra/scripts/funcs/800520f0.txt` and byte-checked per entry:
@@ -182,8 +182,8 @@ textures ([`character-mesh.md`](character-mesh.md)).
 `asset befect-cluster PROT.DAT --cdname CDNAME.TXT [--out DIR]` slices each
 entry at its footprint (the sector gap to the next entry, [`prot.md`](prot.md))
 and classifies the parts. It converts the CDNAME `befect_data` symbol into the
-extraction frame (`cdname::block_range_for_name_extraction`), so its window is
-exactly 0870..0873.
+extraction frame (`cdname::block_range_for_name_extraction`), so it covers entries
+0870..0873.
 
 <a id="the-battle-value-readouts-glyph-sheet-lives-here-too"></a>
 
@@ -384,16 +384,16 @@ randomizes the spawn offsets as above. Two ids are special-cased:
 Each is an 18-byte move-VM program in 0898's tail,
 `WAIT_SET 0 / 0x17 <mode> / WAIT_SET 0 / HALT` (mode `0` at `0x801F5D90`, mode
 `1` at `0x801F5CF8`), one alignment word before the burst stager record its
-mode selects (`0x801F5DA4` / `0x801F5D0C`). Op `0x17` is the battle-overlay
-escape into the radial particle burst `FUN_801F30C4`, whose two arms are the
-same burst at two radii. A `--retail-parts` film lists the trigger as a part
-node on the pass the hit seats it, its twelve children beside it, and the trigger
-halted on the next pass, so the address does run as a move buffer. Burst anatomy
-and the pass each child first ticks on:
+mode selects (`0x801F5DA4` / `0x801F5D0C`). Op `0x17` calls the battle overlay's radial
+particle burst `FUN_801F30C4`; its two modes are the same burst at two radii. A
+`--retail-parts` recording lists the trigger as a part node on the update in which the hit
+creates it, with its twelve children, and shows the trigger halted on the next update. The
+address therefore does run as a move buffer. For the parts of the burst and the update on
+which each child first runs, see
 [`functions/battle.md`](../reference/functions/battle.md#801f30c4).
 
-`0x801E0088` - per-frame walker: Pass 1 does spawn cadence plus child
-animation and motion, repeated `DAT_1F800393` times for frame-skip catch-up.
+`0x801E0088` - per-frame walker: Pass 1 handles spawn timing and child animation and
+motion, repeated `DAT_1F800393` times to catch up after skipped frames.
 Pass 2 renders one flat textured semi-transparent quad per live child
 (`0x09000000` packet tag, `0x2E`-code primitive, brightness from a triangular
 age envelope, submitted through `func_0x8003D2C4`). Per-slot algebra:
@@ -431,12 +431,12 @@ effect-id byte on bit 7:
 
 `FUN_801e22c8` is called by the battle effect driver `FUN_800402f4`, which
 passes either the neutral modulation colour `0x808080` or a coloured flash.
-On its bit-7-clear arm it stages the prototype at scale `0x1000`
+When bit 7 is clear, it stages the prototype at scale `0x1000`
 unconditionally, and when `0x801F6418[id] != 0` (no `< 0x32` bound here,
 unlike `FUN_801DEA50`'s arm) hands an 8-byte `[x, 0x1DC, 0x10, 1]` block to
-`FUN_80058490`. That routine is **`MoveImage`**: it materialises the string
+`FUN_80058490`. That routine is **`MoveImage`**: it loads the address of the string
 `MoveImage` at `0x800156EC` (`0x800584AC..0x800584B4`) and passes it with the
-block to `FUN_80058170`. The block is a PsyQ `RECT`, and the copy lands at
+block to `FUN_80058170`. The block is a PsyQ `RECT`, and the copy is written at
 `(0xE0, 0x1DC)`: a 16-entry CLUT row at VRAM `y = 476`. `0x801F6418` is that
 row's **source x** (values `0x00` / `0xB0` / `0xC0` / `0xD0`), not a sound id
 ([art-data.md](art-data.md#the-cue-tables)). Provenance:
@@ -451,14 +451,13 @@ Engine: `game-tables::move_power::EffectListEntry` (`Spawn` vs `AltEffect`).
 
 ### Effect id to triggering move
 
-There is no string table naming effects; an effect's identity is its
-`(space, id)` key plus the moves that cite it. The join derives from the disc:
+The disc has no string table that names effects. An effect is identified by its
+`(space, id)` key and the moves that use it. The list can be derived from the disc:
 `legaia_game_tables::move_power::effect_trigger_index` builds it and
 `asset move-power <PROT 0898 entry> --effect-index` prints it (`--json` for
-the machine form). On the retail disc, 38 of the 44 move-power records are
-populated and cite 28 distinct keys. "Fired from" is the union over a
-key's citers (`both` = cited from `+0x12` by some move and from `+0x16` by
-some move):
+the machine form). On the retail disc, 38 of the 44 move-power records are populated and
+use 28 distinct keys. "Fired from" combines all the moves that use a key (`both` = used in
+`+0x12` by some move and in `+0x16` by some move):
 
 | Key | Triggering move ids | Fired from |
 |---|---|---|
@@ -493,20 +492,20 @@ some move):
 
 What the table shows:
 
-- Each space uses one small band. The move-power lists cite only
+- Each space uses one small band. The move-power lists use only
   `efect2d 0x0B..=0x1E` (12 ids) and `proto3d 0x12..=0x2C` (15 ids). Other ids
   reach the pool through the cue-group table or the ambient / cast paths.
 - Two keys are the generic hit sprites. `efect2d 0x0D` (13 moves) and
-  `efect2d 0x0E` (10). The remaining 26 keys average two moves each, and 13
-  are cited by exactly one move.
-- The contact / launch split is real. 14 keys are cited from both lists,
+  `efect2d 0x0E` (10). The remaining 26 keys average two moves each, and 13 are used by
+  only one move.
+- The contact and launch lists differ. 14 keys are used in both lists,
   6 from `+0x12` only, 8 from `+0x16` only.
-- The screen flash has one citer (move `0x06`, launch).
+- The screen flash is used by one move (`0x06`, launch).
 - Six of the fifteen `proto3d` keys swap a palette. Nine carry CLUT
   source-x `0x00`; `0x1F` is `0xB0`; `0x1E`, `0x27`, `0x28`, `0x2A`, `0x2B`,
   `0x2C` are `0xD0`. Accessor
-  `legaia_game_tables::move_power::EffectAuxTables::effect_clut_x`; the CLI prints
-  the column under the stale label `sfx=`.
+  `legaia_game_tables::move_power::EffectAuxTables::effect_clut_x`; the CLI prints the
+  column under the old label `sfx=`.
 
 Move ids resolve to names through the SCUS spell-name table
 ([spell-table.md](spell-table.md); `asset spell-names`). The bands are those

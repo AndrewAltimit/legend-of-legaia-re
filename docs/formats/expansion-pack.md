@@ -2,7 +2,7 @@
 
 An expansion pack is a modder-authored bundle of new content for the port - custom maps, battles and bosses, a level curve, quests, dialogue, trading cards, game modes - that the engine loads beside the player's own disc. It is the port's own format, not a disc format: nothing here is decoded from retail, so the page carries no confidence labels. The parser is `legaia_expansion_format` ([`crates/expansion-format`](../../crates/expansion-format/README.md)); the runtime that applies a pack is `legaia_engine_expansion`.
 
-A pack carries **no bytes from the disc**. Every disc asset it uses is named by a coordinate (a [`DiscRef`](#disc-references)) and resolved against the disc the player supplies, the same rule a shareable [language pack](../tooling/translation/index.md) follows. The sample pack, [`packs/sample/`](../../packs/sample/README.md), is written with exactly the format and tooling on this page.
+A pack contains **no bytes from the disc**. It refers to every disc asset by a coordinate (a [`DiscRef`](#disc-references)) and resolved against the disc the player supplies, the same rule a shareable [language pack](../tooling/translation/index.md) follows. The sample pack, [`packs/sample/`](../../packs/sample/README.md), uses the format and tools on this page.
 
 ## At a glance
 
@@ -44,7 +44,7 @@ README.md, LICENSE, LICENSE.md, LICENSE.txt, CHANGELOG.md
 
 The loader reads the files above and ignores anything else; the validator reports an ignored file as a warning, so a misspelt section name is noticed. A section file that is absent is the section's default (empty). `maps/` is flat: `maps/a/b.toml` is not a map.
 
-The whole tree is one `PackFiles` value (`BTreeMap<path, bytes>`). The directory walker, the bundle reader and the browser workbench each produce one, so a pack parses the same way whichever form it arrived in.
+The whole tree is one `PackFiles` value (`BTreeMap<path, bytes>`). The directory reader, the bundle reader and the browser workbench each produce one, so a pack is parsed in the same way in every form.
 
 ## The manifest
 
@@ -78,30 +78,30 @@ version = "0.1.0"
 
 ## Versions and compatibility
 
-Three versions meet when a pack loads: the pack's own `version`, the **pack format** it is written in (`schema`), and the **engine** reading it (`manifest::ENGINE_VERSION`, the workspace version every engine crate shares).
+Three versions are compared when a pack loads: the pack's own `version`, the **pack format** it is written in (`schema`), and the **engine** reading it (`manifest::ENGINE_VERSION`, the workspace version every engine crate shares).
 
 | Gate | Passes when | Refusal |
 |---|---|---|
 | Pack format | `schema` is in `MIN_SCHEMA_VERSION..=SCHEMA_VERSION` (`1..=3`) | "written in pack format N, newer than this engine reads ... update the engine" |
 | Engine | `min_engine` is absent, or not newer than `ENGINE_VERSION` | "needs engine X or newer; this engine is Y" |
 
-`ExpansionPack::from_files` runs both gates first, on a lenient read of `pack.toml` (`manifest::ManifestPeek`), before the strict parse. A pack from a newer format may carry keys this build does not know, and `deny_unknown_fields` would otherwise report the first of them as a typo. The version check reports the real reason. Since every reader parses through `from_files` - the native `--expansion`, the launcher, the play page, the workbench - every host refuses the same way. Old packs keep loading: schemas 2 (`cover`, `min_engine`) and 3 (`short_name`) only added optional keys, so an older pack is a valid newer one with them absent. The validator warns when a manifest uses a key newer than its `schema`, since an older engine would trip on it.
+`ExpansionPack::from_files` runs both version checks first, on a lenient read of `pack.toml` (`manifest::ManifestPeek`), before the strict parse. A pack from a newer format may have keys this build does not know, and `deny_unknown_fields` would otherwise report the first of them as a typo. With the version check first, the error gives the real reason. Since every reader parses through `from_files` - the native `--expansion`, the launcher, the play page, the workbench - every host refuses the same way. Old packs keep loading: schemas 2 (`cover`, `min_engine`) and 3 (`short_name`) only added optional keys, so an older pack is a valid newer one with them absent. The validator warns when a manifest uses a key newer than its `schema`, because an older engine would reject it.
 
 ### Dependencies
 
-A `requires` or `conflicts` entry is a pack id, optionally followed by `@` and a version range (`manifest::PackDep`). A range is one or more comparators, all of which must hold, separated by commas or spaces (`version::VersionReq`). The operators are cargo's:
+A `requires` or `conflicts` entry is a pack id, optionally followed by `@` and a version range (`manifest::PackDep`). A range is one or more comparators, all of which must be true, separated by commas or spaces (`version::VersionReq`). The operators are cargo's:
 
 | Entry | Matches |
 |---|---|
 | `base` | any version of `base` |
-| `base@1.2.3`, `base@^1.2.3` | `>=1.2.3, <2.0.0`; below `1.0.0` the caret holds the leftmost non-zero part (`^0.2.3` is `<0.3.0`) |
+| `base@1.2.3`, `base@^1.2.3` | `>=1.2.3, <2.0.0`; below `1.0.0` the caret keeps the leftmost non-zero part fixed (`^0.2.3` is `<0.3.0`) |
 | `base@~1.2.3` | `>=1.2.3, <1.3.0` |
 | `base@=1.2`, `base@1.2.*` | any `1.2.x` |
 | `base@>=1.2 <2` | both bounds; a missing part reads as the whole range of it |
 
 A pre-release (`2.0.0-rc.1`) satisfies a range only when a comparator names a pre-release of the same `MAJOR.MINOR.PATCH`. Content ids of another pack (`base:thing`) resolve against the id part of the entry. `manifest::check_dependencies` checks a manifest against a list of installed `(id, version)` pairs and names each missing pack, out-of-range version and installed conflict.
 
-The play page's pack library runs that check on every installed pack against the rest of the library (`LegaiaRuntime::expansion_library_check`) and lists, under each pack, an unmet requirement (missing, or the wrong version installed) and a conflict with an installed pack, the active one called out.
+The play page's pack library runs that check on every installed pack against the rest of the library (`LegaiaRuntime::expansion_library_check`) and lists, under each pack, an unmet requirement (missing, or the wrong version installed) and a conflict with an installed pack, and marks a conflict with the active pack.
 
 ### One active pack
 
@@ -153,7 +153,7 @@ A reference to pack content takes one of three forms:
 - `tower_king` or `sample:tower_king` (the pack's own id): must be defined somewhere in this pack.
 - `other:thing`: content of pack `other`, which must be listed in `requires`. It is resolved by the engine once that pack is loaded, not by the validator.
 
-A definition never carries a `:`; writing one is an error.
+A `:` in a definition is an error.
 
 ## Disc references
 
@@ -177,7 +177,7 @@ mesh       = { kind = "tmd", prot = 874, index = 3 }
 
 PROT numbers are **extraction** indices, the `NNNN` in `extracted/PROT/NNNN_*.BIN`, not raw TOC indices ([cdname.md](cdname.md#numbering-space)).
 
-Checking happens in two halves. `DiscRef::check_range` needs no disc and rejects a coordinate no NA disc can satisfy. `refs::DiscResolver` is the disc-backed half: the engine implements `resolve(&DiscRef) -> Result<(), String>` over the player's disc (does entry 874 hold a TMD with an object 3), and `validate::validate_with` runs every coordinate a section recorded through it.
+Checking happens in two halves. `DiscRef::check_range` needs no disc and rejects a coordinate no NA disc can satisfy. The engine implements `refs::DiscResolver`: `resolve(&DiscRef) -> Result<(), String>` over the player's disc (does entry 874 hold a TMD with an object 3), and `validate::validate_with` runs every coordinate a section recorded through it.
 
 ## Sections
 
@@ -338,7 +338,7 @@ A map hole needs no `rows`: its walls, void and heights are the map's tiles. A l
 
 ### items.toml
 
-New consumables and equipment beside the retail item id space, equipment sets with tiered bonuses, and the pack's shops. A consumable runs one of the retail item handlers; worn gear folds into the battle seed like retail gear; a drop, steal, reward or shop row names a retail id or a pack item key. Declares `item`, `item_set` and `shop` ids. Reference: [`expansion-pack-items.md`](expansion-pack-items.md).
+New consumables and equipment beside the retail item id space, equipment sets with tiered bonuses, and the pack's shops. A consumable runs one of the retail item handlers; equipped gear changes the battle stats like retail gear; a drop, steal, reward or shop row uses a retail id or a pack item key. Declares `item`, `item_set` and `shop` ids. Reference: [`expansion-pack-items.md`](expansion-pack-items.md).
 
 ### audio.toml
 
@@ -346,11 +346,11 @@ The pack's own music tracks and sounds (WAV / Ogg Vorbis under `assets/`, with l
 
 ### arts.toml and spells.toml
 
-New Tactical Arts, played with the hero's own retail art clips under the pack's power bytes, damage percent, element and status rider; chains that end a turn's arts in a pack finisher; and new Seru magic that casts as a retail Seru spell with the pack's MP, power, element, target shape and rider, learned by capturing a pack monster. Declare `art`, `art_chain` and `spell` ids. Reference: [`expansion-pack-arts.md`](expansion-pack-arts.md).
+New Tactical Arts, played with the hero's own retail art clips and the pack's power bytes, damage percent, element and added status effect; chains that end a turn's arts in a pack finisher; and new Seru magic that is cast like a retail Seru spell with the pack's MP, power, element, targets and added status effect, learned by capturing a pack monster. Declare `art`, `art_chain` and `spell` ids. Reference: [`expansion-pack-arts.md`](expansion-pack-arts.md).
 
 ### party.toml
 
-Who the party is: each slot names a hero (`vahn`, `noa`, `gala`) and the monster record whose model the hero `wears`, by coordinate, with an optional new-game `name` (at most 9 characters). `moves` (`hybrid`, the default, or `delilas`) and `che_hammer` pick how much of the arts kit the worn model brings. Declares no ids.
+Who the party is: each slot names a hero (`vahn`, `noa`, `gala`) and the monster record whose model the hero `wears`, by coordinate, with an optional new-game `name` (at most 9 characters). `moves` (`hybrid`, the default, or `delilas`) and `che_hammer` set how many of the worn model's arts the hero gets. Declares no ids.
 
 ```toml
 moves = "hybrid"
@@ -364,11 +364,11 @@ name = "Gi"
 
 The transform behind it is the play-as-Delilas swap ([`randomizer-delilas.md`](../tooling/randomizer-delilas.md#delilas-party-swap)), measured on the three siblings' rigs, so the validator takes only monsters 162 (Gi), 163 (Che) and 164 (Lu), each worn once, and a slot for each of the three heroes; anything else is an error. 
 
-`arts_voice` (`original`, the default, `adjusted` or `removed`) picks what the arts shout banks carry, as the patcher's `--delilas-arts-voice` does.
+`arts_voice` (`original`, the default, `adjusted` or `removed`) selects the voices for the arts shouts, as the patcher's `--delilas-arts-voice` does.
 
 The section works at **boot**, through `legaia_engine_session::party_override`, and nothing is written to the player's disc:
 
-- Native (`NativeSession::open_disc_with_party`): the swap runs over the whole disc image in memory, every pass included, so the result is the patcher's `--delilas-party` down to the XA voice banks: the XA files the pass rewrote (the grunt, bark and fanfare banks the sibling voices fill) come back as an overlay the audio staging reads in place of the disc's. The pass is cached under the data directory (`party-cache/`, keyed by a hash of the whole disc image, the section and the engine version, the two newest kept), so only the first boot with a disc and party pays for it.
+- Native (`NativeSession::open_disc_with_party`): the swap runs over the whole disc image in memory, every pass included, so the result is the patcher's `--delilas-party` down to the XA voice banks: the XA files the pass rewrote (the grunt, bark and fanfare banks the sibling voices fill) come back as an overlay the audio staging reads in place of the disc's. The result is cached under the data directory (`party-cache/`, keyed by a hash of the whole disc image, the section and the engine version, the two newest kept), so only the first boot with a disc and party is slow.
   A cached boot is found without reading the image: a fast key over the image's path, size and modification time maps to the full key (`PartyCache::get_or_apply_path`), and one boot in `FULL_CHECK_EVERY` (16), as well as any boot whose image the fast key does not know, reads and hashes the image again.
 - Browser (the play page): the swap runs over a disc assembled from the three files the page holds (`PROT.DAT`, `SCUS_942.54`, `CDNAME.TXT`) and skips the XA passes. Every PROT edit lands; the XA banks stay as on the disc. The swap is a module of its own (`legaia-web-party`, `site/wasm/party/`) that the play bundle does not link: the pack's first load answers `party_needed`, the page fetches the module, runs the swap over the runtime's boot files and hands them back (`install_party_files`), and loads the pack again. The session re-installs over the rewritten files, the game in progress ends as with a new disc, and the load's warnings say so.
 
@@ -378,7 +378,7 @@ A pack library shows the party before boot: `share::PackSummary::party` (`PartyS
 
 ### maps/&lt;id&gt;.toml
 
-One custom map per file, the file stem its id: a tile grid with walls and floor tiers laid over a retail base scene, props, NPCs borrowed from retail placements, spawns, exits, trigger and encounter zones, and the entrances that lead into the map from the retail game. Declares `map` ids and the pack-wide NPC ids; references `formation`, `boss`, `line`, `quest`, the `items.toml` shops and the `cards.toml` dealers. Reference: [`expansion-pack-maps.md`](expansion-pack-maps.md).
+One custom map per file, with the file name (without `.toml`) as its id: a tile grid with walls and floor tiers laid over a retail base scene, props, NPCs borrowed from retail placements, spawns, exits, trigger and encounter zones, and the entrances that lead into the map from the retail game. Declares `map` ids and the pack-wide NPC ids; references `formation`, `boss`, `line`, `quest`, the `items.toml` shops and the `cards.toml` dealers. Reference: [`expansion-pack-maps.md`](expansion-pack-maps.md).
 
 ## The `.lxpack` bundle
 
@@ -437,23 +437,23 @@ Every refusal carries a `bundle::BundleErrorKind` inside its error - `not_a_bund
 
 The flow lints (`flow::lint`) run over the pack's reference model (`xref`): one walk over the pack's JSON form that records every place a pack id is defined, written, read or used, the nearest definition holding each place (the quest a reward is in, the map a trigger is on, the line a choice is in) and the gates on its way down. The model follows engine flags named after an id (`cutscene.<id>`, `map.<id>.<trigger>`) to that id, and is checked against every declaration and reference the section rules resolve.
 
-Reachability starts at the maps with an entrance from a retail scene and the `auto_start` quests, and repeats until nothing changes: a place takes effect once its holder is reached and its gates hold, and then reaches what it names; a `talk` event counts as talking to its NPC, so it offers that giver's quests. A gate holds once the quests and bosses it needs are reached and its flags are written by something reached; what it needs clear holds from the start.
+Reachability starts at the maps with an entrance from a retail scene and the `auto_start` quests, and repeats until nothing changes: a place takes effect once its containing definition is reached and its conditions are met, and then reaches what it names; a `talk` event counts as talking to its NPC, so it offers that giver's quests. A condition is met once the quests and bosses it needs are reached and its flags are written by something reached. A condition that a flag is clear is met from the start.
 
-The pass is optimistic (a reached quest is taken as completed, a reached boss as beaten), so what it reports unreachable is unreachable on every route. A booster with an empty pool grants every card. A flag or counter written and never read is one warning per id, at its first writer; one read and never written is a warning at each reader.
+The computation is optimistic (a reached quest is taken as completed, a reached boss as beaten), so what it reports unreachable is unreachable on every route. A booster with an empty pool grants every card. A flag or counter written and never read is one warning per id, at its first writer; one read and never written is a warning at each reader.
 
 ### Adding a section's checks
 
-A section implements `validate::SectionRules`, whose two methods default to doing nothing. Validation calls `declare` on every section first, then `check` on every section, then resolves references, so a quest may name a boss from `battle.toml` whatever order the sections run in. The `Checker` passed in knows which file is under check:
+A section implements `validate::SectionRules`, whose two methods default to doing nothing. Validation calls `declare` on every section first, then `check` on every section, then resolves references, so a quest may refer to a boss from `battle.toml` in any section order. The `Checker` passed in knows which file is under check:
 
 | `Checker` method | Use |
 |---|---|
 | `declare(kind, id, field)` | Pass 1: register a content id the section defines. |
-| `reference(kind, id, field)` | Pass 2: name content of `kind`, resolved after both passes. |
+| `reference(kind, id, field)` | Pass 2: refer to content of `kind`, resolved after both passes. |
 | `disc_ref(field, &DiscRef)` | Pass 2: range-check a coordinate and queue it for the resolver. |
 | `error` / `warning(field, msg)` | Report against the current file. |
 | `pack()`, `qualified(id)` | Read the whole pack; form `pack:id`. |
 
-Every section type sits in the section list in `validate.rs`, and every one implements the trait in its own module: `battle`, `progression`, `quest`, `dialog`, `cards`, `cutscene`, `modes`, `items`, `audio`, `arts` and `spells`, with a map's rules in `map_rules`.
+Every section type is in the section list in `validate.rs`, and every one implements the trait in its own module: `battle`, `progression`, `quest`, `dialog`, `cards`, `cutscene`, `modes`, `items`, `audio`, `arts` and `spells`, with a map's rules in `map_rules`.
 
 Three sections override `check` alone, because they declare no pack-wide ids: progression has no ids, and the card and mode sections keep ids of their own, which they check themselves. The mode section's `check` covers the party nights, the duel tables and the races; the rest of an instance is checked when it is built.
 
@@ -462,13 +462,13 @@ Three sections override `check` alone, because they declare no pack-wide ids: pr
 Every file under `assets/` must pass all of these:
 
 1. Its extension is one of `png`, `gltf`, `glb`, `ogg`, `wav`, `txt`, `md`, `toml` (any case).
-2. Its bytes carry that type's signature: the PNG header, `glTF` version 2, `OggS`, `RIFF....WAVE`, or valid UTF-8 text with no NUL (a `.gltf` must open with `{`).
+2. Its bytes have that type's signature: the PNG header, `glTF` version 2, `OggS`, `RIFF....WAVE`, or valid UTF-8 text with no NUL (a `.gltf` must open with `{`).
 3. Its bytes do not start like a disc format: TIM (`0x00000010`), Legaia TMD (`0x80000002`), Sony TMD (`0x00000041`), VAB (`pBAV`), SEQ (`pQES`), VAG (`VAGp`), a PS-X executable, a raw CD sector's sync pattern, or an ISO 9660 volume descriptor; and contain no PS-X EXE header or sector sync pattern anywhere.
 4. It is at most 8 MiB, and all assets together at most 64 MiB.
 
 Anywhere in the pack, a file named like a disc file is refused: `PROT.DAT`, `DMY.DAT`, `SCUS_942.54`, `SYSTEM.CNF`, `CDNAME.TXT`, a disc image (`.bin`, `.iso`, `.cue`, `.img`, `.ccd`, `.sub`, `.mdf`, `.mds`, `.chd`, `.ecm`, `.pbp`), streamed media (`.str`, `.xa`), or a retail format's extension (`.dat`, `.exe`, `.tim`, `.tmd`, `.vab`, `.vag`, `.seq`, `.lzs`, `.man`, `.mes`, `.anm`, `.mdt`, `.dpk`, `.spk`, `.pch`).
 
-The rule exists because packs are made to be shared, and the game's data may not be. With a coordinate, the engine reads the mesh, texture or cue from the player's own disc, and the pack can be posted publicly. The type allowlist does most of the work: an LZS stream, a DATA_FIELD chunk or a headerless table has no PNG or Ogg signature, so it fails rule 2 even though it has no magic of its own for rule 3 to catch. The checks are a guard against accidents, not a proof; text a modder pastes in from the game is still the modder's responsibility.
+The rule exists because packs are made to be shared, and sharing the game's data is not allowed. With a coordinate, the engine reads the mesh, texture or cue from the player's own disc, and the pack can be posted publicly. The type allowlist catches most cases: an LZS stream, a DATA_FIELD chunk or a headerless table has no PNG or Ogg signature, so it fails rule 2 even though it has no magic number that rule 3 could detect. The checks prevent accidents. They cannot prove that a pack contains no game data, and text that a modder copies from the game is the modder's responsibility.
 
 ## Sharing and trust
 
