@@ -181,7 +181,9 @@ const GROUP_CYCLES: i64 = 71 + 43;
 /// (`0x80043760`, `0x800438B0` and their siblings), and of the dispatcher
 /// `FUN_80043390`, one a draw (`0x80043650`). [`GROUP_CYCLES`] and the draw
 /// prices stop short of it: on `credits_edbylon`'s crowd the dispatcher's
-/// blocks add to `180` a plain draw and `71` a group.
+/// blocks add to `180` a plain draw and `71` a group. A kingdom overworld
+/// takes none: its draw and primitive prices are what is left of whole
+/// measured calls, the returns among them.
 const LEAF_RETURN_CYCLES: i64 = 4;
 /// A drawn decoration cell's own path (`503`) and its dispatcher draw
 /// (`200`).
@@ -1862,7 +1864,7 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
     let n = |v: u32| i64::from(v);
     // The dispatcher's and the leaves' returns, by draws and groups.
     let returns = |draws: u32, groups: u32| {
-        if f.counted_paths {
+        if f.counted_paths && !f.overworld {
             (n(draws) + n(groups)) * LEAF_RETURN_CYCLES
         } else {
             0
