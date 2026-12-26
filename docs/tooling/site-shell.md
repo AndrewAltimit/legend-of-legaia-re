@@ -30,7 +30,7 @@ hiding one and keeping the other is not a safe simplification on its own.
 A page's zone is the `NAV` section that lists it (`READING_ZONES`), never its
 URL, so a page can change zone without its address changing. `tooling/` serves
 both reading zones: the how-to pages (extraction, the randomizer, language
-packs) and the "Beyond Legaia" method pages are guides, the instruments are
+packs) and the "Porting other games" method pages are guides, the instruments are
 technical docs. Place a new page by its reader: someone using a tool or curious
 about the game gets a guide; someone asking how the bytes or the code work gets
 a technical doc. Both reading zones share one page layout, `.zone-docs`.

@@ -120,15 +120,15 @@ const NAV = [
   },
   {
     label: 'beyond legaia',
-    title: 'Beyond Legaia',
+    title: 'Porting other games',
     /* Written for a general reader: how a game gets ported this way, not how
        this game works, so they sit with the guides and not the tools. */
     items: [
-      { href: 'tooling/decomp-recomp-reimplementation.html', text: 'Decomp, recomp, reimplementation', key: 'tooling/decomp-recomp-reimplementation' },
-      { href: 'tooling/porting-by-reimplementation.html', text: 'Porting by reimplementation', key: 'tooling/porting-by-reimplementation' },
-      { href: 'tooling/porting-by-reimplementation-example.html', text: 'Porting by reimplementation: worked examples', key: 'tooling/porting-by-reimplementation-example', indent: true, kind: 'more' },
-      { href: 'tooling/retail-oracle-method.html', text: 'The retail-oracle method', key: 'tooling/retail-oracle-method' },
-      { href: 'tooling/reusing-for-other-ps1-games.html', text: 'Reusing for other PS1 games', key: 'tooling/reusing-for-other-ps1-games' },
+      { href: 'tooling/decomp-recomp-reimplementation.html', text: 'Three ways to port a game', key: 'tooling/decomp-recomp-reimplementation' },
+      { href: 'tooling/porting-by-reimplementation.html', text: 'The porting method', key: 'tooling/porting-by-reimplementation' },
+      { href: 'tooling/porting-by-reimplementation-example.html', text: 'The porting method: worked examples', key: 'tooling/porting-by-reimplementation-example', indent: true, kind: 'more' },
+      { href: 'tooling/retail-oracle-method.html', text: 'Checking a port against the original', key: 'tooling/retail-oracle-method' },
+      { href: 'tooling/reusing-for-other-ps1-games.html', text: 'Reusing the code for another PS1 game', key: 'tooling/reusing-for-other-ps1-games' },
     ],
   },
   /* ----- Technical docs zone: the reverse engineering and the port's internals ----- */
