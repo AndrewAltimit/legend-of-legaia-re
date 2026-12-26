@@ -254,6 +254,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_RAND_CALLERS", "additive": False, "note": "cast-film diagnostic: log each world rand() draw with its call site to a file; moves no draw, draws nothing"},
     {"env": "LEGAIA_DIAG_FX_SPAWNS", "additive": False, "note": "cast-film diagnostic: log each effect the pool is asked to seat to a file; moves no draw, draws nothing"},
     {"env": "LEGAIA_DIAG_TICK_DIGEST", "additive": False, "note": "append one line per session tick (pad word, mode, digest) to the named file for host-trace / walk-film comparisons; draws nothing"},
+    {"env": "LEGAIA_DIAG_CAST_ARRIVAL", "additive": False, "note": "retail-compare child: seat the player as one the scene has just taken in, so the walk-on trigger under the seat fires (npc-talks.py films from npc-casts states); draws nothing"},
     {"env": "LEGAIA_DIAG_NPC_CENSUS", "additive": False, "note": "retail-compare child: write both sides' placement rows of each field state to a CSV in the named directory (npc-casts.py); draws nothing"},
     {"env": "LEGAIA_DIAG_NO_PLACEMENT_SEATS", "additive": False, "note": "retail-compare child: leave the placement seats a finished cutscene wrote off the seed, so the scene entry's own seats are compared; harness seat, draws nothing"},
     {"env": "LEGAIA_DIAG_FRAME_STEP_PHASE_ENTRY", "additive": False, "note": "retail-compare child: a capture-band 0x70 step seed opens on the pass entering its arm; harness seat, draws nothing"},

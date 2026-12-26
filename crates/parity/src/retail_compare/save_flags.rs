@@ -43,7 +43,26 @@ pub fn keep_first_scene_flag(
 /// save state was taken between two frames, so its next one opens a whole
 /// step later. The image channel's window does the same under
 /// `LEGAIA_SEAT_STATE_PHASE`.
+///
+/// The state's own flag bank stands over what the landing's scripts wrote:
+/// it was saved behind them, and behind whatever the visit wrote since.
 pub fn resume_state(
+    session: &mut legaia_engine_session::native::NativeSession,
+    save: legaia_save::SaveFile,
+    scene: &str,
+    opts: &legaia_engine_session::session::FieldLiveOpts,
+) {
+    use legaia_engine_save_state::WorldSaveState;
+    resume_entry(session, save.clone(), scene, opts);
+    let scratch = session.host.world.flags.story_flags;
+    session.host.world.load_story_flags(&save);
+    session.host.world.flags.story_flags = scratch;
+    session.host.world.reapply_man_load_entry_flags();
+}
+
+/// [`resume_state`] for a scene entered on the save's flags (a cast): the
+/// landing's scripts wrote theirs over them, and theirs stand.
+pub(super) fn resume_entry(
     session: &mut legaia_engine_session::native::NativeSession,
     save: legaia_save::SaveFile,
     scene: &str,

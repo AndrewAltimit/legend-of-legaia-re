@@ -444,6 +444,18 @@ impl SceneHost {
         true
     }
 
+    /// [`Self::debug_seat_standing`] for a player the scene has only just
+    /// taken in: no tile is stored yet, so a trigger under the seat fires on
+    /// the first compare, as at a door's arrival (`bylon`'s `P2[19]`, whose
+    /// `4C 30` raises the mist under the tile the map's door lands on).
+    pub fn debug_seat_arriving(&mut self, x: i16, z: i16) -> bool {
+        let seated = self.debug_seat_standing(x, z);
+        if seated {
+            self.last_trigger_tile = None;
+        }
+        seated
+    }
+
     /// `true` when the world position `(world_x, world_z)` falls on a tile that
     /// carries a **gate-1 walk-on trigger** - the per-tile compare the field loop
     /// fires on a tile crossing (a town exit, a scripted story beat). Read-only

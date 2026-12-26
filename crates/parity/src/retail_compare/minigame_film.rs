@@ -389,8 +389,12 @@ impl MinigameFilm {
                     }
                 }
                 // The dance draws off the world's stream (the rivals' feed,
-                // the good-step sting's variant).
-                MinigameSubId::Dance => session.host.world.rng_state = seed,
+                // the good-step sting's variant), and so does the hall the
+                // contest hub returns to: its placements' clip phases are
+                // drawn as it spawns them.
+                MinigameSubId::Dance | MinigameSubId::MuscleDome => {
+                    session.host.world.rng_state = seed
+                }
                 _ => {}
             }
         }

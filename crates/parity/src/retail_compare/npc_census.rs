@@ -198,6 +198,10 @@ pub(super) fn write(label: &str, retail: &RetailObs, engine: &EngineObs) {
     }
 }
 
+/// The vsyncs of the entered scene ahead of a cast's save: `LEGAIA_STAND`'s
+/// default in `scripts/pcsx-redux/autorun_scene_cast_sweep.lua`.
+pub(super) const CAST_STAND_TICKS: u64 = 90;
+
 /// How long a planned entry settles before its cast is read: past the
 /// prologues, short of what a stream does with a wanderer.
 const PLAN_TICKS: u64 = 60;

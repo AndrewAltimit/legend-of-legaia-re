@@ -541,6 +541,9 @@ fn seed_and_settle_cut(
     match order {
         // The engine's own card-load path: flags, landing, whole save.
         SeedOrder::Resume => match door {
+            None if retail.entry_flags.is_some() => {
+                super::save_flags::resume_entry(&mut session, save, &retail.scene, &opts);
+            }
             None => {
                 super::save_flags::resume_state(&mut session, save, &retail.scene, &opts);
             }
@@ -580,15 +583,38 @@ fn seed_and_settle_cut(
         session.host.world.locomotion.arrival_facing = retail.arrival_facing;
         session.host.world.apply_arrival_facing();
     }
-    if let Some([x, _, z]) = retail.player
-        && session.host.debug_seat_standing(x, z)
+    // A cast has a clock of its own: the sweep saves it `CAST_STAND_TICKS`
+    // vsyncs into the entered scene. A record the entry itself started is
+    // compared there, with whatever walks beside it as far along; one the
+    // entry did not start (the walk-on tile it landed on is the seat's here)
+    // is resumed and met at its phase, as a still's is.
+    let stand = retail
+        .entry_flags
+        .is_some()
+        .then_some(super::npc_census::CAST_STAND_TICKS);
+    // Nothing but the scene's own scripts has moved a cast's player, so it
+    // stands where the scene was entered and they move it again; the trigger
+    // under the arrival has fired by the save, and fires here. A film that
+    // starts from a cast (`LEGAIA_DIAG_CAST_ARRIVAL`) keeps the player's own
+    // seat and takes the arrival's trigger with it.
+    let arriving = stand.is_some() || std::env::var_os("LEGAIA_DIAG_CAST_ARRIVAL").is_some();
+    let seat = match retail.entry_flags {
+        Some(_) => Some([retail.entry_operand.0, 0, retail.entry_operand.1]),
+        None => retail.player,
+    };
+    if let Some([x, _, z]) = seat
+        && if arriving {
+            session.host.debug_seat_arriving(x, z)
+        } else {
+            session.host.debug_seat_standing(x, z)
+        }
     {
         // A heading the pad turned is walk history exactly as the position
         // is: stand the player in retail's, as the arrival facing so an
         // entry script's `4C 3A` in the settle window hands over the same
         // heading. One still on retail's arrival facing is left to the
         // engine's own entry, which the facing channel scores.
-        if let Some(h) = retail.seat_heading() {
+        if let Some(h) = retail.seat_heading().filter(|_| stand.is_none()) {
             session.host.world.locomotion.arrival_facing = h;
             session.host.world.apply_arrival_facing();
         }
@@ -651,10 +677,11 @@ fn seed_and_settle_cut(
     // `son_arrival_from_doman` map03 `P1[58]` 1179 ticks in, both on the
     // outgoing scene before the change): a settle cut starts those films
     // inside the cutscene, 1480 and 1119 ticks early.
+    let mut met_on_the_way = false;
     let deadline = if gate.is_some() && !film_from_settle {
         legaia_engine_capture::script_gate::SCRIPT_GATE_DEADLINE
     } else {
-        SETTLE_TICKS
+        stand.unwrap_or(SETTLE_TICKS)
     };
     let mut at_settle = None;
     let mut audio_at_settle = None;
@@ -733,7 +760,12 @@ fn seed_and_settle_cut(
                     g.trace(&session.host.world)
                 );
             }
-            if g.met(&session.host.world) {
+            met_on_the_way |= g.met(&session.host.world);
+            let due = match stand.filter(|_| !resumed) {
+                Some(n) => t >= n && met_on_the_way,
+                None => g.met(&session.host.world),
+            };
+            if due {
                 if std::env::var_os("LEGAIA_RC_SCRIPT_TRACE").is_some() {
                     eprintln!("script gate met t={t}: {}", g.trace(&session.host.world));
                 }
@@ -741,7 +773,9 @@ fn seed_and_settle_cut(
                 // The wait as far along as retail's, not past it
                 // (`ScriptGate::seat_wait`); `LEGAIA_RC_NO_WAIT_SEAT=1` keeps
                 // the engine's count.
-                if std::env::var_os("LEGAIA_RC_NO_WAIT_SEAT").is_none() {
+                if stand.is_none_or(|_| resumed)
+                    && std::env::var_os("LEGAIA_RC_NO_WAIT_SEAT").is_none()
+                {
                     g.seat_wait(&mut session.host.world);
                 }
                 // The timed release the replay re-armed, as far along as

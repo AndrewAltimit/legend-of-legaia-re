@@ -314,11 +314,18 @@ fn enter_launch_scene(
             } else {
                 resume.scene.clone()
             };
+            let state = std::env::var_os("LEGAIA_SEAT_STATE_PHASE").map(|_| sf.clone());
             let landing = session.resume_save(sf, &target, field_live_opts);
             // The harness lands a save state this way
             // (`retail_compare::resume_state`): taken between two frames, its
-            // next one opens a whole step later, not on the first tick.
-            if std::env::var_os("LEGAIA_SEAT_STATE_PHASE").is_some() {
+            // next one opens a whole step later, not on the first tick, and
+            // its flag bank is the visit's own.
+            if let Some(sf) = state {
+                use legaia_engine_save_state::WorldSaveState;
+                let scratch = session.host.world.flags.story_flags;
+                session.host.world.load_story_flags(&sf);
+                session.host.world.flags.story_flags = scratch;
+                session.host.world.reapply_man_load_entry_flags();
                 session.host.world.clock.actor_vsync_accum = 0;
                 session.host.world.ambient.clut_vsync_accum = 0;
             }

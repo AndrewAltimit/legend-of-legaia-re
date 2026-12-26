@@ -234,7 +234,10 @@ def differences(r, e):
         # Nothing of a parked placement is on the map but its park seat.
         if parked(r) != parked(e):
             return {"parked": [parked(r), parked(e)]}
-        return {} if (r["x"], r["z"]) == (e["x"], e["z"]) else {"seat": [[r["x"], r["z"]], [e["x"], e["z"]]]}
+        # One a motion stream carries drifts along its park tile's row
+        # (`town0e` 31), a walk of its own as on the map.
+        same = r["ambient"] or (r["x"], r["z"]) == (e["x"], e["z"])
+        return {} if same else {"seat": [[r["x"], r["z"]], [e["x"], e["z"]]]}
     out = {}
     own = r["ambient"]
     if not own:
