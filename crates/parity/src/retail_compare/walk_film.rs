@@ -1350,7 +1350,12 @@ impl WalkFilm {
                 if let Some(d) = features.as_mut()
                     && !world.clock.game_tick_fired
                 {
-                    writeln!(d, "{t} {p:?}")?;
+                    writeln!(
+                        d,
+                        "{t} {p:?} actors: {:?} ticks: {:x?}",
+                        legaia_engine_core::world::field_frame_units::derived_actor_pass_cycles(&p),
+                        world.field_tick_path_rows()
+                    )?;
                 }
             }
             if session.host.world.active_scene_label != n0_scene {
@@ -1664,6 +1669,9 @@ pub struct FilmDrive {
     score_shift: i64,
     score_handover: Option<()>,
     score_seat_starts: Option<(u32, u32)>,
+    /// The state's main RAM, until the first tick has seated the score
+    /// shadow on it (`score_seat`).
+    score_ram: Option<Vec<u8>>,
     boxes_only: bool,
     hand: Option<Pager>,
     /// The first tick's accumulators must be held ([`seat_frame_phase`]).
@@ -1752,7 +1760,8 @@ impl FilmDrive {
         // sequencer hands them over. A harness seat of the score's position
         // (`score_seat`); `LEGAIA_RC_NO_SCORE_SEAT=1` plays none.
         let score = (std::env::var_os("LEGAIA_RC_NO_SCORE_SEAT").is_none()
-            && session.host.world.toggles.field_cost_score_notes)
+            && session.host.world.toggles.field_cost_score_notes
+            && !session.host.world.toggles.field_cost_counted_paths)
             .then(|| {
                 let ram = retail.score_ram.as_deref()?;
                 super::score_seat::score_timeline(&session.host, ram, film.ticks as usize + 8)
@@ -1768,6 +1777,13 @@ impl FilmDrive {
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(-1);
+        // With the slot followed by its own record the shadow itself is stood
+        // where the state's score stands, and counts the whole film.
+        let score_ram = (std::env::var_os("LEGAIA_RC_NO_SCORE_SEAT").is_none()
+            && session.host.world.toggles.field_cost_score_notes
+            && session.host.world.toggles.field_cost_counted_paths)
+            .then(|| retail.score_ram.clone())
+            .flatten();
         // The probe's hand reads the state of the vsync it presses on; this
         // one reads the tick before, so it waits one less.
         // The talk recorder pages boxes only: a panel a record opens (a coin
@@ -1792,6 +1808,7 @@ impl FilmDrive {
             score_shift,
             score_handover,
             score_seat_starts: None,
+            score_ram,
             boxes_only,
             hand,
             hold_first,
@@ -1871,6 +1888,9 @@ impl FilmDrive {
                 .world
                 .note_score_vsync_events(Default::default());
         }
+        if let Some(ram) = self.score_ram.take() {
+            super::score_seat::seat_shadow(&mut session.score_shadow, &session.host, &ram);
+        }
         if t < 8
             && let Some(cd) = self.depart_seat
             && let Some(hold) = session.host.world.scene_transition_hold.as_mut()
@@ -1914,8 +1934,9 @@ impl FilmDrive {
             menu.seat_menu_load(ends);
         }
         // Tick `t` runs the frame the recording's vsync `t` shows, so the
-        // word it starts on is the row before's and the step it opens on
-        // is its own row's.
+        // word it starts on is the row before's, and so is the step it runs
+        // at: the pacer resolves the next frame's step as this one's work
+        // ends, so the frame's own row can carry that already.
         if let Some(&r) = (t as usize)
             .checked_sub(2)
             .and_then(|i| self.film.rand.get(i))
@@ -1924,7 +1945,7 @@ impl FilmDrive {
         }
         session.host.world.seated_frame = self.film.frames.get(t as usize).copied().flatten();
         if let Some(&step) = (t as usize)
-            .checked_sub(1)
+            .checked_sub(2)
             .filter(|_| self.film.frames.is_empty())
             .and_then(|i| self.film.steps.get(i))
         {
@@ -2032,10 +2053,13 @@ impl FilmDrive {
         // recording's, a whole pass lost where its price stands a few hblanks
         // over a vsync, so the opening is seated too.
         if world.seated_frame.is_none()
-            && let Some(&step) = (t as usize)
-                .checked_sub(1)
+            && let Some(&step) = (from as usize)
+                .checked_sub(2)
+                .or(Some(0))
                 .and_then(|i| self.film.steps.get(i))
         {
+            // The step on the row before the frame opened: the pacer stores
+            // the next frame's on the row this one's work ends.
             world.seated_frame = Some(SeatedFrame {
                 opens: run + 1 >= wait,
                 step: step.clamp(1, 4) as u8,

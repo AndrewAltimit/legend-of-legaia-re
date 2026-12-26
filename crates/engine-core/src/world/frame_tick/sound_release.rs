@@ -28,6 +28,8 @@ impl World {
         let vol = (self.audio.levels.configured_level << 15) >> 16;
         self.audio.bgm_fade_vsyncs =
             crate::world::field_frame_units::score_fade_vsyncs(deadline_vsyncs, vol);
+        self.audio.bgm_fade_period =
+            crate::world::field_frame_units::score_fade_steps(deadline_vsyncs, vol);
         self.audio.pending_sound_release = false;
         self.audio.sound_arm = Some(legaia_engine_system::scus_leaf_kernels::TimedSoundArm::arm(
             0,
@@ -131,6 +133,7 @@ impl World {
         let busy = self.battle_prestage_reading();
         if self.audio.bgm_swap.drive_pass(busy) {
             self.audio.bgm_install_due = true;
+            self.audio.bgm_slot_installs = self.audio.bgm_slot_installs.wrapping_add(1);
             // Stage 6 re-arms the battle pre-stage (`0x800247E4..0x800247EC`).
             self.rearm_battle_prestage();
             // Stage 6's re-attach `FUN_80026478` (skipped under pause bit 1)

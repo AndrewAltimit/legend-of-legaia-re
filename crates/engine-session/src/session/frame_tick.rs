@@ -527,6 +527,9 @@ impl<S: AudioSink> BootSession<S> {
         if self.host.world.toggles.field_cost_score_notes {
             let n = self.score_shadow.step(&self.host);
             self.host.world.note_score_vsync(n);
+            self.host
+                .world
+                .note_score_voices(self.score_shadow.voices());
             let events = self.score_shadow.last_events();
             self.host.world.note_score_vsync_events(events);
             // The same calc and the three behind it for the battle frame's

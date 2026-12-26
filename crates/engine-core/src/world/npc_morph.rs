@@ -46,6 +46,17 @@ pub enum MorphOwner {
     Object(u16),
 }
 
+impl MorphOwner {
+    /// The owner a script actor's channel stands for.
+    pub(crate) fn of(c: &legaia_engine_field::field_channels::FieldChannel) -> Option<Self> {
+        if c.object_bind {
+            Some(Self::Object(c.ctx.script_id))
+        } else {
+            u8::try_from(c.placement_index).ok().map(Self::Placement)
+        }
+    }
+}
+
 /// Write an op-`0x4B` payload into `st`: `count` lanes (capped at the eight
 /// the actor record has room for), sub-entries `base_id + i`, `frames` the
 /// `count * 4` bytes of `(up: u16, down: u16)` pairs.
@@ -297,7 +308,7 @@ impl World {
     }
 
     /// The channel context that owns `owner` (its `+0x10` / `+0x62` words).
-    fn morph_channel(&self, owner: MorphOwner) -> Option<usize> {
+    pub(super) fn morph_channel(&self, owner: MorphOwner) -> Option<usize> {
         self.field_vm.channels.iter().position(|c| match owner {
             MorphOwner::Placement(s) => !c.object_bind && c.placement_index == usize::from(s),
             MorphOwner::Object(r) => c.object_bind && c.ctx.script_id == r,
@@ -387,6 +398,20 @@ impl World {
                 self.mark_morph_dirty(owner);
             }
         }
+    }
+
+    /// What the ramp envelope's next step costs on `owner`, whose gate is up:
+    /// a dry run of [`Self::tick_npc_morphs_scaled`]'s, on an empty lane set
+    /// where the port holds none.
+    pub(crate) fn morph_envelope_cycles(&self, owner: Option<MorphOwner>) -> u32 {
+        let mut st = owner
+            .and_then(|o| self.npcs.morphs.get(&o))
+            .cloned()
+            .unwrap_or_default();
+        if let Some(ci) = owner.and_then(|o| self.morph_channel(o)) {
+            st.local_flags = self.field_vm.channels[ci].ctx.local_flags;
+        }
+        vdf_morph::envelope_tick_actor(&mut st, self.clock.frame_step.max(1))
     }
 
     /// `owner`'s armed lanes - the envelope gate up and at least one lane -

@@ -47,6 +47,15 @@ pub struct ScoreShadow {
     stops: u32,
     /// The slot's occupant was stopped and no start has installed since.
     stopped: bool,
+    /// The world's slot-close count as last read
+    /// ([`legaia_engine_core::world::AudioState::bgm_slot_closes`]).
+    closes: u32,
+    /// The world's slot-install count as last read
+    /// ([`legaia_engine_core::world::AudioState::bgm_slot_installs`]).
+    installs: u32,
+    /// The track word the slot's occupant was last settled under: until the
+    /// word moves, the occupant stays whatever it names.
+    word: Option<u16>,
     /// The world's sub-op `4` replay count as last read
     /// ([`legaia_engine_core::world::AudioState::bgm_replays`]).
     replays: u32,
@@ -71,18 +80,73 @@ pub struct ScoreShadow {
 const AHEAD: usize = 3;
 
 impl ScoreShadow {
-    /// The track the world's score stands on: the track word, unless a swap
-    /// is still walking toward it (the outgoing score sounds until the
-    /// install), or the word is the park sentinel.
-    fn wanted(world: &World, playing: Option<u16>) -> Option<u16> {
-        let word = world.audio.current_bgm?;
-        if word == BGM_PARK_SENTINEL {
-            return None;
+    /// The track the world's score stands on: the occupant until the track
+    /// word moves, and then the word's own, unless a swap is still walking
+    /// toward it (the outgoing score sounds until the install), the word was
+    /// only latched over the occupant (sound-flag bit 2), or it is the park
+    /// sentinel, which keeps a slot nothing has closed. Without
+    /// `WorldToggles::field_cost_counted_paths` the word alone names it, and a
+    /// park is silence.
+    fn wanted(&mut self, world: &World) -> Option<u16> {
+        let audio = &world.audio;
+        if audio.bgm_swap_in_flight() && self.track.is_some() {
+            return self.track;
         }
-        if world.audio.bgm_swap_in_flight() && playing.is_some() {
-            return playing;
+        if !world.toggles.field_cost_counted_paths {
+            return audio.current_bgm.filter(|&w| w != BGM_PARK_SENTINEL);
         }
-        Some(word)
+        if self.word == audio.current_bgm {
+            return self.track;
+        }
+        self.word = audio.current_bgm;
+        match audio.current_bgm {
+            Some(BGM_PARK_SENTINEL) if !audio.bgm_parked_over_track => None,
+            Some(BGM_PARK_SENTINEL) => self.track,
+            Some(_) if audio.bgm_word_latched() && self.track.is_some() => self.track,
+            word => word,
+        }
+    }
+
+    /// Stand the score where a retail state's stands: `track` from its top,
+    /// a calc at a time, until the sequencer waits on `event` with `wait`
+    /// left. `false`, with the shadow as it was, where the bank lacks the
+    /// track or the position is never reached within `reach` calcs. A
+    /// harness seat.
+    pub fn seat(
+        &mut self,
+        host: &SceneHost,
+        track: u16,
+        event: usize,
+        wait: i64,
+        reach: usize,
+    ) -> bool {
+        let Some(mut seq) = Self::load(host, track) else {
+            return false;
+        };
+        let mut spu = Spu::new();
+        let mut calcs = 0;
+        while seq.next_event() != event || seq.pump_wait() != Some(wait) {
+            if calcs >= reach {
+                return false;
+            }
+            seq.step_vsync(&mut spu);
+            calcs += 1;
+        }
+        let audio = &host.world.audio;
+        *self = Self {
+            track: Some(track),
+            sequencer: Some(seq),
+            spu: Some(spu),
+            paused: audio.bgm_script_paused(),
+            starts: self.starts,
+            stops: audio.bgm_slot_stops(),
+            closes: audio.bgm_slot_closes(),
+            installs: audio.bgm_slot_installs(),
+            word: audio.current_bgm,
+            replays: audio.bgm_replays(),
+            ..Self::default()
+        };
+        true
     }
 
     /// A sequencer over `word`'s score, `None` when the bank lacks it.
@@ -104,7 +168,7 @@ impl ScoreShadow {
     pub fn step(&mut self, host: &SceneHost) -> u32 {
         self.events = ScoreEvents::default();
         let world = &host.world;
-        let wanted = Self::wanted(world, self.track);
+        let wanted = self.wanted(world);
         let paused = world.audio.bgm_script_paused();
         // Sub-op 4's replay starts the score from its top paused or not, a
         // score a stop silenced included (`bubu2` `P2[2]`'s fade stops its
@@ -122,6 +186,13 @@ impl ScoreShadow {
             self.stops = stops;
             self.stopped = true;
         }
+        let by_slot = world.toggles.field_cost_counted_paths;
+        let closes = world.audio.bgm_slot_closes();
+        self.stopped |= by_slot && closes != self.closes;
+        self.closes = closes;
+        let installs = world.audio.bgm_slot_installs();
+        let installed = by_slot && installs != self.installs && self.stopped;
+        self.installs = installs;
         // The replay moves the read position alone (`Sequencer::replay`): a
         // score it finds playing, or held by the pause, keeps its pending
         // wait and tempo, and one still playing misses no calc. Behind a stop
@@ -139,7 +210,7 @@ impl ScoreShadow {
         }
         let resumed = kept && self.paused;
         let changed = wanted != self.track;
-        let started = changed || (replay && !kept);
+        let started = changed || installed || (replay && !kept);
         if started {
             self.track = wanted;
             self.sequencer = wanted.and_then(|w| Self::load(host, w));
@@ -157,9 +228,13 @@ impl ScoreShadow {
         // counts. Retail's voice masks key the new score's first note on the
         // same calc for `dolk` `P2[9]`'s, `bylon` `P2[17]`'s and `deroa`
         // `P2[9]`'s starts on frames of two vsyncs and `ropeway` `P2[31]`'s
-        // and `uru` `P2[30]`'s on frames of three. A replay of the
-        // slot's own score takes its first calc on the vblank after.
-        if paused || self.stopped || (started && !changed) || resumed {
+        // and `uru` `P2[30]`'s on frames of three. A replay's first calc is
+        // the same vblank's: the read cursor of `vozz` `P2[7]`'s replayed
+        // score and `conc3` `P2[9]`'s moves on the vsync the sequencer's
+        // does.
+        // Without `field_cost_counted_paths` it is the vblank's after.
+        let late = !by_slot && ((started && !changed) || resumed);
+        if paused || self.stopped || late {
             return 0;
         }
         let Some(seq) = self.sequencer.as_mut() else {
@@ -216,6 +291,12 @@ impl ScoreShadow {
     /// them (`World::note_score_vsync_events`).
     pub fn last_events(&self) -> ScoreEvents {
         self.events
+    }
+
+    /// The voices whose records the score owns, which its volume fade walks
+    /// (`World::note_score_voices`).
+    pub fn voices(&self) -> u32 {
+        self.sequencer.as_ref().map_or(0, |s| s.owned_records())
     }
 
     /// The track the shadow plays.

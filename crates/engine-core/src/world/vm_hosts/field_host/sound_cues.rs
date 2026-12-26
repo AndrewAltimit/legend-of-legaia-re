@@ -74,6 +74,7 @@ impl FieldHostImpl<'_> {
             if text_id == crate::world::BGM_PARK_SENTINEL {
                 self.world.audio.bgm_parked_over_track = self.world.field_bgm_source_open();
             }
+            self.world.audio.bgm_word_latched |= self.world.audio.current_bgm != Some(text_id);
             self.world.audio.current_bgm = Some(text_id);
             self.world.audio.bgm_swap.cancel();
             self.world.pending_field_events.push(FieldEvent::Bgm {
@@ -89,6 +90,9 @@ impl FieldHostImpl<'_> {
             // The same word is no change, and the park sentinel never loads
             // (`0x80024558`). Inside the init the init's own loop runs the
             // poller to completion with the load.
+            if self.world.audio.current_bgm != Some(text_id) {
+                self.world.audio.bgm_word_latched = false;
+            }
             if self.world.audio.current_bgm != Some(text_id)
                 && hold != Some(BgmRequestHold::Park)
                 && !self.world.audio.bgm_field_init_open
@@ -103,6 +107,8 @@ impl FieldHostImpl<'_> {
                 // `0x80024648`) unless a sub-op 9 holds it for the commit.
                 if sub_op == 1 {
                     self.world.disarm_sound_release();
+                    self.world.audio.bgm_slot_closes =
+                        self.world.audio.bgm_slot_closes.wrapping_add(1);
                 }
             }
             // The park word ends a walk in flight: the poller copies requested
@@ -138,6 +144,12 @@ impl FieldHostImpl<'_> {
                 self.world.audio.bgm_slot_stops = self.world.audio.bgm_slot_stops.wrapping_add(1);
                 self.world.audio.bgm_fade_vsyncs = 0;
                 self.world.audio.bgm_parked_over_track = false;
+                // A held select of the track already loaded walks no swap:
+                // the slot plays it again from its top at the commit.
+                if !self.world.audio.bgm_swap_in_flight() {
+                    self.world.audio.bgm_slot_installs =
+                        self.world.audio.bgm_slot_installs.wrapping_add(1);
+                }
             }
             self.world.audio.start_pending_commit = false;
             // The release closes the slot's occupant (`FUN_80026520` at

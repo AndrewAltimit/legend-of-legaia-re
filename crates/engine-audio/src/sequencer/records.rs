@@ -130,6 +130,15 @@ impl Sequencer {
         self.voice_held
     }
 
+    /// How many voices carry a note this sequence keyed, sounding or released:
+    /// the records whose owner (`+0x10`) is the sequence, which is what its
+    /// volume change `FUN_80067E9C` walks.
+    ///
+    /// REF: FUN_80067E9C
+    pub fn owned_records(&self) -> u32 {
+        self.voice_note.iter().filter(|n| n.is_some()).count() as u32
+    }
+
     /// Voice `voice`'s allocation age (the record's `+0x02`).
     pub fn voice_age(&self, voice: usize) -> u16 {
         self.voice_age[voice]

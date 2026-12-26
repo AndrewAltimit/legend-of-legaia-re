@@ -27,6 +27,7 @@
 
 use super::World;
 use super::npc_morph::MorphOwner;
+use legaia_engine_field::actor_look::LookKey;
 use legaia_engine_scene::field_view_window::{ViewCells, view_cells};
 
 /// What a mesh hands the prim dispatcher `FUN_80043390`: its TMD objects
@@ -41,6 +42,9 @@ pub struct MeshCost {
     pub verts: u16,
     pub groups: u16,
     pub kinds: [u16; 12],
+    /// The objects that carry normals (TMD object `+0xC`): the model draw
+    /// builds a light matrix for each (`0x8001BC1C..0x8001BC30`).
+    pub lit_objects: u16,
 }
 
 impl MeshCost {
@@ -53,6 +57,7 @@ impl MeshCost {
         let mut m = MeshCost {
             objects: clamp16(objects.len() as u32),
             verts: clamp16(objects.iter().map(|o| o.vertices.len() as u32).sum()),
+            lit_objects: clamp16(objects.iter().filter(|o| o.header.n_normal != 0).count() as u32),
             ..Default::default()
         };
         for o in objects {
@@ -107,6 +112,7 @@ impl MeshCost {
             verts: scale(self.verts),
             groups: scale(self.groups),
             kinds: self.kinds.map(scale),
+            lit_objects: self.lit_objects.min(bones as u16),
         }
     }
 }
@@ -678,6 +684,12 @@ pub struct FieldFrameFeatures {
     /// The fog walk's own path (`FogPool::walk_cycles`), under
     /// [`WorldToggles::field_cost_counted_paths`](super::WorldToggles::field_cost_counted_paths).
     pub fog_walk_cycles: Option<u32>,
+    /// Spawned records with an actor of their own on the script list, under
+    /// the same switch.
+    pub record_contexts: u32,
+    /// [`WorldToggles::field_cost_counted_paths`](super::WorldToggles::field_cost_counted_paths)
+    /// is on.
+    pub counted_paths: bool,
     /// The records the last fog walk visited and the half-sheets it kept
     /// (`FogPool::walked`, `FogPool::kept_halves`).
     pub fog_walked: u32,
@@ -704,6 +716,8 @@ pub struct FieldFrameFeatures {
     /// What the loop's cells outside the box cost by the test each fails
     /// (`WorldToggles::field_cost_exact_paths`); `None` prices the mean.
     pub decoration_outside_cycles: Option<u32>,
+    /// The box compares those cells run, one to four each.
+    pub decoration_outside_compares: Option<u32>,
     /// What the in-box cells whose record the window drops cost past an empty
     /// cell's path ([`ViewCells::decoration_drop_cycles`]).
     pub decoration_drop_cycles: u32,
@@ -1027,6 +1041,11 @@ pub struct FieldFrameFeatures {
     /// `FUN_8001B964` returns at its head (`beq v0,zero` at `0x8001B9A0`),
     /// ahead of every object, so the model costs nothing past its entry.
     pub player_scale0: bool,
+    /// What the models' draws cost past their counts
+    /// ([`WorldToggles::field_cost_counted_paths`](super::WorldToggles::field_cost_counted_paths)):
+    /// the light matrices, the looks (op `4C 45`) and the entry of a player
+    /// the draw leaves at its head.
+    pub model_path_cycles: u32,
     /// The raised player's anchor stands inside its row's slab.
     pub player_clip_kept: bool,
     /// The field party HUD's panel the player's tick builds this frame
@@ -1670,6 +1689,12 @@ impl World {
         self.score_vsync_pending = note_ons.min(u32::from(u8::MAX)) as u8;
     }
 
+    /// How many voices the score's records own, which a running volume fade
+    /// walks every step ([`super::field_frame_units::score_fade_step_cycles`]).
+    pub fn note_score_voices(&mut self, voices: u32) {
+        self.score_voices = voices.min(u32::from(u8::MAX)) as u8;
+    }
+
     /// The host's sequencer's events besides its note-ons in the vblank that
     /// opens the vsync about to tick: channel volume / pan changes, pitch
     /// bends, note-offs, program changes, other controls and the extra tones
@@ -1793,7 +1818,26 @@ impl World {
         let fade = self.toggles.field_cost_score_fade && self.audio.bgm_fade_vsyncs > 0;
         units::score_vblank_x100(u32::from(self.score_vsync_note_ons), u32::from(flushed))
             + i64::from(self.score_vsync_event_cycles) * 10_000 / units::CYCLES_PER_HBLANK_X100
-            + if fade { units::SCORE_FADE_X100 } else { 0 }
+            + if fade { self.score_fade_x100() } else { 0 }
+    }
+
+    /// A running fade's share of the vblank opening the vsync in progress: by
+    /// the voices it walks and whether this tick steps the volume under
+    /// [`WorldToggles::field_cost_counted_paths`](super::WorldToggles::field_cost_counted_paths),
+    /// else the one measured fade's.
+    fn score_fade_x100(&self) -> i64 {
+        use super::field_frame_units as units;
+        if !self.toggles.field_cost_counted_paths {
+            return units::SCORE_FADE_X100;
+        }
+        let (period, over) = self.audio.bgm_fade_period;
+        let left = self.audio.bgm_fade_vsyncs + over;
+        let cycles = if left.is_multiple_of(period.max(1)) {
+            units::score_fade_step_cycles(u32::from(self.score_voices))
+        } else {
+            units::SCORE_FADE_IDLE_CYCLES
+        };
+        cycles * 10_000 / units::CYCLES_PER_HBLANK_X100
     }
 
     /// Whether a frame's vblanks are counted again once the score has moved
@@ -2365,12 +2409,28 @@ impl World {
     }
 
     fn field_morph_work(&self, owner: MorphOwner, mesh: &MeshCost) -> [u32; 3] {
-        let Some(st) = self.npcs.morphs.get(&owner) else {
-            return [0; 3];
+        use legaia_engine_vm::move_buffer::STATUS_FLAG_ENVELOPE_ACTIVE;
+        let armed = self
+            .npcs
+            .morphs
+            .get(&owner)
+            .filter(|st| st.flags & STATUS_FLAG_ENVELOPE_ACTIVE != 0);
+        let Some(st) = armed else {
+            // The draw substitutes on `+0x10 & 0x1000` alone and copies the
+            // rest pose before it reads the lane count (`0x8001C680`,
+            // `0x8001C6CC`): `uru`'s `197`-vertex tomb object raises the bit
+            // with no lane.
+            let raised = self.toggles.field_cost_counted_paths
+                && self.morph_channel(owner).is_some_and(|ci| {
+                    self.field_vm.channels[ci].ctx.flags & STATUS_FLAG_ENVELOPE_ACTIVE != 0
+                });
+            if !raised {
+                return [0; 3];
+            }
+            let calls =
+                super::field_frame_units::morph_call_cycles(u32::from(mesh.objects), 0, 0, 0);
+            return [calls, u32::from(mesh.verts), 0];
         };
-        if st.flags & legaia_engine_vm::move_buffer::STATUS_FLAG_ENVELOPE_ACTIVE == 0 {
-            return [0; 3];
-        }
         // The lanes and records walked in place: this runs every frame for
         // each gated actor, so it allocates nothing.
         let lanes =
@@ -2422,6 +2482,21 @@ impl World {
         self.field_model_id_cost(*self.npcs.models.get(&slot)?)
     }
 
+    /// The player's model where it is not head `0`'s: another lead's field
+    /// form (`uru`'s Noa, `380` primitives to Vahn's `388`), or the pool
+    /// model `CC F8 50` re-staged him on (`urudre1`'s child form, `257`).
+    ///
+    /// REF: FUN_80024E08, FUN_8001E890
+    fn field_player_model_cost(&self) -> Option<std::sync::Arc<LiveModelCost>> {
+        use super::PlayerRigSource;
+        let id = match self.player_rig_source() {
+            PlayerRigSource::PartySlot { slot: 0, .. } => return None,
+            PlayerRigSource::PartySlot { slot, .. } => 0xF0 + i16::try_from(slot).ok()?,
+            PlayerRigSource::SceneModel(id) => id,
+        };
+        self.field_model_id_cost(id)
+    }
+
     /// The mesh live model id `id` names, as the frame-cost model walks it
     /// ([`Self::field_live_model_cost`]), cached per id.
     pub fn field_model_id_cost(&self, id: i16) -> Option<std::sync::Arc<LiveModelCost>> {
@@ -2465,6 +2540,16 @@ impl World {
     pub fn field_frame_features(&self) -> Option<FieldFrameFeatures> {
         let table = self.field_cost_table.as_ref()?;
         let view = self.npcs.cull_view.as_ref()?;
+        // The player's model: the lead's field form or the one a script
+        // re-staged him on ([`World::player_rig_source`]). The table holds
+        // head `0`'s.
+        let player_live = self.field_player_model_cost();
+        let player_mesh = player_live.as_deref().map(|l| l.mesh).or(table.player);
+        let player_geom = player_live.as_deref().map(|l| &l.posed).or_else(|| {
+            table
+                .player_posed
+                .and_then(|pi| table.posed_geoms.get(pi as usize))
+        });
         let cells: ViewCells = view_cells(view);
         let (hud_members, hud_digits) = self.field_cost_hud_panel();
         let mut morph_weights = [0u32; 3];
@@ -2494,6 +2579,13 @@ impl World {
             .and_then(|n| n.pass_census());
         let mut f = FieldFrameFeatures {
             event_cycles: self.field_cost_event_cycles,
+            counted_paths: self.toggles.field_cost_counted_paths,
+            record_contexts: if self.toggles.field_cost_counted_paths {
+                u32::from(self.cutscene.timeline.is_some())
+                    + self.field_vm.helper_contexts.len() as u32
+            } else {
+                0
+            },
             hud_members,
             hud_digits,
             box_drawn: u32::from(dialog_box.is_some()),
@@ -2649,6 +2741,8 @@ impl World {
                         .map(|(&n, c)| i64::from(n) * c)
                         .sum::<i64>() as u32,
                 );
+                f.decoration_outside_compares =
+                    Some((1..).zip(&out).map(|(k, &n)| k * n).sum::<i32>() as u32);
             }
         }
         if table.overworld {
@@ -3056,6 +3150,12 @@ impl World {
             }
             f.npc_objects += u32::from(m.objects);
             f.npc_groups += u32::from(m.groups);
+            if self.toggles.field_cost_counted_paths && !static_arm {
+                f.model_path_cycles += super::field_frame_units::model_path_cycles(
+                    m,
+                    self.npcs.looks.get(LookKey::Npc(slot)).object,
+                );
+            }
             // Each object's pose comes off the frame blender `FUN_8001BE80`
             // (`jal 0x8001BE80` at `0x8001BB20`), whose path the clip's
             // blend gate and the posed angles fix.
@@ -3172,7 +3272,7 @@ impl World {
                             None => table.npc_meshes.get(usize::from(slot)).copied(),
                         }
                     }
-                    Some(crate::world::EasedMoveTarget::Player) => table.player,
+                    Some(crate::world::EasedMoveTarget::Player) => player_mesh,
                     _ => None,
                 };
                 let Some(m) = mesh.filter(|m| m.objects > 0) else {
@@ -3195,6 +3295,9 @@ impl World {
                 f.npc_models += 1;
                 f.npc_objects += u32::from(m.objects);
                 f.npc_groups += u32::from(m.groups);
+                if self.toggles.field_cost_counted_paths {
+                    f.model_path_cycles += super::field_frame_units::model_path_cycles(&m, -1);
+                }
                 // The clone's fade fraction is its `+0x78` (the tick
                 // `FUN_801D820C` adds the rate to it every frame), which the
                 // model arm hands the dispatcher as its blend (`lhu a2,0x78(s0)`
@@ -3227,9 +3330,7 @@ impl World {
                                 .and_then(|&pi| table.posed_geoms.get(pi as usize)),
                         }
                     }
-                    _ => table
-                        .player_posed
-                        .and_then(|pi| table.posed_geoms.get(pi as usize)),
+                    _ => player_geom,
                 };
                 if self.toggles.field_cost_actor_outcomes
                     && let Some(g) = outcome_gte.as_ref()
@@ -3340,7 +3441,7 @@ impl World {
             .is_some_and(|s| self.locomotion.actor_moving.contains(&s));
         f.player_locked = self.field_player_movement_locked();
         f.player_walk_cycles = self.field_player_walk_cycles();
-        f.player = table.player;
+        f.player = player_mesh;
         // The player's objects by their draw's path: the clip playing (the
         // party bank's records carry the blend gate) at the pose it emitted.
         f.player_object_path_cycles = self
@@ -3407,7 +3508,7 @@ impl World {
             .filter(|_| {
                 f.player.is_some()
                     && !f.player_near_rejected
-                    && !f.player_scale0
+                    && (!f.player_scale0 || self.toggles.field_cost_counted_paths)
                     && !f.player_clipped
             })
         {
@@ -3417,6 +3518,20 @@ impl World {
             if f.player_cued {
                 f.cued_objects += f.player.map_or(0, |m| u32::from(m.objects));
             }
+        }
+        if self.toggles.field_cost_counted_paths && self.player_actor_slot.is_some() {
+            use super::field_frame_units::{
+                MODEL_NEAR_ENTRY_CYCLES, MODEL_SCALE0_ENTRY_CYCLES, model_path_cycles,
+            };
+            f.model_path_cycles += if f.player_near_rejected {
+                MODEL_NEAR_ENTRY_CYCLES
+            } else if f.player_scale0 {
+                MODEL_SCALE0_ENTRY_CYCLES
+            } else {
+                f.player.filter(|_| !f.player_clipped).map_or(0, |m| {
+                    model_path_cycles(&m, self.npcs.looks.get(LookKey::Player).object)
+                })
+            };
         }
         // The player's primitives by their leaf outcome at its live
         // pose (the pose its clip emitted this tick, `Actor::pose_frame`),
@@ -3429,9 +3544,7 @@ impl World {
             && !f.player_near_rejected
             && !f.player_scale0
             && let Some(g) = outcome_gte.as_ref()
-            && let Some(geom) = table
-                .player_posed
-                .and_then(|pi| table.posed_geoms.get(pi as usize))
+            && let Some(geom) = player_geom
             && let Some(actor) = self
                 .player_actor_slot
                 .and_then(|s| self.actors.get(usize::from(s)))
@@ -4128,6 +4241,7 @@ mod tests {
                 verts: 30,
                 groups: 4,
                 kinds,
+                lit_objects: 0,
             }],
             npc_spawns: vec![(4160, 11840)],
             ..FieldCostTable::default()
@@ -4167,6 +4281,7 @@ mod tests {
             verts: 200,
             groups: 40,
             kinds: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 380, 0],
+            lit_objects: 0,
         };
         let drawn = FieldFrameFeatures {
             player: Some(mesh),
@@ -4225,6 +4340,7 @@ mod tests {
                 verts: 10,
                 groups: 1,
                 kinds,
+                lit_objects: 0,
             }],
             npc_spawns: vec![(4160, 11840)],
             ..FieldCostTable::default()

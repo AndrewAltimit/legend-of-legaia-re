@@ -272,6 +272,27 @@ pub fn object_path_cycles(blend: bool, bones: &[([i16; 3], [i16; 3])], objects: 
         .sum::<i64>() as u32
 }
 
+/// An object that carries normals (TMD object `+0xC`, tested at
+/// `0x8001BC1C`): the light matrix `FUN_8001D184` builds, a copy, six turns
+/// and two loads (`1112..1127`, `op_newgame`, `son_doman` and `bylon_mist`'s
+/// sixteen such objects), and the dispatcher's light-colour arm
+/// (`0x800433F4..0x80043484`, `325` against `176`).
+const OBJECT_LIT_CYCLES: i64 = 1117 + 149;
+/// A model's entry the draw walk drops at its near reject (`0x8001AE9C`),
+/// and one whose render scale `+0x72` is `0`, which `FUN_8001B964` leaves at
+/// its head for the shadow test (`beq v0,zero,0x8001BE20` at `0x8001B9A0`).
+pub const MODEL_NEAR_ENTRY_CYCLES: u32 = 111;
+pub const MODEL_SCALE0_ENTRY_CYCLES: u32 = 220;
+
+/// What a drawn model costs past its objects' poses and primitives: its lit
+/// objects, and the object its look turns (`look`, the side buffer's
+/// `+0x9A`, tested at `0x8001BB48` whatever the angles hold).
+pub fn model_path_cycles(m: &super::field_frame_cost::MeshCost, look: i16) -> u32 {
+    let looks = (0..i32::from(m.objects)).contains(&i32::from(look));
+    (i64::from(m.lit_objects) * OBJECT_LIT_CYCLES + if looks { OBJECT_HEAD_CYCLES } else { 0 })
+        as u32
+}
+
 /// [`object_path_cycles`]'s terms for one `actor.object[..]` class, `None`
 /// for a path no profiled state took (the blender's Euler-flip retry).
 fn object_unit_cycles(classes: &str) -> Option<f64> {
@@ -1189,27 +1210,41 @@ fn recompiler_saved_cycles(f: &FieldFrameFeatures) -> i64 {
     let boxed = (n(f.decoration_box_cells) - drawn).max(0);
     let outside = (n(f.decoration_loop_cells) - n(f.decoration_box_cells)).max(0);
     // The box test loads a corner bound through `lui` ahead of each of its
-    // four compares: a cell saves one an executed compare. The cells outside
-    // average `2.9`.
-    let decoration = 87 + boxed * 5 + outside * 29 / 10 + drawn * 7;
+    // four compares, so a cell saves one an executed compare: five with the
+    // test's tail in the box, one to four outside it by the test that drops
+    // it, `17` a drawn cell.
+    let decoration = 87
+        + boxed * 5
+        + f.decoration_outside_compares
+            .map_or(outside * 29 / 10, i64::from)
+        + drawn * 17;
     let ground = 20;
     let fog = n(f.fog_walked) * (16 + 2 * 9);
-    let models = n(f.npc_models) + i64::from(f.player.is_some() && !f.player_near_rejected);
-    let objects = n(f.npc_objects) + f.player.map_or(0, |m| i64::from(m.objects));
-    let actors = models * 17
-        + objects * 14
-        + n(f.placed_draws) * 3
+    let objects = n(f.npc_objects)
+        + f.player
+            .filter(|_| !f.player_near_rejected && !f.player_scale0)
+            .map_or(0, |m| i64::from(m.objects));
+    // A dispatcher call saves `10` (`FUN_80043390`), a model object's pose
+    // and turns `12` more, a drop shadow `12`, a drawn entry's view transform
+    // `FUN_80026988` `2` and a default-arm build `FUN_80028158` `24`.
+    let actors = objects * 22
+        + n(f.model_shadows) * 12
+        + n(f.placed_draws) * 2
         + n(f.placed_objects) * 10
-        + n(f.sprite_parts) * 45
+        + n(f.sprite_parts) * 2
+        + n(f.default_arm_parts) * 24
         + n(f.clut_walkers)
         + n(f.clut_walkers_fired) * 75;
     // The tick handlers: the player's, a script actor's, the system
-    // script's, the pager's, and a part's.
+    // script's, the pager's, a part's, a cycler's recolour `FUN_80019D50`
+    // and an image move's `MoveImage`.
     let tick = 64
         + n(f.tick_actors) * 8
         + 31
-        + if f.box_drawn > 0 { 200 } else { 34 }
+        + if f.box_drawn > 0 { 336 } else { 34 }
         + n(f.parts) * 5
+        + n(f.cycler_parts) * 90
+        + n(f.part_image_moves) * 75
         + n(f.lights_scripted) * 293
         + n(f.lights_filled) * 415
         + if f.hud_members > 0 { 440 } else { 0 };
@@ -1383,6 +1418,37 @@ pub fn score_fade_vsyncs(deadline: i32, vol: i32) -> u16 {
     };
     n.clamp(0, i32::from(u16::MAX)) as u16
 }
+
+/// The vsyncs between two volume steps of the fade [`score_fade_vsyncs`]
+/// counts, and what is left over them: `FUN_8006352C` steps the volume where
+/// its tick count divides by `v_time / vol` (`0x800636E4..0x80063718`), and
+/// on every tick where `v_time` is under `vol`.
+///
+/// REF: FUN_8006352C
+pub fn score_fade_steps(deadline: i32, vol: i32) -> (u16, u16) {
+    let v_time = (deadline | 1).max(1);
+    let vol = vol.max(1);
+    let period = (v_time / vol).max(1);
+    let over = if v_time >= vol { v_time % vol } else { 0 };
+    let short = |v: i32| v.clamp(0, i32::from(u16::MAX)) as u16;
+    (short(period), short(over))
+}
+
+/// What a volume step of the score's fade adds to a vblank's calc, in
+/// cycles: `FUN_8006352C` with its `FUN_80067E9C` walk, `1605` and `554` a
+/// voice record the sequence owns, and `812` a voice for the flush
+/// `FUN_80065BAC`, which writes each through `FUN_8006C048`. Read off
+/// `retail-exec frame-cost` over fades of `15`, `16`, `17`, `22` and `24`
+/// records (`13730` and `23995` at `22`, `9915` and `18320` at `15`); the
+/// `16926` of [`SCORE_FADE_CYCLES`] is the same line at `11`.
+///
+/// REF: FUN_8006352C, FUN_80067E9C, FUN_80065BAC
+pub fn score_fade_step_cycles(voices: u32) -> i64 {
+    1605 + i64::from(voices) * (554 + 812)
+}
+
+/// A fade's tick that steps no volume (`FUN_8006352C` alone).
+pub const SCORE_FADE_IDLE_CYCLES: i64 = 191;
 
 /// What a note-on keyed in a frame's opening vblank holds the frame's start
 /// back by, in hblanks x 100 (`World::delay_frame_for_opening_score`): the
@@ -1602,6 +1668,20 @@ const SWEEP_FREE_CYCLES: u32 = 26 + 7 + 39;
 /// path: no profiled re-centre spawns.
 const SWEEP_SPAWN_CALL_CYCLES: u32 = 1_200;
 
+/// The two system actors every field frame's tick pass runs with nothing to
+/// do: the ramp pool's walk `FUN_80036D80` on an empty list (`56`) and
+/// `FUN_801E76D4` past its mode test (`109`), on every one of the recorded
+/// cutscene states (`retail-exec actor-ticks`).
+const TICK_IDLE_POOLS_CYCLES: i64 = 56 + 109;
+/// A spawned record's own actor on list `0`, ticked by `FUN_8003BC08` with no
+/// model and no clip: `508` cycles with the runner on a waiting op, and `259`
+/// while the record is parked on its text (`retail-exec actor-ticks` over
+/// `1200` film states' frames: every one of the `156` at `259` with a box up,
+/// the box-less ones at `508` and a multiple of an op more). The ops past the
+/// first are [`RECORD_OP_CYCLES`]'s.
+const RECORD_CONTEXT_CYCLES: i64 = 508;
+const RECORD_CONTEXT_TEXT_CYCLES: i64 = 259;
+
 /// The cycles one window sweep `FUN_801D7B50` over `paths` costs, `freed`
 /// actors coming off the old list first.
 pub fn window_sweep_cycles(
@@ -1646,6 +1726,69 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
 /// `retail-exec frame-cost` reads.
 pub fn derived_field_frame_cycles(f: &FieldFrameFeatures) -> [i64; 6] {
     derived_field_frame_split(f).2
+}
+
+/// [`derived_field_frame_cycles`]' actor passes by whose model a cycle draws:
+/// the player, the placements, the placed objects, and the rest (the parts,
+/// the list walk and the morphs). Each class is what the price loses with its
+/// own counts cleared, for a film to set beside `retail-exec actor-draws`.
+pub fn derived_actor_pass_cycles(f: &FieldFrameFeatures) -> [i64; 4] {
+    let whole = derived_field_frame_split(f).2[2];
+    let none = FieldFrameFeatures::default();
+    let without = |f: FieldFrameFeatures| whole - derived_field_frame_split(&f).2[2];
+    let player = without(FieldFrameFeatures {
+        player_near_rejected: true,
+        ..*f
+    });
+    let npc = without(FieldFrameFeatures {
+        npc_prims: none.npc_prims,
+        npc_cued_outcome_kinds: none.npc_cued_outcome_kinds,
+        npc_plain_outcome_kinds: none.npc_plain_outcome_kinds,
+        npc_outcome_cycles_x10: none.npc_outcome_cycles_x10,
+        npc_models: none.npc_models,
+        npc_objects: none.npc_objects,
+        npc_path_objects: none.npc_path_objects,
+        npc_object_path_cycles: none.npc_object_path_cycles,
+        npc_static_cycles: none.npc_static_cycles,
+        npc_static_objects: none.npc_static_objects,
+        npc_static_models: none.npc_static_models,
+        npc_groups: none.npc_groups,
+        npc_kinds: none.npc_kinds,
+        npc_cued_kinds: none.npc_cued_kinds,
+        npc_clip_objects: none.npc_clip_objects,
+        npc_clip_prims: none.npc_clip_prims,
+        npc_shatter_objects: none.npc_shatter_objects,
+        npc_shatter_verts: none.npc_shatter_verts,
+        npc_shatter_tris: none.npc_shatter_tris,
+        npc_shatter_quads: none.npc_shatter_quads,
+        npc_clip_kept_prims: none.npc_clip_kept_prims,
+        npc_clip_quads: none.npc_clip_quads,
+        model_shadows: none.model_shadows,
+        ..*f
+    });
+    let placed = without(FieldFrameFeatures {
+        placed_draws: none.placed_draws,
+        placed_prims: none.placed_prims,
+        placed_verts: none.placed_verts,
+        placed_quads: none.placed_quads,
+        placed_lit: none.placed_lit,
+        placed_unlisted_draws: none.placed_unlisted_draws,
+        placed_unlisted_prims: none.placed_unlisted_prims,
+        placed_parked_draws: none.placed_parked_draws,
+        placed_near_draws: none.placed_near_draws,
+        placed_near_prims: none.placed_near_prims,
+        placed_objects: none.placed_objects,
+        placed_groups: none.placed_groups,
+        placed_kinds: none.placed_kinds,
+        placed_offtest_kinds: none.placed_offtest_kinds,
+        placed_outcome_kinds: none.placed_outcome_kinds,
+        placed_offtest_outcome_kinds: none.placed_offtest_outcome_kinds,
+        placed_outcome_cycles_x10: none.placed_outcome_cycles_x10,
+        placed_static_draws: none.placed_static_draws,
+        placed_static_cycles: none.placed_static_cycles,
+        ..*f
+    });
+    [player, npc, placed, whole - player - npc - placed]
 }
 
 /// [`derived_field_frame_parts`], the whole frame's time in hblanks x 100 and
@@ -1833,6 +1976,7 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
             &ACTOR_OFFTEST_PRIM_CYCLES,
         )
         + (f.placed_outcome_cycles_x10 / 10) as i64
+        + n(f.model_path_cycles)
         + n(f.npc_models) * NPC_CYCLES
         + n(f.model_shadows) * MODEL_SHADOW_CYCLES
         + n(f.cued_objects) * CUED_DISPATCH_EXTRA_CYCLES
@@ -2011,6 +2155,18 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
     // inside the tick pass.
     let tick = tick + n(f.event_cycles);
     let tick = tick + n(f.floor_scan_cycles);
+    let tick = tick
+        + if f.counted_paths {
+            TICK_IDLE_POOLS_CYCLES
+        } else {
+            0
+        };
+    let tick = tick + n(f.record_contexts) * RECORD_CONTEXT_CYCLES
+        - if f.record_contexts > 0 && f.box_drawn > 0 {
+            RECORD_CONTEXT_CYCLES - RECORD_CONTEXT_TEXT_CYCLES
+        } else {
+            0
+        };
     // The field ripple's `224` bands, drawn from the overlay's player
     // handler outside the actor and render passes.
     let tick = tick
@@ -2873,6 +3029,7 @@ mod tests {
             verts: 270,
             groups: 41,
             kinds: [0, 0, 0, 0, 21, 12, 197, 96, 3, 1, 43, 7],
+            lit_objects: 0,
         });
         let drawn = FieldFrameFeatures {
             player,
@@ -2949,7 +3106,7 @@ mod tests {
         };
         assert_eq!(
             recompiler_saved_cycles(&more) - recompiler_saved_cycles(&f),
-            7
+            17
         );
     }
 

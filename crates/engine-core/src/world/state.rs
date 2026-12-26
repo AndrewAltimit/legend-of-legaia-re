@@ -180,6 +180,8 @@ pub struct World {
     /// tone, so the vblank before's count joins its note-ons there
     /// (`WorldToggles::field_cost_score_flush_voices`).
     pub score_vsync_layers_pending: u8,
+    /// The voices the score's records own (`World::note_score_voices`).
+    pub score_voices: u8,
     pub score_vsync_layers: u8,
     pub score_prev_vsync_layers: u8,
     /// What the host's sequencer counted for the vsync about to tick
@@ -687,6 +689,7 @@ impl World {
             score_vsync_note_ons: 0,
             score_prev_vsync_note_ons: 0,
             score_vsync_layers_pending: 0,
+            score_voices: 0,
             score_vsync_layers: 0,
             score_prev_vsync_layers: 0,
             score_vsync_pending: 0,

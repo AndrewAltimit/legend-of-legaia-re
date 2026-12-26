@@ -165,7 +165,7 @@ pub fn part_clip_tick(state: &mut crate::move_vm::ActorState, frame_delta: u8) {
 ///
 /// PORT: FUN_80020740 (via `move_buffer::envelope_tick`; this is the
 /// ActorState storage bridge)
-pub fn envelope_tick_actor(state: &mut crate::move_vm::ActorState, frame_delta: u8) {
+pub fn envelope_tick_actor(state: &mut crate::move_vm::ActorState, frame_delta: u8) -> u32 {
     use crate::move_buffer::MoveBufferState;
     let mut env = MoveBufferState {
         bone_count: (state.keyframe_count).min(ACTOR_MORPH_LANES as u8),
@@ -178,12 +178,13 @@ pub fn envelope_tick_actor(state: &mut crate::move_vm::ActorState, frame_delta: 
         env.up_velocity[lane] = state.anim_block_u16(0x0C + lane * 2) as i16;
         env.down_velocity[lane] = state.anim_block_u16(0x1C + lane * 2) as i16;
     }
-    crate::move_buffer::envelope_tick(&mut env, frame_delta);
+    let cycles = crate::move_buffer::envelope_tick_counted(&mut env, frame_delta);
     for lane in 0..env.bone_count as usize {
         set_keyframe_weight(state, lane, env.lanes[lane]);
     }
     state.field_7c = env.done_mask;
     state.local_flags = env.env_flags;
+    cycles
 }
 
 #[cfg(test)]

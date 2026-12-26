@@ -1746,8 +1746,7 @@ impl World {
         }
         self.field_vm.system_install_pass = false;
         self.field_vm.ambient_emitter_linked = true;
-        self.audio.bgm_entry_latch = false;
-        self.audio.bgm_field_init_open = false;
+        self.audio.end_field_init_bgm_window();
         last
     }
 
@@ -2086,8 +2085,7 @@ impl World {
                 // The executed `0x21` ends the pass - and the first pass is
                 // the install's slice, which ends the entry latch.
                 self.field_vm.system_pass_open = false;
-                self.audio.bgm_entry_latch = false;
-                self.audio.bgm_field_init_open = false;
+                self.audio.end_field_init_bgm_window();
                 passes += 1;
                 self.field_vm.ambient_emitter_linked = true;
                 if spawned || passes >= ENTRY_SCRIPT_PASS_LIMIT {
@@ -2120,8 +2118,7 @@ impl World {
         self.cutscene.record_deferred = self.cutscene.record_frames_owed > 0;
         // The load-frame run is the install's slice: the entry latch ends.
         self.field_vm.system_install_pass = false;
-        self.audio.bgm_entry_latch = false;
-        self.audio.bgm_field_init_open = false;
+        self.audio.end_field_init_bgm_window();
     }
 }
 
