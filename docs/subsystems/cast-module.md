@@ -2,7 +2,7 @@
 
 Every summon and every capture-class cast (Seru capture, the item-capture Amulet, the boss specials) runs its choreography from its own small overlay program, a **cast module**. The 64 modules are PROT entries `0903..=0966`. The battle overlay (PROT 0898) loads one into the side overlay window, "slot B" at `0x801F69D8`, and calls it every frame until it reports that it is done.
 
-A module holds the cast's phase machine, its camera moves, its particle spawns, its voice cue and its damage constants. Any edit or port of a special attack therefore has to change the module.
+A module contains the cast's phase machine, its camera moves, its particle spawns, its voice cue and its damage constants. Any edit or port of a special attack therefore has to change the module.
 
 This page covers what a module is, the list of modules, and how an action reaches one. The details are on their own pages under `docs/subsystems/cast-module/`:
 
@@ -89,13 +89,13 @@ The three Delilas signature modules are the fully decoded examples: PROT
 **958** (Blazing Slash `0x79`, Gi), **959** (Megaton Press `0x7A`, Che) and
 **960** (Plasma Strike `0x7B`, Lu).
 
-Module addresses below are VAs at the slot-B base, or file offsets with `VA = 0x801F69D8 + off`. Every image shares the base, so an address always needs its module beside it.
+Module addresses below are VAs at the slot-B base, or file offsets with `VA = 0x801F69D8 + off`. Every image uses the same base, so an address has to be quoted with its module.
 
 ## How an action reaches a module
 
 <a id="the-entry-tables-and-where-the-addresses-live"></a>
 
-Nothing inside a module names its own entry points. No entry VA appears in any extracted image as a word, a
+The addresses of a module's entry points are not in the module. No entry VA appears in any extracted image as a word, a
 `lui`+`addiu` pair or a `jal` / `j` target (five-form sweep,
 `scripts/ghidra-analysis/find-address-word-refs.py`) except inside PROT 0898,
 where they are fixed at link time. Each module has two callable routines, a
@@ -120,14 +120,14 @@ flowchart TD
     TK -- "returns 0" --> DN["Band exits"]
 ```
 
-### Paging and the drive loop
+### Loading and the per-frame loop
 
 Battle phase `0x28` routes a capture-class action to `0x6E..0x71` and pages
 the module via `FUN_8003EC70(record[+1] + 0x28)`; a summon pages with
 `id - 0x79`. Both arguments index the TOC at `+0x381`, which is the same
 entry the tables below reach.
 
-Phase `0x70` calls the module's tick every frame and advances only when the tick returns zero. There is no timeout, so a module phase whose exit gate can never pass is a softlock
+Phase `0x70` calls the module's tick every frame and advances only when the tick returns zero. There is no timeout, so a module phase whose exit condition never becomes true is a softlock
 ([re-do-not-re-walk.md](../reference/re-do-not-re-walk.md)).
 
 While a module is resident, the word at `0x801F69D8` is the module's own word 0. Two other overlays use the same address (PROT 0900's jump-table head, and the world-map band's `FUN_801F69D8`). A probe watching it sees `0x001000E2` when slot B is empty (the bytes 0898's own
@@ -148,7 +148,7 @@ from `0x801C9370`, takes its queued action byte `actor[+0x1DF]`, and jumps
 through `0x801CF4EC`. Each arm is a hard-coded `jal` into the resident module
 plus `s0 = v0`. The shared epilogue at `0x801F2128` calls `FUN_801F2410` when
 `ctx[+0x27A] != 0` and returns `s0`. Id `0x98` has no arm: its slot points
-straight at the epilogue, so that id ticks nothing. The three call sites in
+straight at the epilogue, so nothing runs for that id. The three call sites in
 the battle SM `FUN_801E295C` are:
 
 | Site | Role |
@@ -160,8 +160,7 @@ the battle SM `FUN_801E295C` are:
 **The capture-class tick.** `FUN_801F2160` derives the caster the same way,
 reads `caster[+0x1DF]`, indexes the static spell table `0x800754C8` at
 `id * 12`, takes the record's `+1` byte and jumps through `0x801CF56C`. Each
-arm is a `jal` into the resident module plus `s0 = v0`; the epilogue at
-`0x801F23D8` mirrors `0x801F2128` exactly. `jal 0x801F2160` occurs once in
+arm is a `jal` into the resident module plus `s0 = v0`; the epilogue at `0x801F23D8` does the same as `0x801F2128`. `jal 0x801F2160` occurs once in
 0898's bytes, so one dispatcher entry is one module tick.
 
 **The stager.** The battle SM copies the selected `0x801F6734` row into
@@ -289,14 +288,14 @@ What a tick reads: the battle context, the caster and victim seats, and the stag
 
 ## Damage
 
-Each hit is one roll-wrapper call with a baked per-hit power in `a0`, then an apply against the victim's HP.
+For each hit, the module calls a damage-roll wrapper with a power constant in `a0` and then applies the result to the victim's HP.
 
 - [Cast modules: damage](cast-module/damage.md) - baked per-hit powers, the clamp shapes, row sweeps and the hit tint.
 - [Cast modules: hit draws, owners and stat writers](cast-module/damage-draws.md) - the draws a recording names, staged caster clips, one owner per hit, stat-block writers and cure tiers.
 
 ## Routine catalogue
 
-Every routine in the band is one of the two PROT 0898 names per module (tick, stager) or a body they reach.
+Most routines in the modules are a tick, a stager, or a body called from one of those two.
 
 - [Cast modules: routine catalogue](cast-module/routine-catalogue.md) - every routine in the band by kind: stagers and the tick bodies with full ports.
 - [Cast modules: trampoline-arm and phase-chain bodies](cast-module/routine-catalogue-bodies.md) - the fourteen trampoline-arm bodies and fourteen phase-chain bodies.
@@ -337,7 +336,7 @@ Near its head every module calls the cue dispatcher `FUN_8004FCC8`.
 
 A signature cast's particle layer is data, in the record format that a player art already names by id. Its lift and camera are module instructions.
 
-**The spawn layer is data.** Each module reaches the pool spawner
+**Spawns are data.** Each module reaches the pool spawner
 `FUN_80050ED4` from hardcoded `jal` sites, and at each one `a2` is a constant
 module-resident pointer and `a3` a scale literal:
 
@@ -357,7 +356,7 @@ carries `27`). That is byte-for-byte the shape of the art path's effect
 prototypes
 ([move-power.md](../formats/move-power.md#effect-prototype-records---the-spawn-path)).
 
-**The art path is id-driven over the same shape.** A move's effect-list byte
+**Arts select records of the same format by id.** A move's effect-list byte
 `0x01..=0x63` spawns `0x801F6324[id]` through `FUN_80050ED4` at scale `0x1000`
 and copies the CLUT row `0x801F6418[id]`. That table is 61 entries
 (`(0x6418 - 0x6324) / 4`), every one populated, resolving to 54 distinct
@@ -367,9 +366,7 @@ alias a shared record (`00/30/31`, `04/05/06`, `0E/22/23/24`).
 **The module's band is not resident when an art plays.** The prototype table
 and its 54 records sit below the slot-B base, inside the battle overlay; a
 module's parameter blocks sit above it. A `0x801F6324` entry pointing at
-`0x801F8EB8` would read whatever occupies slot B at that moment. A duplicated
-block has to be copied into overlay-resident space, and the battle overlay
-has 247 bytes of it: two zero runs of 64 bytes or more in the `0x28800`-byte
+`0x801F8EB8` would read whatever occupies slot B at that moment. A duplicated block therefore has to go into the battle overlay, which has 247 unused bytes: two zero runs of 64 bytes or more in the `0x28800`-byte
 image, `131` B at `0x801F4FC3` and `116` B at `0x801F6960` (the tail just
 below the slot-B base).
 
@@ -378,11 +375,10 @@ clip chain are `sb`s into `+0x1DA` (16 / 6 / 8 across 958 / 959 / 960), each
 paired with a `+0x1DC` bump (15 / 7 / 7), read back through the `+0x1D9`
 confirm gates and the victim's `+0x1F1` reaction map. The camera is a
 `ctx+0x279` phase arm. A spawn record is passed
-`(world_pos, src_pos, record, scale)` and can express neither.
+`(world_pos, src_pos, record, scale)` and cannot describe either of them.
 
 Reskinning a signature move's fire is therefore a data edit the art path can drive: duplicate the parameter block into overlay-resident space and repoint
-one `0x801F6324` id at it. No id is free, so an alias group must be split or
-an existing id retargeted, and only about 131 contiguous bytes of slack exist.
+one `0x801F6324` id at it. No id is free. Either one of the ids that share a record must be repointed, or an existing effect must be given up. The longest unused run is 131 bytes.
 Its lift and camera live in the module's phase machine, reachable only through
 the capture-class `0x63` action arm, so a full reskin is a module edit.
 
