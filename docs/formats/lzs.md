@@ -1,6 +1,6 @@
 # Legaia LZS compression
 
-LZS is the compression wrapped around most of the disc's bulk assets: meshes, textures, scene MANs, the monster archive. It is a standard LZSS scheme. The decoder keeps the last 4096 output bytes in a ring buffer, and the stream is a mix of literal bytes and short "copy N bytes from the ring" references, with one flag bit per token saying which is which. The stream carries no length and no end marker, so the caller always supplies the decompressed size.
+LZS is the compression wrapped around most of the disc's bulk assets: meshes, textures, scene MANs, the monster archive. It is a standard LZSS scheme. The decoder keeps the last 4096 output bytes in a ring buffer, and the stream is a mix of literal bytes and short "copy N bytes from the ring" references, with one flag bit per token saying which is which. The stream has no length and no end marker, so the caller always supplies the decompressed size.
 
 Reverse-engineered byte-for-byte from `FUN_8001A55C`. Implementation: [`crates/lzs/src/lib.rs`](../../crates/lzs/src/lib.rs).
 
@@ -94,33 +94,33 @@ while out.len() < expected_output_size {
 }
 ```
 
-The `0xFF00` mask is how the control register knows when to refill. Each shift right moves one of the eight set high bits down; after eight shifts bit 8 is clear, and the test at the top of the loop reads the next flag byte.
+The `0xFF00` mask is how the control register knows when to refill. Each shift right moves one of the eight set high bits down. After eight shifts bit 8 is clear, and the test at the top of the loop reads the next flag byte.
 
 A back-reference copies byte by byte and writes each byte to the ring as it goes, so a reference may overlap its own output (the run-length case). The copy stops early if it reaches the expected output size.
 
 ## The port's decoder
 
-`decompress_tracked` produces what the loop above produces, without keeping the ring. The output is the ring: with `i` bytes out, the write cursor is `(0xFEE + i) & 0xFFF`, and ring cell `r` holds the newest output byte whose position has that residue, or zero if no byte has it yet. So a reference at position `p` reads one fixed distance `d` behind the cursor for its whole length:
+`decompress_tracked` produces what the loop above produces, without keeping the ring. The output is the ring: with `i` bytes out, the write cursor is `(0xFEE + i) & 0xFFF`, and ring cell `r` contains the latest output byte written at that cursor value, or zero if none has been written there. So a reference at position `p` reads one fixed distance `d` behind the cursor for its whole length:
 
 ```
 d = ((0xFEE + i - p - 1) & 0xFFF) + 1        1..=4096
 byte at output position k = k >= d ? output[k - d] : 0
 ```
 
-A position equal to the cursor is the `d = 4096` case: the read comes before the write, so it sees the oldest cell. A read from before the start of the output is a zero, which is the ring's initial state, and a reference can straddle that start.
+A position equal to the cursor is the `d = 4096` case: the read comes before the write, so it sees the oldest cell. A read from before the start of the output is a zero, which is the ring's initial state, and a reference can begin before the start of the output and end after it.
 
-The straightforward ring decoder stays in the tree as test code ([`reference_decoder.rs`](../../crates/lzs/src/reference_decoder.rs)). The two are compared on bytes, `consumed` and error text over synthetic garbage and reference-heavy streams (`crates/lzs/src/tests.rs`), and, disc-gated, over the byte accounting's census of the disc's streams with each one also truncated and stopped short ([`lzs_decoder_reference_real.rs`](../../crates/disc-audit/tests/lzs_decoder_reference_real.rs)).
+The ring decoder is kept as test code ([`reference_decoder.rs`](../../crates/lzs/src/reference_decoder.rs)). The two are compared on bytes, `consumed` and error text over synthetic garbage and reference-heavy streams (`crates/lzs/src/tests.rs`), and, disc-gated, over every stream that the byte accounting finds on the disc with each one also truncated and stopped short ([`lzs_decoder_reference_real.rs`](../../crates/disc-audit/tests/lzs_decoder_reference_real.rs)).
 
 ## Container format
 
-Some PROT entries hold several independently compressed sections behind a small header. The header is the [asset descriptor](asset-descriptor.md) layout: two `u32` header words, then 8-byte `(size, byte_offset)` pairs, where the size's low 24 bits are the section's decompressed length and its high byte is the asset type.
+Some PROT entries contain several independently compressed sections behind a small header. The header is the [asset descriptor](asset-descriptor.md) layout: two `u32` header words, then 8-byte `(size, byte_offset)` pairs, where the size's low 24 bits are the section's decompressed length and its high byte is the asset type.
 
 | Function | Behaviour |
 |---|---|
 | `parse_container` | Scans the pair table heuristically; stops at a zero size or offset, an offset past the file, or a non-ascending offset |
 | `decompress_container` | Decodes every section it finds |
 | `decompress_container_strict` | Also rejects a section whose input consumption runs past the next section's offset. Use this one for detection |
-| `decompress_tracked` | Decodes one stream and returns the input bytes consumed, which is what the strict gate compares |
+| `decompress_tracked` | Decodes one stream and returns the input bytes consumed, which the strict version compares |
 
 ## Encoding (re-packing)
 
@@ -131,7 +131,7 @@ The retail game ships only the *decoder*; there is no Sony encoder to reverse. `
 - The lazy step matters for in-place editing. A purely greedy parse overshoots a scene MAN's original footprint by a handful of bytes, and those footprints have no compressed slack; with the lazy step every scene MAN but one fits its exact original span.
 - `compress_optimal` is a slower shortest-encoding parse (a dynamic program over the token graph). Its output is never longer than `compress`'s, and it closes the last couple of bytes on the few retail streams whose footprint has zero slack.
 
-A linear-history match at distance `d` maps onto the ring-buffer back-reference position `(0xFEE + i - d) & 0xFFF`, where `i` is the output position. Capping the emitted distance at `4096 - 18` keeps every in-copy read unambiguous - including the self-overlapping run-length case where `d < len` - so a plain linear match decodes byte-for-byte.
+A linear-history match at distance `d` maps onto the ring-buffer back-reference position `(0xFEE + i - d) & 0xFFF`, where `i` is the output position. The encoder limits the distance to `4096 - 18`. This keeps every read inside a copy unambiguous, including the run-length case where the copy overlaps its own output (`d < len`), so a plain linear match decodes correctly.
 
 It does real compression rather than emitting literals only, so re-packed streams fit the slack in fixed-size slots like the monster archive's `0x14000`-byte records.
 
@@ -143,7 +143,7 @@ The ring buffer initialises to zeros, so most random inputs decode without error
 
 ## Where LZS is consumed
 
-The asset-type dispatcher (`FUN_8001F05C`) calls the LZS path when its `copy_only` flag is zero; see [asset-type dispatch](asset-type.md). The descriptor-pair containers above are walked by `FUN_80020224` ([`asset-descriptor.md`](asset-descriptor.md)).
+The asset-type dispatcher (`FUN_8001F05C`) calls the LZS path when its `copy_only` flag is zero; see [asset-type dispatch](asset-type.md). The descriptor-pair containers above are read by `FUN_80020224` ([`asset-descriptor.md`](asset-descriptor.md)).
 
 ## See also
 
