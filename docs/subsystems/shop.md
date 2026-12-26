@@ -796,8 +796,9 @@ when a quantity stepper closes, clamped to the rebuilt list - the kind-4 list
 keeps its selection behind the stepper. Selling the only row of the last page therefore
 leaves the hand on the new last row a page back, which is the fix-up's step.
 
-Their sibling is the **buy recipient picker** (`FUN_801DB380`): before
-the quantity screen the buy flow asks who the purchase is for - row 0
+Their sibling is the **buy recipient picker** (`FUN_801DB380`). Equipment
+opens it in place of the quantity screen (the kind switch at
+`0x801DB338..0x801DB364`), and it asks who the purchase is for - row 0
 buys one copy into the bag, a party row runs an equippability check
 (equip-record `+6` mask vs the per-character mask byte
 `0x801E43F0[char]`; mismatch buzzes) and on a match buys **and equips

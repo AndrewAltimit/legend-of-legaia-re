@@ -1,6 +1,6 @@
 # Muscle Dome minigame
 
-The **Muscle Dome** is an arena contest made up of ordinary Legaia battles. The player picks one of three courses and fights its fixed sequence of rounds (8 / 8 / 13), one real monster per round, with one party character. Between rounds ("legs") the arena shows a score tally that heals the fighter and banks casino coins; a finished contest pays the coins out.
+The **Muscle Dome** is an arena contest made up of ordinary Legaia battles. The player picks one of three courses and fights its fixed sequence of rounds (8 / 8 / 13), one real monster per round, with Vahn alone. Between rounds ("legs") the arena shows a score tally that heals the fighter and banks casino coins; a finished contest pays the coins out.
 
 Two pieces of code run it. The **contest hub** (`FUN_801CF870`, PROT 0977) controls the series of rounds, called the ladder: which course, which round, the intro / INTERVAL / ROUND screens, the tally and the settlement. Each **leg** is a normal battle on the shared battle round driver (`FUN_801D0748`, PROT 0898) with the usual command ring and directional arts input; nothing in a leg's damage, input or ending is dome-specific.
 
@@ -463,7 +463,7 @@ Nothing in the arena's own code touches the backdrop. `_DAT_8007B864` (written b
 
 So object 1 is a per-encounter background option, not a dome feature and not an effect draw. The arena leaves the byte clear - measured: `scripts/pcsx-redux/autorun_w4d_dome_decal_flag.lua` drives the contest through modes `0x03 -> 0x18 -> 0x19 -> 0x14 -> 0x15`; `FUN_800513F0` is entered once from `ra = 0x80046F7C` with the byte `0x00`, and a write watch logs zero writes (`FUN_801D9E1C` never runs on the arena's path).
 
-The shell is drawn twice. Like every battle stage, the arena is two backdrop actors over one registered TMD ([two actors, one registered mesh](battle-stage-camera/background-backdrop.md#two-actors-one-registered-mesh)): copy A at raw coordinates, copy B half-turned about Y, closing the half-stage into the full ring. The half turn is the default arm of the `DAT_80078B50` mirror list: the contest leaves `_DAT_80084540` and `DAT_8007BD60` at `3` each (the retail `minigame_muscle_dome` state), and backdrop id `6` is not on the list. Only about a third of the shell's vertices are symmetric in `z`. Kernel: `engine-minigame-scenes::muscle_dome_scene::arena_ring`.
+The shell is drawn twice. Like every battle stage, the arena is two backdrop actors over one registered TMD ([two actors, one registered mesh](battle-stage-camera/background-backdrop.md#two-actors-one-registered-mesh)): copy A at raw coordinates, copy B half-turned about Y, closing the half-stage into the full ring. The half turn is the default arm of the `DAT_80078B50` mirror list: a leg's stage id is `0x4C6` (`_DAT_80084540`, stored by the fight start), which is not on the list. Only about a third of the shell's vertices are symmetric in `z`. Kernel: `engine-minigame-scenes::muscle_dome_scene::arena_ring`.
 
 <a id="inttim--int2tim---the-ringside-panel-stills"></a>
 
@@ -604,7 +604,7 @@ A leg opens through flow `0x0A` / `0x0B`: `0x0A` composes the enemy-name banner 
 
 Run is offered like anywhere else - the `0x1E` arm has no contest test. Its effect on the contest is in the `0xFE` arm, behind the sub-id test at `0x801D322C`: on action state 5 (`actor+0x1DE == 5`) it stores `_DAT_80084448 = 4` (`0x801D3228..0x801D328C`) unless the formation monster is `0xAF` / `0x3D` / `0x3E` / `0x3F`, and the re-entered hub settles that as a give-up.
 
-Port: `MuscleDomeSession::arm_intro` / `tick_intro` / `intro_up` implement the banner hold (armed by `World::enter_muscle_dome`, drained once no hub screen covers the leg); `battle_hud::battle_intro_names` lays the opponent's name over the lone monster seat. `DomeMenu` opens each turn on the round prompt, and Run reports the leg as ran through `World::leave_muscle_dome`. The escape roll a retail Run makes is not modelled - the leg ends on the press.
+Port: `MuscleDomeSession::arm_intro` / `tick_intro` / `intro_up` implement the banner hold (armed by `World::enter_muscle_dome`, drained once no hub screen covers the leg); `battle_hud::battle_intro_names` lays the opponent's name over the lone monster seat. `DomeMenu` opens each turn on the round prompt, and Run reports the leg as ran through `World::leave_muscle_dome`. The leg ends on the press. Retail's escape routine always lets a Run in a contest succeed, through its forced arm ([Run](#a-leg-is-the-ordinary-battle)), so no roll is missing.
 
 <a id="what-ends-a-leg-a-knockout-and-nothing-else"></a>
 
@@ -699,7 +699,7 @@ The entry's empty cancel back to the ring or the attack-mode prompt (steps `0xA`
 Retail presents the contest as a **standard battle** with the course restrictions applied:
 
 - **Intro card.** A black frame with one centred line of white cursive script: "Welcome to the Muscle Dome!".
-- **Fighter.** Vahn, Noa or Gala in the normal assembled battle form ([`character-mesh.md`](../formats/character-mesh.md)), not the PROT 1204 Baka form.
+- **Fighter.** Vahn alone, in the normal assembled battle form ([`character-mesh.md`](../formats/character-mesh.md)) and not the PROT 1204 Baka form. The hub stores the party list `[1, 0, 0]` every frame, so retail has no fighter pick ([A leg is the ordinary battle](#a-leg-is-the-ordinary-battle)).
 - **Command menu.** The standard cluster: gold "Begin" and name chips top-left; the **Item** chip crossed out with a red X; "Attack", a grey D-pad glyph, the character's Ra-Seru name ("Meta" for Vahn) and "Spirit" on blue-marble plates. Bottom: the pointed blue status plate (name, HP `cur/max`, MP `cur/max`) with the AP plate above-right.
 - **Arts banner.** A committed string that performs an art raises the art-class banner during playback ("HYPER ARTS!!" over white speed-line rays, attacker's gold name chip top-left, defender's blue chip bottom-right). Recognition happens on the battle-action side, as in a normal battle.
 - **No enemy HP, no mist.** As in any battle, the enemy's HP is not drawn, and the interior is mist-free.
@@ -1111,7 +1111,7 @@ Battle context (offsets relative to `_DAT_8007BD24` unless noted):
 | `&DAT_800754d0` | ptr[] | shared spell-name pointer table | Confirmed |
 | `_DAT_800846c0` | u32 | global sub-mode flag (gates camera / HUD arms) | Inferred |
 | `_DAT_800846c8` | u32 | "store handles back into the direction slots" enable | Confirmed |
-| `DAT_801f4e0a` | u8 | meter counter (0..`0xC`) | Confirmed |
+| `DAT_801f4e0a` | u8 | slide counter of the Triangle arts list (0..`0xC`) | Confirmed |
 
 ## Key functions
 
@@ -1162,7 +1162,7 @@ The port models the same two layers and shares every rule between the native `pl
 | Leg session | `engine-battle-menus::muscle_dome_session` (`session.rs`) | `MuscleDomeSession`: deal, budget-gated commit, queue, tokenizer, cast, KO-only ending |
 | Command flow | `engine-battle-menus::muscle_dome_session` (`menu.rs`, `ring.rs`, `loadout.rs`) | `DomeMenu`, `DomeRing`, `ChipMark`, `DomeMagic`, `art_catalog_for`; world loadout via `engine-world-views::muscle_dome::magic_loadout_for` |
 | Auto | `engine-battle-menus::muscle_dome_session` (`auto.rs`) | saved command strings, the Auto flag, the round's pool-arm rebuild (`DomeAutoInputs`) |
-| World | `engine-core` (`world/frame_tick/minigame_sessions/muscle_dome.rs`, `scene/host/minigame_warp.rs`) | `SceneMode::MuscleDome`, `World::enter_muscle_dome` / `tick_muscle_dome` / `leave_muscle_dome` / `report_muscle_leg` / `settle_muscle_contest` |
+| World | `engine-core` (`world/frame_tick/minigame_sessions/muscle_dome.rs`), `engine-scene-host` (`scene_host/minigame_warp.rs`) | `SceneMode::MuscleDome`, `World::enter_muscle_dome` / `tick_muscle_dome` / `leave_muscle_dome` / `report_muscle_leg` / `settle_muscle_contest` |
 | Play-out | `engine-battle-menus::muscle_dome_session::choreo` | `DomeChoreo`, `ChoreoBody`: clips at the battle rate, range-law approach, root motion, reaction pick |
 | 3D surface | `engine-minigame-scenes::muscle_dome_scene` | `MuscleDomeSurface`, `arena_ring`, `DomeCamera` |
 | Minigames page | `web-minigames::muscle_web` | `muscle_*` wasm bindings; `site/js/minigame-muscle.js` |
@@ -1261,12 +1261,12 @@ The reaction map is the installers': the party's fixed slots `[2, 3, 4, 5]` (`FU
 
 The HUD kernels read the hold as an action frame (`battle_hud::battle_hud_phase`): the acting side's plaque is at the top left, and that side's running tally (`World::muscle_playback_tally`) is shown as text in the status caption, because the dome VRAM has no `(448, 0)` page for the `etim` TOTAL cells.
 
-**Host models** (where the port runs something other than retail's mechanism):
+**Host models** (where the leg session runs something other than retail's mechanism):
 
 - The opponent's monster AI skips the picker's flee checkpoint (the escape roll's draws included): a dome leg's special-battle word drops a granted flee anyway. A self / one-ally cast resolves through the session's cast rule against the fighter, so a monster's heal on itself does nothing.
 - The ring's **Item** arm always refuses (the session carries no bag). **Spirit** commits an empty string.
 - The **Ra-Seru list** is a row of the status caption (`engine-minigame-scenes::minigame_status::muscle_status_rows`), shown outside the game picture - the native title bar, the play page's strip under the canvas; its window's pieces are not pinned.
-- **Run** ends the leg on the press; the escape roll is not modelled.
+- **Run** ends the leg on the press, without playing the round in which the fighter runs.
 - A monster swing's power is the melee kernel's per-command scalar over the queued entry index, through the dome's one damage kernel (`FUN_801DD0AC`'s predamage) rather than the battle's melee kernel `FUN_801EC3E4`.
 
 **Tests.** `engine-scene-host/tests/muscle_dome_minigame_real.rs` (real deck + real swing costs drive a leg to a decision), `dome_leg_ends_on_ko_real.rs` (the arena's sole game-mode write is `BattleInit`; the formation cell's only writer is the arena; the ladder tops out below the timed fight's id), `muscle_contest_real.rs` / `muscle_contest_world.rs`, `muscle_hub_tally_cues_disc.rs`, `muscle_dome_lead_max_hp_disc.rs`, and `web-minigames/tests/dome_ladder_and_hub_real.rs` (29 real monster records, round counts agree with the score table, every hub draw row's cited call site still has a `jal` to its emitter).
@@ -1277,7 +1277,6 @@ The HUD kernels read the hold as an action frame (`battle_hud::battle_hud_phase`
 
 - The deal / interval arms of `FUN_801D0748` outside the capture-pinned input chain are not walked arm by arm.
 - A retail capture of the SFX bank residency inside a round.
-- The pennant's 2-px offset above the bar row and the off-class widths, by placement-table read.
 - The review screen's and the Ra-Seru list window's piece decomposition.
 - Whether live `koin1` geometry is ordered over the ringside still in a re-entered hub.
 - The victory hold's first passes on the win pose: a retail film of a leg's kill ([the Muscle Dome fight](../tooling/minigame-film.md#the-muscle-dome-fight)) and the port's agree on the pose, the bare scene and the camera's walk to the close-up, and read `.86`..`.93` for about eighty vsyncs from the results frame, where the pose's first keyframes differ by one pass.

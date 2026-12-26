@@ -117,7 +117,7 @@ Bet lines cannot be selected: every spin plays all five paylines for the same co
 
 The routine opens every frame on a `rand()` whose result it discards (`jal 0x80056798` at `0x801CF100`), so the feature roll's draws depend on the frame the bet went down. One state arm runs a frame: the frame state `4` drops back to `1` reads no pad, and the submenu edge and coin gate wait for the next.
 
-After the switch, the tail of `FUN_801cf0d8` runs every frame: it refills one display-strip row per reel, draws the reels (`FUN_801d0fa8`), and refreshes the marquee and HUD (`FUN_801cfff0`). The reels turn in state `2` by their velocities and in state `3` through the integrator `FUN_801d0554` (`jal` at `0x801CF7E4`, after the frame's stops); no other state moves them.
+After the switch, the tail of `FUN_801cf0d8` runs every frame: it refills one display-strip row per reel, and draws the reels (`FUN_801d0fa8`), the marquee dots (`FUN_801d0e1c`), the paylines (`FUN_801d3380`) and the billboards (`FUN_801d08e4`). The marquee's content and the HUD are composed by `FUN_801cfff0` at the head of the frame (`0x801CF114`). The reels turn in state `2` by their velocities and in state `3` through the integrator `FUN_801d0554` (`jal` at `0x801CF7E4`, after the frame's stops); no other state moves them.
 
 ### Reel strips
 
@@ -307,7 +307,7 @@ row -1       [2,3] --- [ 2 ] --- [2,4]      line 2  bottom
 each cell lists the lines that read it
 ```
 
-The evaluator keeps the **highest-value matching line**: `DAT_801d3d34` = winning symbol id, `DAT_801d3c8c` = winning line index. The line index doubles as the medallion / lamp index, and lines 3 / 4 terminate on the `y = ±336` medallions, where the two diagonal segments in the payline geometry table end.
+The evaluator keeps the **highest-value matching line**: `DAT_801d3d34` = winning symbol id, `DAT_801d3c8c` = winning line index. The line index doubles as the medallion / lamp index, and lines 3 / 4 end at `y = ±320` in the payline geometry table, next to their medallions and lamps at `y = ±336`.
 
 ### Payout table
 
@@ -662,7 +662,7 @@ The gouraud shade is depth-cued off `z`:
 shade = clamp(0xB4 - ((z + 0x200) * 0x21C >> 9), 0, 0xB4)
 ```
 
-The `POLY_GT4` blend is `texel * shade / 128`, so the shade peaks (a 1.41x **brighten**) exactly at `z = -0x200 = -512`, the payline face, and falls to black within about 48 degrees either side. That fade caps each reel window top and bottom and hides the near half of the cylinder. There is no backface cull.
+The `POLY_GT4` blend is `texel * shade / 128`, so the shade peaks (a 1.41x **brighten**) exactly at `z = -0x200 = -512`, the payline face, and falls to black within about 48 degrees either side. That fade caps each reel window top and bottom and hides the far half of the cylinder (`z >= 0`). There is no backface cull.
 
 The payline face is the fifth one emitted. The row counter starts on the raw row `pos >> 8` and counts down one row a face, wrapping `0` to `0x13` (`addiu s1,s1,-1`, `0x801D135C`), so the fifth face shows `strip[((pos >> 8) + 0x10) % 0x14]`, the row the win eval pays on. A machine at rest holds raw position `0` and shows row `0x10` on the payline; `minigame_slot_machine_retail_reels` reads rows `0x11` / `0x10` / `0xF` top to bottom. `SlotMachine::reel_pos` names the payline row, so it holds the raw word plus `0x1000`.
 
@@ -689,7 +689,7 @@ Decoders: [`legaia_minigame_formats::minigame_art::slot_symbol` / `slot_bonus_nu
 
 <a id="the-paylines-are-3d-lines---fun_801d3380"></a>
 
-Five `LINE_F2` prims, each of whose two endpoints is `RTPS`-projected on its own. The geometry is the 5 x 16-byte table `DAT_801d3680` (`[SVECTOR a, SVECTOR b]`), all at `z = -768`, `x` from `-640` to `+640`: three horizontal at `y = -192 / 0 / +192` and two diagonals crossing at `y = ±320`.
+Five `LINE_F2` prims, each of whose two endpoints is `RTPS`-projected on its own. The geometry is the 5 x 16-byte table `DAT_801d3680` (`[SVECTOR a, SVECTOR b]`), all at `z = -768`, `x` from `-640` to `+640`: three horizontal at `y = -192 / 0 / +192` and two diagonals between `y = -320` and `y = 320` that cross at the centre.
 
 The packet is GP0 code `0x43`: flat, **semi-transparent**. The idle colour is a neutral `0x808080`. The winning line is redrawn by overwriting only the three colour bytes of the already-assembled command word with `(0xFF, 0xFF, 0x80)`, so the `0x43` code byte is kept and a lit line is still semi-transparent. The highlight test is a plain equality against `DAT_801d3c8c`, so a frame where that word still holds `0` lights line `0`; only a value outside `0..5` leaves all five dark.
 
@@ -714,7 +714,7 @@ Four passes, each through `FUN_800195a8`. All the geometry is disc data, in four
 | lamps | `DAT_801d36f8` | `0x4EE0` | 5 x 8B | the payline lamps down the **right** |
 | marquee | `DAT_801d3720` | `0x4F08` | 3 x 16B | the marquee panel + the two mascots |
 
-- **Medallions** (`SVECTOR pos`, whose `pad` word is the CLUT column): page `0x0C`, cell `uv (0xA8, 0x80)` 32x32, CLUT `0x7A80 + art`, view-space half `0x1A0 x 0xD0`. One cell of artwork recoloured five ways; the column is symmetric (`2, 1, 0, 1, 2` top to bottom), and each medallion's `y` is its payline's `y`.
+- **Medallions** (`SVECTOR pos`, whose `pad` word is the CLUT column): page `0x0C`, cell `uv (0xA8, 0x80)` 32x32, CLUT `0x7A80 + art`, view-space half `0x1A0 x 0xD0`. One cell of artwork recoloured five ways; the column is symmetric (`2, 1, 0, 1, 2` top to bottom), and each medallion of a straight line has that line's `y`. The two diagonal medallions are at `y = ±336`, `16` past the ends of their lines at `±320`.
 - **Lamps**: page `0x1C`, CLUT `0x7B09`, half `0xB4 x 0xA0`; unlit cell `uv (0x10, 0xE0)` 16x16, lit cell `uv (0, 0xE0)`. The winning line's lamp lights.
 - **Reel-stop pedestals** (positions computed, not tabled: `x = -0x180 + r * 0x180`, `y = 0x1E0`, `z = -800`): page `0x1C`, half `0x230 x 0x120`, 32x32 cell on row `v = 0x80 + r * 0x20`. The branch reads `DAT_801d3d00[r]`, the reel's **stop-still-open** flag: the bet charge sets all three (`0x801CF4DC..0x801CF4E4`), the reel's Stop press clears it (`FUN_801d2114`), and the state-3 Stop tests accept a press only while it is set (`0x801CF724`). While open the pedestal draws `u = 0` with CLUT `0x7B06 + r`, the "press now" button; otherwise (before a spin, and once that stop is taken) `u = 0x60` with CLUT `0x7B03 + r`. The branch overrides only the `U`s, so the pedestal stays on its own row.
 - **Marquee panel + mascots**: page `0x1C`, CLUT `0x7B00 + clut_off`; each record has its own view-space half-extent and texture cell. The panel's interior is palette index 0, **transparent**: the navy behind the legend is the cabinet's, not the panel's.

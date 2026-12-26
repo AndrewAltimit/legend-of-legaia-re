@@ -139,7 +139,7 @@
     <li><strong>The minigames page</strong> runs the contest on the play page&rsquo;s runtime (&ldquo;in the game&rsquo;s battle&rdquo;): it opens <code>koin1</code>, makes the choice in the course menu and starts the same door warp. The party level defaults to 1, matching the one retail dome capture (Vahn alone, level 1). The dome panel stays for free play against any archive monster.</li>
     <li><strong>Contest, ladder and tally</strong> are one model (<code>engine-minigames::muscle_dome</code>: <code>DomeContest</code>, <code>settle_contest</code>, the hub envelopes), with no per-host ladder rule.</li>
   </ul>
-  <p>Where the leg session still runs a round on its own (a monster with no catalog entry, a world-only harness, the free-play panel), a few things differ from retail: the escape roll is not modelled (Run ends the leg on the press), the Item arm always refuses, Spirit commits an empty string, and the Ra-Seru list is a status row outside the game picture.</p>
+  <p>Where the leg session still runs a round on its own (a monster with no catalog entry, a world-only harness, the free-play panel), a few things differ from retail: Run ends the leg on the press, without playing the round, the Item arm always refuses, Spirit commits an empty string, and the Ra-Seru list is a status row outside the game picture.</p>
 </section>
 
 <section class="doc-section" id="internals">
@@ -165,7 +165,7 @@
     <li>two 4bpp texture pages at <code>(768, 0)</code> / <code>(832, 0)</code>, the second carrying the dirt tile the battle ground grid samples;</li>
     <li>additive lamp-glow quads.</li>
   </ul>
-  <p>Object 1, a dust decal, is removed from the draw list by the battle scene loader whenever the per-encounter byte <code>_DAT_8007B64B</code> is zero, which the arena leaves it (measured: zero writes over a driven contest), so the match interior is mist-free. That a live contest’s backdrop pointer points at this stream is inferred; it has not been byte-matched.</p>
+  <p>Object 1, a dust decal, is removed from the draw list by the battle scene loader whenever the per-encounter byte <code>_DAT_8007B64B</code> is zero, which the arena leaves it (measured: zero writes over a driven contest), so the match interior is mist-free.</p>
     </div>
   </details>
   <details class="disclosure">
@@ -208,8 +208,9 @@
     <div class="disclosure-body">
       <ul class="bullets">
         <li>The round driver&rsquo;s deal / interval arms outside the capture-pinned input chain are not walked arm by arm.</li>
-        <li>A retail capture of the sound-bank residency inside a round, and of a round&rsquo;s battle end (win pose and fade back to the arena).</li>
-        <li>The pennant&rsquo;s 2-pixel offset above the bar and the off-class widths, by placement-table read; the review screen&rsquo;s and Ra-Seru list window&rsquo;s piece layout.</li>
+        <li>A retail capture of the sound-bank residency inside a round.</li>
+        <li>The first frames of the win pose after a round&rsquo;s kill, where the port and a retail film differ by one pass.</li>
+        <li>The piece layout of the review screen and of the Ra-Seru list window.</li>
         <li>Whether live <code>koin1</code> geometry is ordered over the ringside still in a re-entered hub.</li>
       </ul>
     </div>

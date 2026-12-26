@@ -1636,7 +1636,7 @@ Disc-gated anchor test: `crates/engine-scene/tests/motion_flag_census_disc.rs`.
   wander's three-point fan over the same test.
 - `ghidra/scripts/funcs/80035b50.txt` - op `0x09`'s SFX-cue enqueue.
 - `ghidra/scripts/funcs/80024e08.txt` - op `0x0E`'s model re-bind.
-- `ghidra/scripts/funcs/80026b4c.txt` - `tmd_register`, the pool's only writer.
+- `ghidra/scripts/funcs/80026b4c.txt` - `tmd_register`, the pool's only registrar.
 - `ghidra/scripts/funcs/8001e890.txt` - the PROT 0874 player-pack load that
   sets `0x8007B6F8`.
 - `ghidra/scripts/funcs/8001e1b4.txt` - the stage init that resets the
@@ -1654,7 +1654,7 @@ Disc-gated anchor test: `crates/engine-scene/tests/motion_flag_census_disc.rs`.
 - `ghidra/scripts/funcs/8001b964.txt` - the animated renderer that consumes
   the `+0x72` op `0x14` tweens.
 - `ghidra/scripts/funcs/80036d80.txt` - the scheduler tick.
-- `ghidra/scripts/funcs/8003cda8.txt` - the scene-entry pool reset.
+- `ghidra/scripts/funcs/8003cda8.txt` - the scheduler pool's reset routine, which nothing calls.
 - `ghidra/scripts/funcs/80037018.txt` - the player-zone ramp actor. The
   disassembly in that dump stops eleven instructions in while its C carries
   the whole body; the offsets above are read off `SCUS_942.54` at file

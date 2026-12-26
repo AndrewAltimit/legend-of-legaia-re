@@ -133,7 +133,7 @@ the RAM as described above.
 
 The recorder is [`lib/probe/displayed.lua`](../../../scripts/pcsx-redux/lib/probe/displayed.lua),
 and `LEGAIA_DISPLAYED_SIDECAR=1` turns it on for any capture script. It sets
-breakpoints, so it needs PCSX-Redux's interpreter. It breaks at six addresses in
+breakpoints, so it needs PCSX-Redux's interpreter. It breaks at seven addresses in
 `SCUS_942.54`:
 
 | Event | Address | What the row holds |

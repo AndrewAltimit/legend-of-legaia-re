@@ -20,7 +20,7 @@
     </tbody>
   </table>
   </div>
-  <p>The shade of each reel face depends on its distance. It is brightest (1.41×) on the payline face and falls to black within about 48 degrees either side, so each reel window is dark at the top and bottom. The camera faces the machine head-on with a 2:1 horizontal scale, the pixel aspect of the 640-wide video mode the machine runs in.</p>
+  <p>The shade of each reel face depends on its distance. It is brightest (1.41×) on the payline face and falls to black within about 48 degrees either side, so each reel window is dark at the top and bottom and the far half of the reel is black. The camera faces the machine head-on with a 2:1 horizontal scale, the pixel aspect of the 640-wide video mode the machine runs in.</p>
   <details class="disclosure">
     <summary>Projection, reel geometry and the marquee</summary>
     <div class="disclosure-body">
@@ -106,7 +106,7 @@ screen = (320 + 1024 * vx / vz, 114 + 1024 * vy / vz)</code></pre>
           <tr><td class="hex">DAT_801d3c80</td><td>slot generator state, seeded <code>0x6C0A2AF0</code></td></tr>
           <tr><td class="hex">DAT_801d3c84</td><td>state word</td></tr>
           <tr><td class="hex">DAT_801d3c8c</td><td>winning payline index</td></tr>
-          <tr><td class="hex">DAT_801d3c90</td><td>spin timer / guaranteed-hit countdown</td></tr>
+          <tr><td class="hex">DAT_801d3c90</td><td>spin timer</td></tr>
           <tr><td class="hex">DAT_801d3cac</td><td>feature mode (0 normal .. 6 bonus round)</td></tr>
           <tr><td class="hex">DAT_801d3cb0</td><td>bonus rounds owed</td></tr>
           <tr><td class="hex">DAT_801d3cc0</td><td>live reel positions (fixed point, three reels)</td></tr>
@@ -143,7 +143,7 @@ screen = (320 + 1024 * vx / vz, 114 + 1024 * vy / vz)</code></pre>
       </div>
     </div>
   </details>
-  <p>Open questions: the cabinet&rsquo;s per-frame draw path, which is inferred and has not been traced; the meaning of a cheat-database pointer into this state block; and retail&rsquo;s spin-up timer and velocity values.</p>
+  <p>Open questions: the cabinet&rsquo;s per-frame draw path, which is inferred and has not been traced, and the meaning of a cheat-database pointer into this state block.</p>
 </section>
 
 <section class="doc-section" id="case-notes">
