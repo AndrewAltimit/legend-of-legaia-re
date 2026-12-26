@@ -35,7 +35,7 @@
     </tbody>
   </table></div>
   <p>A table in the script says which rule each key takes. A numeric key that no rule covers is reported too, so every new figure needs a rule.</p>
-  <p>The two audio baselines are read the same way: in the PCM baseline a correlation takes <code>up</code>, the core residual <code>down</code> and each level <code>absdown</code>, since a level is the engine&rsquo;s dB off retail&rsquo;s and is best at zero; every audio-sweep channel score takes <code>up</code>.</p>
+  <p>The two audio baselines are read the same way: in the PCM baseline a correlation takes <code>up</code>, the core residual <code>down</code> and each level <code>absdown</code>, because a level is the difference in dB between the engine and retail, and its ideal value is zero. Every audio-sweep channel score takes <code>up</code>.</p>
   <p>A loosening fails unless the ledger <code>scripts/ci/baseline-loosenings.toml</code> records that exact <code>from -&gt; to</code> step with a reason:</p>
 <pre><code>scripts/ci/check-baseline-loosening.py --propose &gt;&gt; scripts/ci/baseline-loosenings.toml
 # then write each `reason`</code></pre>
@@ -49,7 +49,7 @@
 
 <section class="doc-section" id="stale-inputs" data-doc="out-of-date-site-figures">
   <h2>Out-of-date site figures</h2>
-  <p>The site builds without the disc, so the landing page shows figures committed beside the code: <code>scripts/ci/progress-metrics.json</code> (the tiles) and <code>scripts/ci/image-port-status.json</code> (the per-image port table). They are not ratchets, since a number may move either way, but they describe one version of the code, and an old file still looks correct.</p>
+  <p>The site builds without the disc, so the landing page shows figures committed beside the code: <code>scripts/ci/progress-metrics.json</code> (the tiles) and <code>scripts/ci/image-port-status.json</code> (the per-image port table). They are not ratchets, because a number may move either way. They describe one version of the code, and an out-of-date file still looks correct.</p>
   <p><code>scripts/ci/update-progress-metrics.py --check</code> fails when a refresh would change either file.</p>
   <ul class="bullets">
     <li>Always compared, because they need no disc: the verification tile, the port count against the code's <code>// PORT:</code> tags and the catalog baseline, and the per-image table's input fingerprints.</li>
@@ -57,12 +57,12 @@
   </ul>
   <p>The pre-commit hook and the automated <code>gates</code> job both run it with <code>--skip-catalog</code>, which leaves out the slow catalog pass. To clear a failure, refresh the files on a machine with the disc and commit both. The check never rewrites them.</p>
   <h3 id="two-lists">One ratchet kept in two lists</h3>
-  <p>The <a href="retail-compare.html#ratchet">retail comparison</a> baseline is one ratchet kept in two lists: the states made on a retail disc, and the mod states made on a patched one, which are reported but never fail the check. The loosening gate reads both under one key, so moving a row between the lists is not a loosening.</p>
+  <p>The <a href="retail-compare.html#ratchet">retail comparison</a> baseline is one ratchet kept in two lists: the states made on a retail disc, and the mod states made on a patched one, which are reported but never fail the check. The loosening gate reads both under one key, so moving a row from one list to the other does not count as a loosening.</p>
 </section>
 
 <section class="doc-section" id="skips" data-doc="skipped-tests">
   <h2>Skipped tests</h2>
-  <p>A <a href="../reference/glossary.html#t-disc-gated-test">disc-gated test</a> needs the user's own disc image, because the project commits no game data. One that finds its input missing prints a skip line and returns, and the test runner reports <code>ok</code>. On a machine with no disc, every gated test passes this way. On a machine with the disc, so does a test whose other input is missing (the extraction folder, the save library, a memory-card file).</p>
+  <p>A <a href="../reference/glossary.html#t-disc-gated-test">disc-gated test</a> needs the user's own disc image, because the project commits no game data. One that finds its input missing prints a skip line and returns, and the test runner reports <code>ok</code>. On a machine with no disc, every gated test passes this way. On a machine with the disc, a test whose other input is missing (the extraction folder, the save library, a memory-card file) passes the same way.</p>
   <p><code>scripts/ci/run-disc-tests.sh</code> runs the workspace tests with every test's output kept, and <code>scripts/ci/disc-test-tally.py</code> reads the log:</p>
   <ul>
     <li>A test that skipped because the disc is missing fails the run. The image is present, so the test is looking in the wrong place.</li>
@@ -70,7 +70,7 @@
   </ul>
   <aside class="callout callout-limit">
     <p class="callout-title">Limits</p>
-    <p>The tally depends on the skip line. A test that returns early without printing one is not counted, so a gated test prints <code>[skip] &lt;what was missing&gt;</code> before it returns and names every input it lacked. Only <code>LEGAIA_DISC_BIN</code> itself is "the disc"; another disc's variable is another input.</p>
+    <p>The tally depends on the skip line. A test that returns early without printing one is not counted, so a gated test prints <code>[skip] &lt;what was missing&gt;</code> before it returns and names every input it lacked. Only <code>LEGAIA_DISC_BIN</code> counts as the disc. A variable that points at another disc counts as another input.</p>
   </aside>
   <h3 id="skips-when">When the tally runs</h3>
   <p>The suite runs through this script in a manually dispatched job (or one a <code>disc-test</code> label on a pull request starts) and on a nightly schedule, which skips a night when <code>main</code> has not moved since the last run that passed. The log holds output derived from the disc and stays on the runner.</p>

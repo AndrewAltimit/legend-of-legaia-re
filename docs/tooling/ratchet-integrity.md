@@ -54,14 +54,16 @@ The retail-compare baseline is one ratchet kept in two lists: `states`, the
 retail-disc states, and `patched_states`, the mod states the manifest tags
 with a `resident_patch` ([`retail-compare.md`](retail-compare.md#the-ratchet)).
 The gate reads a `patched_states/<state>/<channel>` leaf under its
-`states/...` key (`FOLD` in the script), so moving a row between the lists is
-no loosening and a fall on either list needs its ledger entry.
+`states/...` key (`FOLD` in the script), so moving a row from one list to the
+other does not count as a loosening, and a fall on either list needs a ledger
+entry.
 
 The two audio baselines are read the same way. In
 [`audio-pcm-baseline.json`](../subsystems/audio/pcm.md) a channel's `*_corr` takes `up`, the
-core channel's `*_residual` `down` and every `*_level` `absdown`: the level is the
-engine's dB off retail's, so `-0.10` to `+0.08` tightens and `-0.10` to `-0.12` or
-`+0.11` loosens. Every `audio-sweep-baseline.json` channel score takes `up`.
+core channel's `*_residual` `down` and every `*_level` `absdown`: the level is
+the difference in dB between the engine and retail, so a move from `-0.10` to
+`+0.08` tightens the baseline, and a move from `-0.10` to `-0.12` or `+0.11`
+loosens it. Every `audio-sweep-baseline.json` channel score takes `up`.
 
 <a id="a-build-input-may-not-go-stale"></a>
 
@@ -74,9 +76,10 @@ ratchets, since a number may move either way. They describe one version of the c
 and an old file still looks correct: valid JSON with plausible numbers.
 
 `python3 scripts/ci/update-progress-metrics.py --check` fails when a refresh
-would change either file. What needs no corpus is always compared: the
-verification block, the port track's counts against the `// PORT:` tags and
-`port-catalog-baseline.json`, and the per-image table's input digests. With
+would change either file. The figures that need no corpus are always compared.
+These are the verification block, the port track's counts against the `// PORT:`
+tags and `port-catalog-baseline.json`, and the per-image table's input digests.
+With
 the dump corpus and the extracted disc present it also recomputes the corpus
 tracks and, without `--skip-catalog`, the catalog tracks and the per-image
 table. The pre-commit hook and the `gates` job run `--check --skip-catalog`.
@@ -91,8 +94,8 @@ never rewrites them. Details:
 
 A disc-gated test that finds its input missing prints a skip line and returns,
 and libtest reports `ok`. On a machine with no disc, every gated test passes this
-way. On a machine with the disc, so does a test whose other input is missing
-(`extracted/`, the save library, a memory-card file).
+way. On a machine with the disc, a test whose other input is missing
+(`extracted/`, the save library, a memory-card file) passes the same way.
 
 [`scripts/ci/run-disc-tests.sh`](../../scripts/ci/run-disc-tests.sh) runs the
 workspace tests with every test's captured output kept, and
@@ -109,9 +112,9 @@ The tally depends on the skip line. A test that returns early without printing
 one is not counted, so a gated test prints `[skip] <what was missing>`
 before it returns, and names every input it lacked. If a test that needs
 `extracted/PROT.DAT` did not say so, a new runner checkout, which has the disc but
-no extraction, would count as a disc skip. Only `LEGAIA_DISC_BIN` itself is the disc;
-another disc's variable (`LEGAIA_DISC_BIN_JP`, `LEGAIA_FANPATCH_BASE_BIN`) is
-another input.
+no extraction, would count as a disc skip. Only `LEGAIA_DISC_BIN` counts as the
+disc. A variable that points at another disc (`LEGAIA_DISC_BIN_JP`,
+`LEGAIA_FANPATCH_BASE_BIN`) counts as another input.
 
 The suite runs through this script in two places: the `disc-test` job of
 `main-ci.yml` (manual dispatch, or a `disc-test` label on a pull request) and

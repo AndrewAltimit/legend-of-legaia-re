@@ -1,15 +1,15 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; recomp differential</div>
   <h1>Recomp differential oracle</h1>
-  <p class="lede">The recomp differential finds the first frame on which the engine differs from the original game. The retail game and the engine both write the same per-frame state trace in retail units, and a diff names the <em>first frame</em> on which any channel (camera pose, player position, an NPC's heading) departs from retail.</p>
+  <p class="lede">The recomp differential finds the first frame on which the engine differs from the original game. The retail game and the engine both write the same per-frame state trace in retail units, and a diff gives the <em>first frame</em> on which any channel (camera pose, player position, an NPC's heading) differs from retail.</p>
   <p class="lede">Retail here runs as a <a href="../reference/glossary.html#t-static-recomp"><strong>static recomp</strong></a>: the game's own machine code translated ahead of time into a native program, built by a separate project (<a href="decomp-recomp-reimplementation.html">the three routes compared</a>). It is the original game's logic at native speed, with a debug server that can read its memory every frame. A note-level variant of the harness does the same comparison for music.</p>
 </header>
 
 <section class="doc-section" id="when">
   <h2>Uses</h2>
-  <p>The emulator harnesses (<a href="pcsx-redux-automation.html">PCSX-Redux</a>, <a href="mednafen-automation.html">mednafen</a>) observe retail through breakpoints and save-state diffs: precise, but slow and one address at a time.</p>
-  <p>The recomp path reads a dozen retail globals (fixed memory addresses the game keeps its state in) every frame at full speed, so hundreds of aligned frames from both sides cost seconds.</p>
-  <p>Reach for it when a scene <em>plays</em> differently in the engine and you need the first diverging quantity and frame.</p>
+  <p>The emulator harnesses (<a href="pcsx-redux-automation.html">PCSX-Redux</a>, <a href="mednafen-automation.html">mednafen</a>) observe retail through breakpoints and save-state diffs. That is precise, but slow, and each run covers one address.</p>
+  <p>The recomp path reads a dozen retail globals (fixed memory addresses the game keeps its state in) every frame at full speed. Capturing hundreds of aligned frames from both sides takes seconds.</p>
+  <p>Use it when a scene <em>plays</em> differently in the engine and you need to know which quantity differs first, and on which frame.</p>
   <figure class="diagram">
     <ol class="fig-flow" style="--cols: 1.8fr 1fr 1fr">
       <li class="fig-split"><ul class="fig-sides">
@@ -31,7 +31,7 @@
     <dt>Trace shape</dt><dd>One JSON object per frame; angles 12-bit (4096 = full turn), positions in retail world units, mode = the retail game-mode word</dd>
     <dt>Diff</dt><dd><code>trace_diff.py</code> (state), <code>note_diff.py</code> (BGM key-ons); non-zero exit on any divergence</dd>
     <dt>Environment</dt><dd><code>LEGAIA_RECOMP_DIR</code>, <code>LEGAIA_RECOMP_BIOS</code>, <code>LEGAIA_RECOMP_PORT</code> - each overridable per call</dd>
-    <dt>Never committed</dt><dd>Captured traces carry retail RAM values; only the synthetic fixtures in <code>scripts/recomp/test_*.py</code> are tracked</dd>
+    <dt>Never committed</dt><dd>Captured traces contain retail RAM values. Only the synthetic fixtures in <code>scripts/recomp/test_*.py</code> are tracked</dd>
     <dt>Used by</dt><dd><a href="../subsystems/cutscene.html">cutscene</a> camera parity, <a href="../subsystems/audio.html">audio</a> sequencer parity, the arts-voice pins in <a href="../subsystems/battle-action.html">battle action</a></dd>
   </dl>
 </section>
@@ -39,11 +39,11 @@
 <section class="doc-section" id="terms">
   <h2>Terms</h2>
   <dl class="kv terms">
-    <dt>Trace</dt><dd>A text file with one JSON object per frame (JSONL), holding the values read that frame.</dd>
+    <dt>Trace</dt><dd>A text file with one JSON object per frame (JSONL), with the values read on that frame.</dd>
     <dt>Channel</dt><dd>One quantity followed through a trace, such as <code>cam.yaw</code> or <code>player.x</code>. The diff reports each channel separately.</dd>
     <dt>Retail units</dt><dd>The game's own number formats: angles in 12 bits (4096 is a full turn), positions in the game's world units. The engine converts to these before writing, so the two traces compare directly.</dd>
     <dt>Save state, slot</dt><dd>A <a href="../reference/glossary.html#t-save-state">snapshot of the whole running game</a>. The recomp keeps numbered slots of them.</dd>
-    <dt>Fingerprint</dt><dd>The scene name and game-mode word read back after a load. It is how a script proves it is in the state it meant to load.</dd>
+    <dt>Fingerprint</dt><dd>The scene name and game-mode word read back after a load. A script compares it with the expected values to check that the right state was loaded.</dd>
     <dt>Beat</dt><dd>One step of a scripted scene: a camera cut, a line of dialogue, a walk.</dd>
     <dt>SPU, key-on</dt><dd>The SPU is the PlayStation's sound chip. A <em>key-on</em> is the instant the music driver tells one of its 24 voices to start a note.</dd>
   </dl>
@@ -51,7 +51,7 @@
 
 <section class="doc-section" id="quick-start">
   <h2>Quick start</h2>
-  <p>Five commands take a scene from "looks off" to a first divergent frame. The first three talk to the recomp; the fourth runs the engine; the fifth compares.</p>
+  <p>Five commands find the first frame on which a scene differs. The first three talk to the recomp, the fourth runs the engine and the fifth compares the two traces.</p>
   <ol class="steps steps-vertical">
     <li><b>Launch the recomp</b><span>Start a headless instance and wait for its debug server to answer.
       <div class="cli"><code>python3 scripts/recomp/probe.py --port 4494 launch --cache-dir /tmp/mycache --wait-tcp</code></div></span></li>
@@ -96,10 +96,10 @@
     <span class="notice-title"><code>cam.eye</code> / <code>cam.focus</code> are not a world-space eye and look-at</span>
     <p>They are the retail camera globals verbatim.</p>
     <ul>
-      <li><code>eye</code> is the <em>eye-space translation trio</em>: the post-rotation <code>(dx, dy, depth)</code> of the projection, in a space carrying retail's 6&times; world scale.</li>
+      <li><code>eye</code> is the <em>eye-space translation trio</em>: the post-rotation <code>(dx, dy, depth)</code> of the projection, in a space that uses retail's 6&times; world scale.</li>
       <li><code>focus</code> is stored <em>negated in X and Z</em>.</li>
     </ul>
-    <p>An engine side that emits a world-space pair here diverges totally on both channels in every scene, looks exactly like a camera bug, and cannot be fixed by any change to the camera. Check the convention before reading a camera divergence.</p>
+    <p>If the engine side writes a world-space pair here, both channels differ on every frame of every scene. The result looks like a camera bug, but no change to the camera can fix it. Check the convention before you read a camera divergence.</p>
   </aside>
   <p>Each channel is read from a fixed place on each side and compared by a rule that suits its type:</p>
   <table>
@@ -120,7 +120,7 @@
 <section class="doc-section" id="capture">
   <h2>Capturing and diffing</h2>
   <h3 id="capture-engines">Capture modes</h3>
-  <p><code>trace_capture.py --engine</code> picks how retail's memory is sampled. The ring is exact but small; the poll is unbounded but can miss frames.</p>
+  <p><code>trace_capture.py --engine</code> picks how retail's memory is sampled. The ring samples every frame but covers a limited number of bytes. The poll has no size limit but can miss frames.</p>
   <table>
     <thead><tr><th><code>--engine</code></th><th>Property</th><th>Use when</th></tr></thead>
     <tbody>
@@ -131,19 +131,19 @@
   <h3 id="alignment">Alignment</h3>
   <p>The two sides count frames from unrelated starting points, so the diff first has to line them up.</p>
   <ul class="bullets">
-    <li>Default: the <strong>first camera change</strong> on each side - the two sides boot from unrelated frame counters, but the first scripted cut is the same event. <code>--offset N</code> overrides; first frames are the fallback when neither side has a cut.</li>
+    <li>Default: the <strong>first camera change</strong> on each side. The two sides start from unrelated frame counters, but the first scripted cut is the same event on both. <code>--offset N</code> sets the offset by hand. When neither side has a cut, the first frames are aligned.</li>
     <li><code>sim-trace</code>'s first record is a pre-tick boot sample, so the engine camera always "changes" between its first two lines; <code>--skip-lead-b</code> (default 1) drops it.</li>
     <li>A first divergence with no context rows above it is the first frame of the <em>overlap</em>, not the end of a matching run.</li>
-    <li>Right after a savestate load the camera can sit static for a settle window; capture longer and let alignment find the first change.</li>
+    <li>Right after a savestate load the camera can stay still for a few seconds. Capture for longer and let the alignment find the first change.</li>
   </ul>
   <h3 id="reading-a-divergence">Reading a camera divergence</h3>
   <p>Before reading a position gap as a pose error, rule out a <strong>timeline-phase difference</strong>: the two sides may be at different points of the same scene.</p>
   <ul class="bullets">
-    <li><code>sim-trace</code> boots a scene cold at frame 0, while a retail capture usually arrives through the prologue chain several beats in. So the engine's beat 0 can be compared against retail's beat 5.</li>
-    <li>A scene where the cold-booted engine runs no camera script at all reads the same way: that is a beat gated on <a href="../reference/glossary.html#t-story-flag">story flags</a> the arrival sets.</li>
+    <li><code>sim-trace</code> boots a scene cold at frame 0, while a retail capture usually arrives through the prologue chain several beats in. The diff may then compare the engine's beat 0 with retail's beat 5.</li>
+    <li>In some scenes the cold-booted engine runs no camera script, and the result looks the same. The camera beat there depends on <a href="../reference/glossary.html#t-story-flag">story flags</a> that are set on the way into the scene.</li>
   </ul>
   <aside class="callout callout-limit">
-    <p class="callout-title">What it cannot see</p>
+    <p class="callout-title">Limits</p>
     <ul>
       <li>It cannot tell a timeline-phase difference from a pose error. Telling them apart needs the engine driven <em>through</em> the chain that leads into the scene.</li>
       <li>A channel present on only one side is reported and skipped, so a quantity the engine does not emit is never compared.</li>
@@ -153,22 +153,22 @@
   <details class="disclosure">
     <summary>Getting into a scene the opening chain does not reach</summary>
     <div class="disclosure-body">
-      <p>Three routes, cheapest first:</p>
+      <p>There are three ways, quickest first:</p>
       <ol>
-        <li><strong>A parked savestate (seconds).</strong> <code>probe.py load-state N --expect-scene ... --expect-mode ...</code>. Verify liveness by sampling <code>frame</code> twice. Slots drift (F1-F12 in a windowed run overwrites one): the fingerprint is the evidence, not the slot number. The name-entry screen shares the field mode word, so screenshot when in doubt.</li>
-        <li><strong>Cold boot and a memory-card load (minutes).</strong> Reaches anywhere a save reaches. The runtime resolves the card next to the <strong>executable</strong>, never the cwd. Seed <code>build-dbg/card1.mcd</code> from a real card (back it up), confirm with <code>save-tool saves</code>, then drive <code>START &rarr; DOWN &rarr; CROSS &rarr; CROSS &rarr; CROSS &rarr; UP &rarr; CROSS</code>, screenshotting each screen.</li>
-        <li><strong>A warp into a minigame (seconds).</strong> <code>minigame_warp.py --from-slot N --sub-id K</code> replays the field VM's op-<code>0x3E</code> door-warp writes from any field state. The scene name is <strong>not</strong> a fingerprint here (it holds the host scene); identify a dome state by <code>mode == 0x15</code> + sub-id global <code>0x8007BA34</code> + the match phase byte.</li>
+        <li><strong>A parked savestate (seconds).</strong> <code>probe.py load-state N --expect-scene ... --expect-mode ...</code>. Verify liveness by sampling <code>frame</code> twice. The contents of a slot can change (F1-F12 in a windowed run overwrites one), so trust the fingerprint and not the slot number. The name-entry screen shares the field mode word, so screenshot when in doubt.</li>
+        <li><strong>Cold boot and a memory-card load (minutes).</strong> This reaches any place that a memory-card save reaches. The runtime looks for the card next to the <strong>executable</strong>, never in the current directory. Seed <code>build-dbg/card1.mcd</code> from a real card (back it up), confirm with <code>save-tool saves</code>, then drive <code>START &rarr; DOWN &rarr; CROSS &rarr; CROSS &rarr; CROSS &rarr; UP &rarr; CROSS</code>, screenshotting each screen.</li>
+        <li><strong>A warp into a minigame (seconds).</strong> <code>minigame_warp.py --from-slot N --sub-id K</code> replays the field VM's op-<code>0x3E</code> door-warp writes from any field state. The scene name is <strong>not</strong> a fingerprint here (it is still the scene you warped from). Identify a dome state by <code>mode == 0x15</code> + sub-id global <code>0x8007BA34</code> + the match phase byte.</li>
       </ol>
-      <p>Route 2 has four traps:</p>
+      <p>Four things can go wrong on route 2:</p>
       <ul>
         <li>the title cursor starts on <code>NEW GAME</code>;</li>
         <li>the load confirm defaults to <code>No</code>;</li>
         <li>the title times out back to the attract demo (poll for mode <code>0x17</code> and press immediately);</li>
         <li><code>START</code> does not always skip the demo.</li>
       </ul>
-      <p>Capturing a slot (<code>save_savestate</code>) is staged like a load and is believed only after three checks:</p>
+      <p>Capturing a slot (<code>save_savestate</code>) is staged like a load. Use the slot only after three checks:</p>
       <ol>
-        <li>the <code>.pst</code> carries a non-zero resume PC (<code>preflight.py --slot N</code>);</li>
+        <li>the <code>.pst</code> has a non-zero resume PC (<code>preflight.py --slot N</code>);</li>
         <li>a <strong>fresh</strong> process's load lands on the expected fingerprint;</li>
         <li>a scripted input advances the state.</li>
       </ol>
@@ -177,14 +177,14 @@
   <details class="disclosure">
     <summary>The savestate-resume fix and its preflight</summary>
     <div class="disclosure-body">
-      <p>Stock, the recomp runtime cannot resume a savestate. Its loader forces the PC back to the game entry (the BSS-clear routine), so every load restores RAM and immediately wipes the game-mode word, and acks <code>{"ok":true}</code> either way.</p>
-      <p><code>apply_boot_state_fix.py</code> rewrites the one line (honour the recorded resume PC). It is a script rather than a <code>.patch</code> so no PolyForm-licensed source is vendored.</p>
+      <p>The unmodified recomp runtime cannot resume a savestate. Its loader forces the PC back to the game entry (the BSS-clear routine), so every load restores RAM and immediately wipes the game-mode word. The server still replies <code>{"ok":true}</code>.</p>
+      <p><code>apply_boot_state_fix.py</code> rewrites the one line so that the loader uses the recorded resume PC. It is a script rather than a <code>.patch</code> so that no PolyForm-licensed source is copied into this repository.</p>
       <p>Then build the <code>psx-runtime</code> target, <strong>not</strong> the executable-named target, which make treats as already satisfied and silently skips.</p>
       <p>Three different faults produce the same failed load:</p>
       <table>
         <thead><tr><th>Fault</th><th>Signal</th><th>Fix</th></tr></thead>
         <tbody>
-          <tr><td>Self-wiping runtime</td><td><code>boot_state.c</code> carries <code>cpu-&gt;pc = entry_pc</code></td><td><code>apply_boot_state_fix.py</code></td></tr>
+          <tr><td>Self-wiping runtime</td><td><code>boot_state.c</code> contains <code>cpu-&gt;pc = entry_pc</code></td><td><code>apply_boot_state_fix.py</code></td></tr>
           <tr><td>Stale build</td><td>binary older than <code>boot_state.c</code></td><td><code>make psx-runtime</code></td></tr>
           <tr><td>Stale snapshot</td><td>the <code>.pst</code> records <code>pc == 0</code></td><td>recapture that slot</td></tr>
         </tbody>
@@ -193,7 +193,7 @@
     </div>
   </details>
   <details class="disclosure">
-    <summary>Debug-server protocol traps <code>probe.py</code> bakes in</summary>
+    <summary>Debug-server protocol details that <code>probe.py</code> handles</summary>
     <div class="disclosure-body">
       <ul class="bullets">
         <li><strong>One request per connection</strong> - the server closes the socket after every response.</li>
@@ -210,17 +210,17 @@
 
 <section class="doc-section" id="note-differential">
   <h2>Note-level audio differential</h2>
-  <p>The same shape applied to music: instead of camera channels per frame it compares the stream of <em>key-ons</em> a sequencer asked the SPU for. Both sides snapshot the same instant (sample start address, pitch, per-voice volumes, ADSR words), so a divergence localises directly:</p>
+  <p>This is the same comparison applied to music. Instead of camera channels per frame, it compares the stream of <em>key-ons</em> that a sequencer requested from the SPU. Both sides record each voice at its key-on (sample start address, pitch, per-voice volumes, ADSR words), so the kind of divergence shows where the fault is:</p>
   <ul class="bullets">
-    <li>a missing key-on means the sequencer never asked;</li>
-    <li>a wrong start address means tone selection diverged;</li>
+    <li>a missing key-on means the sequencer never requested the note;</li>
+    <li>a wrong start address means the sequencer chose a different tone;</li>
     <li>a wrong pitch means the note or its bend resolved differently.</li>
   </ul>
   <p>The three commands capture retail, capture the engine, and compare:</p>
   <div class="cli"><code>python3 scripts/recomp/audio_note_capture.py --port 4472 --seconds 30 --out /tmp/scratch/recomp_notes.jsonl --summary</code></div>
   <div class="cli"><code>./target/release/note-trace --extracted extracted --track 0 --frames 1800 --out /tmp/scratch/engine_notes.jsonl</code></div>
   <div class="cli"><code>python3 scripts/recomp/note_diff.py /tmp/scratch/recomp_notes.jsonl /tmp/scratch/engine_notes.jsonl</code></div>
-  <p>Four rules keep a note capture honest:</p>
+  <p>A note capture is valid only if you follow four rules:</p>
   <table>
     <thead><tr><th>Rule</th><th>Why</th></tr></thead>
     <tbody>
@@ -230,7 +230,7 @@
       <tr><td>Alignment is on note <em>ordinal</em></td><td>Captures start mid-track and the frame counters have unrelated origins.</td></tr>
     </tbody>
   </table>
-  <p class="hint">The <code>v</code> (voice index) channel differs whenever any other channel does - voice allocation order is an effect, not a finding. The volume domain the key-on carries is retail's 14-bit SPU range (<code>FUN_80067550</code>'s chain), and a program resolves to its tone page by rank among the used programs (<code>FUN_80068d94</code> / <code>FUN_80068b98</code>).</p>
+  <p class="hint">The <code>v</code> (voice index) channel differs whenever any other channel does, because the voice allocation order depends on the note stream. Do not treat it as a separate finding. Key-on volumes use retail's 14-bit SPU range (<code>FUN_80067550</code>'s chain), and a program resolves to its tone page by rank among the used programs (<code>FUN_80068d94</code> / <code>FUN_80068b98</code>).</p>
 </section>
 
 <section class="doc-section" id="xa-cue">
@@ -242,7 +242,7 @@
     <li><b>Detect</b><span>It detects an edge on the play-state write.</span></li>
     <li><b>Resolve</b><span>It resolves the staged disc location against the clip table to name the <code>XA&lt;n&gt;.XA</code> file.</span></li>
   </ol>
-  <p>It is the instrument behind the arts-voice channel pins in <code>legaia_art::arts_voice</code>.</p>
+  <p>The arts-voice channel pins in <code>legaia_art::arts_voice</code> were measured with this tool.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
