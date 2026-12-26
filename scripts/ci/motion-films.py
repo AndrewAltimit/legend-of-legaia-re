@@ -320,7 +320,7 @@ def measure(film, retail, out, worst=0):
     with open(out / "scores.csv", "w") as f:
         f.write("retail_pass,engine_pass,vsync,exact,step\n")
         for s in rows:
-            f.write(f"{s['rp']},{s['ep']},{s['vsync']},{s['exact']:.4f},{s['step']:.4f}\n")
+            f.write(f"{s['rp']},{s['ep']},{s['vsync']},{s['exact']:.6f},{s['step']:.6f}\n")
     n = len(rows)
     return dict(recording=hashlib.sha256((retail / "frames.raw.gz").read_bytes()).hexdigest()[:16],
                 passes=n, exact=round(sum(s["exact"] for s in rows) / n, 4),

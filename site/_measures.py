@@ -70,6 +70,7 @@ class Measure:
     band_title: str = ""
     rows: list[Row] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    usual: str = "No cause recorded."  # said of a recording with no entry in differences.toml
 
 
 def _json(name: str) -> dict:
@@ -253,9 +254,10 @@ def cutscenes() -> Measure | None:
         bands=_bands([v["camera"] / max(1, v["vsyncs"]) for v in films.values()], (0.01, 0.1, 0.25),
                      ("never off", "off for up to 1% of the scene", "1% to 10%", "10% to 25%", "more than 25%")),
         band_title="Cutscenes by how long the camera is off",
-        rows=[Row(k, f"off for {v['camera'] / VSYNC:.1f} of {v['vsyncs'] / VSYNC:.0f} seconds",
+        rows=[Row(k, f"off for {v['camera'] / VSYNC:.1f} of the {v['vsyncs'] / VSYNC:.0f} seconds compared",
                   v["camera"], strips.get(k, {}).get("strip", ""), strips.get(k, {}).get("vsyncs", 0) / VSYNC)
-              for k, v in off.items()])
+              for k, v in off.items()],
+        usual="Not looked into on its own. Nearly all of the difference in this set is frame timing.")
 
 
 def mix() -> Measure | None:
@@ -423,20 +425,30 @@ def pace() -> Measure | None:
     bands = _bands([abs(v["worst"]) for v in same.values()], timelines.LEVELS["pace"], PACE_LABELS)
     if other:
         bands.append(("played another turn, not comparable", other, 5))
-    ends = sum(v["length"][0] != v["length"][1] for v in same.values())
+    waits = {k: v for k, v in same.items() if v["wall"]}
+    ends = sum(v["length"][0] - v["over"][0] != v["length"][1] - v["over"][1] for v in same.values())
+    notes = [f"{n_of(ends)} of the {n_of(len(same))} comparable actions end at another moment."]
+    if waits:
+        most = max(abs(v["wall"]) for v in waits.values()) / VSYNC
+        notes.append(
+            f"With the waits counted, {n_of(len(waits))} of the {n_of(len(same))} drift, by up to {most:.0f} seconds. The largest "
+            "are summons: while a voice line plays, the emulator waits on its disc drive for far longer than a console is "
+            "estimated to, so the recording is the slow side.")
+    if other:
+        notes.append(f"{plural(other, 'action')} rolled another hit or reaction than the recording and so played out "
+                     "differently. They are counted as differing.")
     return Measure(
         "pace", "battle actions", "drift from the recording at some point",
         "The battle recordings again, now with the port keeping its own time and drawing its own random numbers, as it "
-        "does for a player. Both sides start together and are never lined up again. "
-        f"{n_of(ends)} of {n_of(len(same))} comparable actions end at another moment.",
-        "The speed on a real console. The recordings and the timing used here are an emulator's, and in play "
-        "the port uses its estimate of a console's timing, under which some actions run faster.",
+        "does for a player. Both sides start together and are never lined up again. Moments when the game waits, mostly for "
+        "the disc, are left out on both sides.",
+        "Those waits, or the speed on a real console. The recordings are an emulator's, and in play the port uses an "
+        "estimate of a console's timing instead.",
         DOCS + "tooling/cast-sequence-oracle/own-pace.md", "How battle speed is measured",
         len(films), len(off) + other, "pace", bands=bands, band_title="Battle actions by the largest drift",
         rows=[Row(k, f"up to {abs(v['worst']) / VSYNC:.2f} s {'late' if v['worst'] > 0 else 'early'}", abs(v["worst"]),
-                  v.get("strip", ""), v["length"][0] / VSYNC) for k, v in off.items()],
-        notes=[f"{plural(other, 'action')} rolled another hit or reaction than the recording and so played out "
-               "differently. They are counted as differing."] if other else [])
+                  v.get("strip", ""), v["length"][0] / VSYNC) for k, v in off.items()], notes=notes,
+        usual="Not looked into on its own. The usual cause is a frame whose length was predicted wrongly.")
 
 
 def scene_length() -> Measure | None:
@@ -597,8 +609,8 @@ def rows_html(m: Measure, names: dict, limit: int, known: bool = True, with_ids:
             shown += f" <code>{html.escape(r.id)}</code>"
         svg = (f'<div class="cmp-strip">{strip_svg(r.strip, r.seconds, text)}<span>{clock(r.seconds)}</span></div>'
                if r.strip else "")
-        why = (f'<p class="cmp-known">{html.escape(cause) if cause else "No cause recorded."}</p>'
-               if known and (cause or r.strip) else "")
+        why = (f'<p class="cmp-known">{html.escape(cause or m.usual)}</p>'
+               if known and (cause or m.kind) else "")
         out.append(f'<li><p class="cmp-name">{shown}<span>{html.escape(r.score)}</span></p>{svg}{why}</li>')
     return f'<ol class="cmp-rows">{"".join(out)}</ol>' if out else ""
 
@@ -624,7 +636,7 @@ def _more_line(m: Measure, prefix: str) -> str:
 
 def lead_html(m: Measure, prefix: str, names: dict, limit: int, split: bool = False) -> str:
     has_strip = m.kind and any(r.strip for r in m.rows[:limit])
-    rows = rows_html(m, names, limit) if has_strip or m.id == "stills" else ""
+    rows = rows_html(m, names, limit) if m.kind or m.id == "stills" else ""
     notes = "".join(f"<p>{html.escape(x)}</p>" for x in m.notes)
     if notes:
         notes = f'<details class="cmp-about"><summary>More about this count</summary>{notes}</details>'
@@ -702,7 +714,7 @@ def home_section(prefix: str = "") -> str:
         more = [ms[i] for i in g.more if i in ms]
         if not leads and not more:
             continue
-        body = [lead_html(m, prefix, names, 3 if len(leads) == 1 else 2, g.split) for m in leads]
+        body = [lead_html(m, prefix, names, 2, g.split) for m in leads]
         if more:
             body.append(f'<ul class="cmp-more">{"".join(_more_line(m, prefix) for m in more)}</ul>')
         if g.extra and (text := g.extra()):

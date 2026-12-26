@@ -42,6 +42,13 @@ The same battle recordings appear twice on purpose. On retail's frame steps and
 random numbers they test drawing, and most of them agree. On the port's own
 they also test pace, and fewer do.
 
+The speed group counts drift on the game's clock, which leaves out the vsyncs a
+frame ran past its step on both sides (`game` in
+[own pace](cast-sequence-oracle/own-pace.md#reading-it)). PCSX-Redux spends about
+two thirds of a frame on disc polls under a voice line and a console about a
+ninth, so with those vsyncs counted a summon's recording falls many seconds
+behind the port. The page states that figure beside the count.
+
 A battle film on the port's own random numbers can roll another hit or reaction
 than its recording. Its drift then measures the roll, so it is counted as
 differing and listed as not comparable.
@@ -66,7 +73,7 @@ part, so it has no game data. The levels, from the `LEVELS` table in
 | Pictures | Largest share of differing pixels in a frame | 0, 0.1%, 1%, 5% |
 | Camera | Share of vsyncs with another camera | 0, 25%, 50%, 75% |
 | Sound | Largest difference of a second's level | 2.5, 4, 6, 10 dB |
-| Pace | Largest distance from retail | 0, 3, 9, 30 vsyncs |
+| Pace | Largest distance from retail on the game's clock | 0, 3, 9, 30 vsyncs |
 
 The baselines hold one score a film, so the strips come from the output of a
 film run:
@@ -78,7 +85,8 @@ scripts/ci/film-timelines.py --check                                 # disc-free
 ```
 
 `--check` compares the file with the baselines. A strip belongs to its row when
-both have about the same amount of difference. The site leaves out a strip that
+both have about the same number of differing samples and, for pictures, about
+the same score. The site leaves out a strip that
 does not, and the check fails when many films of a set have none. Run the
 film tool of that set again and pass its output directory to `--from`.
 The home page has no side-by-side clips, because recordings of the original

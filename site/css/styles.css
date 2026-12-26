@@ -3943,6 +3943,8 @@ details.series-box[open] > summary { display: none; }
 @media (max-width: 860px) {
   .cmp-grid, .cmp-wide .cmp-body, .cmp-split .cmp-measure { grid-template-columns: minmax(0, 1fr); }
   .cmp-gaps ul { columns: 1; }
+  /* On a phone the largest difference is enough; the list has the rest. */
+  .cmp-chart .cmp-rows li:nth-child(n+2) { display: none; }
 }
 @media (max-width: 540px) { .cmp-card, .cmp-gaps { padding: 0.9rem 0.95rem; } }
 @media (forced-colors: active) {

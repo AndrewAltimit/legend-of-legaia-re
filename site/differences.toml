@@ -103,6 +103,23 @@ measure = "cutscenes"
 id = "zeto_defeat"
 title = "Zeto's defeat"
 
+# --- battle speed -----------------------------------------------------------------------------
+
+[[recording]]
+measure = "pace"
+id = "garmel_approach_m029"
+title = "An attack by the party in Zeto's Dungeon"
+
+[[recording]]
+measure = "pace"
+id = "jou_nightmare_forced_fatal_decision"
+title = "Nightmare's Fatal Decision"
+
+[[recording]]
+measure = "pace"
+id = "rugi_rogue_pre_element_change__AF"
+title = "Rogue's Element Change"
+
 # --- played sound -----------------------------------------------------------------------------
 
 [[recording]]
@@ -179,9 +196,9 @@ link = "The recordings"
 
 [[gap]]
 measure = "motion"
-ids = ["hub_lost", "hub_won", "baka_payout", "baka_lose"]
-title = "Returning to the casino hall after a contest"
-text = "The pictures differ visibly in the recordings that end a Muscle Dome course or a Baka Fighter duel. No cause has been recorded."
+ids = ["baka_payout", "baka_lose"]
+title = "Baka Fighter"
+text = "The recordings of whole duels have pictures that differ for most of their length. No cause has been recorded."
 href = "tooling/score-distribution.html#motion"
 link = "The recordings"
 

@@ -137,18 +137,24 @@ def pixels_like(film: Path, meta: dict, tick: int):
 
 
 def drift_track(film: Path) -> list[tuple[int, int]]:
-    """`(vsync, port - retail)` over the action's paired vsyncs: `score`'s drift, a vsync at a time."""
+    """`(vsync, port - retail)` over the action's paired vsyncs, on the game clock: `score`'s `game`, a
+    vsync at a time, with the vsyncs a frame ran past its step left out on both sides."""
     try:
         cam = [r for r in rows(film / "camera.csv") if r["tick"]]
-        r_meta = rows(film / "retail/meta.csv")
+        r_meta, e_meta = rows(film / "retail/meta.csv"), rows(film / "engine/meta.csv")
     except (OSError, ValueError, KeyError):
         return []
     if not cam:
         return []
     start, base = int(cam[0]["vsync"]), int(cam[0]["tick"]) - int(cam[0]["vsync"])
     stop = action_end([(int(r["vsync"]), key(r)) for r in r_meta if int(r["vsync"]) >= start])
-    return [(int(r["vsync"]), int(r["tick"]) - base - int(r["vsync"])) for r in cam
-            if stop is None or int(r["vsync"]) < stop]
+    spent, over = {}, 0
+    for r in e_meta:
+        spent[int(r["tick"])] = over
+        over += r.get("over") == "1"
+    return [(int(r["vsync"]), int(r["tick"]) - base - start - spent[int(r["tick"])] - g)
+            for r, g in zip(cam, game_times(cam))
+            if (stop is None or int(r["vsync"]) < stop) and int(r["tick"]) in spent]
 
 
 def score(film: Path, pictures: bool = False) -> dict | None:

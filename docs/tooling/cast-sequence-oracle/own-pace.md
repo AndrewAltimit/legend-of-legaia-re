@@ -22,8 +22,8 @@ of them. The child writes its rows without drawing (`LEGAIA_DIAG_CAST_SEQ_EVERY=
 times that. The tool is a report and has no ratchet.
 
 A short summary of a full run is committed in `scripts/ci/film-timelines.json`, for the speed group
-of the site's home page: the widest drift of each film, both lengths, and where in the film it drifts.
-`film-timelines.py --from pace=DIR` refreshes it ([timelines](../score-distribution.md#timelines)).
+of the site's home page: the widest drift of each film with and without the vsyncs a frame ran past
+its step, both lengths, and where in the film it drifts. `film-timelines.py --from pace=DIR` refreshes it ([timelines](../score-distribution.md#timelines)).
 
 ## Reading it
 

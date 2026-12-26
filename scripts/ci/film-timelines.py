@@ -59,6 +59,7 @@ KIND = {"cutscene": "camera", "cutscene-story": "camera", "motion": "picture", "
 BASELINES = {"cutscene": "cutscene", "cutscene-story": "cutscene-story", "motion": "motion-films",
              "battle": "film-strict", "played-sound": "played-sound"}
 SLACK = (3, 0.05)  # samples, or this share of the baseline's count, whichever is more
+MEAN_SLACK = (0.0005, 0.10)  # the same for the mean share of a picture that differs
 MISSING = (2, 0.10)  # films of a section whose strip may be left out of the page, or this share of them
 PRICE_SOURCES = ("crates/engine-*/src/**/*cost*.rs", "crates/engine-*/src/**/*frame_step*.rs")
 
@@ -98,7 +99,8 @@ def strip(samples: list[tuple[int, float]], kind: str, buckets: int = BUCKETS) -
 
 
 def baseline(section: str) -> dict:
-    """A section's baseline rows as `{film: (recording, samples that differ, samples)}`."""
+    """A section's baseline rows as `{film: (recording, samples that differ, samples, mean)}`; `mean` is the
+    share of the picture that differs, or `None` for the sections without pictures."""
     try:
         doc = json.loads((CI / f"{BASELINES[section]}-baseline.json").read_text())
     except (OSError, ValueError):
@@ -109,13 +111,13 @@ def baseline(section: str) -> dict:
         if not isinstance(r, dict):
             continue
         if section.startswith("cutscene"):
-            row = r["recording"], r["camera"], r["vsyncs"]
+            row = r["recording"], r["camera"], r["vsyncs"], None
         elif section == "motion":
-            row = r["recording"], r["passes"] - r["identical"], r["passes"]
+            row = r["recording"], r["passes"] - r["identical"], r["passes"], 1 - r["exact"]
         elif section == "battle":
-            row = None, r["pairs"] - r["identical"], r["pairs"]
+            row = None, r["pairs"] - r["identical"], r["pairs"], 1 - r["exact"]
         else:  # a share of seconds: the film's own length is not in its row
-            row = r["recording"], round(1 - r["within"], 3), 1
+            row = r["recording"], round(1 - r["within"], 3), 1, None
         out[name] = row
     return out
 
@@ -132,7 +134,7 @@ def read_section(section: str, root: Path) -> dict:
     base, out = baseline(section), {}
     cut = module("cutscene-films") if section.startswith("cutscene") else None
     cache = REPO / "captures/film-retail" / section
-    for name, (rec, _, _) in sorted(base.items()):
+    for name, (rec, *_) in sorted(base.items()):
         try:
             if cut:
                 retail, engine = table(cache / name / "walk_film.csv"), table(root / name / "engine.csv")
@@ -159,6 +161,8 @@ def read_section(section: str, root: Path) -> dict:
             continue
         out[name] = {"recording": rec, "off": off, "of": len(samples),
                      "vsyncs": samples[-1][0] - samples[0][0] + 1, "strip": strip(samples, kind)}
+        if kind == "picture":
+            out[name]["mean"] = round(sum(v for _, v in samples) / len(samples), 5)
     return out
 
 
@@ -182,10 +186,12 @@ def read_pace(root: Path) -> dict:
     for name, r in sorted(done.items()):
         if name not in sets:
             continue
-        row = {"group": r["group"], "worst": r["worst"], "drift": round(r["drift"], 2), "length": r["length"],
-               "steps": round(r["steps"], 3), "camera": round(r["camera"], 3), "same_turn": r["same_game"]}
-        if r["worst"]:
-            row["strip"] = strip([(v, abs(d)) for v, d in pace.drift_track(root / sets[name] / name)], "pace")
+        track = pace.drift_track(root / sets[name] / name)
+        # `worst` is on the game clock; `wall` counts the waits past a frame's step as well.
+        row = {"group": r["group"], "worst": max((d for _, d in track), key=abs, default=0), "wall": r["worst"],
+               "length": r["length"], "over": r["over"], "same_turn": r["same_game"]}
+        if row["worst"]:
+            row["strip"] = strip([(v, abs(d)) for v, d in track], "pace")
         out[name] = row
     return out
 
@@ -202,7 +208,7 @@ def dump(doc: dict) -> str:
 
 def strip_problem(section: str, name: str, row: dict | None, want: tuple) -> str | None:
     """Why a film's strip does not belong to its baseline row, or `None`."""
-    rec, off, of = want
+    rec, off, of, mean = want
     if row is None:
         return f"{section} {name}: differs in the baseline and has no timeline" if off else None
     if rec is not None and row["recording"] != rec:
@@ -211,6 +217,8 @@ def strip_problem(section: str, name: str, row: dict | None, want: tuple) -> str
     room = 0.05 if section == "played-sound" else max(SLACK[0], SLACK[1] * off)
     if abs(have - off) > room or bool(off) != bool(have):
         return f"{section} {name}: the timeline has {round(have, 3)} samples off, the baseline {off}"
+    if mean is not None and abs(row["mean"] - mean) > max(MEAN_SLACK[0], MEAN_SLACK[1] * mean):
+        return f"{section} {name}: the timeline has {row['mean']:.4f} of the picture off, the baseline {mean:.4f}"
     return None
 
 
@@ -228,7 +236,7 @@ def problems(doc: dict, bases: dict[str, dict], pace_films: set[str]) -> tuple[l
         have = secs.get(s, {})
         mine = [p for n, want in sorted(base.items()) if (p := strip_problem(s, n, have.get(n), want))]
         loose += mine
-        differ = sum(off > 0 for _, off, _ in base.values())
+        differ = sum(off > 0 for _, off, *_ in base.values())
         if len(mine) > max(MISSING[0], MISSING[1] * differ):
             bad.append(f"{s}: {len(mine)} of {differ} films that differ have no timeline of their own")
     have = secs.get("pace", {}).keys()
@@ -243,19 +251,20 @@ def self_test() -> int:
     assert strip([(0, 1.0), (1, 0.0), (2, 0.0), (3, 0.0)], "camera", 2) == "2."
     assert strip([(0, 2.5), (60, 2.6), (120, 11.0)], "sound", 3) == ".14"
     assert [level("pace", v) for v in (0, 3, 4, 9, 10, 31)] == [0, 1, 2, 2, 3, 4]
-    row = {"recording": "a", "off": 10, "of": 90}
-    assert strip_problem("motion", "f", row, ("a", 11, 90)) is None
-    assert "another recording" in strip_problem("motion", "f", row, ("b", 10, 90))
-    assert "samples off" in strip_problem("motion", "f", row, ("a", 40, 90))
-    assert "no timeline" in strip_problem("motion", "f", None, ("a", 1, 90))
-    assert strip_problem("motion", "f", None, ("a", 0, 90)) is None
-    assert strip_problem("motion", "f", row, ("a", 0, 90)) is not None
+    row = {"recording": "a", "off": 10, "of": 90, "mean": 0.002}
+    assert strip_problem("motion", "f", row, ("a", 11, 90, 0.002)) is None
+    assert "another recording" in strip_problem("motion", "f", row, ("b", 10, 90, 0.002))
+    assert "samples off" in strip_problem("motion", "f", row, ("a", 40, 90, 0.002))
+    assert "no timeline" in strip_problem("motion", "f", None, ("a", 1, 90, 0.002))
+    assert strip_problem("motion", "f", None, ("a", 0, 90, 0.002)) is None
+    assert strip_problem("motion", "f", row, ("a", 0, 90, 0.002)) is not None
+    assert "of the picture off" in strip_problem("motion", "f", row, ("a", 10, 90, 0.13))
     doc = {"_doc": "d", "prices": "p", "sections": {"motion": {"f": row}, "pace": {"x": {}}}}
     assert json.loads(dump(doc)) == doc
-    assert problems(doc, {"motion": {"f": ("a", 10, 90)}}, {"x"}) == ([], [])
-    assert len(problems(doc, {"motion": {"f": ("a", 40, 90)}}, {"x"})[0]) == 1
-    assert problems(doc, {"motion": {"f": ("a", 40, 90)}}, {"x"})[1] == []
-    many = {f"g{i}": ("a", 40, 90) for i in range(5)}
+    assert problems(doc, {"motion": {"f": ("a", 10, 90, 0.002)}}, {"x"}) == ([], [])
+    assert len(problems(doc, {"motion": {"f": ("a", 40, 90, 0.002)}}, {"x"})[0]) == 1
+    assert problems(doc, {"motion": {"f": ("a", 40, 90, 0.002)}}, {"x"})[1] == []
+    many = {f"g{i}": ("a", 40, 90, 0.002) for i in range(5)}
     assert len(problems(doc, {"motion": many}, {"x", "y"})[1]) == 2
     print("[film-timelines] self-test ok")
     return 0
@@ -271,7 +280,7 @@ def main() -> int:
     if a.self_test:
         return self_test()
     if a.list_battle:
-        print(",".join(n for n, (_, off, _) in sorted(baseline("battle").items()) if off))
+        print(",".join(n for n, (_, off, *_) in sorted(baseline("battle").items()) if off))
         return 0
     doc = load()
     if a.sources:
