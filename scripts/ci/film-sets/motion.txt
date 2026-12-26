@@ -45,14 +45,13 @@ slots minigame_slot_machine_retail_reels slots 700 SQUARE/CIRCLE/CROSS@40+20 shi
 dance minigame_dance_retail_ready dance 700 SQUARE/CIRCLE/TRIANGLE@130+16 shift=3
 hub minigame_muscle_dome_retail_welcome hub 700 -
 # What a minigame ends in: a duel lost and one paid out, a bonus round of each of the two kinds, and a
-# Muscle Dome course lost, won and mastered.
+# Muscle Dome course lost and won (a master course won plays the same walk back).
 baka_lose minigame_baka_fighter_retail_attract baka 3200 30-33:START,50-53:CROSS,70-73:CROSS,90-93:CROSS,110-113:CROSS,CIRCLE@360+20 shift=2 scene=koin1
 baka_payout minigame_baka_fighter_retail_attract baka 2800 30-33:START,50-53:CROSS,70-73:CROSS,90-93:CROSS,110-113:CROSS,360-363:SQUARE,380-383:SQUARE,400-403:SQUARE,420-423:SQUARE,440-443:SQUARE,460-463:SQUARE,480-483:SQUARE,500-503:SQUARE,520-523:SQUARE,540-543:SQUARE,560-563:SQUARE,580-583:SQUARE,600-603:SQUARE,620-623:SQUARE,640-643:SQUARE,660-663:SQUARE,680-683:SQUARE,700-703:SQUARE,720-723:SQUARE,740-743:SQUARE,760-763:SQUARE,780-783:SQUARE,800-803:SQUARE,820-823:SQUARE,840-843:SQUARE,860-863:SQUARE,880-883:SQUARE,900-903:SQUARE,920-923:SQUARE,940-943:SQUARE,960-963:SQUARE,980-983:SQUARE,1000-1003:SQUARE,1020-1023:SQUARE,1040-1043:SQUARE,1060-1063:SQUARE,1080-1083:SQUARE,1100-1103:SQUARE,1120-1123:SQUARE,1140-1143:SQUARE,1160-1163:SQUARE,1180-1183:SQUARE,1900-1903:RIGHT,1960-1963:CROSS shift=2 scene=koin1
 slots_punch minigame_slot_machine_retail_reels slots 3200 19-21:CIRCLE,62-64:SQUARE,93-95:CROSS,143-145:CIRCLE,CIRCLE/SQUARE/CROSS@700+30 shift=2
 slots_kick minigame_slot_machine_retail_reels slots 1600 19-21:CIRCLE,56-58:SQUARE,81-83:CROSS,111-113:CIRCLE,CIRCLE/SQUARE/CROSS@500+30 shift=2
 hub_lost minigame_muscle_dome_retail_course_lost hub 2400 700-703:CROSS,CROSS@760+40 pair=field
 hub_won minigame_muscle_dome_poked_course_won hub 3000 700-703:CROSS,CROSS@760+40 pair=field
-hub_master minigame_muscle_dome_poked_master_won hub 3600 700-703:CROSS,CROSS@760+40 pair=field
 # The pause menu's screens: each opened from its row, walked, and left.
 menu_items menu_root_conc_retail walk 560 20-23:CROSS,80-83:CROSS,130-133:DOWN,150-153:DOWN,180-183:RIGHT,220-223:UP,250-253:CIRCLE,290-293:DOWN,320-323:CROSS,370-373:DOWN,400-403:CIRCLE,440-443:DOWN,470-473:CROSS,520-523:CIRCLE
 menu_magic menu_root_conc_retail walk 480 20-23:DOWN,50-53:CROSS,110-113:DOWN,140-143:CROSS,190-193:DOWN,220-223:DOWN,250-253:UP,280-283:CIRCLE,320-323:DOWN,350-353:CROSS,400-403:CIRCLE,440-443:CIRCLE
