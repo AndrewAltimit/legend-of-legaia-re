@@ -35,6 +35,20 @@ technical docs. Place a new page by its reader: someone using a tool or curious
 about the game gets a guide; someone asking how the bytes or the code work gets
 a technical doc. Both reading zones share one page layout, `.zone-docs`.
 
+## Pages that were merged
+
+A page that is merged into another one keeps its address. Its row leaves `PAGES`
+and `NAV`, and the `REDIRECTS` table in `_gen.py` gets one: the old path, the
+page that took the content, and the new place of each old section id. `_gen.py`
+writes a small `noindex` page at the old address. Its script leads to the new
+place of the section in the link, and a refresh inside `<noscript>` and a
+visible link lead to the default place. The page is not in the sidebar, the
+search index or the sitemap.
+
+`check-site-links.py` checks every place a redirect leads to, and fails when a
+page of the site still links to an old address. A section that moves while its
+page stays uses the *Moved headings* component instead.
+
 ## The sidebar's page list
 
 `NAV` in `layout.js` is the single source of truth for page order, the reading

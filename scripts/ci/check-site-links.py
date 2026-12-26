@@ -9,6 +9,9 @@ which mirror the same hrefs) and validates:
     element id that exists in the target page
   - a page that keeps old anchors for sections now elsewhere (`data-moved`)
     loads js/moved-ids.js, which leads an old link to the new page
+  - a page that was merged into another (`REDIRECTS` in site/_gen.py) is a
+    small redirect page (`<html data-redirect>`): every place it leads to
+    exists, and no page of the site still links to the old address
 
   - the index page of a technical section links every page the sidebar lists in
     that section, companions included;
@@ -59,10 +62,12 @@ class _LinkParser(HTMLParser):
         self.links: list[tuple[str, str, int]] = []
         self.ids: set[str] = set()
         self.moved = False
+        self.redirect = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         line = self.getpos()[0]
         self.moved = self.moved or any(name == "data-moved" for name, _value in attrs)
+        self.redirect = self.redirect or (tag == "html" and any(name == "data-redirect" for name, _value in attrs))
         for name, value in attrs:
             if value is None:
                 continue
@@ -181,6 +186,10 @@ def main() -> int:
             if not resolved.exists():
                 violations.append(f"{rel_page}:{line}: broken link '{raw}'")
                 continue
+            if resolved.suffix == ".html":
+                tgt = parsed.get(resolved)
+                if tgt is not None and tgt.redirect:
+                    violations.append(f"{rel_page}:{line}: links to '{raw}', a page that was merged into another; link to the new place")
             if frag and resolved.suffix == ".html":
                 tgt_doc = parsed.get(resolved)
                 if tgt_doc is None and resolved.is_relative_to(SITE):

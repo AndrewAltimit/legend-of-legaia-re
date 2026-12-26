@@ -2771,6 +2771,48 @@ def _slugify(s: str) -> str:
     return out or "section"
 
 
+# Pages that were merged into another one: old address -> (the page that took the
+# content, {old section id: "page#section" where that differs}). Each gets a small
+# generated page that leads to the new place, so old links keep working. The page is
+# not in the sidebar, the search index or the sitemap, and no page of the site links
+# to it (`scripts/ci/check-site-links.py`).
+REDIRECTS: dict[str, tuple[str, dict[str, str]]] = {}
+
+
+def redirect_page(out_path: str, target: str, sections: dict[str, str]) -> str:
+    """The page left at `out_path`. The script keeps the section of an old link; without
+    scripts the refresh and the visible link lead to the default place."""
+    here = posixpath.dirname(out_path)
+
+    def rel(ref: str) -> str:
+        path, _, frag = ref.partition("#")
+        return posixpath.relpath(path, here or ".") + (f"#{frag}" if frag else "")
+
+    default = rel(target)
+    places = json.dumps({old: rel(new) for old, new in sections.items()}, indent=1)
+    title = next(t for path, t, _key, _body in PAGES if path == target.partition("#")[0])
+    spans = "".join(f'<li id="{old}"><a href="{rel(new)}">#{old}</a></li>' for old, new in sections.items())
+    return f"""<!DOCTYPE html>
+<html lang="en" data-redirect="{default}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="{canonical_url(target.partition('#')[0])}">
+  <title>Moved: {html.escape(title)} - {SITE_NAME}</title>
+  <script>
+    location.replace(({places})[decodeURIComponent(location.hash.slice(1))] || "{default}");
+  </script>
+  <noscript><meta http-equiv="refresh" content="0; url={default}"></noscript>
+</head>
+<body>
+<p>This page is now part of <a href="{default}">{html.escape(title)}</a>.</p>
+<ul>{spans}</ul>
+</body>
+</html>
+"""
+
+
 def nav_rows() -> dict[str, dict[str, str]]:
     """The sidebar's page rows out of layout.js's NAV, by page key: the row's text,
     its section's reader-facing title and label, and its `kind`. The search index
@@ -2989,6 +3031,11 @@ def main() -> int:
         generated.append(out_path)
         print(f"  wrote {out_path}")
 
+    for old_path, (target, sections) in REDIRECTS.items():
+        (ROOT / old_path).write_text(redirect_page(old_path, target, sections), encoding="utf-8")
+        generated.append(old_path)
+        print(f"  wrote {old_path} (redirect)")
+
     # The expansion workbench's example pack: packs/<id>/ as one JSON
     # document the page loads like a picked folder. The packs are the
     # project's own content, not disc data.
@@ -3013,7 +3060,7 @@ def main() -> int:
     # Search Console (a project-site robots.txt is not at the domain root,
     # so crawlers only find the sitemap when it is submitted or the site
     # gains a custom domain).
-    urls = [canonical_url(p) for p in generated if p.endswith(".html")]
+    urls = [canonical_url(p) for p in generated if p.endswith(".html") and p not in REDIRECTS]
     sitemap = ['<?xml version="1.0" encoding="UTF-8"?>',
                '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     for u in urls:
