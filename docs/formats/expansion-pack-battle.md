@@ -140,11 +140,18 @@ reward_gold = 50000
 once = true
 intro = "ash_king_intro"            # cutscenes.toml: played as the fight is called
 outro = "ash_king_fallen"           # cutscenes.toml: played on the field after a win
+loss = { map = "ash_camp", spawn = "fire", line = "ash_camp_wake" }
 ```
 
 A boss is a formation plus staging. `no_escape` marks its formation scripted. `music` replaces the battle track for this fight (when the host's battle-music swap is on): a retail cue or a pack track, with `audio.toml`'s `music.boss` used when it is unset ([audio](expansion-pack-audio.md#boss-music-phases-and-warnings)). `reward_items` and `reward_gold` pay on victory on top of the formation's spoils, and appear in the spoils' drops and gold; a reward item may be a pack item, which goes to the pack bag with a message on screen ([items](expansion-pack-items.md)). A `once` boss refuses a second start after a victory (`World::expansion_boss_cleared`).
 
 `intro` and `outro` play on the field before and after the fight. An intro is a [cutscene](expansion-pack-cutscenes.md) played when anything starts the fight (a dialogue choice, a quest start, a trigger, a cutscene's `boss` step), and the fight starts when it ends or is skipped (`World::start_expansion_boss` starts the cutscene and keeps the boss, the cutscene's end queues the fight). An intro that belongs to another map or cannot start is skipped, and the fight starts at once. An outro is queued as the won fight pays out and plays back on the field once the results and the quest's own lines are done. Neither may hold a `battle`, `boss` or `warp` step. A banner, music or sound during the fight is set in the [boss script's](#phases).
+
+`loss` says where a lost fight leaves the party. Without it a loss is a game
+over. With it the fight returns to the field through retail's scripted-loss
+latch, the party is restored to full HP and MP, moved to `spawn` of the pack map
+`map`, and the `dialog.toml` line `line` plays there
+(`World::start_expansion_boss`, `BossLoss`). An ironman run still ends.
 
 ### Battle stage
 

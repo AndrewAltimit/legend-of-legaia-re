@@ -82,7 +82,7 @@ Each objective is a table with a `kind`, that kind's keys, and an optional `text
 | `counter` | `counter`, `at_least` | The pack counter reaches `at_least`. |
 | `flag` | `flag` | The pack flag is set. |
 
-`count` defaults to 1. A `formation` is a number (a runtime formation id) or a string (a `battle.toml` formation id, resolved through `QuestWorld::pack_formation_id` to its compiled `0xE000+` id). A `win_boss` with a `battle.toml` `boss` matches a won battle against that boss's formation; with a `formation`, or with neither, it matches a won battle whose formation record has a non-zero header byte (`FormationDef::header_flags`, retail's scripted and boss rows, and every pack boss's formation).
+`count` defaults to 1. A `formation` is a number (a runtime formation id) or a string (a `battle.toml` formation id, resolved through `QuestWorld::pack_formation_id` to its compiled `0xE000+` id). A `win_boss` with a `battle.toml` `boss` matches a won battle against that boss's formation; with a `formation`, or with neither, it matches a won battle whose formation record has a non-zero header byte (`FormationDef::header_flags`, retail's scripted and boss rows, and every pack boss's formation). An objective naming a `once` boss that is already beaten is complete when the quest starts, since that fight cannot be had again.
 
 Event objectives (`defeat_*`, `win_*`, `enter_scene`, `talk`) count events. **State objectives** (`reach_level`, `counter`, `flag`) are tested again and again, and stay done once they are met. A `collect_item` objective follows the current contents of the bag and does not stay done: if the player drops the items, the progress is lost. With `hand_in = true`, completing the quest takes the items.
 

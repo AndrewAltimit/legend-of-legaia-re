@@ -329,7 +329,8 @@ reward_items = [{ item = { kind = "item", id = 233 }, count = 1 }]
 reward_gold = 50000
 once = true
 intro = "ash_king_intro"            # cutscenes.toml: played as the fight is called
-outro = "ash_king_fallen"           # cutscenes.toml: played on the field after a win</code></pre>
+outro = "ash_king_fallen"           # cutscenes.toml: played on the field after a win
+loss = { map = "ash_camp", spawn = "fire", line = "ash_camp_wake" }</code></pre>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -340,6 +341,7 @@ outro = "ash_king_fallen"           # cutscenes.toml: played on the field after 
       <tr><td><code>reward_gold</code></td><td data-label="type">integer</td><td data-label="default"><code>0</code></td><td>Gold paid on victory.</td></tr>
       <tr><td><code>once</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>The boss refuses a second start after a victory (<code>World::expansion_boss_cleared</code>).</td></tr>
       <tr><td><code>intro</code>, <code>outro</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>Cutscene ids played on the field before and after the fight (below).</td></tr>
+      <tr><td><code>loss</code></td><td data-label="type">inline table</td><td data-label="default">unset</td><td>Where a lost fight leaves the party: a pack <code>map</code>, its <code>spawn</code> and a dialog <code>line</code> said there. The party wakes at full HP and MP. Unset, a loss is a game over; an ironman run ends either way.</td></tr>
       <tr><td><code>stage</code></td><td data-label="type">inline table</td><td data-label="default">unset</td><td>The retail battle stage the fight is fought on (<a href="#battle-stage">battle stage</a>).</td></tr>
     </tbody>
   </table>

@@ -176,6 +176,7 @@ top = 64                                    # standable: a floor 64 units up
 footprint = [128, 128]                      # the top's extent, world units
 on = "table"                                # rest on that prop's or decoration's top
 hangs = false                               # hung or wall-mounted: not on anything
+line = "look_urn"                           # dialog.toml line said when it is examined
 ```
 
 `mesh` takes four forms ([`PropMesh`](../../crates/expansion-format/src/map.rs)):
@@ -225,6 +226,14 @@ neither `solid` nor standable is logged at entry (`FieldImage::open_large_props`
 it is probably a building whose `solid` was forgotten. The disc-gated
 `expansion_solid_props_disc` test checks this for the sample pack, and walks the player at
 each solid prop from every side.
+
+### Examining a prop
+
+A prop with a `line` says that `dialog.toml` line when the player presses the
+action button facing it. The test uses the ground the mesh is drawn over (the
+footprint of a solid prop, else the prop's tile), up to one tile ahead of the
+player (`ActiveMap::examine`). An NPC or a `press` trigger that answers the
+press comes first.
 
 ### Standable props
 
@@ -584,6 +593,13 @@ or prop answers the press, `World::expansion_press_triggers`). Objects (a
 brazier, a bell, a notice board) and quest givers that are not NPCs should use it. Use
 walk-on triggers for events that must happen when the player arrives. A line that the
 player did not ask for is best shown as a `toast`.
+
+`idle = true` marks a `press` trigger as the answer of last resort: it fires only
+when nothing else answered the press, so an object whose other triggers are all
+gated shut still says something. The first open `idle` trigger on the tile wins.
+`idle` without `press` is an error. The validator warns about a tile
+where a press can do nothing (every `press` trigger gated or `once`, none
+always open), and about an NPC that a `requires` gate leaves without a line.
 
 A trigger with a `requires` gate fires only while the condition is true. A shut trigger
 does not fire and does not use up its `once`, so it fires on the first entry after it

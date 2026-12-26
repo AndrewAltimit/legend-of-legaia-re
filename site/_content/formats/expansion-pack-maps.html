@@ -410,6 +410,7 @@ table = "room_1"</code></pre>
       <tr><td><code>event</code></td><td data-label="type">table</td><td data-label="default">required</td><td>What it raises (table below).</td></tr>
       <tr><td><code>once</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Fire only once, ever.</td></tr>
       <tr><td><code>press</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Fire on the action button, not on entry.</td></tr>
+      <tr><td><code>idle</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>With <code>press</code>: fire only when nothing else answered the press.</td></tr>
       <tr><td><code>requires</code></td><td data-label="type">gate</td><td data-label="default">empty (open)</td><td>The condition for it to fire (<a href="#gates">gates</a>).</td></tr>
     </tbody>
   </table>
@@ -434,10 +435,11 @@ table = "room_1"</code></pre>
       <tr><td><code>{ kind = "sound", sound = S }</code></td><td>Plays a retail cue or a pack sound (<code>World::expansion_play_sound</code>; <a href="expansion-pack-audio.html#a-maps-audio">audio</a>)</td></tr>
     </tbody>
   </table>
-  <p>Three keys change when a trigger fires:</p>
+  <p>Four keys change when a trigger fires:</p>
   <ul class="bullets">
     <li><code>once = true</code> fires a trigger once <strong>ever</strong>. Firing sets the pack flag <code>map.&lt;map id&gt;.&lt;trigger id&gt;</code> (<code>map.&lt;map id&gt;.&lt;index&gt;</code> for a trigger with no id), which is saved with the pack's progress, and a trigger whose flag is set does not fire on later visits. Quests can read the flag like any other.</li>
     <li><code>press = true</code> makes a trigger something the player examines: walking onto it fires nothing, and the action button fires it while the player stands on it or faces it from the next tile. The field interaction probe checks it if there is no NPC or prop for the press (<code>ActiveMap::press_gated</code>, <code>World::expansion_press_triggers</code>).</li>
+    <li><code>idle = true</code> marks a <code>press</code> trigger as the answer of last resort, so an object whose other triggers are all gated shut still says something. The first open <code>idle</code> trigger on the tile wins. The validator warns about a tile where a press can do nothing.</li>
     <li><code>requires</code> lets it fire only while the condition is true. A shut trigger does not fire and does not use up its <code>once</code>, so it fires on the first entry after it opens.</li>
   </ul>
   <div class="callout callout-tip">

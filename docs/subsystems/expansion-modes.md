@@ -307,7 +307,7 @@ When a session finishes, the player gets the session's own rewards. A player who
 
 ### Controls
 
-In every mode, Start opens the quit prompt (Cross leaves, Circle resumes). In the picker, use Up / Down and Cross; Circle or Start goes back. Cross closes the results card.
+The first time a kind of game is entered, a rules card says how it is won and how to leave; Cross starts the game, which does not run until then (`ExpansionState::briefed` holds the kinds already explained). Start opens the pause prompt: resume, read the rules again, or leave. In the picker, use Up / Down and Cross; Circle or Start goes back. Cross closes the results card once it has stood `RESULTS_HOLD` frames, so the last press of a game does not also dismiss its result.
 
 | Mode | Controls |
 |---|---|
@@ -348,7 +348,7 @@ A golf course or a race that names a pack map (`map = "<id>"`, schema in the exp
 
 ### Laying a course out on a map
 
-A map hole is the map's tile grid inside the hole's `area`, one golf tile per map tile: a tile with any wall quarter is a wall, a void tile and everything outside the area is out of bounds, and an open tile plays as its legend character's surface. Heights are the rank of each tier's floor height among the tiers the hole uses, doubled, because the session's slope is a central difference that halves a one-step change. The tee and the cup sit on their tiles' centres.
+A map hole is the map's tile grid inside the hole's `area`, one golf tile per map tile: a tile with any wall quarter is a wall, a void tile and everything outside the area is out of bounds, and an open tile plays as its legend character's surface. A tile closed by a solid prop is a wall too, so a ball bounces off what the player sees. Heights are the rank of each tier's floor height among the tiers the hole uses, doubled, because the session's slope is a central difference that halves a one-step change. The tee and the cup sit on their tiles' centres.
 
 The session runs in its own mode units, exactly as for a tile-string course, and `MapFrame` places them on the field: mode `(0, 0)` at the area's corner tile, mode `+x` / `+y` on world `+X` / `+Z`, so a 12-bit mode angle keeps its meaning on the ground. The scale is per mode. Golf runs at four world units a mode unit, which makes a golf tile one 128-unit map tile and keeps a hole the length the ball physics was tuned for; racing runs at two, where the racers' top speed is about the field player's run. A race's centerline is its `waypoints`' tile centres in those units; the track edge is still the session's half-width, so a map's corridor should be drawn to match it.
 
@@ -397,7 +397,9 @@ The hole and the track come from the session (`StageFrame::course` off `ActiveMo
 
 They are built in code from no disc bytes. `screen_layers::compose_screen_prims` puts them, with the drop shadows, under the seat's HUD, which is `ModeScreen::InWorld`: the hole, par and whose stroke, a compact scorecard, the power meter; or the lap (a sprint's gates passed) and place, what runs on the racer (a hop, a shield's and a slow's seconds left), the running order, the boost gauge and the power-up slot beside it (the one carried, in its colour, with the shield's time under it); and the stage's banner.
 
-The card toasts ("Got card: X") wait while any mode session is in play (`World::pack_mode_holds_toasts`) and show once it has left play, stacked above the in-world HUDs' bottom band (`MODE_HUD_BOTTOM_BAND`), so they never lie over a mode's HUD on either host.
+The card toasts ("Got card: X") wait while a mode seat is open (`World::pack_mode_holds_toasts`) and show back on the field, so they never lie over a mode's HUD or its results on either host. A lent starter deck is one toast ("Starter deck: 5 cards").
+
+On a pack map the camera stays inside the room: `RoomShell` (`engine-world-views` `pack_mode_world`) shortens the eye's distance to what fits between the outer walls and under the ceiling along the shot's direction.
 
 The native window fills `HostScreenPrims::pack_mode_world` from `HostView::pack_mode_world_prims`, and the browser play page from the same call (`play_field_fx.rs`).
 

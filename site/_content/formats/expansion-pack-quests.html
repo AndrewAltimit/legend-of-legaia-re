@@ -219,7 +219,7 @@ rewards = { gold = 10000, set_flags = ["tower_open"] }</code></pre>
   <ul class="bullets">
     <li><code>count</code> defaults to 1, and <code>hand_in</code> to <code>false</code>.</li>
     <li><code>formation</code> is a number (a runtime formation id) or a string (a <code>battle.toml</code> formation id, resolved through <code>QuestWorld::pack_formation_id</code> to its compiled <code>0xE000+</code> id).</li>
-    <li><code>win_boss</code> with a <code>battle.toml</code> <code>boss</code> matches a won battle against that boss's formation. With a <code>formation</code>, or with neither, it matches a won battle whose formation record has a non-zero header byte (<code>FormationDef::header_flags</code>: retail's scripted and boss rows, and every pack boss's formation).</li>
+    <li><code>win_boss</code> with a <code>battle.toml</code> <code>boss</code> matches a won battle against that boss's formation. With a <code>formation</code>, or with neither, it matches a won battle whose formation record has a non-zero header byte (<code>FormationDef::header_flags</code>: retail's scripted and boss rows, and every pack boss's formation). An objective naming a <code>once</code> boss that is already beaten is complete when the quest starts.</li>
   </ul>
   <p>The kinds differ in how progress is kept:</p>
   <ul class="bullets">

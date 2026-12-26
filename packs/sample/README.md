@@ -265,7 +265,8 @@ leaders on 2nd / 1st / 3rd blocks, the rivals played by the Rest's
 regulars, confetti and a slow shot round them (`modes.toml` `podium`).
 
 - **Tower High Table** (`tower-high-table`): six-seat no-limit Hold'em for
-  gold, 5,000 buy-in, expert opponents, blinds doubling every eight hands.
+  gold, 5,000 buy-in, expert opponents, blinds doubling every six hands,
+  thirty hands in all.
 - **The Warden's Duel** (`wardens-duel`): a Grid Duel against the tower's
   own breed, with elemental cells, chain captures and stakes, played at the
   card room's table on the 5F floor: the Warden's second across the board,

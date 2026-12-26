@@ -278,7 +278,7 @@ rows = [
   </table>
   </div>
   <h3 id="controls">Controls</h3>
-  <p>In every mode, Start opens the quit prompt (Cross leaves, Circle resumes). In the picker, use Up / Down and Cross; Circle or Start goes back. Cross closes the results card.</p>
+  <p>The first time a kind of game is entered, a rules card says how it is won and how to leave; Cross starts the game. Start opens the pause prompt: resume, read the rules again, or leave. In the picker, use Up / Down and Cross; Circle or Start goes back. Cross closes the results card after a short hold.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Mode</th><th>Controls</th></tr></thead>
@@ -345,7 +345,7 @@ rows = [
   <ul class="bullets">
     <li><strong>Laying it out.</strong> <code>MapFrame</code> converts the mode's units to field positions, with four world units to a mode unit for golf and two for racing.
       <ul class="bullets">
-        <li><strong>Golf.</strong> A map hole is the map's tile grid inside the hole's <code>area</code>, one golf tile per map tile: a walled tile is a wall, a void tile or anything outside the area is out of bounds, and an open tile plays as its legend surface.</li>
+        <li><strong>Golf.</strong> A map hole is the map's tile grid inside the hole's <code>area</code>, one golf tile per map tile: a walled tile, or one closed by a solid prop, is a wall, a void tile or anything outside the area is out of bounds, and an open tile plays as its legend surface.</li>
         <li><strong>Racing.</strong> A race's centerline is its waypoints' tile centres.</li>
       </ul>
     </li>
@@ -365,6 +365,7 @@ rows = [
         <li>The sample pack's courses are checked against <code>map01</code>'s collision grid by a <a href="../reference/glossary.html#t-disc-gated-test">disc-gated</a> test (one that runs only when a disc image is supplied).</li>
       </ul>
     </li>
+    <li><strong>The camera.</strong> On a pack map it stays inside the outer walls and under the ceiling (<code>RoomShell</code>).</li>
     <li><strong>Drawing it.</strong> Both hosts draw the field as for any scene, with the camera from the shared resolver's case for a mode venue, and the balls, cup, aim arrow, bodies and boost trail as depth-tested screen primitives under the in-world HUD. These are built in code and use no disc data.</li>
   </ul>
   <h3>Card games at a table</h3>
