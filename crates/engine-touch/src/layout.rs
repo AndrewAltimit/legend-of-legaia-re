@@ -233,7 +233,7 @@ mod tests {
     /// A menu's tabs and foot line, the title's and the opening's hint lines
     /// and a fight's own rows run across the whole 4:3 stage.
     #[test]
-    fn a_wide_phone_has_nothing_small_over_the_stage() {
+    fn a_window_wider_than_the_stage_has_nothing_small_over_it() {
         for (name, w, h, density, insets) in windows() {
             let l = Layout::new(w, h, insets, density, 100);
             let x = (w - h * 4.0 / 3.0) / 2.0;
@@ -250,7 +250,8 @@ mod tests {
             ]
             .iter()
             .any(|c| l.rect(*c).unwrap().overlaps(&stage));
-            assert_eq!(over, !name.contains("phone"), "{name}");
+            // Only a 4:3 window has no column beside the stage.
+            assert_eq!(over, name.contains("4:3"), "{name}");
             assert_eq!(l.foot(h).is_some(), over, "{name}");
         }
     }
