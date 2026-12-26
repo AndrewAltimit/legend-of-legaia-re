@@ -139,9 +139,7 @@ family's SETs come from the records a visit plays - walk-on beats, talks - not
 from the scene load. A tile-poke route with the SET / CLEAR helpers under exec
 breakpoints (`scripts/pcsx-redux/autorun_w6c_spoke_walk.lua`, from card-boot
 states) crosses into each spoke and logs every write of the arrival: the scene
-load, the entry script and the first field frames. Each write below is placed
-by its pc offset in the executing record (`s8`) and carries the bank bit as it
-stood before the write. Writes in the ambient one-hot selector band
+load, the entry script and the first field frames. Each write below is listed with its pc offset in the executing record (`s8`) and the value of the bit before the write. Writes in the ambient one-hot selector band
 `0x19B..0x1AA` and in the `0x526..0x52E` band every entry clears and one exit
 record re-sets are left out; they fire in every scene.
 
@@ -160,21 +158,17 @@ Three things follow:
 - No gate family fires on arrival. `rayman`'s `0x201 -> 0x1FB -> 0x200 ->
   0x1FC` chain, `bubu2`'s requires-all chain, the `station` / `station3` gates on
   `taiku`'s `0x38F` and `deroa`'s `0x3E1`-gated descent all belong to records a
-  visit has to play. Their SET order needs a human play-forward (or a scripted
-  one that walks each beat's tile and answers its text), which a door poke does
-  not give.
+  visit has to play. To find the order of their SETs, someone has to play these parts (or a script has to walk to each tile and answer the text). Entering the scene through a poked door is not enough.
 - **The `0x49x` word at `+0x18` is an arrival latch**, written by each spoke's
   entry script whether or not it is set: `0x491` (`rayman`, and `ropeway`),
   `0x492` (`stone`), `0x497` (`bubu1` / `bubu2`), `0x498` (`station3`),
   `0x49B` (`deroa`) - with `retock`'s `0x493`, `nilboa`'s `0x499` and `doman`'s
   `0x49C` from the entry families already measured. Only the `doman`-era route
-  into `deroa` finds it clear, so the endgame saves re-assert latches they
-  already carry.
-- `map03`'s entry keeps a one-hot story-stage word. From the `doman`-era save
+  into `deroa` finds it clear, so in the endgame saves the write changes nothing.
+- `map03`'s entry keeps the story stage as a one-hot group of flags. From the `doman`-era save
   it clears `0x570` and sets `0x56D`; from the endgame save it clears `0x56D`
   and sets `0x56E`. The story state also picks which `bubu` the one door tile
-  `(92, 52)` leads to: the `doman`-era save lands in `bubu2`, the endgame save
-  in `bubu1`.
+  `(92, 52)` leads to: the `doman`-era save enters `bubu2`, the endgame save `bubu1`.
 
 <a id="disc-wide-system-flag-census-tooling"></a>
 

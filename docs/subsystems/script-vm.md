@@ -274,8 +274,8 @@ The game has no table that maps BGM ids to files. A global BGM id is an offset i
 
 So:
 - `bgm_id ≥ 2000`: global - lives at PROT `_DAT_8007BC64 + bgm_id - 2000`, extraction `988 + (bgm_id - 2000)`, one linear run over the **`music_01` bank**. `2000 + i` is sound-test track `i` (`town01` starts `2016` = "Rim Elm theme"); the field overlay's debug sound test pairs each id with its row's `M` code, `2068..=2071` included.
-  `2068` loads the VAB-only `1056` and `jouine`'s `2071` loads `1059`, which a retail state shows loaded (raw `1061`); the curated row-to-entry map, which steps two entries past `1055`, disagrees from row `68` on ([music-tracks](../reference/music-tracks.md#the-disc-side-join-the-music_01-bank-in-sound-test-order)). The resolver `legaia_engine_system::music_labels::prot_entry_for_bgm_id` is held to the poller by the retail kernel differential (`bgm_resolver`). See [music-tracks](../reference/music-tracks.md#the-disc-side-join-the-music_01-bank-in-sound-test-order).
-- `bgm_id < 2000`: **not** a scene-block entry. The block index `current_scene + 6 + id` is only the change-test index; the load arm replaces it with `*(0x8007BC64) + 2` - extraction `990`, global slot `2`, the track id `2002` plays - and parks the id in `gp+0x728`, whose only reader is the `WARNING BGM NO %d` debug print. Retail stages no scene bank. Engine: `SCENE_LOCAL_BGM_FALLBACK_ID`. Detail and captures: [`audio/bgm-dispatch.md`](audio/bgm-dispatch.md#a-scene-local-id-loads-a-fallback-track-not-a-scene-bank).
+  `2068` loads the VAB-only `1056` and `jouine`'s `2071` loads `1059`, which a retail state shows loaded (raw `1061`); the curated row-to-entry map, which steps two entries past `1055`, disagrees from row `68` on ([music-tracks](../reference/music-tracks.md#the-disc-side-join-the-music_01-bank-in-sound-test-order)). The resolver `legaia_engine_system::music_labels::prot_entry_for_bgm_id` is checked against the poller by the retail kernel differential (`bgm_resolver`). See [music-tracks](../reference/music-tracks.md#the-disc-side-join-the-music_01-bank-in-sound-test-order).
+- `bgm_id < 2000`: **not** a scene-block entry. The block index `current_scene + 6 + id` is only the change-test index; the load arm replaces it with `*(0x8007BC64) + 2` - extraction `990`, global slot `2`, which is the track that id `2002` plays - and parks the id in `gp+0x728`, whose only reader is the `WARNING BGM NO %d` debug print. Retail stages no scene bank. Engine: `SCENE_LOCAL_BGM_FALLBACK_ID`. Detail and captures: [`audio/bgm-dispatch.md`](audio/bgm-dispatch.md#a-scene-local-id-loads-a-fallback-track-not-a-scene-bank).
 
 The stored index is not the loaded one: a scene-local id does **not** load PROT `current_scene + 6 + id` from the scene's own block. There is no separate BGM index in `SCUS_942.54`.
 
@@ -301,7 +301,7 @@ Behaviour beyond the signatures:
 - **`load_u16_le` / `load_u24_le` / `load_u32_le`** assemble little-endian values from sequential bytes and return 0 for missing bytes. The 24-bit form pairs with `sign_extend_24(value)` for the opcodes that take a signed 24-bit immediate (`0x4C nE sub-5`).
 - **`tile_center(b)`** is the grid-byte to world-coordinate conversion: `b == 0` returns 0; otherwise `(b & 0x7F) << 7 | 0x40`, plus `0x40` if the high bit is set. Retail inlines it in nine dispatcher arms (`0x4C nE sub-3/4`, `MOVE_TO` at op `0x23`, the scene-change entry tile at op `0x3F`, the position-broadcast `0x4C nC sub-F`, ...).
 
-Unit tests sit beside the ports in `field/dispatch_leaves.rs`.
+The unit tests are next to the ports in `field/dispatch_leaves.rs`.
 
 ## Overlay-0897 command / submenu support functions
 

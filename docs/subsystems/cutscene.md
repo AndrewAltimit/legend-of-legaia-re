@@ -296,7 +296,7 @@ The overlay's data section carries the CDNAME labels of seven field scenes:
 town0b  map01  chitei2  map02  jou  uru2  town0e
 ```
 
-These are the **destinations the master dispatch hands control to after playback**, one per
+These are the **destinations the master dispatch passes control to after playback**, one per
 mid-game `fmv_id` (1..4, 6..8). They are *not* the trigger-scene set - the `4C E2` ops live in a
 different scene set, with only `chitei2` in both (a scene that returns to itself).
 [`cutscene_str_for`](../../crates/engine-scene/src/scene/cutscene.rs) covers the `op*` / `ed*`

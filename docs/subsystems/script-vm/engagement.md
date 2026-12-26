@@ -6,7 +6,7 @@ A context runs only while its `+0x10 & 0x100` (engaged) bit is up: the
 per-actor tick `FUN_8003BC08` hands it to the runner `FUN_80039B7C`, which
 steps opcodes until one of the three slice stops ([scheduling](scheduling.md)). The runner is also
 what ends an engagement. When the op it just executed is a raw `0x21`
-(`0x80039E20`), it clears `0x100` and drops the frame count at
+(`0x80039E20`), it clears `0x100` and decrements the frame count at
 `*(0x801C6EA4)+0xA` (`0x80039E68..0x80039EE4`); when that count reaches zero
 it clears the player's `+0x10 & 0x80000` again. On every frame it steps a
 context it raises that player bit (`0x80039DB8..0x80039DD4`), which is what
@@ -15,26 +15,23 @@ stops the pad while a script runs.
 So a placement's script is a sequence of **interactions**, each running
 from where the last one's `0x21` left the PC to the next executed `0x21`.
 
-A touch is not the only way to engage a placement. Any script can raise the
-bit on another actor with a cross-context `CFLAG_SET` (`B1 <id> 08`): the
+A placement can also be engaged by another script. Any script can set the bit on another actor with a cross-context `CFLAG_SET` (`B1 <id> 08`): the
 write lands on the actor `FUN_8003C83C` resolves `<id>` to, and the per-actor
 tick `FUN_8003BC08` runs it through `FUN_80039B7C` from its own PC on the next
 frame (`0x8003BD10..0x8003BD38`). `tunnelc`'s Xain is the case: his record
 stages the fight with `3E FF 0A`, `21` (`+0xC41`), and on the post-battle pass
 the system script tests `0x361` and runs `B1 0C 08`, which resumes his record
-at `+0xC45` - the scene after the fight, where `0x1D5` is set. The engine
-plays the engagement as the touch-resumed interaction timeline
+at `+0xC45` - the scene after the fight, where `0x1D5` is set. The engine runs the engagement as the interaction timeline that a touch resumes
 (`World::drain_placement_engagements`), and a talk that ends on an executed
 `0x21` leaves the placement context's PC past it, as the shared retail context
 does.
 
 A spawned partition-2 record is the same kind of context, and an executed `0x21`
 ends it for good. `FUN_8003BDE0` allocates it from the template at `0x80073E88`, whose
-tick is `FUN_8003BC08`, and raises its engaged bit itself (`0x8003C0A4`), so the
+tick is `FUN_8003BC08`, and sets its engaged bit directly (`0x8003C0A4`), so the
 runner's `0x21` exit clears that bit as it does on a placement. Nothing raises it
 again: the spawn links the context into the list at `0x8007C34C`, and the id resolver
-`FUN_8003C83C` walks `0x8007C354` (plus the `0xF8` and `0xFB` special cases), so no
-`B1 <id> 08` reaches it. Bytes after such a stop run only when a jump lands on them.
+`FUN_8003C83C` walks `0x8007C354` (plus the `0xF8` and `0xFB` special cases), so no `B1 <id> 08` reaches it. Bytes after such a stop run only if a jump leads to them.
 `rikuroa` `P2[54]` depends on it: the Yes arm of Noa's "take me with you" plays the
 join and stops on a `0x21`, and the bytes after it are the No arm's brooding and its
 second ask, which only the first picker's No jump reaches. The No arm's last ask jumps
@@ -42,10 +39,9 @@ back over its picker until the answer is Yes, so a backward jump over a picker i
 wait, not a wrapped record. Port: the slice runner ends any record on an executed
 `0x21` (`World::run_spawned_record_slice`); disc-gated pins
 `crates/engine-session/tests/rikuroa_genesis_tree_noa_join_disc.rs` and
-`crates/engine-scene/tests/record_stop_marker_disc.rs`, which lists the partition-2
-records that carry code after a stop.
+`crates/engine-scene/tests/record_stop_marker_disc.rs`, which lists the partition-2 records with code after a stop.
 
-A walk-on record engages the same way. `cave01` `P2[9]` (gated on `0x15A`
+A walk-on record can engage an actor in the same way. `cave01` `P2[9]` (gated on `0x15A`
 clear) walks the player to `(81, 64)`, turns them to Terra and runs
 `B1 03 08`; Terra's record then plays its stage-`0x159` lesson from its
 interaction cursor, with no button press. The engine queues that engagement
@@ -71,9 +67,8 @@ returns the player object `*0x8007C364`, so a system-script `A3 F8 <x> <z>`
 seats the **player**, and the identity compare at `0x801DEC7C` (the resolved
 object against `*(0x8007C348 + 0x1C)`) takes the player arm, the camera
 re-centre `FUN_80017EC8` on the operand tile. The inn dreams depend on it.
-An inn that plays a dream raises a return latch and changes scene to `dream`
-(`retock` `P1[26]`: `55 88`, then `3F .. DREAM 40 40`); `dream` `P2[5]` reads
-the latch and hands the party back with a `0x3F` whose entry tile is the
+An inn that plays a dream sets a return flag and changes scene to `dream`
+(`retock` `P1[26]`: `55 88`, then `3F .. DREAM 40 40`); `dream` `P2[5]` reads the flag and returns the party with a `0x3F` whose entry tile is the
 off-map `(0x7F, 0x7F)`, and the destination's entry script does the seating:
 `retock` `P1[0]` tests `0x588`, raises `0x57F`, clears `0x588` and runs
 `A3 F8 F4 8B`, the inn bed at world `(14976, 1536)`. Stepped on the system
@@ -82,8 +77,7 @@ woke on the hide tile. The engine steps the op on a player stand-in context
 (`World::step_field_player_move_to`).
 
 A mid-talk glide on the talker itself (`37` / `41` / `47` with no target
-byte) parks the record (`+0x10 |= 0x400`) until the walk kernel's terminal
-frame clears the bit (`FUN_8003774C`). The engine's talk runner plays no walk
+byte) pauses the record (`+0x10 |= 0x400`) until the walk kernel clears the bit in its last frame (`FUN_8003774C`). The engine's talk runner plays no walk
 leg for the talker and takes the step as done; otherwise the bit stays up and
 the dispatcher's halted-target early-out ends the talk at the next
 cross-context op (Xain's second stage, `41 07 C1` then `AC 0C 08`). A
@@ -125,8 +119,7 @@ object's own footprint, whose record is the idle tail `21 26 FE FF`. The touch p
 (`0x801D5BB0..0x801D5BBC`) then ORs `0x100` into that actor's `+0x10`
 unconditionally, and the context runner `FUN_80039B7C` steps the record from
 `+0x9E` until its `0x21` stop. A capture agrees: in `retock_field_card_boot`
-the script contexts of `retock` `P1[32]` - a stand-in seated at `(121, 14)`
-while `0x357` is set and `0x33B` clear - and of the text NPCs around it carry
+the script contexts of `retock` `P1[32]` - a stand-in placed at `(121, 14)` while `0x357` is set and `0x33B` clear - and of the text NPCs around it carry
 the same context flag word, `0x08020886`, and the same state, a PC parked one
 past the spawn section's `0x21` (`+0x24` for `P1[32]`). Its whole interaction section is `76 3C 08 00 44 65 21`: a spawn
 of `P2[16]`, or with `0x63C` set of `P2[33]`, Eliza's Seru-bride scene (it
@@ -145,16 +138,14 @@ A section that raises another actor's mark is a talk proxy
 hand-off run first. `jiji`'s inn `P1[3]` calls its keeper to the mat and
 turns her (`A3 0D 3F 51`, `B8 0D 84 00`), then hands her the talk.
 
-The **scene system script** (ctx `0xFB`, MAN `P1[0]`) is an ordinary context
-too. `FUN_8003AB2C` binds it to an actor whose tick is the SYSTEM entity SM
+The **scene system script** (ctx `0xFB`, MAN `P1[0]`) is also an ordinary context. `FUN_8003AB2C` binds it to an actor whose tick is the SYSTEM entity SM
 `FUN_801DA51C` (actor descriptor `0x80073EA0`), and that SM's tail
 (`0x801DA750..0x801DA7C4`) is the script's driver:
 
 - nothing runs while the entity state `+0x8A` is non-zero - a committed
   encounter or scripted battle;
 - a pass already open (`0x100` up) continues (`0x801DA78C`);
-- a new pass starts only while the player's `+0x10 & 0x80000` is down
-  (`0x801DA794..0x801DA7AC`), i.e. while no other context holds the player.
+- a new pass starts only while the player's `+0x10 & 0x80000` is clear (`0x801DA794..0x801DA7AC`), that is, while no other context controls the player.
   The system node stands ahead of every record in the walk, so it reads the bit
   as the records left it a frame ago: a record that closes frees the pass on the
   frame after (`town0b` `P2[19]` and `P2[28]` park on their `21`, and the scene
@@ -164,8 +155,7 @@ too. `FUN_8003AB2C` binds it to an actor whose tick is the SYSTEM entity SM
 A scene's system loop therefore sits out an NPC beat, a spawned record or a
 cutscene. In `town0c`, `P1[0]`'s loop tests `0x5C0` and spawns the bee
 fight's outcome record `P2[29]` (a flag-1 test at its head); `P1[21]` sets
-`0x5C0` eight frames before its `3E`, and the loop sees it only on the
-post-battle pass, where flag 1 holds that fight's outcome.
+`0x5C0` eight frames before its `3E`, and the loop reads it only on the post-battle pass, when flag 1 contains the outcome of that fight.
 
 The bit is the runner's raise on a frame it steps a context
 (`0x80039DB8..0x80039DD4`), so a walk-on record does not hold the pass of
@@ -189,12 +179,11 @@ during it.
 Text is part of the same runner and is not reserved for cutscenes: when the
 next byte is a text segment, the loop stops and the context parks on the one
 shared dialog box (`+0x9C = 2`) until it closes, whichever context reached
-it. The box has one owner at a time: a context that reaches text while the box
+it. Only one context can use the box at a time: a context that reaches text while the box
 is taken sits at `+0x9C = 1` and claims it only once the state word
 `0x801F2734` reads free (`1` / `4` / `7`, `0x80039F9C..0x80039FD8`), while
 every context that is not on text keeps its slice - the runner gates on the
-context's own `+0x9C`, never on the box. A record spawned by op `0x44` in free roam (`town01` `P2[25]`, the FMV
-hand-off to `town0b`; `town0e` `P2[5]`, the ending's hop to `edteien`) shows
+context's own `+0x9C`, never on the box. A record spawned by op `0x44` in free roam (`town01` `P2[25]`, the FMV that leads to `town0b`; `town0e` `P2[5]`, the ending's hop to `edteien`) shows
 its lines and runs on past them.
 
 A conversation is the same runner on the talker's context, so a
@@ -214,15 +203,12 @@ sets `0x141` and changes to `map01`. The south gate stays painted shut
 A placed object is a target like any other. A talk's `AB` / `AC` / `AD <id>`
 (the clip-control word `+0x62`), `CC <id> 35|36|41` and the cursor test
 `CC <id> 8C` (`+0x68`) read and write the door or prop `<id>` names. A door
-can hand its touch to a guard: `bylon`'s hall door `P0[19]` engages the West
-Voz monk `P1[33]` with `B1 44 08` and ends, for as long as `0x2A0` is
-clear. Once Maya has given her word (`0x29E`) his talk tests the door with
+can hand its touch to a guard: `bylon`'s hall door `P0[19]` engages the West Voz monk `P1[33]` with `B1 44 08` and ends, while `0x2A0` is clear. Once Maya has given her word (`0x29E`) his talk tests the door with
 `CC 13 8C 06 00`, and the door on frame 0 sends it to the opening: `52 A0`,
 the door's swing (`AC 13 07`, `AC 13 01`, `AB 13 03`, `B1 13 00`) and a
-wait on `P0[15]`'s end latch (`AD 0F 08`). From then on the door's own
-`0x2A0` arm answers the push.
+wait on `P0[15]`'s end latch (`AD 0F 08`). From then on the door's own script handles the push, because `0x2A0` is set.
 
-The port routes those ops onto the object's prop words, as the prop runner
+The port applies those ops to the object's prop words, as the prop runner
 and the spawned-record slice do (`World::cross_context_object_prop`). Run
 on the talker's context, the cursor test read the monk's idle clip. Off
 frame 0 it ended the talk at its `21` with `0x2A0` still clear, so every

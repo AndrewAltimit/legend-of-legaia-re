@@ -200,7 +200,7 @@ executing actor; `0xF8` names the player object.
 The port's runners route those ops case by case, and an op a runner does not
 route runs on the context the runner stands on:
 
-| Runner | Stands on | Routes onto the named actor |
+| Runner | Stands on | Ops redirected to the named actor |
 |---|---|---|
 | System script (`World::step_field`) | the `0xFB` context | seats, class bits, box tests, facings, and every actor-word op (`step_on_resolved_channel`) |
 | Placement pre-run | the placement's own channel | every extended op with a resolved channel |
@@ -212,7 +212,7 @@ route runs on the context the runner stands on:
 The actor-word ops are the clip `22`, the clip-control word `2B` / `2C` /
 `2D`, the morph arm `4B`, the ambient-tree install `34 3x` and the resolved-actor
 `4C` sub-ops ([menu-ctrl table](../script-vm-menuctrl.md#which-sub-ops-act-on-the-resolved-actor)).
-A player-aimed op that no runner models reaches the player through
+An op aimed at the player that no runner handles reaches the player through
 `field_step_routed` or the VM's `player_cflag` hook: the scale `CC F8 40`,
 the height and tilt words, the look turn, the clip rate `CC F8 41`, the
 party-bank and height-law bits, the shadow-drop bit `B1 F8 15` and the
@@ -220,13 +220,13 @@ ambient install `B4 F8 3x`.
 
 The disc-wide routing census
 (`crates/engine-scene-host/tests/field_route_census_disc.rs`) enters every
-field scene under a cold bank and a late milestone (or all thirty-six flag
+field scene with an empty flag bank and with that of a late milestone (or all thirty-six flag
 states), lets the system script and spawned records run, talks every talker
 to the end of its talk and touches every prop, and lists each op a runner
 stepped on its fall-through context. The routes it showed missing, each pinned
 in `crates/engine-scene-host/tests/field_context_routing_disc.rs`:
 
-- `koin1` `P1[0]` re-stages six objects with `CC 02..07 50 <model>`, the
+- `koin1` `P1[0]` changes the models of six objects with `CC 02..07 50 <model>`, the
   stage's light rig over the hall (models `98..103`, none of them the mesh
   its object's `.MAP` draw carries); on the system context the objects kept
   their `.MAP` meshes and the stage stood dark.
@@ -246,12 +246,11 @@ in `crates/engine-scene-host/tests/field_context_routing_disc.rs`:
   the talker's head; keyed off the stand-in's party-bank bit it turned the
   player's.
 - A talk's compass walk on the player (`C1 F8 02 82`, `bubu1` `P1[7]` and
-  `doman` `P1[15]`) glides the player and parks the talk until it lands.
+  `doman` `P1[15]`) glides the player and pauses the talk until the glide ends.
 - `suimon`'s Water Gate talk (`P1[4]`) plays the gate's clip with `A2 00 02`
   and moves the sluice objects with `CC 05..09 42 ..`.
 - `bylon` `P1[47]`'s talk sets the player's clip rate with `CC F8 41 ..`.
-- `town0b` `P1[36]`'s talk seats object 8 with `CC 08 51 1C ..`, as the
-  system script seats an object.
+- `town0b` `P1[36]`'s talk places object 8 with `CC 08 51 1C ..`, as the system script does.
 - A talk's `AB` / `AC <id> <bit>` on a placement writes that placement's
   clip-control word, which its clip tick reads every frame, and not only the
   cursor the talk times its waits on (`balden` `P1[4]`, `AB 1C 01`). Behind
@@ -260,8 +259,7 @@ in `crates/engine-scene-host/tests/field_context_routing_disc.rs`:
 
 - The player-aimed `B1 F8 0D` (the slow-fall class `0x2000`, which halves
   the floor glide; `town01` `P2[3]`) and `B1 F8 13` (the movement lock;
-  `conc` `P1[9]` and `suimon` `P1[4]`, ahead of a fade and a scene change)
-  land on the player's flag word.
+  `conc` `P1[9]` and `suimon` `P1[4]`, before a fade and a scene change) are written to the player's flag word.
 - A talk's own clip rate (`4C 41`, `CC <own id> 41`; `doman` `P1[15]`,
   `koin3` `P1[25]`, `ropeway2` `P1[33]`) reaches the talker's channel, whose
   `+0x6A` its clip tick reads.
@@ -299,8 +297,7 @@ Port: `World::step_field_frame_slice` (the system-script gate,
 `FieldVmState::system_pass_open`), `World::field_scripts_held_for_battle`,
 `CutsceneTimeline::interaction_slot` (a boss-stager touch resumes the
 placement's own context and ends at its `0x21`; it is the same dialog-SM
-context, so it takes the state-1 face-the-player snap and holds that pose
-until the `0x21` teardown, `World::interaction_timeline_holds_talk_facing`),
+context, so the actor snaps to face the player in state 1 and keeps that pose until the `0x21` ends the interaction, `World::interaction_timeline_holds_talk_facing`),
 `World::drive_script_dialog`
 and `World::script_dialog_panel` (one box for the timeline and the helper
 contexts), and
@@ -312,8 +309,7 @@ normally cross-context as `B1 <id> 08`; it stores the bit and also makes the
 `+0x26 -> +0x5A` copy), the
 touch post `FUN_801D5B5C`, the record spawner `FUN_8003BDE0`
 (`0x8003C0A4`, a new partition-2 context) and the system SM `FUN_801DA51C`
-(`0x801DA7B8`); the placement install `FUN_8003A1E4` raises `0x01020000`
-(`0x8003A3A4..0x8003A3B4`) and leaves `0x100` down. Any other cross-context op
+(`0x801DA7B8`); the placement install `FUN_8003A1E4` sets `0x01020000` (`0x8003A3A4..0x8003A3B4`) and leaves `0x100` clear. Any other cross-context op
 runs on the caller's slice against the target's context. So a cutscene that pokes, walks
 or places a townsperson never runs that townsperson's talk body: `dolk2`'s
 Noa (`P1[2]`) would set `0x2FE`, and the `town01` opening's `P1[10]` /

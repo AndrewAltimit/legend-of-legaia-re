@@ -13,7 +13,7 @@ whole vocabulary, and they differ only in their tail:
 
 | Leaf | Body | What it is |
 |---|---|---|
-| `FUN_8003CF04` | walk `+0x00`; skip `+0x0C != handler`; skip `+0x10 & 8`; return the first survivor, `0` on exhaustion | **finder**. The kill-bit skip is what stops a find-or-spawn API adopting an actor retired earlier the same frame. |
+| `FUN_8003CF04` | walk `+0x00`; skip `+0x0C != handler`; skip `+0x10 & 8`; return the first match, or `0` if there is none | **finder**. The kill-bit skip is what stops a find-or-spawn API adopting an actor retired earlier the same frame. |
 | `FUN_8003CF40` | walk `+0x00`; `+0x10 \|= 8` on every `+0x0C == handler`; no return value | **retire sweep**. Not a registration of any kind - it writes nothing but the flag word. |
 
 `4C 9F` and `4C 87` are both retire sweeps, not "register callback" ops, and
@@ -30,7 +30,7 @@ descriptor `0x801F2948`
 floor-height-ladder oscillator** - see
 [`runtime-libs.md`](../../reference/functions/runtime-libs.md#three-timer-driven-templates-0x801f27ec--0x801f2840--0x801f2858)
 for what that tick drives (it is not a fade: it animates one rung of the
-scene's 16-entry elevation LUT at `0x1F80035C`, the array `4C 9E` installs).
+scene's 16-entry elevation LUT at `0x1F80035C`, the array that `4C 9E` installs).
 Nothing is registered and nothing waits: with no rung running the sweep is
 entirely inert, which is exactly what a live opening-chain probe measured
 (zero hits on the "callback"). Nor does either op park - the advance runs in
@@ -117,20 +117,18 @@ variant-carrier `P1[1]` Set) are in bytecode next to dialogue and have the marke
 
 A story-numbered flag band that is **engine scratch, not story state** - the census surfaces it as SETs in
 nearly every scene once the full-nibble widths decode, which is exactly the signature of a shared idiom
-rather than a beat. Every field scene's `P1[0]` entry script (and the exit-choreography arms of many
-`P0`/`P2` records) repeats two patterns, byte-stereotyped across the disc (hand-verified in `deene P1[0]`
+rather than a beat. Every field scene's `P1[0]` entry script (and the exit branches of many `P0`/`P2` records) repeats two patterns, with almost the same bytes in every scene (hand-verified in `deene P1[0]`
 at body `+0x5B`/`+0x15D`/`+0x8F9` and its siblings):
 
 - **One-hot selector `0x527..0x52E`**: clear all eight (`65 27` .. `65 2E`), then SET exactly one. Each
   block precedes a `SceneFade` (`36 xx`) / `4C 12` fade sequence, so the selected slot rides a scene
   transition - a departure-choice latch the arrival script can branch on.
-- **Fade handshake `0x52F`/`0x530`/`0x531`**: `Set 0x52F` → `Test 0x52F` → `Clear 0x52F` ping-pong
-  around `4C CA`/`4C CB` (screen-widget open/close) and `4C 12` fade ops, with `0x530`/`0x531` as the
+- **Fade handshake `0x52F`/`0x530`/`0x531`**: `Set 0x52F` → `Test 0x52F` → `Clear 0x52F` sequence around `4C CA`/`4C CB` (screen-widget open/close) and `4C 12` fade ops, with `0x530`/`0x531` as the
   busy/latch pair. Same shape every time; never read outside the idiom.
 
 The conc-family entry scripts keep an adjacent private slot in the same style (`0x522`: set at entry,
 conditionally cleared on `0x3E5`/`0x4EE`). Treat any census row in `0x522..0x531` as this band's
-mechanism traffic - like the [`0x00F` door busy-mutex](flag-writers.md#the-0x00f-busy-mutex-family), it lives in the story-numbered space without
+mechanism traffic - like the [`0x00F` door busy-mutex](flag-writers.md#the-0x00f-door-lock), it lives in the story-numbered space without
 being story progress.
 
 <a id="drake-castle-interior-beat-band-jouinb-0x44e0x450--the-0x461-record-state-flag"></a>
@@ -140,26 +138,18 @@ being story progress.
 `jouinb`'s records `P2[6..8]` are the castle's **rapids**: "Do you wish to dive into the rapids
 before you?", Yes / No, then a ride. The ride is a lap of walk-to-tile yields on the player
 (`C7 F8 <x> <z> <mode>`, each followed by `B3 F8 0A`, the wait on the player's walk bit) that a
-backward `26` closes (`P2[6]` `+0x3F0` back to `+0x1AB`). At each landing the lap polls the held
-pad: a `42 01 00..08` chain (any compass point, or Circle) jumps off the ride there, and nothing
-else does. The two landings put the rider on opposite banks, so `0x44E` is the side the party is
-on, not a one-shot latch: `P2[6]` SETs it on one exit (`+0x4A3`) and CLEARs it on the other
+backward `26` closes (`P2[6]` `+0x3F0` back to `+0x1AB`). At each landing the lap checks the held buttons. A `42 01 00..08` chain (any direction, or Circle) leaves the ride there; no other input does. The two landings put the rider on opposite banks, so `0x44E` records which side the party is on and is not a one-shot latch: `P2[6]` SETs it on one exit (`+0x4A3`) and CLEARs it on the other
 (`+0x559`), and the entry arm reads it (`Test 0x44E` at `+0xB8`) to start the lap from the bank
-the party dives in from. `P2[7]` / `P2[8]` carry `0x44F` / `0x450` the same way. A rider who
-presses nothing rides lap after lap: the runner steps the ride every frame, so the player's
-engaged bit stays up and no region rolls (see [encounter.md](../../formats/encounter.md#steps-that-do-not-roll)).
+the party dives in from. `P2[7]` / `P2[8]` use `0x44F` / `0x450` the same way. If the player presses nothing, the ride continues lap after lap. The runner steps the ride every frame, so the player's engaged bit stays set and no encounter is rolled (see [encounter.md](../../formats/encounter.md#steps-that-do-not-roll)).
 
-`P2[8]` additionally runs an in-body state machine on `0x461`: `Test 0x461` at `+0xBC` (skip to the
-already-done arm at `+0x1BC`, which starts with `Clear 0x461`), a second `Test` at `+0x70C`, and
+`P2[8]` additionally runs an in-body state machine on `0x461`: `Test 0x461` at `+0xBC` (skip to the already-done branch at `+0x1BC`, which starts with `Clear 0x461`), a second `Test` at `+0x70C`, and
 `Set 0x461` at `+0xBC2` inside the closing camera choreography. All four flags are jouinb-local; the
 census's wide `0x461` reader list across other scenes is the `ta` bigram (see the alias rules above).
 
 ### Port
 
 The engine's anti-hang frame cap on a script context (`CUTSCENE_TIMELINE_MAX_FRAMES`)
-counts frames on one PC and restarts when the PC moves, so a ride that is playing is never cut.
-Counted over the whole ride it ended an unpressed ride about 75000 frames in, mid-lap, and dropped
-the rider on the lap's `MoveTo` seat with the region roll live again. Disc test
+counts frames on one PC and restarts when the PC moves, so a ride in progress is never ended by it. When the cap counted the whole ride, a ride without input ended after about 75000 frames in the middle of a lap, and the player was left at the lap's `MoveTo` position with random encounters active again. Disc test
 `full_game_ladder::jouinb_rapids_ride_until_the_player_jumps_off`.
 
 <a id="mid-visit-npc-re-arrangement-beats-dolk2-market-swap--garmel-boss-staging"></a>
@@ -181,9 +171,7 @@ per [cutscene.md § per-actor channels](../cutscene/vignette-actors.md)):
   `0x20000000` also takes `+0x8E = -player.y`, so it stays at the player's height; the op advances
   on both paths (`j 0x801DF098`).
 - **Off-map park**: `A3 <id> 7F 7F` (cross-context MoveTo) or `CC <id> 51 7F 7F ..` (n5 sub-1
-  run-to-tile) sends an actor to tile `(127,127)` = world `(16320,16320)`, the corner sentinel every
-  cold-parked placement also rests at. Parked actors stay resident (their contexts keep ticking);
-  only their position removes them from view.
+  run-to-tile) sends an actor to tile `(127,127)` = world `(16320,16320)`, the off-map corner where every placement that starts hidden is also placed. These actors stay loaded and their contexts keep running; they are only out of view.
 
 Two spawn paths deliver the beat, and both leave the re-arrangement persistent for the rest of the
 visit (nothing re-seats a placement until the next scene load):
@@ -201,27 +189,26 @@ together with the post-swap state flag `0x27D`). The record then runs eight posi
 parking the day cohort (channels `0x20..0x24`, `0x26`, `0x27`, `0x2C` = `P1[3..7]`, `P1[9]`, `P1[10]`,
 `P1[15]`) at `(127,127)`, then materializes Noa (`CC 1F 37`, channel `0x1F` = `P1[2]`) and walks her and
 the player to the market (`C7 1F 46 5B 32` / `C7 F8 46 5D 33`). The `dolk2_market_noa` capture
-(`scripts/scenarios.toml`) confirms every piece: `0x142/0x27C/0x27D` set, day cohort at `(127,127)`, crowd
+(`scripts/scenarios.toml`) confirms every piece: `0x142/0x27C/0x27D` set, daytime group at `(127,127)`, crowd
 at market tiles, Noa at tile `(70,91)` and the player at `(70,93)` - the two walk targets. `P1[2]`'s own
 `44 72`/`44 73`/`44 74` SpawnRecord ladder (latches `0x2FE`/`0x2FF`, both still clear in that capture) is
 a separate, later follow-up chain spawning `P2[12..14]`, **not** the swap path; `0x27D` is what the
-post-swap state reads (`P1[2]`'s seat selector at `+0x18`, the exit door `P2[0]`'s divert-to-`P2[16]` arm).
+post-swap state reads (`P1[2]`'s position selection at `+0x18`, the exit door `P2[0]`'s divert-to-`P2[16]` arm).
 
 <a id="garmel-boss-staging---entry-script-flag-consume-arms"></a>
 
 ### `garmel` boss staging
 
-The entry system script `P1[0]` ends in three
-one-shot arms that *consume* a story flag and spawn a re-arrangement beat: `Test 0x196 → Clear + 44 40`
+The entry system script `P1[0]` ends in three one-shot branches that test and clear a story flag and spawn a record that rearranges the scene: `Test 0x196 → Clear + 44 40`
 (`P2[13]`), `Test 0x199 → Clear + 44 41` (`P2[14]`), `Test 0x2C5 → Clear + 44 42` (`P2[15]`), at body
 `+0x5E4`/`+0x5F9`/`+0x60B`. The setters are the boss stagers themselves: the Songi beat `P2[11]` SETs
 `0x196` and the Zeto beat `P2[12]` SETs `0x199` immediately after their `3E FF 08`/`3E FF 09`
 scripted-battle entries ([battle.md § scripted-battle entry](../battle.md#scripted-battle-entry-3e-ff-row)),
-so the post-battle scene re-entry replays the companions into the room; `P2[14]` SETs `0x2C5` to chain
+so the companions are placed in the room again when the scene is re-entered after the battle; `P2[14]` SETs `0x2C5` to chain
 `P2[15]` on the following entry. The companion actors are `P1[3]`/`P1[4]` (channels `0x1B`/`0x1C`),
-header-parked at `(127,127)` on cold entry: the Zeto stager `P2[12]` (walk-on trigger `(23,42)`, C1
-latch `0x198`) runs the player onto the trigger tile (`CC F8 51 17 2A 84 02`), materializes both with
-`CC 1B 37` / `CC 1C 37`, and glide-steps them to flanking marks; `P2[13]` re-stages the trio at the
+placed at `(127,127)` by their headers on first entry: the Zeto stager `P2[12]` (walk-on trigger `(23,42)`, C1
+latch `0x198`) runs the player onto the trigger tile (`CC F8 51 17 2A 84 02`), makes both appear with
+`CC 1B 37` / `CC 1C 37`, and moves them to positions on either side; `P2[13]` re-stages the trio at the
 Songi site (`(23,104)/(23,105)/(22,106)`) and ends with the **dismissal idiom** - `C7` walk both onto
 the player's tile, then run-to-`(127,127)` - so a later walk through the dungeon shows no companions
 until the next beat re-materializes them. Capture brackets: `chapter2_garmel_pre_songi` (`0x195` set,
