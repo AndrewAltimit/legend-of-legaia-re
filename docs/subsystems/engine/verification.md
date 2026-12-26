@@ -6,7 +6,7 @@ Part of [the engine reimplementation](../engine.md): the engine integration scen
 
 ## Engine scenarios
 
-[`scripts/engine/scenarios.toml`](../../../scripts/engine/scenarios.toml) declares scenarios that drive the headless `BootSession` for a fixed frame count and assert the SHA-256 of the resulting `SaveFile` byte stream against a recorded baseline. It mirrors the byte-level [mednafen scenarios manifest](../../tooling/mednafen-automation.md#the-scenarios-manifest), so a feature touching either layer has regression coverage on the other to consider.
+[`scripts/engine/scenarios.toml`](../../../scripts/engine/scenarios.toml) declares scenarios that drive the headless `BootSession` for a fixed frame count and assert the SHA-256 of the resulting `SaveFile` byte stream against a recorded baseline. It mirrors the byte-level [mednafen scenarios manifest](../../tooling/mednafen-automation.md#the-scenarios-manifest), so a change that affects either layer should be checked against the other manifest as well.
 
 The schema is in [`crates/engine-shell/src/scenarios.rs`](../../../crates/engine-shell/src/scenarios.rs); the disc-gated runner [`crates/engine-shell/tests/scenarios.rs`](../../../crates/engine-shell/tests/scenarios.rs) exercises every entry. The CLI runner is `legaia-engine scenarios [--bless]`; `--bless` rewrites the manifest in place with the observed hashes.
 

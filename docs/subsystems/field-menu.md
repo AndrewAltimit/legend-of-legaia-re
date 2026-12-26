@@ -334,8 +334,7 @@ on a **Travel** row closes the menu and asks the scene host for the map
 (`World::request_expansion_travel`), which enters it on its next tick. The
 page lists the maps the party has entered on this save: the quest runtime
 raises the pack flag `@visited:<map>` (`journal::visited_flag`) on the first
-entry, by any route, and the save's expansion block carries it with the other
-pack flags. A map with a retail-scene entrance whose gate holds now is listed
+entry, by any route, and the save's expansion block stores it with the other pack flags. A map with a retail-scene entrance whose gate holds now is listed
 before its first visit too (`journal::journal_view_with`), so a party that
 qualifies reaches it from the pause menu on every path into the game - a New
 Game, a loaded save, a launcher start - and a player cannot skip an

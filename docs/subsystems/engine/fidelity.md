@@ -123,7 +123,7 @@ A seat no door wrote latches the region box at its tile: `World::debug_seat_play
 
 ## Leaving a minigame
 
-Every mode the player can enter needs an exit on every host, or entering it is a softlock. `SceneHost::drain_minigame_warp` covers the failure cases, where a script armed a warp that could not be entered.
+Every mode the player can enter needs an exit on every host. Without one, the player is stuck in it. `SceneHost::drain_minigame_warp` covers the failure cases, where a script armed a warp that could not be entered.
 
 In retail, each of the five minigames quits through its own overlay's state machine: the slot cabinet's exit menu row, the duel's decided-match confirm, the arena's give-up arm. Some of these are ported on both hosts (the cabinet's Triangle / Select cash-out picker and its quit row, and the duel cabinet's PAY OUT choice after a decided match), and each ends the visit through the return warp. Not every game's own exit is ported.
 

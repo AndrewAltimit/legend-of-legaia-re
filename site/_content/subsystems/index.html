@@ -23,12 +23,12 @@
 
 <section class="doc-section" id="start-here">
   <h2>Reading order</h2>
-  <p>For a first reading, take these pages in order. Each is the main page of its subject and does not need its companions.</p>
+  <p>For a first reading, take these pages in order. Each is the main page of its subject and can be read without its companion pages.</p>
   <ol class="bullets">
     <li><a href="../architecture.html">How it stacks</a>: the disc, the archive, the scripts and the engine in one page.</li>
     <li><a href="boot.html">Boot path</a>: power-on to New Game, and the modes the game switches between.</li>
     <li><a href="field-locomotion.html">Field locomotion</a>: how the player walks a town.</li>
-    <li><a href="script-vm.html">Field VM</a>: the scripts behind every door, chest and conversation.</li>
+    <li><a href="script-vm.html">Field VM</a>: the scripts that run every door, chest and conversation.</li>
     <li><a href="battle.html">Battle overview</a>, then <a href="battle-round-loop.html">Battle round loop</a>: one fight from start to end.</li>
     <li><a href="renderer.html">Renderer</a>: how a model becomes pixels.</li>
     <li><a href="engine.html">The engine</a>: this project's Rust port of all of it.</li>
@@ -216,7 +216,7 @@
   <ul class="subject-list">
     <li><a href="field-locomotion.html">Field locomotion</a><p>How controller input moves the player: camera-relative direction, per-frame speed, 2-unit steps and per-axis collision against the scene's walkability grid.</p>
       <ul>
-        <li><a href="field-locomotion-internals.html">Internals</a> <span class="subject-kind">Reference</span> The order of the player's tick, door and room mechanics case by case, the holds that keep the pad off, the provenance table and the actor and object-record fields.</li>
+        <li><a href="field-locomotion-internals.html">Internals</a> <span class="subject-kind">Reference</span> The order of the player's tick, how each kind of door and room change works, the states in which controller input is ignored, the provenance table, and the actor and object-record fields.</li>
       </ul>
     </li>
     <li><a href="field-ambient-fx.html">Field ambient effects</a><p>Animation within a scene's map: palette animation, the effects started at scene entry, texture scrolling, vertex morphs and the fog pool.</p>
@@ -247,13 +247,13 @@
     </li>
     <li><a href="script-vm.html">Field VM</a><p>The interpreter for NPC dialogue, cutscenes, doors and story flags: 43 opcodes, plus the sub-dispatchers that open shops and menus.</p>
       <ul>
-        <li><a href="script-vm-dialogue.html">Dialogue</a> <span class="subject-kind">In depth</span> How talking to an NPC works without a dialogue opcode: the interaction pipeline and the cursor that runs one record as two scripts.</li>
-        <li><a href="script-vm-internals.html">Scheduling</a> <span class="subject-kind">In depth</span> When each script runs and for how long: four frames step by step, waits, the order of the walk, scene load, and how one instruction is decoded.</li>
+        <li><a href="script-vm-dialogue.html">Dialogue</a> <span class="subject-kind">In depth</span> How talking to an NPC works without a dialogue opcode: the interaction pipeline, and the cursor that lets one record act as two scripts.</li>
+        <li><a href="script-vm-internals.html">Scheduling</a> <span class="subject-kind">In depth</span> When each script runs and for how long: four frames step by step, waits, the order in which contexts run, scene load, and how one instruction is decoded.</li>
         <li><a href="script-vm-engagement.html">Engagement and targets</a> <span class="subject-kind">In depth</span> What starts and stops a script, and how an instruction acts on another actor, a door or the player.</li>
         <li><a href="script-vm-screens.html">Screens a script opens</a> <span class="subject-kind">In depth</span> Notices, the code lock, name entry and the other screens behind opcode 0x49: how a script waits on one, and how their windows are described.</li>
-        <li><a href="script-vm-flag-bank.html">Story flags</a> <span class="subject-kind">In depth</span> How the game remembers what has happened: one flag followed through two scripts, how a flag is encoded and stored, the kinds of flag, and what writes them besides scripts.
+        <li><a href="script-vm-flag-bank.html">Story flags</a> <span class="subject-kind">In depth</span> How the game remembers what has happened: an example that follows one flag through two scripts, how a flag is encoded and stored, the kinds of flag, and the code outside the scripts that writes flags.
           <ul>
-            <li><a href="script-vm-flag-census.html">Flag census</a> <span class="subject-kind">Reference</span> The tool that lists every script using a flag, what each mark on a row means, and which rows are not real.</li>
+            <li><a href="script-vm-flag-census.html">Flag census</a> <span class="subject-kind">Reference</span> The tool that lists every script using a flag, what each mark on a row means, and which rows are false matches.</li>
             <li><a href="script-vm-flag-cases.html">Flag case notes</a> <span class="subject-kind">Case notes</span> What scenes write on arrival, castle door locks, minigame result flags, and people who move during a visit.</li>
           </ul>
         </li>
