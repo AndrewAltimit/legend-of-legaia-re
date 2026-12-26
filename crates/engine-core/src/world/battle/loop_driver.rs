@@ -1281,9 +1281,6 @@ impl World {
                 if st.issue.is_none() && now > st.request {
                     st.issue = Some(now);
                     st.issue_late = late;
-                    st.read_at = None;
-                } else if st.issue.is_some() && st.read_at.is_none() {
-                    st.read_at = Some(now);
                 }
                 if let (Some(o), Some(i)) = (older, st.issue)
                     && legaia_engine_battle_vm::battle_action::sideband_turn_slot_landed(
@@ -1351,7 +1348,6 @@ impl World {
                 request: at,
                 seed: at,
                 issue: None,
-                read_at: None,
                 starts: [Some(at), None],
                 summon: true,
                 seek,
@@ -1775,7 +1771,6 @@ mod sideband_hold_tests {
                     request: 99,
                     seed: 99,
                     issue: Some(100),
-                    read_at: None,
                     // The poll's pass stands `25` ticks past the issue, under
                     // the read's `25.6` vsyncs.
                     starts: [Some(127), Some(125)],

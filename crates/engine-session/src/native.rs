@@ -460,6 +460,10 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_BATTLE_SUMMON_OWN_COST",
             &mut toggles.battle_summon_own_cost,
         ),
+        (
+            "LEGAIA_BATTLE_ARM_STEP_FLOOR",
+            &mut toggles.battle_arm_step_floor,
+        ),
         ("LEGAIA_BATTLE_LEAF_PATHS", &mut toggles.battle_leaf_paths),
         ("LEGAIA_BATTLE_LEAF_HUD", &mut toggles.battle_leaf_hud),
         (

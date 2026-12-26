@@ -952,14 +952,10 @@ pub struct SidebandTurnPasses {
     /// The start tick of a summon invoke's own pass.
     pub seed: u64,
     /// The start tick of the pass whose transfer SM issued that slot's read
-    /// (the pass after the request's), once it has started.
+    /// (the pass after the request's), once it has started. The read's
+    /// commands go out in that pass's frame: over `400` recorded Done bands
+    /// the frame that sends them is the second to read `0x51`.
     pub issue: Option<u64>,
-    /// The start tick of the frame the read's commands go out in, the pass
-    /// behind [`Self::issue`]'s: two `--cd-trace` recordings send `CdlSetloc`
-    /// `28_000` cycles into the second frame to leave `0x51`, where the walk
-    /// names the first. What the frame cost reads; the walk itself counts
-    /// from `issue`.
-    pub read_at: Option<u64>,
     /// The start ticks of the last two passes, newest first.
     pub starts: [Option<u64>; 2],
     /// A summon invoke's seed (`0x32`), stepped at the end of each pass.

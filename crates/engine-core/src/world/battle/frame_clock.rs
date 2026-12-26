@@ -689,6 +689,24 @@ impl World {
                     gw.blank_score,
                 )
             });
+        // Only with more than one party seat up: the recorded steps hold a
+        // lone caster's bodies already.
+        let arm_floor = if self.toggles.battle_arm_step_floor {
+            match (
+                grounded_diag.filter(|(_, _, gw)| gw.party > 1),
+                self.battle.derived_units,
+            ) {
+                (Some((_, _, gw)), Some(units)) if console_clock => {
+                    legaia_engine_battle_loop::console_cost::frame_hblanks(&units, &gw)
+                }
+                (Some((_, t, _)), _) if self.toggles.battle_cd_timing == CdTiming::PcsxRedux => {
+                    t.hblanks()
+                }
+                _ => 0,
+            }
+        } else {
+            0
+        };
         let polls_left = (u32::from(self.audio.battle_xa_load_frames)
             * legaia_engine_battle_loop::frame_clock::HBLANKS_PER_VSYNC)
             .saturating_sub(u32::from(self.audio.battle_xa_load_short));
@@ -838,7 +856,9 @@ impl World {
                     ),
                 });
             let cost = match (arm_step, poly) {
-                (Some(step), None) => cost_of_step(step),
+                // The frame runs its own counted work whatever the module
+                // adds to it (`WorldToggles::battle_arm_step_floor`).
+                (Some(step), None) => cost_of_step(step).max(arm_floor),
                 _ => loaded.unwrap_or(work),
             };
             let cpu = cost;
@@ -942,6 +962,10 @@ impl World {
                         ),
                     }
                 }
+                // A frame longer than its step's vsyncs runs them out: the
+                // opening's first frame with the enemies back up costs `285`
+                // hblanks on step `1` and takes two vsyncs.
+                (None, ..) => arm_floor,
                 _ => 0,
             },
         }
@@ -1229,17 +1253,14 @@ impl World {
             return None;
         }
         let start = self.battle.frame_start_ticks[0]?;
-        // The stage walk steps at a pass's head for the applier that closed
-        // the pass before it, so the pass it names the issue's is one ahead
-        // of the frame the commands go out in.
-        let second_sector = st.read_at.map(|read| {
+        let second_sector = st.issue.map(|read| {
             (read as i64 + i64::from(st.seek) - start as i64) * cd::PCSX_VSYNC_CYCLES as i64
                 + legaia_engine_battle_loop::grounded_cost::SIDE_BAND_READ_AT_CYCLES as i64
                 + cd::PCSX_READ_SECOND_SECTOR_CYCLES as i64
         });
         Some(legaia_engine_battle_loop::grounded_cost::SideBandSlot {
             second_sector,
-            issues: st.read_at == Some(start),
+            issues: st.issue == Some(start),
         })
     }
 
@@ -1256,7 +1277,7 @@ impl World {
         {
             return None;
         }
-        let (head, read, start) = (st.head?, st.read_at?, self.battle.frame_start_ticks[0]?);
+        let (head, read, start) = (st.head?, st.issue?, self.battle.frame_start_ticks[0]?);
         Some(
             (read as i64 - start as i64) * cd::CONSOLE_VSYNC_CYCLES as i64
                 + cd::seeking_first_sector_cycles(head, st.lba) as i64,
@@ -5449,11 +5470,7 @@ mod tests {
         });
         let slot = w.side_band_slot_in_frame().expect("a stage walk on passes");
         assert_eq!((slot.second_sector, slot.issues), (None, false));
-        // The walk names the issue a pass ahead of the frame that sends it.
-        w.casting.sideband_turn_passes.as_mut().unwrap().issue = Some(100);
-        let slot = w.side_band_slot_in_frame().unwrap();
-        assert_eq!((slot.second_sector, slot.issues), (None, false));
-        w.casting.sideband_turn_passes.as_mut().unwrap().read_at = Some(103);
+        w.casting.sideband_turn_passes.as_mut().unwrap().issue = Some(103);
         w.battle.frame_start_ticks[0] = Some(103);
         let slot = w.side_band_slot_in_frame().unwrap();
         let first = cd::PCSX_READ_SECOND_SECTOR_CYCLES as i64

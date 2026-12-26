@@ -114,8 +114,14 @@ def main():
         emu = subprocess.Popen(["mednafen", "-autosave", "1", "-filesys.fname_state", "state.%X", "-sound.driver", "sdl",
                                 "-video.driver", "softfb", "-filesys.state_comp_level", "1", "-video.fs", "0", "-psx.input.port1", "gamepad",
                                 str(stage / disc.with_suffix(".cue").name)], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        time.sleep(a.settle)
         key = lambda k: subprocess.run(["xdotool", "key", k], env=env, capture_output=True)
+        # The state runs from the moment it loads, so the pause goes out as soon as the window can
+        # take it: what plays before that is missing from the recording.
+        for _ in range(int(a.settle / 0.05)):
+            if subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "."], env=env, capture_output=True).stdout:
+                break
+            time.sleep(0.05)
+        time.sleep(0.2)
         key("Pause"); time.sleep(0.2)
         saved, seen = home / "mcs" / "state.mc0", None
         try:

@@ -495,6 +495,13 @@ pub struct WorldToggles {
     /// `OWN_COST_CAPTURES`). On by default; the session lowers it from
     /// `LEGAIA_BATTLE_SUMMON_OWN_COST=0`.
     pub battle_summon_own_cost: bool,
+    /// A cast arm that runs at a recorded step costs at least the work the
+    /// census counts on the frame being priced. The recorded steps are one
+    /// fight's, most of them a lone caster's, so a full party's bodies are in
+    /// none of them: retail's summon opening runs its seek and page-in arms at
+    /// step `2` with three seats up and at step `1` with one. On by default;
+    /// the session lowers it from `LEGAIA_BATTLE_ARM_STEP_FLOOR=0`.
+    pub battle_arm_step_floor: bool,
     /// [`Self::battle_leaf_bank2`] for every leaf of the dispatcher: each
     /// primitive at its own leaf and path, past what the fitted prices hold
     /// (`frame_clock::leaf_path_work`), in place of the bank-2 term alone.
@@ -1642,6 +1649,7 @@ impl WorldToggles {
             battle_leaf_bank2: false,
             battle_leaf_paths: false,
             battle_summon_own_cost: true,
+            battle_arm_step_floor: true,
             battle_leaf_hud: false,
             battle_leaf_part_walk: false,
             battle_leaf_builds: true,

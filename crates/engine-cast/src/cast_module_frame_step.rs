@@ -955,6 +955,107 @@ pub const CAST_ARM_COST_TAILS: &[(u32, u8, u16, u8)] = &[
     (934, 25, 79, 2),
 ];
 
+/// [`CAST_ARM_COST_TAILS`] on a console ([`CdTiming::Console`]), off the
+/// frame-stepped Mednafen recordings
+/// (`scripts/ci/play-clock-films.py --arm-rows`): each pass's CPU words with a
+/// console's share of the stop watch's polls in place of Mednafen's, or the
+/// GPU's wait where the entry stands on it. A stretch the sixteen-entry ring
+/// hides takes the step the ring shows, and an arm the recording opens in or
+/// skips frames of has a row only where one step holds it throughout. An arm
+/// with no row keeps [`CONSOLE_ARM_STEPS`].
+pub const CONSOLE_CAST_ARM_COST_TAILS: &[(u32, u8, u16, u8)] = &[
+    // vera_summon_mid_cast
+    (905, 5, 0, 3),
+    (905, 5, 2, 4),
+    (905, 5, 11, 3),
+    (905, 8, 0, 4),
+    (905, 8, 1, 2),
+    // nighto_summon_mid_cast
+    (907, 6, 0, 1),
+    (907, 6, 5, 2),
+    // zenoir_summon_mid_cast
+    (908, 3, 0, 2),
+    (908, 4, 0, 2),
+    (908, 5, 23, 2),
+    // swordie_summon_mid_cast
+    (910, 2, 0, 3),
+    (910, 3, 0, 3),
+    (910, 3, 2, 2),
+    (910, 4, 0, 2),
+    (910, 4, 3, 1),
+    // orb_summon_mid_cast
+    (911, 2, 0, 2),
+    (911, 4, 48, 1),
+    // freed_summon_mid_cast
+    (912, 2, 0, 3),
+    (912, 3, 0, 3),
+    (912, 3, 1, 2),
+    (912, 7, 0, 2),
+    (912, 11, 0, 1),
+    (912, 11, 12, 2),
+    (912, 13, 0, 2),
+    (912, 13, 13, 3),
+    (912, 13, 33, 2),
+    (912, 14, 0, 2),
+    (912, 18, 0, 3),
+    (912, 19, 9, 2),
+    // nova_summon_mid_cast
+    (913, 4, 0, 2),
+    (913, 5, 0, 2),
+    (913, 5, 5, 3),
+    (913, 5, 11, 2),
+    (913, 6, 0, 2),
+    (913, 16, 0, 3),
+    (913, 16, 63, 2),
+    (913, 20, 0, 4),
+    (913, 20, 15, 3),
+];
+
+/// [`CONSOLE_CAST_ARM_COST_TAILS`] at Mednafen's own poll share
+/// ([`CdTiming::Mednafen`]).
+pub const MEDNAFEN_CAST_ARM_COST_TAILS: &[(u32, u8, u16, u8)] = &[
+    // theeder_summon_mid_cast
+    (904, 1, 0, 1),
+    // vera_summon_mid_cast
+    (905, 5, 0, 3),
+    (905, 5, 2, 4),
+    (905, 5, 11, 3),
+    (905, 8, 0, 4),
+    (905, 8, 1, 2),
+    // zenoir_summon_mid_cast
+    (908, 5, 30, 2),
+    // swordie_summon_mid_cast
+    (910, 1, 0, 3),
+    (910, 3, 2, 2),
+    (910, 4, 3, 1),
+    // orb_summon_mid_cast
+    (911, 2, 0, 2),
+    (911, 4, 48, 1),
+    // freed_summon_mid_cast
+    (912, 2, 0, 3),
+    (912, 3, 0, 3),
+    (912, 3, 1, 2),
+    (912, 7, 0, 2),
+    (912, 13, 0, 2),
+    (912, 13, 7, 3),
+    (912, 13, 39, 2),
+    (912, 14, 0, 2),
+    (912, 18, 0, 3),
+    (912, 18, 36, 4),
+    (912, 19, 0, 4),
+    (912, 19, 10, 2),
+    (912, 19, 76, 3),
+    // nova_summon_mid_cast
+    (913, 4, 0, 2),
+    (913, 5, 0, 2),
+    (913, 5, 1, 3),
+    (913, 5, 11, 2),
+    (913, 6, 0, 2),
+    (913, 16, 0, 3),
+    (913, 16, 73, 2),
+    (913, 20, 0, 4),
+];
+
 /// [`cast_arm_frame_step`] on the `pass`-th pass (from `0`) of the arm, the
 /// passes counted through the band's two states, with the arm's frames
 /// changing cost inside it ([`CAST_ARM_COST_TAILS`]).
@@ -965,11 +1066,13 @@ pub fn cast_arm_frame_step_on_pass(
     timing: CdTiming,
 ) -> Option<u8> {
     let base = cast_arm_frame_step(entry, phase, timing)?;
-    if timing != CdTiming::PcsxRedux {
-        return Some(base);
-    }
+    let tails = match timing {
+        CdTiming::PcsxRedux => CAST_ARM_COST_TAILS,
+        CdTiming::Console => CONSOLE_CAST_ARM_COST_TAILS,
+        CdTiming::Mednafen => MEDNAFEN_CAST_ARM_COST_TAILS,
+    };
     Some(
-        CAST_ARM_COST_TAILS
+        tails
             .iter()
             .rfind(|&&(e, p, n, _)| e == entry && p == phase && pass >= n)
             .map_or(base, |&(.., step)| step),
@@ -1684,6 +1787,50 @@ pub const MEDNAFEN_CAPTURE_ARM_COST_TAILS: &[(u8, u8, u16, u8)] = &[
     (0x37, 4, 0, 2),
     (0x37, 4, 27, 3),
     (0x37, 5, 21, 2),
+    // zeto_call_wave_mid_cast
+    (0x55, 3, 13, 2),
+    // zeto_big_wave_mid_cast
+    (0x56, 8, 40, 3),
+];
+
+/// [`CONSOLE_CAST_ARM_COST_TAILS`] for the capture band's enemy casts, over
+/// [`CONSOLE_CAPTURE_ARM_STEPS`].
+pub const CONSOLE_CAPTURE_ARM_COST_TAILS: &[(u8, u8, u16, u8)] = &[
+    // cort_guilty_cross_mid_cast
+    (0x37, 3, 1, 2),
+    (0x37, 4, 0, 2),
+    (0x37, 4, 32, 3),
+    (0x37, 5, 0, 3),
+    (0x37, 5, 20, 2),
+    // zora_glare_petrify_pre
+    (0x3C, 0, 0, 3),
+    (0x3C, 1, 0, 3),
+    (0x3C, 1, 2, 2),
+    (0x3C, 1, 21, 3),
+    (0x3C, 1, 71, 2),
+    // zeto_call_wave_mid_cast
+    (0x55, 3, 11, 2),
+    // zeto_big_wave_mid_cast
+    (0x56, 7, 0, 3),
+    (0x56, 8, 5, 3),
+    (0x56, 8, 10, 4),
+    (0x56, 8, 39, 3),
+    // cort_mystic_shield_mid_cast
+    (0xAC, 1, 0, 2),
+    (0xAC, 2, 0, 2),
+    (0xAC, 2, 11, 3),
+    (0xAC, 2, 80, 2),
+    (0xAC, 3, 0, 2),
+    (0xAC, 4, 0, 2),
+    (0xAC, 4, 2, 3),
+    (0xAC, 4, 15, 4),
+    (0xAC, 5, 42, 3),
+    (0xAC, 6, 0, 3),
+    (0xAC, 6, 1, 2),
+    // cort_mystic_circle_mid_cast
+    (0xB7, 4, 0, 3),
+    (0xB7, 4, 12, 4),
+    (0xB7, 4, 26, 3),
 ];
 
 /// [`capture_arm_frame_step`] on the `pass`-th pass (from `0`) of the arm,
@@ -1713,13 +1860,14 @@ pub fn capture_arm_frame_step_on_pass(
             .flatten()
     });
     let tail = tail.or_else(|| {
-        (timing == CdTiming::Mednafen)
-            .then(|| {
-                MEDNAFEN_CAPTURE_ARM_COST_TAILS
-                    .iter()
-                    .rfind(|&&(s, p, n, _)| s == spell && p == phase && pass >= n)
-            })
-            .flatten()
+        let tails = match timing {
+            CdTiming::PcsxRedux => return None,
+            CdTiming::Console => CONSOLE_CAPTURE_ARM_COST_TAILS,
+            CdTiming::Mednafen => MEDNAFEN_CAPTURE_ARM_COST_TAILS,
+        };
+        tails
+            .iter()
+            .rfind(|&&(s, p, n, _)| s == spell && p == phase && pass >= n)
     });
     tail.map(|&(.., step)| step)
         .or_else(|| capture_arm_frame_step(spell, phase, timing))
@@ -1740,14 +1888,19 @@ mod tests {
         assert_eq!(capture_arm_frame_step_on_pass(0x37, 4, 27, med), Some(3));
         assert_eq!(capture_arm_frame_step_on_pass(0x37, 5, 20, med), None);
         assert_eq!(capture_arm_frame_step_on_pass(0x37, 5, 21, med), Some(2));
-        // The rows are Mednafen's alone: a console reads its table.
-        assert_eq!(
-            capture_arm_frame_step_on_pass(0x37, 3, 0, CdTiming::Console),
-            capture_arm_frame_step(0x37, 3, CdTiming::Console)
-        );
-        for w in MEDNAFEN_CAPTURE_ARM_COST_TAILS.windows(2) {
-            let (a, b) = (w[0], w[1]);
-            assert!((a.0, a.1, a.2) < (b.0, b.1, b.2), "{a:?} {b:?}");
+        // A console reads its own rows, off the same recording: arm 4's front
+        // is as cheap there and turns dear some passes later.
+        let con = CdTiming::Console;
+        assert_eq!(capture_arm_frame_step_on_pass(0x37, 4, 27, con), Some(2));
+        assert_eq!(capture_arm_frame_step_on_pass(0x37, 4, 40, con), Some(3));
+        for t in [
+            MEDNAFEN_CAPTURE_ARM_COST_TAILS,
+            CONSOLE_CAPTURE_ARM_COST_TAILS,
+        ] {
+            for w in t.windows(2) {
+                let (a, b) = (w[0], w[1]);
+                assert!((a.0, a.1, a.2) < (b.0, b.1, b.2), "{a:?} {b:?}");
+            }
         }
     }
 
@@ -1783,21 +1936,46 @@ mod tests {
         // An arm with no row keeps its table step, an unread arm stays unread.
         assert_eq!(cast_arm_frame_step_on_pass(934, 20, 500, pcsx), Some(4));
         assert_eq!(cast_arm_frame_step_on_pass(903, 0, 0, pcsx), None);
-        // A console's table reads each arm at its own cost throughout.
-        assert_eq!(
-            cast_arm_frame_step_on_pass(934, 21, 40, CdTiming::Console),
-            cast_arm_frame_step(934, 21, CdTiming::Console)
-        );
         // Every row names an arm the table holds, and an arm's rows climb
         // by pass (the lookup takes the last one at or under the pass).
         for &(e, p, _, s) in CAST_ARM_COST_TAILS {
             assert!(cast_arm_frame_step(e, p, pcsx).is_some(), "{e} arm {p}");
             assert!((1..=4).contains(&s));
         }
-        for w in CAST_ARM_COST_TAILS.windows(2) {
-            let (a, b) = (w[0], w[1]);
-            assert!((a.0, a.1, a.2) < (b.0, b.1, b.2), "{a:?} before {b:?}");
+        for t in [
+            CAST_ARM_COST_TAILS,
+            CONSOLE_CAST_ARM_COST_TAILS,
+            MEDNAFEN_CAST_ARM_COST_TAILS,
+        ] {
+            for w in t.windows(2) {
+                let (a, b) = (w[0], w[1]);
+                assert!((a.0, a.1, a.2) < (b.0, b.1, b.2), "{a:?} before {b:?}");
+            }
         }
+        for (t, timing) in [
+            (CONSOLE_CAST_ARM_COST_TAILS, CdTiming::Console),
+            (MEDNAFEN_CAST_ARM_COST_TAILS, CdTiming::Mednafen),
+        ] {
+            for &(e, p, _, s) in t {
+                assert!(cast_arm_frame_step(e, p, timing).is_some(), "{e} arm {p}");
+                assert!((1..=4).contains(&s));
+            }
+        }
+    }
+
+    #[test]
+    fn a_console_arm_changes_cost_on_its_recordings_pass() {
+        // Vera's arm 5 opens on two frames under the clamp, stands on it for
+        // nine and falls; Zenoir's arm 5 falls later under Mednafen's polls.
+        let con = CdTiming::Console;
+        assert_eq!(cast_arm_frame_step_on_pass(905, 5, 1, con), Some(3));
+        assert_eq!(cast_arm_frame_step_on_pass(905, 5, 2, con), Some(4));
+        assert_eq!(cast_arm_frame_step_on_pass(905, 5, 11, con), Some(3));
+        assert_eq!(cast_arm_frame_step_on_pass(908, 5, 23, con), Some(2));
+        assert_ne!(
+            cast_arm_frame_step_on_pass(908, 5, 23, CdTiming::Mednafen),
+            Some(2)
+        );
     }
 
     #[test]

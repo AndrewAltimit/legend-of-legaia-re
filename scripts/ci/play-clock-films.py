@@ -322,8 +322,8 @@ def arm_rows(path: Path, timing: str) -> None:
     (`cast_module_frame_step.rs`): `(module, arm, pass, step)` wherever the step differs from the table's.
 
     A frame's first row shows the pass that just ran, as in `cast-arm-cost-rows.py`: its arm and its
-    words. The arm a recording opens in has no first pass to count from, so it takes a row only where
-    all its passes read one step."""
+    words. The arm a recording opens in, or resumes in behind frames it missed, has no first pass to
+    count from, so it takes a row only where all its passes read one step."""
     rows: list[dict] = []
     for r in read(path):
         if not rows or rows[-1]["frame"] != r["frame"]:
@@ -342,10 +342,16 @@ def arm_rows(path: Path, timing: str) -> None:
     if capture:
         base = {int(a): int(b) for a, b in re.findall(r"\((\d+),\s*(\d+)\)", table)}
     else:
+        # Mednafen reads its own table where it holds the module.
+        own = text[text.index("const MEDNAFEN_ARM_STEPS"):]
+        own = re.search(rf"\({module}, &\[(.*?)\]", own[:own.index("\n];")], re.S) if timing == "mednafen" else None
+        table = own[1] if own else table
         base = {i: int(v) for i, v in enumerate(x for x in table.split(",") if x.strip()) if int(v)}
     band = [(int(a["phase"]), a, b) for a, b in zip(rows, rows[1:]) if int(b["st7"]) in ((0x70,) if capture else SUMMON_BAND)]
-    arms, steps = [], []
+    arms, steps, resumed = [], [], set()
     for _, a, b in band:
+        if int(b["frame"]) - int(a["frame"]) > 1:
+            resumed.add(len(arms))
         cpu, tot = int(b["cpu"]), int(b["tot"])
         polled = int(a["xa"]) >= 6 and int(b["xa"]) >= 6
         cost = console_cost(cpu, tot, polled) if timing == "console" else max(cpu, tot)
@@ -355,13 +361,14 @@ def arm_rows(path: Path, timing: str) -> None:
     steps = closed(steps)
     print(f"    // {path.stem}")
     key_ = f"{module:#04X}".replace("0X", "0x") if capture else str(module)
-    first = True
+    at_ = 0
+    resumed.add(0)
     for arm, g in itertools.groupby(zip(arms, steps), key=lambda x: x[0]):
-        read_ = folded([k for _, k in g])
+        read_ = folded(taken := [k for _, k in g])
+        first = any(i in resumed for i in range(at_, at_ + len(taken)))
+        at_ += len(taken)
         if first and len(read_) > 1 or arm == 0xFF or not capture and arm not in base:
-            first = False
             continue
-        first = False
         if read_[0][1] == base.get(arm):
             read_ = read_[1:]
         for at, k in read_:
