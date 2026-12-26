@@ -150,6 +150,12 @@ quotient, so `SY` runs to the edge of its range on the side the eye-space `Y` is
 from the player, who is behind and below it. His row reads `1023` and the panel stays on top. Grade
 `disassembly` + `capture`.
 
+`FUN_800195A8` first takes the player's eye-space point off `FUN_8003D344` and keeps the low
+halfword of each word (`lhu` / `sh` at `0x800195D0..0x80019614`), so a player further than a
+halfword reaches wraps to the other side. `kor5_post_43a_checkpoint`'s player stands about `34600` eye units
+below the shot, reads as above it, and the panel drops to the low row. Grade `disassembly` +
+`capture`.
+
 ## The passive-ability indicator HUD (`FUN_801D095C`)
 
 `801D095C` is not a money / counter variant of `801D0D38`. The body at

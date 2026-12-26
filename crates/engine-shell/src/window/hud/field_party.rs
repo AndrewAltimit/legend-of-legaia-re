@@ -72,8 +72,15 @@ impl PlayWindowApp {
                 p.move_state.world_z as f32,
                 1.0,
             );
+        let (sz_per_w, h) = legaia_engine_field::camera_frame::gte_saturation(
+            world.mode,
+            true,
+            self.session.camera.globals.0[9] as f32,
+            1.0,
+            None,
+        )?;
         Some(legaia_engine_field::world_map_panel_actors::hud_stage_row(
-            v.y, v.w,
+            v.y, v.w, sz_per_w, h,
         ))
     }
 

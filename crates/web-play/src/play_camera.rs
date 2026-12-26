@@ -672,13 +672,20 @@ impl LegaiaRuntime {
             });
         let frame = view.follow_frame();
         let vp = camera_frame::frame_vp(&frame, aabb, aspect).map(y_down_vp);
-        let out = match (pos, vp) {
-            (Some(p), Some(m)) => {
+        let gte = camera_frame::gte_saturation(
+            world.mode,
+            true,
+            self.scene_host.camera().globals.0[9] as f32,
+            1.0,
+            None,
+        );
+        let out = match (pos, vp, gte) {
+            (Some(p), Some(m), Some((sz_per_w, h))) => {
                 // Column-major 4x4: row 1 is the Y row, row 3 the W row.
                 let cy = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13];
                 let cw = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15];
                 i32::from(legaia_engine_field::world_map_panel_actors::hud_stage_row(
-                    cy, cw,
+                    cy, cw, sz_per_w, h,
                 ))
             }
             _ => crate::runtime::NO_FIELD_PROJECTION,
