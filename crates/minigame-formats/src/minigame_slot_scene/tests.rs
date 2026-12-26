@@ -205,11 +205,11 @@ fn trig_truncates_toward_zero_like_the_retail_tables() {
 }
 
 #[test]
-fn the_payline_face_is_brightest_and_the_near_half_is_black() {
+fn the_payline_face_is_brightest_and_the_far_half_is_black() {
     // Angle 0x800 carries the symbol on the payline: z = -512, peak shade.
     assert_eq!(reel_z(0x800), -512);
     assert_eq!(reel_shade(reel_z(0x800)), REEL_SHADE_MAX);
-    // The near half of the cylinder (z >= 0) shades to black, which is what
+    // The far half of the cylinder (z >= 0) shades to black, which is what
     // hides it without a backface cull.
     assert_eq!(reel_shade(reel_z(0)), 0);
 }

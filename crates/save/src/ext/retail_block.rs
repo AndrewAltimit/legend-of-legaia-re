@@ -215,8 +215,8 @@ impl SaveFile {
     /// the corresponding `write_retail_*` helper. The SC block must be at
     /// least the size of the largest region's end (handled by the underlying
     /// helpers). `ext.story_flag_bits` shorter than the window is right-padded
-    /// with zeros; longer is truncated. Inventory slots past the 72-slot
-    /// retail cap are dropped.
+    /// with zeros; longer is truncated. The whole item array is
+    /// written when the save has one.
     ///
     /// `money` is written to the pinned retail gold slot
     /// ([`crate::card::RETAIL_GOLD_OFFSET`]), so gold round-trips through
