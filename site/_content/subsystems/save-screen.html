@@ -76,17 +76,17 @@
   </ul>
   <h3 id="rules-card">Reading the card</h3>
   <ul class="bullets">
-    <li>&ldquo;Now checking&rdquo; ends when the card answers or after 120 frames.</li>
-    <li>Backing out of the grid runs the way in backwards: the grid and its panel slide off for sixteen frames, then the picked pill returns to the row. No button is read on the way.</li>
-    <li>Backing out of the pills leaves the screen black for 108 frames before the pause menu's list returns. Nothing is loading. The routine runs the pause it gives a result message, with no message to show, and pressing a button cuts it short.</li>
+    <li>"Now checking" ends when the card responds or after 120 frames.</li>
+    <li>Backing out of the grid plays the opening movement in reverse. The grid and its panel slide off for sixteen frames, then the selected pill returns to the row. No button is read during the movement.</li>
+    <li>Backing out of the pills leaves the screen black for 108 frames before the pause menu's list returns. Nothing is loading during this time. The routine runs the pause meant for a result message although there is no message to show. Pressing a button ends the pause early.</li>
     <li>A formatted card with nothing on it is read like any other card and can take the first save.</li>
     <li>A damaged save is refused only when the player tries to load it. The grid classifies a block by its file name, so a save with a wrong checksum still shows its cell and preview, and the load then ends with &ldquo;Damaged data.&rdquo;</li>
   </ul>
   <h3 id="rules-confirm">Confirmation and transfer</h3>
   <ul class="bullets">
-    <li>Both directions ask for confirmation in a Yes / No box that opens on No. For a save, the question is whether to save on a free block or to overwrite any other one.</li>
-    <li>During the transfer a panel shows the block number and a progress bar, followed by a result line. A load shows its panel for at least 128 sixtieth-second units; a save waits only for the card.</li>
-    <li>A cell that cannot be used (an unreadable block, or a free block when loading) shows no prompt, but still plays the confirm sound <code>0x20</code>. This screen has no error sound.</li>
+    <li>Saving and loading both ask for confirmation in a Yes / No box with the cursor on No. For a save, the question is whether to save on a free block or to overwrite any other one.</li>
+    <li>During the transfer a panel shows the block number and a progress bar, followed by a result line. A load shows its panel for at least 128 frames of 1/60 second. A save shows it only until the card has finished.</li>
+    <li>A cell that cannot be used (an unreadable block, or a free block when loading) shows no prompt, but still plays the confirm sound <code>0x20</code>. There is no error sound on this screen.</li>
     <li>The question and the <code>No</code> row are padded with spaces, and the game centres each line at its padded width. The question is therefore two space widths right of centre and <code>No</code> one to the left.</li>
     <li>Each box hides the text under it. The hosts draw text after all sprites, so they remove the hidden glyphs explicitly.</li>
   </ul>
@@ -237,7 +237,7 @@
     <thead><tr><th>Layer</th><th>Routine</th><th>Job</th></tr></thead>
     <tbody>
       <tr id="outer-dispatcher-fun_801dc6b4"><td>Outer dispatcher</td><td><code>FUN_801DC6B4</code></td><td>State 0 decodes the entry context into a sub-screen id and starts the fade; state 2 calls the sub-screen through the table at <code>0x801E4F40</code>; states 3..5 fade out; 6+ returns.</td></tr>
-      <tr><td>Sub-screens</td><td>table <code>0x801E4F40</code></td><td>33 small step machines sharing one shape: run a display script, wait for it to go idle, take input, write the next screen id. The save flow uses about a third of them; the rest are the pause menu, shop and casino exchange.</td></tr>
+      <tr><td>Sub-screens</td><td>table <code>0x801E4F40</code></td><td>33 small step machines with the same structure: run a display script, wait for it to go idle, take input, write the next screen id. The save flow uses about a third of them; the rest are the pause menu, shop and casino exchange.</td></tr>
       <tr><td>Card I/O</td><td><code>FUN_801E3294</code></td><td>Five states over the BIOS card calls (<code>_card_info</code>, <code>_card_load</code>, then <code>_new_card</code> + <code>_card_write</code>) with a 5-try retry budget; result codes <code>1</code> ok, <code>-1</code> no card, <code>-2</code> stray event, <code>-3</code> abort / timeout.</td></tr>
     </tbody>
   </table>
@@ -265,16 +265,16 @@
   <p>In the browser, port 1 is a card image kept in page storage, and either port can use the player's own card images. Saves on the page's card also appear in the save bar, so they can be resumed after a reload.</p>
   <p>The native window keeps its own card in the save directory as a raw 128 KiB <code>memcard1.mcr</code>. Port 2 is a card image given on the command line. A directory without a card gets a freshly formatted one, with any engine-format slot files from an older build copied into it once.</p>
   <p>A card is written to a new file that then replaces the old one, and a card that cannot be read is kept as <code>memcard1.unreadable.mcr</code>.</p>
-  <p>A write stores the whole card image, so each host first takes up what another program has stored since the card was mounted: the window reads the file again before it lists or writes a card, and the page re-inserts a card that another tab stored. The page never removes a stored save to make room. If the browser refuses a save, the screen says so, and a page whose browser keeps no site data says that its saves end with the page.</p>
+  <p>A write stores the whole card image, so each host first picks up anything another program has stored since the card was mounted: the window reads the file again before it lists or writes a card, and the page re-inserts a card that another tab stored. The page never removes a stored save to make room. If the browser refuses a save, the screen says so. If the browser does not keep site data, the page warns that its saves are lost when it is closed.</p>
   <h3 id="the-ports-host-savescreenflow">Shared screen flow</h3>
-  <p><code>engine-menus::save_screen::SaveScreenFlow</code> is shared by both hosts. It combines the screen machine, the card machine and the session, and adds the grid cursor, the card read and the fade. A host supplies only the card data. Its timers count 60 Hz frames, so a host has to tick it at 60 Hz rather than once per rendered frame. Details are on <a href="save-screen-internals.html#port-flow">internals</a>.</p>
+  <p><code>engine-menus::save_screen::SaveScreenFlow</code> is shared by both hosts. It combines the screen machine, the card machine and the session, and adds the grid cursor, the card read and the fade. A host supplies only the card data. Its timers count 60 Hz frames, so a host has to update it at 60 Hz rather than once per rendered frame. Details are on <a href="save-screen-internals.html#port-flow">internals</a>.</p>
   <h3 id="port-fidelity">Compatibility</h3>
   <p>The confirmation, transfer and error panels, the directory walk, the status poll and the checksum follow the retail routines. <code>legaia_save</code> changes a real retail block in place and recomputes its checksum, so an edited save still loads on a PlayStation.</p>
   <p>The port skips the black waits before and after the card screen by default. The retail-faithful mode keeps both.</p>
   <h3 id="port-carried">Play clock</h3>
   <p>Retail adds the <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a> of each game frame to the clock. The port counts one per game tick on both hosts, including in the pause menu and at the title, and counts nothing while the game is paused or in the background. A retail block is read as whole seconds, and a block written by the engine stores <code>seconds &times; 60</code>.</p>
   <h3 id="port-test">Tests</h3>
-  <p>A <a href="../reference/glossary.html#t-disc-gated-test">disc-gated</a> test loads every save on the library memory cards, plays, saves and loads again through the shared kernels. It requires the two readings to agree field for field and to arrive in the same scene with the same music.</p>
+  <p>A <a href="../reference/glossary.html#t-disc-gated-test">disc-gated</a> test loads every save on the library memory cards, plays, saves and loads again through the shared kernels. Every field must match between the two loads, and both must enter the same scene with the same music.</p>
   <p>The engine's own richer save container (LGSF) is described on the <a href="engine.html">engine page</a>.</p>
 </section>
 
@@ -297,14 +297,14 @@
     <div class="disclosure-body">
   <div class="table-wrap">
   <table class="data-table">
-    <thead><tr><th>Function / data</th><th>Address</th><th>What it proves</th><th>Dump</th></tr></thead>
+    <thead><tr><th>Function / data</th><th>Address</th><th>Finding</th><th>Dump</th></tr></thead>
     <tbody>
       <tr><td>Outer dispatcher</td><td><code>FUN_801DC6B4</code></td><td>9-state machine on <code>_DAT_8007B43C</code>; entry-context decode; fade constants <code>0xF2</code> / <code>0x79</code>.</td><td><code>overlay_menu_801dc6b4.txt</code></td></tr>
       <tr><td>Root picker</td><td><code>FUN_801D6B20</code></td><td>Row 5 Load / row 6 Save gates; the <code>@Load</code> / <code>@Save</code> string pointers at <code>0x801CEA00</code> / <code>0x801CEA08</code>.</td><td>menu overlay dump</td></tr>
       <tr><td>Card drivers</td><td><code>FUN_801DAE24</code> / <code>FUN_801DAEF4</code></td><td>Identical four-step machines; op 2 = load, op 1 = save.</td><td><code>overlay_menu_801daef4.txt</code></td></tr>
       <tr><td>Load / save main</td><td><code>FUN_801DD35C</code></td><td>Op flag <code>0x801F0200</code>; erase-before-write on op 1; checksum compare at <code>0x801DF888</code>.</td><td>menu overlay dump</td></tr>
       <tr><td>Card I/O machine</td><td><code>FUN_801E3294</code></td><td>Five states, retry budget <code>DAT_801E4FC4</code>, result codes; status strings <code>NOT_CARD</code> / <code>card_sts</code>.</td><td>menu overlay dump</td></tr>
-      <tr><td>Status poll</td><td><code>FUN_801E3900</code></td><td>Four <code>TestEvent</code> handles, last wins; 120-frame backstop with the increment in the delay slot.</td><td>menu overlay dump</td></tr>
+      <tr><td>Status poll</td><td><code>FUN_801E3900</code></td><td>Four <code>TestEvent</code> handles, the last one that fired sets the status; 120-frame backstop with the increment in the delay slot.</td><td>menu overlay dump</td></tr>
       <tr><td>Directory walk</td><td><code>FUN_801E1208</code></td><td>15-entry table at <code>0x801F32A8</code>, 16-byte <code>strncmp</code> against the regional prefix; class-then-budget order.</td><td>menu overlay dump</td></tr>
       <tr><td>Checksum</td><td><code>FUN_801E38D8</code></td><td>Sums <code>0x7FF</code> words; compose buffer <code>0x801E7120</code>, read buffer <code>0x801E5120</code>.</td><td>menu overlay dump</td></tr>
       <tr><td>List navigator</td><td><code>FUN_801D688C</code></td><td>Packed cursor (low 12 bits index, high nibble flags); cues <code>0x36</code> / <code>0x37</code> / <code>0x21</code>.</td><td><code>overlay_save_ui_select_801d688c.txt</code></td></tr>
@@ -315,7 +315,7 @@
   </div>
   <details class="disclosure">
     <summary>Corrected readings</summary>
-    <div class="disclosure-body"><p>The card-driver pair reads naturally the other way round (<code>0x18</code> before <code>0x19</code>, save before load); three independent signs put load on <code>0x18</code>. Several table slots once carried save labels - "slot confirm", "card-full screen", "auto-save" - and are the shop's mode picker, the shop's buy list and the casino prize exchange. The card filename separator is a hyphen, not an underscore. The "menu-glyph atlas" pin for the Load text was wrong; the glyphs are the dialog font. See <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p></div>
+    <div class="disclosure-body"><p>The two card drivers are easy to read the wrong way round, as save (<code>0x18</code>) before load (<code>0x19</code>). Three independent signs show that <code>0x18</code> is load. Several table slots were earlier labelled as save screens ("slot confirm", "card-full screen", "auto-save"). They are the shop's mode picker, the shop's buy list and the casino prize exchange. The card filename separator is a hyphen, not an underscore. The "menu-glyph atlas" pin for the Load text was wrong; the glyphs are the dialog font. See <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p></div>
   </details>
   <p class="hint">The source write-up also covers the load / save dispatcher's sub-modes, the screen's draw geometry routine by routine, the debug character editor and sub-screen <code>0x15</code>: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/save-screen.md" target="_blank" rel="noopener"><code>docs/subsystems/save-screen.md</code></a>.</p>
     </div>

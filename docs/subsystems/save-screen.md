@@ -854,7 +854,7 @@ Each wrapper formats its target the same way - two single-digit fields
 |---|---|---|
 | `FUN_801E3C90` | `open` `0x8001` + `read` | Clears `DAT_801EF140`; seeks one `0x200` frame in when `DAT_801F01B8 == 0x80`. |
 | `FUN_801E3D68` | `open` `0x8002` + `write` | Clears `DAT_801EF13C`; a new file first opens `0x10200` (create, one block) and closes that handle. |
-| `FUN_801E37CC` | `erase` | The only routine here that waits on no completion. |
+| `FUN_801E37CC` | `erase` | The only routine here that does not wait for completion. |
 | `FUN_801E3E7C` | `format` | Device-only path; drains array B, then blocks in `FUN_801E3A00`. |
 | `FUN_801E3BEC` | `strcmp` walk | Searches the caller's count of `0x28`-stride name records at `0x801F32A8`. |
 | `FUN_801E0598` | - | Session reset; empties the name cache only when its argument is zero. |
@@ -893,9 +893,7 @@ digits follow it. For each match the walk writes a per-slot record at
 open: it formats `"bu%1d%1d:*"` (the wildcard selects a device, so every file
 matches), zeroes all fifteen slots (name bytes `0x13..=0x0` and the size word
 at `+0x18`), and walks the BIOS-B `firstfile` / `nextfile` thunks
-(`FUN_800566F8` / `FUN_80056708`). It returns the file count. Its count loop
-increments in the `beq`'s delay slot and subtracts one before returning; the
-net result is a plain count.
+(`FUN_800566F8` / `FUN_80056708`). It returns the file count. Its count loop increments in the `beq`'s delay slot and subtracts one before returning, so the result is the number of files.
 
 **Costing it (`FUN_801E3BA0`).** Arithmetic over that table: it sums each
 entry's `size` word over the first `count` entries, applies the signed-division
@@ -908,8 +906,7 @@ mistaken for a free block:
 
 1. Clear both per-slot arrays. Class `0` means "occupied by something
    unreadable".
-2. Walk the directory; every filename matching a regional prefix stamps class
-   `1` on the slot its two digits name.
+2. Walk the directory; every filename matching a regional prefix sets class `1` on the slot given by its two digits.
 3. Only then spend the free-block count marking still-unclassified slots class
    `2`. This is a budget (a decrementing counter), not a sweep, so a slot the
    walk neither matched nor could afford keeps class `0`.
@@ -934,8 +931,7 @@ retail-written card satisfies it.
 
 Ports: `save_select::save_block_checksum` / `save_block_checksum_valid`, and
 `legaia_save::card::sc_block_checksum_valid`. `legaia-save`'s `write_retail_*`
-writers restamp the word, which keeps an in-place field edit loadable instead
-of "Damaged data."
+writers recompute the word, so a save edited in place still loads instead of showing "Damaged data."
 
 <a id="which-buffer-the-sum-runs-over"></a>
 
@@ -970,12 +966,11 @@ covers the block as stored on the card, from the `SC` magic.
 Neither buffer is memory of its own. Both reuse the save-menu atlas TIM the
 overlay carries at `0x801E5120` (header, palette, then 256x256 4bpp pixels to
 `0x801ED340`), which `FUN_801DD35C` uploads to VRAM `(960, 0)` with
-`FUN_800198E0(0x801E5120)` at `0x801DD4BC` before the first card read. The
-save-slot icon sheet at `0x801EE120` follows, landing on `(960, 224)`. Only
+`FUN_800198E0(0x801E5120)` at `0x801DD4BC` before the first card read. The save-slot icon sheet at `0x801EE120` is uploaded next, to `(960, 224)`. Only
 atlas rows 0..160 are drawn from (rows 162 and up are blank in the file); the
 card buffers end at `0x801E9120`, near row 124.
 
-The buffers are live from the pause menu too: the Save and Load rows run the
+The buffers are also used from the pause menu: the Save and Load rows run the
 same drivers and return to the root picker with the overlay resident, so
 anything else placed in `0x801E5120..0x801E9120` is save data by the menu's
 next screen. The patcher's space ledger lists both spans as off limits
@@ -983,19 +978,16 @@ next screen. The patcher's space ledger lists both spans as off limits
 
 ### The port's host: `SaveScreenFlow`
 
-`engine-menus::save_screen::SaveScreenFlow` is the kernel both hosts share. It
-owns the `SaveScreenMachine`, a `CardIoMachine` and the `SaveSelectSession`,
-and holds what the session cannot:
+`engine-menus::save_screen::SaveScreenFlow` is the code both hosts share. It contains the `SaveScreenMachine`, a `CardIoMachine` and the `SaveSelectSession`, and adds what the session does not have:
 
 - the 5x3 **grid cursor** (`SlotPreview` ignores directions);
-- the **card read**, asked for once per port, not once per frame;
+- the **card read**, requested once per port and not once per frame;
 - the confirm guards above, and the `SaveCommit` that pairs the outcome's
   **port** with the grid's **cell**;
 - the join between the two models, which is the **card op**. `card_frame_tick`
   polls the host's backend: blocks installed for a mounted port poll `Ready`
   whether or not any holds a save (a blank formatted card is a card, and is
-  where a first save goes), an empty port polls `NoCard` and spends the retry
-  budget, an unanswered read polls `Pending`. The card driver's step 1 waits
+  where a first save goes), an empty port polls `NoCard` until the retry budget is used up, and a read that has not finished polls `Pending`. The card driver's step 1 waits
   on "nothing published yet" and step 2 on "published success", so the return
   to the root picker is caused by the backend. A confirm in either direction
   is refused until the I/O machine publishes success;
@@ -1014,8 +1006,7 @@ hosts cannot disagree:
 | `SaveRack::Blocks` | the block list itself | the same list | headless drivers with a plain list of saves |
 
 Under `CardPorts`, `present` on a pill means "something is mounted here".
-`scripts/ci/check-ui-host-drift.py` pins the rack kind each host declares. A
-host supplies only the bytes:
+`scripts/ci/check-ui-host-drift.py` checks the rack kind that each host declares. A host supplies only the card data:
 
 - **Browser play page** (`legaia_web_play::cards` + `play_menu`): port 1 is
   the **browser card**, a formatted card image
@@ -1026,7 +1017,7 @@ host supplies only the bytes:
   card's saves ahead of its stored sessions, each resumable and downloadable
   as the card image, so a save made at a save point is visible after a
   reload without opening the title's Continue. Engine-format `.lgsf` sessions live in
-  the page's save bar and reach the world through an import, not a rack port.
+  the page's save bar and are loaded through an import, not through a card port.
 - **Native shell**: port 1 is the window's own card, `memcard1.mcr` in the
   save directory (`open_port_one_card`), the twin of the browser card - the
   same raw 128 KiB image, read and written through the same kernels. Port 2
@@ -1040,7 +1031,7 @@ host supplies only the bytes:
   and does not exist before the first save - and writes beside the file and
   renames over it, so a write cut short keeps the previous card. A
   `memcard1.mcr` that does not mount is renamed to `memcard1.unreadable.mcr`
-  and a fresh card takes its name; a card with no file to write back to
+  and a new card is created under the original name; a card with no file to write back to
   raises the write-failed notice instead of reporting a save that is gone on
   the next launch.
 
@@ -1065,14 +1056,12 @@ plays, and says under *Memory cards* that its saves end with the page.
 Another game's files on an imported card are not offered: a save is one whose
 file name carries a Legaia prefix (`names_a_legaia_save`).
 
-Both read a card block through `MountedCard::save_at`, which refuses a block
-that does not open a save chain.
+Both read a card block through `MountedCard::save_at`, which refuses a block that is not the first of a save.
 
 **Tick rate is load-bearing.** Every timer here counts 60 Hz frames (retail
 scales each increment by the frame-skip factor `DAT_1f800393` to the same
 end), so a host must tick the session on a real 60 Hz clock, not once per
-rendered frame or once per input. The browser page clocks the menu
-independently for this reason.
+rendered frame or once per input. For this reason the browser page runs the menu on its own clock.
 
 ## The save block
 
@@ -1142,14 +1131,13 @@ free slot reads correctly in the BIOS browser.
 
 ### What a card load restores
 
-The load arm copies the whole window back in one call
+The load branch copies the whole window back in one call
 (`FUN_8001A8B0(0x80084140, 0x801E5120, 0x1A18)`, `0x801DFA98..0x801DFAAC`), so
 everything the composer saved returns. Four parts decide what the resumed game
 looks like beyond records, flags page and bag:
 
 - **The whole system-flag bank.** The bank at `0x80085758` is `0x200` bytes
-  (flags `0x000..=0xFFF`) and ends at the item array. The story-flag window a
-  lift reads (`RETAIL_STORY_FLAGS_SIZE`) runs SC `0x14C0..0x1818`; a
+  (flags `0x000..=0xFFF`) and ends at the item array. The story-flag window that the port reads from a block (`RETAIL_STORY_FLAGS_SIZE`) runs SC `0x14C0..0x1818`; a
   `0x200`-byte window would stop at `0x80085800` and drop every flag from
   `0x540` up. The engine's save writes the live bank over that span instead of
   OR-ing it in, so a flag cleared after the load stays cleared.
@@ -1157,14 +1145,10 @@ looks like beyond records, flags page and bag:
   landing's scripts write stands over the save's.
 - **The present party.** Count (`lbu` by every roster walk), leader (which the
   MAN loader copies to `_DAT_8007B8F8` at `0x8003B724..0x8003B72C`) and member
-  list. The New Game template populates all four records, so the number of
-  non-empty records is not the party. The lift reads the list into
-  `SaveExtV2::active_party`; the engine seats it as the battle composition and
-  the field party list, and the composer writes it back.
+  list. The New Game template populates all four records, so the number of non-empty records is not the party size. The port reads the list into `SaveExtV2::active_party`, uses it as the battle party and the field party list, and writes it back when saving.
 - **Where the player stood.** `FUN_80016230` snapshots the player actor's
   `+0x14` / `+0x18` into `0x80084568` / `0x8008456C` (`0x80016400..0x8001641C`)
-  as the field run hands over to the menu and battle modes. After its copy the
-  load arm raises `_DAT_8007B8C0 = 1` (`0x801DFB04`); on that flag the MAN
+  when the field mode switches to the menu or battle mode. After its copy the load branch sets `_DAT_8007B8C0 = 1` (`0x801DFB04`); on that flag the MAN
   loader `FUN_8003AEB0` zeroes `_DAT_80073EFC` and copies the snapshot into the
   destination-entry operand `_DAT_80073EF4` / `_DAT_80073EF8`
   (`0x8003B764..0x8003B798`), which the field initialiser seats the player
@@ -1174,9 +1158,8 @@ looks like beyond records, flags page and bag:
   snapshot reads as no position. The browser page's free-roam seat heuristic
   sits out a resume entry.
 - **The audio levels.** Configured level (cold reset `0xD7`) and voice / SFX
-  volume (cold reset `200`). The next MAN load rests the live level on the
-  configured one (`_DAT_8007B910 = _DAT_8008457C` in `FUN_8003AEB0`'s non-skip
-  arm), the battle duck takes its percentage of it, and every voice-attr key-on
+  volume (cold reset `200`). The next MAN load sets the live level to the configured one (`_DAT_8007B910 = _DAT_8008457C` in `FUN_8003AEB0`'s non-skip
+  arm), the volume reduction in battle is a percentage of it, and every voice-attr key-on
   halves the volume word into `vol_l` / `vol_r`. The US build has no screen
   that edits either word. The lift reads them into `SaveExtV2::audio_levels`,
   the engine holds them on `AudioState::levels`, and the composer writes them
@@ -1284,17 +1267,11 @@ escapes; the records screen `FUN_801ED710` prints them as "No. of Battles" /
 per battle (`lw` / `addiu 1` / `sw` off the `0x80084140` base at
 `0x80055BAC..0x80055BDC`). The Run roll `FUN_801E791C` adds one to the second
 on a successful flee, after testing bit `0x100` of the special-battle word
-`_DAT_8007BAC0` and branching past the store when it is up
-(`0x801E7B40..0x801E7B68`), so a forced flee is no escape on the records. The
-New Game slate zeroes both with the rest of the window. The library cards carry
+`_DAT_8007BAC0` and skips the store when it is set
+(`0x801E7B40..0x801E7B68`), so a forced flee is no escape on the records. New Game zeroes both with the rest of the window. The library cards carry
 both words growing with the play clock.
 
-The port counts them on `PartyState::record_tally`: `World::enter_battle` is
-the setup's half, `World::count_battle_escape` the roll's. A lift reads them
-off the block, an `LGSF` file carries them in the optional `LGXG` block, and an
-`LGSF` written before that block takes them from the window it carries. The
-composer writes them when the save names them, and writes zero for a save with
-neither a tally nor a window, which is a New Game's.
+The port counts them on `PartyState::record_tally`: `World::enter_battle` counts battles and `World::count_battle_escape` counts escapes. For a retail block they are read from the block. An `LGSF` file stores them in the optional `LGXG` block, and for an `LGSF` file without that block they are read from its copy of the save window. The saved block contains the counts if the save has them, and zero for a save with neither, which is a New Game.
 
 <a id="the-engine-ext-blob-in-the-unread-tail"></a>
 

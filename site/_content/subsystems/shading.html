@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; shading</div>
   <h1>Shading and palettes</h1>
-  <p class="lede">This page explains how Legaia turns a texture into the colour shown on screen, and why the palettes of an exported texture can look wrong. A texel is only an index, and its colour is read from video memory rather than from the texture's file. The GPU then multiplies that colour by one stored in the mesh. A small set of mesh rows is lit by a light source; all other meshes are painted.</p>
+  <p class="lede">This page explains how Legaia turns a texture into the colour shown on screen, and why the palettes of an exported texture can look wrong. A texel is only an index, and its colour is read from video memory rather than from the texture's file. The GPU then multiplies that colour by one stored in the mesh. A small number of mesh parts are lit by a light source. All others use colours painted in advance.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -10,7 +10,7 @@
     <dt>Texel</dt><dd>A 4-bit (or 8-bit) index. 4bpp: the low nibble is the left texel.</dd>
     <dt>Palette</dt><dd>16 (or 256) 15-bit colours plus an STP bit, read from the VRAM cell that the primitive names at draw time, not from the texture's own file.</dd>
     <dt>Transparency</dt><dd><code>0x0000</code> is never drawn; <code>0x8000</code> is opaque black.</dd>
-    <dt>Shading</dt><dd><code>out = texel &times; colour / 128</code>. <code>0x80</code> is neutral; most field surfaces sit below it, so they draw darker than their texture.</dd>
+    <dt>Shading</dt><dd><code>out = texel &times; colour / 128</code>. <code>0x80</code> is neutral. Most field surfaces are below it, so they are drawn darker than their texture.</dd>
     <dt>Light source</dt><dd>Only on the light-source mesh rows (TMD group flags <code>0x10..=0x17</code>), shaded by the GTE light. Everything else uses its baked colour plus the <a href="../reference/glossary.html#t-depth-cue">depth cue</a>.</dd>
     <dt>Blending</dt><dd>Per texel: STP colours of a semi-transparent primitive blend with the screen in one of four modes.</dd>
     <dt>Output</dt><dd>15-bit framebuffer, dithered by retail (on at boot, script-controlled; never on the overworld).</dd>
@@ -77,7 +77,7 @@
   <h2>Palettes in an exported texture</h2>
   <p>An export decodes the image through one of the file's own palettes. That can differ from the game in three ways:</p>
   <ul class="bullets">
-    <li>One sheet can use many palettes. A 4bpp UI or character sheet is one grid of indices, and every sprite or polygon reads it through its own palette. In any one palette, most of the sheet therefore shows colours it is never drawn with. The status badges (Venom, Toxic, Stone and so on) each have a different palette.</li>
+    <li>One sheet can use many palettes. A 4bpp UI or character sheet is one grid of indices, and every sprite or polygon reads it through its own palette. With any single palette, most of the sheet therefore appears in colours the game never uses for it. The status badges (Venom, Toxic, Stone and so on) each have a different palette.</li>
     <li>The palette can come from another file. A draw names a VRAM cell, and that cell can belong to a different texture. Three of the status badges use palettes uploaded by a small palette-only file that precedes the UI sheet on the disc.</li>
     <li>The palette can be overwritten before it is used, because the last upload to a cell replaces earlier ones. The battle ASCII font's own palette is overwritten at boot by the menu glyph atlas's palette strip, so the game always draws the font through a cell of that strip.</li>
   </ul>
@@ -88,7 +88,7 @@
 <section class="doc-section" id="brightness" data-doc-sub="step-4-the-colour-word">
   <h2>Mesh colour</h2>
   <p>Every mesh polygon carries a stored colour, one per corner on smooth-shaded polygons. The GPU multiplies the texture by it, with <code>0x80</code> meaning "unchanged". A texel of <code>(200, 100, 50)</code> under <code>0x60</code> shows as <code>(150, 75, 37)</code>; under <code>0xC0</code> it clamps to <code>(255, 150, 75)</code>. Roughly four in five colour components in the field scenes are below <code>0x80</code>, so field textures appear darker in the game than in an export. Menu and HUD sprites are drawn at <code>0x80</code>, so a UI sheet decoded through the right palette matches the screen.</p>
-  <p id="light-rows">The <strong>light-source rows</strong> are the exception. They carry a normal instead of a colour word, and the GTE computes their colour from the scene light: the back colour (<code>0x20</code> a channel unless a script changes it) plus the light's intensity against the face, times the object colour. A face turned away from the light keeps about an eighth of its texel. <code>cave01</code>'s rock walls are built entirely from such rows; most scenes have few or none (<a href="renderer-internals.html#light-rows">formula</a>).</p>
+  <p id="light-rows">The <strong>light-source rows</strong> are the exception. They have a normal instead of a colour word, and the GTE computes their colour from the scene light: the back colour (<code>0x20</code> a channel unless a script changes it) plus the light's intensity against the face, times the object colour. A face turned away from the light is drawn at about an eighth of its texel value. <code>cave01</code>'s rock walls are built entirely from such rows; most scenes have few or none (<a href="renderer-internals.html#light-rows">formula</a>).</p>
   <p>Battles add two runtime terms. An ambient value shades the ground grid; it dims while a summon is on screen and fades in at the start of every fight. A per-actor tint darkens distant bodies, colours status ailments and draws a rotted limb dark.</p>
 </section>
 
@@ -127,9 +127,9 @@
 
 <section class="doc-section" id="port">
   <h2>In the port</h2>
-  <h3 id="blend-details">Blend arithmetic and carried mode</h3>
+  <h3 id="blend-details">Blend arithmetic and draw mode</h3>
   <p>The console averages <code>(B+F)&gt;&gt;1</code>. PCSX-Redux does the same on textured polygons but halves each side first on sprites and untextured flat polygons. PSX mode blends the same way on <a href="../reference/glossary.html#t-host">both hosts</a>.</p>
-  <p>An untextured primitive has no page word, so it blends in the mode left by the last <code>E1</code> packet or the last textured polygon in the <a href="../reference/glossary.html#t-ordering-table">ordering table</a>. A census of every drawn table in the retail save-state library finds that this mode is <code>B/2+F/2</code> everywhere except inside a battle body under a translucent colour word, where the body's untextured primitives take its own texture mode (<code>B+F</code> or <code>B+F/4</code>). The port draws those primitives as a second mesh of the body, in that mode.</p>
+  <p>An untextured primitive has no page word, so it blends in the mode left by the last <code>E1</code> packet or the last textured polygon in the <a href="../reference/glossary.html#t-ordering-table">ordering table</a>. In every drawn table of the retail save-state library, this mode is <code>B/2+F/2</code>, except inside a battle body with a translucent colour word, where the body's untextured primitives use the mode of its textures (<code>B+F</code> or <code>B+F/4</code>). The port draws those primitives as a second mesh of the body, in that mode.</p>
   <h3 id="port-defaults">Defaults and modules</h3>
   <p>Shading follows retail by default: the baked colour word, the depth cue and the light-source rows, with no synthetic light on any game path. The play hosts apply the optional enhanced lighting on top. Rasterisation does not follow retail by default: the GTE&rsquo;s whole units and register limits, the vertex snap and the 15-bit dither are enabled by <code>set_psx_mode</code>. Affine UVs are always on, as in retail.</p>
   <dl class="kv">
