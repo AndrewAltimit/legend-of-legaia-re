@@ -205,3 +205,23 @@ fn new_game_opdeene_entry_run_stops_where_retail_parks() {
         .collect();
     assert_eq!(after, band, "the selector holds while the opening runs");
 }
+
+/// `opdeene`'s entry script tests flag `0x566` ahead of its spawn of the
+/// opening record (`P1[0]+0x90`) and raises it with it (`+0x94`): entered
+/// with the flag up the record is not spawned.
+#[test]
+fn opdeene_entered_with_its_flag_up_plays_no_opening() {
+    for up in [false, true] {
+        let Some(mut host) = skip_or_host() else {
+            return;
+        };
+        host.world.begin_new_game();
+        if up {
+            host.world.system_flag_set(0x566);
+        }
+        host.enter_field_scene("opdeene", 0).expect("enter opdeene");
+        assert_eq!(host.world.cutscene.timeline.is_some(), !up);
+        assert_eq!(host.world.cutscene.opening_chain_active, !up);
+        assert!(host.world.system_flag_test(0x566));
+    }
+}

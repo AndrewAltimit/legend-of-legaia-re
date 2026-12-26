@@ -2062,7 +2062,11 @@ impl World {
     ///
     /// REF: FUN_8003AB2C (system-script install slice), FUN_801DA51C (system
     /// SM pass gate)
-    pub fn pre_run_entry_script(&mut self) {
+    ///
+    /// Returns whether the script spawned its record. `opdeene`'s tests flag
+    /// `0x566` ahead of the spawn (`+0x90`) and raises it with it (`+0x94`),
+    /// so an entry with the flag up plays no opening.
+    pub fn pre_run_entry_script(&mut self) -> bool {
         const ENTRY_SCRIPT_STEP_BUDGET: usize = 2048;
         // Passes retail runs at most before the spawn (opdeene's three), with
         // headroom; a script that never spawns stops here.
@@ -2119,6 +2123,7 @@ impl World {
         // The load-frame run is the install's slice: the entry latch ends.
         self.field_vm.system_install_pass = false;
         self.audio.end_field_init_bgm_window();
+        spawned
     }
 }
 

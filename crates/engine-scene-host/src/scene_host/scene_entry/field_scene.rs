@@ -1515,8 +1515,13 @@ impl SceneHost {
         // decode as story-flag writes (seen as a story-gate drift in the
         // chapter-2 hub sweep), so widening this gate needs a text-boundary
         // stop first.
-        if matches!(name, "opdeene" | "opstati" | "opurud") {
-            self.world.pre_run_entry_script();
+        if matches!(name, "opdeene" | "opstati" | "opurud")
+            && !self.world.pre_run_entry_script()
+            && self.world.cutscene.timeline.is_some()
+        {
+            // The script did not spawn the record the entry installed.
+            self.world.cutscene.timeline = None;
+            self.world.cutscene.opening_chain_active = false;
         }
         // What the install's prologues queued has been through the load.
         self.world.settle_load_cues(ring_before);
