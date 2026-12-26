@@ -100,11 +100,10 @@ whose spell-entry array is shorter than the clip the arm stages. Tables in
 A low opcode count is not evidence of incomplete RE, and here the count is
 zero by construction. `FUN_801E0080` has no central switch on a per-slot
 opcode byte at all: the bytes that look like state tokens are 5.3 fixed-point
-**wait counters**, and the walker is a pair of countdown-driven cursor walks.
+**wait counters**, and the routine advances two cursors, each controlled by a countdown.
 Searching for its opcode table is the documented dead end.
 
-The port runs on the live path: `World::tick_effects` sweeps
-`Pool::tick_retail` once per retail frame from the per-frame tick.
+The port uses it in play: `World::tick_effects` calls `Pool::tick_retail` once per retail frame from the per-frame tick.
 
 ## The scripted motion VM has one interpreter and one static decoder
 
@@ -116,13 +115,9 @@ The two are not rival ports:
 - **The interpreter** is `legaia_engine_motion_vm::ambient_motion`, whose loop reaches
   all twenty-four case bodies the table's twenty-six defined op bytes select.
   The bodies are split across two files for length only - the facing ramps, the
-  walk ops, the waits and the ramp scheduler in `ambient_motion.rs`, the rest in
-  `ambient_motion_ops.rs` as further `impl` blocks on the same type. Nothing is
-  stepped over by width.
+  walk ops, the waits and the ramp scheduler in `ambient_motion.rs`, the rest in `ambient_motion_ops.rs` as further `impl` blocks on the same type. No op is skipped by its width.
 - **The static decoder** is `legaia_engine_field::man_field_scripts::npc_motion`,
-  which answers questions about a stream without running it: which placement a
-  record binds to, what pace its walk ops carry, what its first `0x17`
-  default-move write is. The scene loader uses it to seed the channels the
+  which answers questions about a stream without running it: which placement a record binds to, the speed of its walk ops, and its first `0x17` default-move write. The scene loader uses it to seed the channels the
   interpreter then ticks.
 
 Several arms write state no engine mechanism consumes yet; they are named in
@@ -216,14 +211,13 @@ faithful and tested, and nothing outside its own crate calls it.
 Still inert:
 
 - **`title_prim`** (`engine-title::title_prim`) - the SCUS sprite-emit
-  dispatcher `FUN_800198E0`, beside two forwarding shims for the libgpu
+  dispatcher `FUN_800198E0`, with two forwarding shims for the libgpu
   wrappers `FUN_80058298` / `FUN_80058490` that carry `REF:` only. No caller
-  outside its own module; tagged `REPLACED-BY:` the `engine-ui` title / save
-  draw-list builders, so no host is owed it.
+  outside its own module; tagged `REPLACED-BY:` the `engine-ui` title / save draw-list builders, so no host needs it.
 - **`move_vm_overlay_ext::step` / `walk`** - a standalone walker over
   `FUN_801D362C`, and **no host is owed it**: a disc-wide five-form reference
   scan for `0x801D362C` finds exactly one caller, the SCUS move-VM arm at
-  `0x80023AE0`, and the port hosts that caller live through
+  `0x80023AE0`, and the port implements that caller in
   `move_vm::ext::ext_default_dispatch` (the default body of
   `MoveHost::ext_dispatch`, inherited by `engine-core::world::vm_hosts`). The
   module's `canonical_size` width table is live on its own account: it is the
@@ -236,8 +230,7 @@ Still inert:
 
 Live, and worth knowing why:
 
-- **Window-widget VM** (`legaia_engine_vm::run`). Its programs are data
-  resident in the menu overlay
+- **Window-widget VM** (`legaia_engine_vm::run`). Its programs are data in the menu overlay
   ([`window-script.md`](../formats/window-script.md), parser
   `legaia_game_tables::widget_script`). `MenuRuntime::tick` runs the shop open /
   Sell slide-away programs through the interpreter over `MenuWidgetState`
