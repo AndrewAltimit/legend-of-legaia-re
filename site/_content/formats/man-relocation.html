@@ -8,10 +8,10 @@
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>Where</dt><dd>Every scene bundle's LZS-compressed MAN, described by the <a href="scene-bundles.html">scene_asset_table</a> descriptor word <code>(type&lt;&lt;24)|size</code></dd>
-    <dt>Magic</dt><dd>none - operates on a decompressed scene MAN (header, three partition record-offset tables, record region, then the section chain)</dd>
+    <dt>Magic</dt><dd>none - works on a decompressed scene MAN (header, three partition record-offset tables, record region, then the section chain)</dd>
     <dt>Size / stride</dt><dd>u24LE record-offset entries from <code>0x2B</code>; the data region starts at <code>0x2B + 3 &times; total_records</code></dd>
     <dt>Parser / editor</dt><dd><code>legaia_scene_formats::man_edit</code> (<code>apply_dest_edits</code>, <code>apply_text_edits</code>, <code>rebuild_man</code>, <code>validate</code>)</dd>
-    <dt>Confidence</dt><dd>Confirmed - dispatch path pinned by a live PCSX-Redux trace plus a disc-wide corpus census; every rebuild is re-walked against the original (<a href="#how-we-know">evidence</a>)</dd>
+    <dt>Confidence</dt><dd>Confirmed - the way a door is found was traced in the running game (PCSX-Redux) and checked over the whole disc; every rebuilt MAN is compared with the original (<a href="#how-we-know">evidence</a>)</dd>
     <dt>Used by</dt><dd><a href="../tooling/randomizer.html">Door randomizer</a>, <a href="../tooling/translation.html">Translation packs</a></dd>
   </dl>
 </section>
@@ -34,15 +34,15 @@
   </figure>
   <p>Two tools need this:</p>
   <ul class="bullets">
-    <li>The door randomizer: its door shuffle re-points a scene exit at a different destination. Because the destination is an inline name, swapping <code>town01</code> for a longer scene name grows the record. Without the fixups below, the game would look for every later record in the wrong place.</li>
-    <li>Translation: a language pack's dialog line that runs longer than the English original grows its record the same way. Growth is budgeted by the MAN's on-disc footprint: the recompressed file must still fit its original slot.</li>
+    <li>The door randomizer changes the destination of a scene exit. The destination is stored as a name, so replacing <code>town01</code> with a longer scene name makes the record longer. Without the changes below, the game would look for every later record in the wrong place.</li>
+    <li>Translation: a dialog line that is longer than the English original also makes its record longer. The limit is the space of the MAN on the disc: the recompressed file must still fit there.</li>
   </ul>
-  <p>A resize is safe because the doors are reached at runtime through an offset table the format already exposes, not through absolute addresses scattered in code. Fix the table and every door stays addressable.</p>
+  <p>This is safe because the game finds the doors through the offset table in the MAN and not through absolute addresses in code. When the table is correct, every door is found.</p>
 </section>
 
 <section class="doc-section" id="surface">
-  <h2>Relocation surface</h2>
-  <p>A mid-buffer insert or delete of <code>delta</code> bytes at a record needs four fixups. Everything before the edit stays put; everything after it shifts.</p>
+  <h2>What has to be changed</h2>
+  <p>When <code>delta</code> bytes are inserted or deleted in a record, everything after them moves, and four things (called fixups here) have to be changed:</p>
   <div class="byte-map" role="img" aria-label="A decompressed MAN: header, the u24 section-0 offset at 0x28, the partition record-offset tables from 0x2B, records before the edit, the resized record, records after it, then the section chain">
     <div class="bm-cell bm-dim" style="--w:4"><span class="bm-off">0x00</span><span class="bm-name">header</span><span class="bm-size">40 B</span></div>
     <div class="bm-cell bm-accent" style="--w:3"><span class="bm-off">0x28</span><span class="bm-name">u24_at_28</span><span class="bm-size">fixup 2</span></div>
@@ -52,27 +52,27 @@
     <div class="bm-cell bm-var" style="--w:5"><span class="bm-off">&rarr;</span><span class="bm-name">records after</span><span class="bm-size">shift + delta</span></div>
     <div class="bm-cell bm-dim bm-var" style="--w:4"><span class="bm-off">section 0</span><span class="bm-name">section chain</span><span class="bm-size">shift + delta</span></div>
   </div>
-  <p class="hint">Highlighted cells are the bytes <code>rebuild_man</code> rewrites. <code>data_region = 0x2B + 3 &times; total_records</code> is derived and never moves. Fixup 4 is outside the MAN, in the scene bundle's descriptor word.</p>
+  <p class="hint">The highlighted cells are the bytes that <code>rebuild_man</code> changes. <code>data_region = 0x2B + 3 &times; total_records</code> depends only on the number of records and never changes. Fixup 4 is outside the MAN, in the scene bundle's descriptor word.</p>
   <table class="layout">
     <thead><tr><th>Fixup</th><th>Where</th><th>Rule</th></tr></thead>
     <tbody>
-      <tr><td>1. Partition record-offset tables</td><td><code>MAN[0x2B..]</code>, u24LE entries relative to <code>data_region_offset</code></td><td>Bump every entry whose record starts after the edit by <code>delta</code>. This table <em>is</em> the door dispatch index</td></tr>
+      <tr><td>1. Partition record-offset tables</td><td><code>MAN[0x2B..]</code>, u24LE entries relative to <code>data_region_offset</code></td><td>Add <code>delta</code> to every entry whose record starts after the edit. The game uses this table to find the doors</td></tr>
       <tr><td>2. <code>u24_at_28</code></td><td>header <code>MAN[0x28..0x2B]</code>, u24LE section-0 offset relative to <code>data_region</code></td><td>The section chain sits after the records, so it shifts by the total delta</td></tr>
-      <tr><td>3. Intra-record relative jumps</td><td>the edited record's jump ops whose source and target straddle the edit</td><td>Recompute the stored u16 delta; a jump wholly on one side is unaffected, because its endpoints shift together</td></tr>
-      <tr><td>4. External descriptor</td><td><code>scene_asset_table</code> word <code>(type&lt;&lt;24)|size</code></td><td>The MAN's <em>decompressed</em> size is stored only here; rewrite it with <code>scene_asset_table::encode_size_word</code> after recompressing</td></tr>
+      <tr><td>3. Intra-record relative jumps</td><td>jump ops in the edited record with the edit between the jump and its target</td><td>Recompute the stored u16 delta. Other jumps do not change, because both ends move together</td></tr>
+      <tr><td>4. External descriptor</td><td><code>scene_asset_table</code> word <code>(type&lt;&lt;24)|size</code></td><td>The MAN's <em>decompressed</em> size is stored only here; write it with <code>scene_asset_table::encode_size_word</code> after recompressing</td></tr>
     </tbody>
   </table>
-  <p>All offsets are as parsed by <code>man_section</code> (<code>crates/scene-formats/src/man_section.rs</code>). <code>data_region_offset</code> is derived (<code>0x2B + 3*total_records</code>) and does not move.</p>
+  <p>All offsets are as parsed by <code>man_section</code> (<code>crates/scene-formats/src/man_section.rs</code>). <code>data_region_offset</code> is computed (<code>0x2B + 3*total_records</code>) and does not change.</p>
   <h3 id="relative-jumps">The relative jumps (fixup 3)</h3>
-  <p>The jump ops, by their <code>field_disasm</code> names, are <code>0x26 JMP_REL</code>, <code>0x42 COND_JMP</code>, <code>0x4D BBOX_TEST</code>, the <code>0x4E</code> conditional sub-ops and the <code>0x70</code> SystemFlag-test. The delta field sits exactly at the jump's relative base (<code>target - delta</code>), so the rewrite is op-agnostic. 37 of the 160 destination ops in the corpus sit in a record with such a jump.</p>
+  <p>The jump ops, by their <code>field_disasm</code> names, are <code>0x26 JMP_REL</code>, <code>0x42 COND_JMP</code>, <code>0x4D BBOX_TEST</code>, the <code>0x4E</code> conditional sub-ops and the <code>0x70</code> SystemFlag-test. In all of them the delta is relative to the position of the delta field (<code>target - delta</code>), so one method works for every op. 37 of the 160 destination ops on the disc are in a record with such a jump.</p>
   <aside class="callout callout-trap"><p class="callout-title">Jump deltas are signed 16-bit</p>
-    <p>Retail keeps the script PC in a 16-bit field, so a high-bit delta is a <strong>backward</strong> jump - the <code>[21] [26 FE FF]</code> park loop is one (<a href="../subsystems/script-vm.html">field VM</a>). The fixup inverts the target with the sign-extended delta.</p>
-    <p>Read unsigned, the loop's target lands past the buffer, where every later splice shifts it while its base stays put, so the rewrite turns the loop into a forward jump. The preservation check cannot see that failure: an unresolvable target on both sides compares equal.</p></aside>
+    <p>The script PC is a 16-bit field, so a delta with the high bit set is a <strong>backward</strong> jump. The waiting loop <code>[21] [26 FE FF]</code> is an example (<a href="../subsystems/script-vm.html">field VM</a>). The target has to be computed with the sign-extended delta.</p>
+    <p>If the delta is read as unsigned, the loop's target is past the end of the buffer. Every later edit then seems to move the target but not the jump, and the loop is changed into a forward jump. The check on the rebuilt file does not find this error, because the target is invalid in both files and compares as equal.</p></aside>
 </section>
 
 <section class="doc-section" id="indexing">
   <h2>Partition-2 table</h2>
-  <p>The <em>field VM</em> is the interpreter that runs a scene's event bytecode. A MAN's records are grouped into three <em>partitions</em>; partition 2 holds the named cutscene-timeline-style records, doors included. Each partition-2 record opens with a <code>[u8 name_len][name*2 SJIS][cond-blocks]</code> header (MAN layout: <a href="encounter.html">encounter</a>). A <code>0x3F</code> op carries its destination inline:</p>
+  <p>The <em>field VM</em> is the interpreter that runs a scene's event bytecode. A MAN's records are grouped into three <em>partitions</em>; partition 2 has the records with names, such as cutscene timelines and doors. Each partition-2 record starts with a <code>[u8 name_len][name*2 SJIS][cond-blocks]</code> header (MAN layout: <a href="encounter.html">encounter</a>). A <code>0x3F</code> op contains its destination:</p>
   <div class="byte-map" role="img" aria-label="The 0x3F door op: opcode, i16 destination id, u8 name length, the inline name, then entry x, entry z and facing">
     <div class="bm-cell" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">0x3F</span><span class="bm-size">u8</span></div>
     <div class="bm-cell" style="--w:2"><span class="bm-off">+1</span><span class="bm-name">index</span><span class="bm-size">i16</span></div>
@@ -81,123 +81,123 @@
     <div class="bm-cell" style="--w:4"><span class="bm-off">after name</span><span class="bm-name">entry_x, entry_z, dir</span><span class="bm-size">arrival trailer</span></div>
   </div>
   <ul class="bullets">
-    <li><code>index</code> is the destination-scene id handed to the warp packet (<code>FUN_8001FD44</code>) - not a record selector.</li>
-    <li><code>name_len</code> + <code>name</code> (a CDNAME symbol) are what make the record variable-length.</li>
+    <li><code>index</code> is the id of the destination scene, passed to the warp packet (<code>FUN_8001FD44</code>). It does not select a record.</li>
+    <li><code>name_len</code> + <code>name</code> (a CDNAME symbol) give the record its variable length.</li>
     <li>The trailer sets where the player appears and which way they face on arrival.</li>
   </ul>
-  <p>On a transition the field controller sets the VM bytecode base to <code>man_base + data_region + partition2[slot]</code> and runs that record's small script by fall-through: <code>SysFlag.Set; CFlag.Set; EFFECT; yield; 0x3F; entry-trailer; JmpRel-1 self-loop</code>. The <code>0x3F</code> op warps by the inline name.</p>
-  <p>Selection is by stable <strong>slot index</strong>, so the offset table is the door index: it is a structural table the MAN parser already exposes, and resizing a record is safe once the table is fixed.</p>
-  <p>A live PCSX-Redux dispatch trace pins this (<code>autorun_door_dispatch_trace.lua</code> on the <code>drake_castle_to_worldmap</code> capture): the executing op's bytecode base minus the MAN base equals <code>data_region + partition2[0]</code> exactly. A disc-wide corpus census over a clean partition walk finds 160 destination ops across 48 scenes, 153 of them in partition 2.</p>
+  <p>On a transition the field controller sets the VM bytecode base to <code>man_base + data_region + partition2[slot]</code> and runs that record's small script from the start: <code>SysFlag.Set; CFlag.Set; EFFECT; yield; 0x3F; entry-trailer; JmpRel-1 self-loop</code>. The <code>0x3F</code> op warps to the scene with that name.</p>
+  <p>A door is selected by its <strong>slot index</strong> in the offset table, which does not change when a record is resized. So a resized record works once the table is correct.</p>
+  <p>A trace of the running game in PCSX-Redux confirms this (<code>autorun_door_dispatch_trace.lua</code> on the <code>drake_castle_to_worldmap</code> capture): the executing op's bytecode base minus the MAN base equals <code>data_region + partition2[0]</code>. On the whole disc there are 160 destination ops in 48 scenes, 153 of them in partition 2.</p>
   <aside class="callout callout-warn"><p class="callout-title">Record headers</p>
-    <p>The table is flat across the three partitions (<code>[P0..P1..P2]</code>) and the runtime resolver <code>FUN_8003C8F0</code> indexes it that way. But each partition prefixes its records with a <em>different</em> header, so a record's script start is not a function of the index alone. The per-partition header table is on <a href="../subsystems/script-vm-records.html#record-headers-are-per-partition-the-record-index-space-is-flat">field VM</a>.</p></aside>
+    <p>One table covers the three partitions (<code>[P0..P1..P2]</code>), and <code>FUN_8003C8F0</code> indexes it that way. The records of each partition start with a <em>different</em> header, so the start of a script also depends on the partition. The headers are listed on <a href="../subsystems/script-vm-records.html#record-headers-are-per-partition-the-record-index-space-is-flat">field VM</a>.</p></aside>
 </section>
 
 <section class="doc-section" id="safety">
   <h2>Checks on a rebuild</h2>
-  <p>Four rules keep an edit from corrupting a scene: there is no absolute address to miss, every rebuild is re-walked, the result must fit its slot, and the edit must name the right file.</p>
+  <p>The following points ensure that an edit does not damage a scene.</p>
   <h3 id="no-absolute-pc">Program counters in the field VM</h3>
-  <p>The field VM stores no absolute script address anywhere, so a same-record shift preserves every control-flow field it has.</p>
+  <p>The field VM does not store absolute script addresses, so the four changes above are enough to keep all jumps correct.</p>
   <aside class="callout callout-trap"><p class="callout-title">The halfword after <code>0x45 0xC0</code> is not a PC</p>
-    <p>The halfword trailing <code>0x45 0xC0</code> (camera apply) looks like a record-relative PC but is a camera parameter. Relocating it would corrupt the camera, so the editor leaves it alone and still edits records that contain one. The decoder names the field <code>apply_trigger</code>.</p></aside>
+    <p>The halfword after <code>0x45 0xC0</code> (camera apply) looks like a PC relative to the record but is a camera parameter. Changing it would break the camera, so the editor does not touch it. The decoder calls the field <code>apply_trigger</code>.</p></aside>
   <details class="disclosure">
     <summary>Evidence that the camera-apply halfword is a parameter</summary>
     <div class="disclosure-body">
-      <p>The APPLY arm at <code>0x801DF254..0x801DF288</code> hands the halfword to <code>FUN_801DE084(0x801C6EA8, trigger, mode)</code>, the same call the CONFIGURE arm makes with its own apply trigger. It exits <code>j 0x801E3624</code> / <code>addiu s8,s8,0x4</code>: a 4-byte fall-through, never a jump (<code>ghidra/scripts/funcs/overlay_0897_801de840.txt</code>).</p>
+      <p>The APPLY code at <code>0x801DF254..0x801DF288</code> passes the halfword to <code>FUN_801DE084(0x801C6EA8, trigger, mode)</code>, as the CONFIGURE code does with its own apply trigger. It ends with <code>j 0x801E3624</code> / <code>addiu s8,s8,0x4</code>, which continues 4 bytes further on, so it never jumps (<code>ghidra/scripts/funcs/overlay_0897_801de840.txt</code>).</p>
     </div>
   </details>
   <h3 id="validate-footprint-carrier">Editing procedure</h3>
   <ul class="bullets">
-    <li>Validate-or-skip: <code>man_edit::validate</code> re-parses and re-walks the rebuilt MAN and confirms each edited op decodes as a <code>0x3F</code> carrying the intended name.</li>
-    <li>Footprint: the recompressed MAN must fit the original asset's on-disc footprint (the gap to the next descriptor). A scene that cannot grow in place - the big overworld hubs, whose next asset is flush after the MAN - is skipped and reported rather than relocating the whole bundle.</li>
-    <li>Identify edits by the carrier entry. An edit is keyed to the PROT entry the MAN actually lives in. A scene may have no MAN of its own, one bundle MAN, or a bundle MAN plus a streaming variant carrier; <code>legaia_scene_formats::man_section</code> parses all of them identically, and the enumerator is <code>legaia_engine_scene::man_census::scene_man_carriers</code>.</li>
+    <li>Validation: <code>man_edit::validate</code> parses the rebuilt MAN and checks that each edited op decodes as a <code>0x3F</code> with the intended name.</li>
+    <li>Size: the recompressed MAN must fit in the space of the original on the disc (up to the next descriptor). A scene without enough space, such as the big overworld hubs, where the next asset follows directly after the MAN, is skipped and reported. The bundle is not moved.</li>
+    <li>Edits are identified by the PROT entry that contains the MAN. A scene may have no MAN of its own, one bundle MAN, or a bundle MAN and a second one in a streaming entry; <code>legaia_scene_formats::man_section</code> parses all of them in the same way, and they are listed by <code>legaia_engine_scene::man_census::scene_man_carriers</code>.</li>
   </ul>
-  <aside class="callout callout-trap"><p class="callout-title">Two scene names that resolve the same MAN</p>
-    <p>Every carrier on the disc is byte-unique, so a name that appears to resolve the <em>same</em> MAN as another scene is read with the wrong boundaries. A CDNAME block whose window is a subset of its neighbour's (the two head defines keep unshifted legacy windows, see <a href="cdname.html">CDNAME</a>) can reach the neighbour's bundle if entry sizes over-read, and an edit made under that name would rewrite the neighbour's sectors.</p></aside>
+  <aside class="callout callout-trap"><p class="callout-title">Two scene names that seem to have the same MAN</p>
+    <p>No two entries with a MAN on the disc are identical. If a name seems to have the <em>same</em> MAN as another scene, the entries were read with the wrong boundaries. This can happen for a CDNAME block that is part of the range of the next one (the two defines at the start are not shifted, see <a href="cdname.html">CDNAME</a>) if entry sizes are computed too large. An edit made under that name would then change the sectors of the other scene.</p></aside>
 </section>
 
 <section class="doc-section" id="text-growth">
-  <h2 id="generalized-interior-text-growth">Growing interior text</h2>
-  <p>The same procedure extends from a door's destination <em>name</em> to any interior byte run - the dialog text a localization grows or shrinks. <code>man_edit::apply_text_edits</code> takes a set of <code>TextEdit { offset, old_len, new_bytes }</code> (replace the <code>old_len</code> bytes at <code>offset</code> with <code>new_bytes</code> of any length) and rebuilds the MAN through the identical <code>rebuild_man</code> path. The partition record-offset tables, <code>u24_at_28</code> and straddling intra-record relative jumps are all fixed; the external descriptor's decompressed-size word is the caller's to rewrite after recompressing.</p>
-  <p>A dialog segment is a <code>0x1F &lt;text&gt; 0x00</code> run in the script stream. It is most often a bare segment the actor-dialog state machine parks on, otherwise the inline text of a <code>0x49 0x00</code> state-resume or a <code>0x4C E1</code> balloon.</p>
-  <p>The decoder steps over bare segments and the <code>0x27..0x2A</code> picker jump tables as it does over any instruction. This has three effects:</p>
+  <h2 id="generalized-interior-text-growth">Changing the length of text</h2>
+  <p>The same procedure works for any other run of bytes in a record, such as dialog text that is longer or shorter in a translation. <code>man_edit::apply_text_edits</code> takes a set of <code>TextEdit { offset, old_len, new_bytes }</code> (replace the <code>old_len</code> bytes at <code>offset</code> with <code>new_bytes</code> of any length) and rebuilds the MAN with the same <code>rebuild_man</code>. It corrects the partition record-offset tables, <code>u24_at_28</code> and the relative jumps across the edit. The caller has to write the decompressed size in the external descriptor after recompressing.</p>
+  <p>A dialog segment is a <code>0x1F &lt;text&gt; 0x00</code> run in the script stream. It is usually a segment on its own, at which the script waits while the dialog is shown. It can also be the text of a <code>0x49 0x00</code> state-resume or a <code>0x4C E1</code> balloon.</p>
+  <p>The decoder treats such segments and the <code>0x27..0x2A</code> picker jump tables as instructions. Therefore:</p>
   <ul class="bullets">
-    <li>a record's walk continues past its dialogue;</li>
+    <li>decoding of a record continues after its dialogue;</li>
     <li>the instructions after a longer text still decode correctly;</li>
-    <li>every reference behind it is still found and relocated: the relative jumps, and a picker's <code>i16</code> entries. Each entry is relative to its own offset and points past the option labels, so an edit to a label always changes it.</li>
+    <li>every reference after it is still found and corrected: the relative jumps, and a picker's <code>i16</code> entries. Each entry is relative to its own offset and points past the option labels, so an edit to a label always changes it.</li>
   </ul>
-  <p>The walk starts at each partition's own <code>pc0</code>: partition 0 <code>[n][2n][attr]</code>, partition 1 <code>[N][2N][4]</code>, partition 2 parsed. The partition-1 formula applied to a partition-0 record starts mid-op and never reaches the record's text.</p>
-  <p>Three invariants keep this safe:</p>
+  <p>Decoding starts at the <code>pc0</code> of the partition: partition 0 <code>[n][2n][attr]</code>, partition 1 <code>[N][2N][4]</code>, partition 2 parsed. With the partition-1 formula, decoding of a partition-0 record would start in the middle of an op and never reach the text.</p>
+  <p>Three checks make this safe:</p>
   <ol class="bullets">
-    <li>Record-region gate: every edit must lie strictly before section 0, inside a partition record. Dialog is field-VM script, never a data section, so an edit that would touch the section chain (whose length prefixes this pass does not fix) is refused.</li>
-    <li>Round-trip backstop: <code>man_edit::text_edits_preserve_scripts(original, rebuilt)</code> re-walks every record in both buffers and requires an identical instruction stream - same opcodes in order, every control-flow target resolving to the same instruction ordinal. A mis-relocated jump is caught; the caller drops the growth and falls back to same-size abbreviation for that scene.</li>
-    <li>Text-site gate: <code>man_edit::text_site</code> classifies a run by where it sits on the record's walk: <code>Segment</code> (text an instruction carries - dialog), <code>Operand</code> (an instruction spans it: <code>CC 1F 50 4B 00</code> reads <code>1F "PK" 00</code> but is a cross-context MENU_CTRL) or <code>Unreached</code> (the walk ended first). <code>apply_text_edits</code> refuses an <code>Operand</code> run outright and refuses to <em>shift</em> an <code>Unreached</code> one; the importer skips the former on every path and writes the latter same-size only.</li>
+    <li>Position: every edit must be before section 0, inside a partition record. Dialog is always in a script and never in a data section. An edit in the section chain is refused, because the length prefixes there are not corrected.</li>
+    <li>Same scripts: <code>man_edit::text_edits_preserve_scripts(original, rebuilt)</code> decodes every record in both files. The opcodes must be the same and in the same order, and every jump must go to the same instruction. If this fails, the caller uses text of the original length, abbreviated where necessary, for that scene.</li>
+    <li>Real text: <code>man_edit::text_site</code> classifies a run by its position in the decoded record: <code>Segment</code> (dialog text), <code>Operand</code> (part of an instruction: <code>CC 1F 50 4B 00</code> looks like <code>1F "PK" 00</code> but is a cross-context MENU_CTRL) or <code>Unreached</code> (decoding ended before it). <code>apply_text_edits</code> refuses an <code>Operand</code> run, and refuses to <em>change the length</em> of an <code>Unreached</code> one. The importer skips the first kind and writes the second only at the same size.</li>
   </ol>
-  <p>Budget = the MAN's on-disc footprint. The recompressed grown MAN must still fit the gap from its compressed stream to the next asset descriptor (same LBA, no disc relayout).</p>
-  <p>Across the retail USA disc the scene-bundle entries are sector-aligned with zero padding and each compressed MAN already fills its footprint, so in-place growth fits only when the rewritten MAN recompresses no larger than the original - a small fraction of scenes.</p>
-  <p>The rest are sector-crossers whose deficit is under one 2048-byte sector; supplying it is a disc-level relayout, which is what the PAL discs did at mastering (<a href="../tooling/pal-localizations.html">PAL localizations</a>, <a href="disc.html#full-iso-relayout">disc relayout</a>, <a href="../tooling/translation.html">translation tooling</a>).</p>
+  <p>The limit is the MAN's space on the disc. The recompressed MAN must fit between the start of its compressed stream and the next asset (same LBA, no change to the disc layout).</p>
+  <p>Across the retail USA disc the scene-bundle entries are sector-aligned with zero padding and each compressed MAN already fills its space. A longer text therefore fits only if the new MAN is no larger than the original after compression, which is the case for a small fraction of scenes.</p>
+  <p>In the others less than one 2048-byte sector is missing. To add it, the layout of the disc has to be changed, as was done for the PAL discs (<a href="../tooling/pal-localizations.html">PAL localizations</a>, <a href="disc.html#full-iso-relayout">disc relayout</a>, <a href="../tooling/translation.html">translation tooling</a>).</p>
 </section>
 
 <section class="doc-section" id="pack-growth">
-  <h2 id="the-same-question-for-a-container-formatspack-growing-a-mesh-member">Growing a mesh pack</h2>
-  <p>A scene's TMD <a href="pack.html">pack</a> (<code>container-formats::pack</code>) is easier to relocate: nothing outside the pack holds a byte offset into it, so growing a member only requires rebuilding the pack entry.</p>
+  <h2 id="the-same-question-for-a-container-formatspack-growing-a-mesh-member">Making a mesh pack larger</h2>
+  <p>A scene's TMD <a href="pack.html">pack</a> (<code>container-formats::pack</code>) is easier to change: nothing outside the pack refers to a byte offset in it, so if a member becomes larger, only the pack entry has to be rebuilt.</p>
   <h3 id="pack-worked-case">Example: PROT 0639</h3>
-  <p>The worked case is the Nivora Ravine duel scene's NPC mesh pack, PROT entry <code>0639</code> - the entry a <code>Flag(0x0A)</code> descriptor streams from the block's <code>+4</code> slot (<a href="scene-bundles.html#flag-descriptor-streams-a-file">scene bundles: a Flag descriptor streams a file</a>). Its layout is a DATA_FIELD chunk header over a bare pack:</p>
+  <p>The example is the NPC mesh pack of the Nivora Ravine duel scene, PROT entry <code>0639</code>, which a <code>Flag(0x0A)</code> descriptor loads from the block's <code>+4</code> slot (<a href="scene-bundles.html#flag-descriptor-streams-a-file">scene bundles: a Flag descriptor streams a file</a>). It is a DATA_FIELD chunk header followed by a pack:</p>
   <div class="byte-map" role="img" aria-label="PROT 0639: chunk header word, member count 112, 112 word offsets, then 112 members tiling the declared length">
     <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0</span><span class="bm-name">chunk header</span><span class="bm-size">u32 = (0x02 &lt;&lt; 24) | 347476</span></div>
     <div class="bm-cell" style="--w:4"><span class="bm-off">+4</span><span class="bm-name">count = 112</span><span class="bm-size">u32</span></div>
     <div class="bm-cell bm-accent bm-var" style="--w:8"><span class="bm-off">+8</span><span class="bm-name">word_offsets</span><span class="bm-size">count &times; u32</span></div>
     <div class="bm-cell bm-var" style="--w:12"><span class="bm-off">pack +452</span><span class="bm-name">112 members</span><span class="bm-size">to the declared length</span></div>
   </div>
-  <p>The 112 members tile the declared length exactly. Member 0 begins at byte <code>452</code> (the header's own size, <code>4 + 4 * 112</code>) and the last member's end is the declared length, with no member zero-sized and no slack between any pair.</p>
-  <p>Members <code>106</code> / <code>107</code> / <code>108</code> are the Delilas siblings' field rigs (Gi / Che / Lu): byte offsets <code>0x49690</code>, <code>0x4B880</code>, <code>0x4E8B4</code>, sizes <code>8688</code> / <code>12340</code> / <code>9248</code>.</p>
+  <p>The 112 members fill the declared length without gaps. Member 0 begins at byte <code>452</code> (the size of the pack header, <code>4 + 4 * 112</code>), the last member ends at the declared length, and no member is empty.</p>
+  <p>Members <code>106</code> / <code>107</code> / <code>108</code> are the field models of the Delilas siblings (Gi / Che / Lu): byte offsets <code>0x49690</code>, <code>0x4B880</code>, <code>0x4E8B4</code>, sizes <code>8688</code> / <code>12340</code> / <code>9248</code>.</p>
   <h3 id="pack-references">Outside references</h3>
-  <p>The external references are all by index, never by offset. Each is a different structure and each was checked:</p>
+  <p>All references from outside are by index, never by offset. These structures were checked:</p>
   <div class="table-wrap"><table>
-    <thead><tr><th>Structure</th><th>What it names</th><th>Byte offset into the pack?</th></tr></thead>
+    <thead><tr><th>Structure</th><th>How it refers to a member</th><th>Byte offset into the pack?</th></tr></thead>
     <tbody>
       <tr><td>The pack's own <code>word_offsets[i]</code></td><td>member start <code>/ 4</code></td><td>yes - <strong>internal</strong></td></tr>
-      <tr><td>Mesh pool <code>DAT_8007C018</code></td><td>one slot per member, in pack order</td><td>no - a runtime pointer rebuilt on every scene load</td></tr>
+      <tr><td>Mesh pool <code>DAT_8007C018</code></td><td>one slot per member, in pack order</td><td>no - a pointer in RAM, set on every scene load</td></tr>
       <tr><td>Placement records (<code>legaia_scene_formats::field_objects</code>)</td><td>pool slot = member index + <code>FIELD_ACTOR_PACK_BIAS</code></td><td>no</td></tr>
       <tr><td>Scene ANM records</td><td>an ANM <strong>record number</strong>, paired to a member by the placement's anim byte</td><td>no</td></tr>
       <tr><td>The bundle's <code>scene_asset_table</code> descriptors</td><td><code>data_offset</code> / <code>size</code> inside the <strong>bundle entry</strong> (<code>0638</code>)</td><td>no - the pack is a separate PROT entry</td></tr>
       <tr><td>The bundle header's <code>+0x04</code> word</td><td><code>&Sigma; descriptor.size</code>, and never read</td><td>no</td></tr>
     </tbody>
   </table></div>
-  <p>The mesh pool is filled by <code>FUN_8001F05C</code>, which loops <code>i in 0..count</code> calling <code>FUN_80026B4C(buf + offsets[i] * 4)</code>.</p>
-  <p>A byte scan agrees with the structural reading and sharpens it:</p>
+  <p><code>FUN_8001F05C</code> fills the mesh pool. It loops <code>i in 0..count</code> calling <code>FUN_80026B4C(buf + offsets[i] * 4)</code>.</p>
+  <p>A byte search of the disc confirms this:</p>
   <ul class="bullets">
-    <li>across all 1233 PROT entries, each of members <code>106</code> / <code>107</code> / <code>108</code>'s word offsets occurs exactly once, in <code>0639</code>'s own offset array;</li>
-    <li>the byte-offset form occurs <strong>zero</strong> times anywhere;</li>
-    <li>the declared length <code>347476</code> occurs zero times outside the chunk header that encodes it;</li>
-    <li>the twelve entries of the <code>nilboa</code> block (<code>0634..0645</code>, the 352 KB bundle <code>0638</code> included) carry no word equal to any of the 112 members' byte offsets.</li>
+    <li>across all 1233 PROT entries, the word offsets of members <code>106</code> / <code>107</code> / <code>108</code> each occur once, in the offset array of <code>0639</code>;</li>
+    <li>their byte offsets occur <strong>nowhere</strong>;</li>
+    <li>the declared length <code>347476</code> occurs only in the chunk header;</li>
+    <li>the twelve entries of the <code>nilboa</code> block (<code>0634..0645</code>, the 352 KB bundle <code>0638</code> included) contain no word equal to any of the 112 members' byte offsets.</li>
   </ul>
-  <h3 id="pack-cost">Cost of growing a member</h3>
+  <h3 id="pack-cost">Steps for a larger member</h3>
   <ol class="bullets">
-    <li>rewrite <code>word_offsets[i..]</code> for every member at or after the grown one;</li>
+    <li>rewrite <code>word_offsets[i..]</code> for every member from the larger one on;</li>
     <li>rewrite the chunk header's declared length;</li>
-    <li>keep the result inside the entry's sector footprint.</li>
+    <li>keep the result inside the sectors of the entry.</li>
   </ol>
-  <p>That is exactly what <code>legaia_party_swap::nivora_field</code> does when it re-emits members <code>106/107/108</code> (disc oracle <code>nivora_field_real</code>), and it is why the swap budgets the <em>contiguous span of the three retail members</em> rather than patching in place.</p>
-  <p>Two qualifications apply:</p>
+  <p><code>legaia_party_swap::nivora_field</code> does this when it writes members <code>106/107/108</code> (tested on the disc by <code>nivora_field_real</code>). For this reason the size limit of the swap is the <em>combined space of the three original members</em>, not that of each one.</p>
+  <p>Two more points:</p>
   <ul class="bullets">
-    <li>The same pack <strong>inside a bundle</strong> (the <code>Tmd</code> descriptor form, <code>town01</code>'s 114-mesh environment pack) adds two words to the list, both in the carrying entry: that descriptor's <code>size</code> (its decompressed byte count) and the header's <code>+0x04</code> sum. It also adds the requirement that the recompressed LZS stream still fits its span.</li>
-    <li>The size limit is the same as for the MAN: retail's scene entries are sector-aligned with no padding, so a member that grows has to be paid for by another member shrinking.</li>
+    <li>For a pack <strong>inside a bundle</strong> (a <code>Tmd</code> descriptor, such as <code>town01</code>'s 114-mesh environment pack), two more words in the bundle entry have to be changed: the descriptor's <code>size</code> (its decompressed byte count) and the header's <code>+0x04</code> sum. The recompressed LZS stream must also fit in its space.</li>
+    <li>The size limit is the same as for the MAN: the scene entries on the disc are sector-aligned with no padding, so if one member becomes larger, another has to become smaller.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="how-we-know">
   <h2>Evidence</h2>
   <details class="disclosure">
-    <summary>Provenance: the VM, the warp packet, the resolver, a live trace and a corpus census</summary>
+    <summary>Routines, the trace and the search of the disc</summary>
     <div class="disclosure-body">
   <table>
-    <thead><tr><th>Evidence</th><th>Address / source</th><th>What it establishes</th></tr></thead>
+    <thead><tr><th>Evidence</th><th>Address / source</th><th>What it shows</th></tr></thead>
     <tbody>
-      <tr><td>Field VM</td><td><code>FUN_801DE840</code></td><td>The interpreter that executes the door record by fall-through; <code>0x3F</code> is the named scene change</td></tr>
+      <tr><td>Field VM</td><td><code>FUN_801DE840</code></td><td>The interpreter that runs the door record; <code>0x3F</code> is the named scene change</td></tr>
       <tr><td>Warp packet</td><td><code>FUN_8001FD44</code></td><td>Receives the op's <code>index</code> as a destination-scene id, not as a record selector</td></tr>
-      <tr><td>Runtime record resolver</td><td><code>FUN_8003C8F0</code></td><td>Indexes records by partition slot through the record-offset tables</td></tr>
-      <tr><td>Live dispatch trace</td><td>PCSX-Redux breakpoint trace of a door transition out of Drake Castle (<code>autorun_door_dispatch_trace.lua</code>, capture <code>drake_castle_to_worldmap</code>)</td><td>The executing op's bytecode base minus the MAN base equals <code>data_region + partition2[0]</code> exactly</td></tr>
-      <tr><td>Corpus census</td><td>clean partition walk, disc-wide</td><td>160 destination ops across 48 scenes, 153 in partition 2; 37 carry a straddling relative jump</td></tr>
+      <tr><td>Record lookup</td><td><code>FUN_8003C8F0</code></td><td>Indexes records by partition slot through the record-offset tables</td></tr>
+      <tr><td>Trace of the running game</td><td>PCSX-Redux breakpoint trace of a door transition out of Drake Castle (<code>autorun_door_dispatch_trace.lua</code>, capture <code>drake_castle_to_worldmap</code>)</td><td>The executing op's bytecode base minus the MAN base equals <code>data_region + partition2[0]</code></td></tr>
+      <tr><td>Search of the disc</td><td>all partitions of every MAN</td><td>160 destination ops in 48 scenes, 153 in partition 2; 37 are in a record with a relative jump across the name</td></tr>
     </tbody>
   </table>
     </div>
