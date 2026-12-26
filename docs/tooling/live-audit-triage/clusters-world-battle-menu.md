@@ -130,9 +130,10 @@ Facts owned by
   are two distinct `0x2000` regions (`0x801E5120` / `0x801E7120`).
   `FUN_801DAFD4` is the shop's Buy / Sell / Quit picker.
 - **Card filenames.** `classify_card_directory`'s class array is keyed by the
-  save number in a directory frame's filename; a 5x3 preview grid is keyed
-  by physical block, and on a real card the two disagree (`-03` can sit in
-  block 1). Filenames must be unique, so a host that addresses a block asks this
+  save number in a directory frame's filename, and so is the 5x3 preview grid.
+  On a real card that number differs from the physical block (`-03` can be in
+  block 1). Filenames must be unique, so a host that addresses a block asks
+  this
   walk which numbers are taken: `engine-menu-runtime::card_write::card_save_index`.
 - The save filename separator is `PRO-`, not `PRO_`: the retail literals are at
   `0x801EF03C` / `0x801EF054` (PROT 0899 file `0x20824` / `0x2083C`). The
