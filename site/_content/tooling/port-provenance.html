@@ -1,18 +1,18 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; port provenance</div>
   <h1>Port provenance</h1>
-  <p class="lede">Every Rust function that reimplements one of the game's routines says so with a comment, <code>// PORT: FUN_&lt;addr&gt;</code>, where the address is that routine's address in the original game. The <a href="port-catalog.html">port catalog</a> asks whether such a tag exists and whether the Rust carrying it is reachable. Neither asks the third question: <em>does that address name the routine this Rust code implements?</em></p>
-  <p class="lede">A port with a wrong address can pass every other check, and <a href="disc-coverage.html">disc coverage</a> then credits the wrong retail bytes. <code>scripts/ci/check-port-provenance.py</code> asks the third question.</p>
+  <p class="lede">Every Rust function that reimplements one of the game's routines is marked with a comment, <code>// PORT: FUN_&lt;addr&gt;</code>, with that routine's address in the original game. The <a href="port-catalog.html">port catalog</a> checks that the tag exists and that the Rust code can be reached. It does not check that <em>the address names the routine that the Rust code implements</em>.</p>
+  <p class="lede">A port with a wrong address can pass every other check, and <a href="disc-coverage.html">disc coverage</a> then credits the wrong retail bytes. <code>scripts/ci/check-port-provenance.py</code> looks for such tags.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
   <h2>Checking a tag</h2>
-  <p>The checker reads the disassembly of every tagged routine, ranks how suspicious each tag looks, and hands the top of the list to a person. The words it uses:</p>
+  <p>The checker reads the disassembly of every tagged routine and ranks how suspicious each tag looks. A person then reviews the top of the list. This page uses these terms:</p>
   <dl class="kv terms">
     <dt>Dump, corpus</dt><dd>A <em>dump</em> is the text file holding one routine's disassembly, written by <a href="ghidra.html">Ghidra</a>. The <em>corpus</em> is all of them.</dd>
-    <dt>Module</dt><dd>One Rust source file (or a directory split from one) and the set of tags it carries.</dd>
+    <dt>Module</dt><dd>One Rust source file (or a directory split from one) and its tags.</dd>
     <dt>Signal, finding</dt><dd>A <em>signal</em> is one automatic test for a suspicious tag. A <em>finding</em> is one tag a signal flagged.</dd>
-    <dt>Waiver</dt><dd>A recorded decision that a finding was read against the bytes and is not a defect, with the reason.</dd>
+    <dt>Waiver</dt><dd>A record that someone has checked a finding against the bytes and that it is not a defect, with the reason.</dd>
     <dt>Ratchet, baseline</dt><dd>A <a href="../reference/glossary.html#t-ratchet-baseline">check that fails</a> when a count rises above the committed one.</dd>
   </dl>
   <figure class="diagram">
@@ -23,7 +23,7 @@
       <li><b>A reader</b><span>fixes the tag, or waives the finding</span></li>
       <li class="is-ok"><b><code>--check</code></b><span>the count of findings may not rise</span></li>
     </ol>
-    <figcaption>A feature counts for more the rarer it is in the dump corpus. The signals run over the whole corpus in seconds and only rank suspicion. The gate is on the change in their count. What proves a tag is a <a href="retail-kernel-differential.html">retail kernel differential</a> that runs the routine, and it needs no waiver.</figcaption>
+    <figcaption>Features that are rare in the dump corpus count for more. The signals run over the whole corpus in seconds, but they only show which tags are suspicious. The check fails when their count rises. A <a href="retail-kernel-differential.html">retail kernel differential</a> that runs the routine proves a tag right, and then no waiver is needed.</figcaption>
   </figure>
   <dl class="kv">
     <dt>Tool</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/check-port-provenance.py" target="_blank" rel="noopener"><code>scripts/ci/check-port-provenance.py</code></a> over the <code>port_provenance</code> package beside it</dd>
@@ -34,116 +34,116 @@
 
 <section class="doc-section" id="defect" data-doc="example-of-a-wrong-address">
   <h2>Example of a wrong address</h2>
-  <p>The prize list's ink kernel carried <code>PORT: FUN_801D5DE0</code> while live on both hosts. That routine is the <strong>casino prize list's</strong> row renderer: it indexes the prize table at <code>0x801E4518</code> and gates affordability on the coin bank, and the party's gold purse appears nowhere in its instructions.</p>
-  <p>The mis-attribution came from a dump filename that names the <em>image the routine was dumped from</em>, an overlay that carries menu, save, shop and casino code alike. And it travelled: three subsystem pages described the one routine three ways, none aware of the others.</p>
+  <p>The prize list's ink kernel carried <code>PORT: FUN_801D5DE0</code> while live on both hosts. That routine is the <strong>casino prize list's</strong> row renderer: it indexes the prize table at <code>0x801E4518</code> and compares the price with the player's coins. None of its instructions read the party's gold.</p>
+  <p>The mistake came from a dump filename. The name gives the <em>image the routine was dumped from</em>, an overlay that contains menu, save, shop and casino code. The error then spread: three subsystem pages described the same routine in three different ways.</p>
   <h3 id="why-nothing-noticed">Why other checks missed it</h3>
-  <p>Every text agreed with the disassembly about the <em>operands</em>. Only the subsystem label was invented. A checker that verifies cited addresses against the disassembly passes all three texts; the contradiction is only visible between them.</p>
-  <p>The same law for load bases is <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/dump-corpus-integrity.md" target="_blank" rel="noopener">dump-corpus integrity</a>; this page applies it to function identity.</p>
+  <p>All three texts agreed with the disassembly about the <em>operands</em>. Only the name of the subsystem was wrong. A checker that compares cited addresses with the disassembly passes all three, and the error shows only when the texts are compared with each other.</p>
+  <p><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/dump-corpus-integrity.md" target="_blank" rel="noopener">Dump-corpus integrity</a> describes the same kind of error for load bases.</p>
 </section>
 
 <section class="doc-section" id="signals" data-doc="the-signals">
   <h2>The five signals</h2>
-  <p>Each signal asks one question of a tag, from the disassembly and the docs alone:</p>
+  <p>Each signal checks one property of a tag, using only the disassembly and the docs:</p>
   <div class="table-wrap"><table>
-    <thead><tr><th>Signal</th><th>Question it asks</th></tr></thead>
+    <thead><tr><th>Signal</th><th>What it checks</th></tr></thead>
     <tbody>
-      <tr><td><code>module-orphan</code></td><td>Does this routine corroborate anything else its module claims?</td></tr>
-      <tr><td><code>dual-label</code></td><td>Is it given a defining description on two unrelated docs pages?</td></tr>
-      <tr><td><code>absent-citation</code></td><td>Does a <code>PORT:</code> line cite evidence the routine's dump does not carry?</td></tr>
+      <tr><td><code>module-orphan</code></td><td>Does this routine have anything in common with the other routines of its module?</td></tr>
+      <tr><td><code>dual-label</code></td><td>Do two unrelated docs pages each describe it as their own?</td></tr>
+      <tr><td><code>absent-citation</code></td><td>Does a <code>PORT:</code> line cite evidence that is not in the routine's dump?</td></tr>
       <tr><td><code>doc-citation</code></td><td>The same, for the key-functions directory rows.</td></tr>
       <tr><td><code>non-entry</code></td><td>Does the rest of the repo already say no routine starts at this address?</td></tr>
     </tbody>
   </table></div>
-  <p><code>module-orphan</code> reproduces the shop defect. The routine shares no rare table, no rare callee and no call edge with its module's siblings, while those siblings corroborate each other, and its rare prize table turns up under the prize-exchange module instead.</p>
-  <p>Three design choices keep the signals from drowning in noise:</p>
+  <p><code>module-orphan</code> finds the shop error. The routine shares no rare table, no rare callee and no call edge with the other routines of its module, although those share features with each other. Its rare prize table is used in the prize-exchange module instead.</p>
+  <p>Three rules reduce the number of false findings:</p>
   <ul class="bullets">
-    <li><strong>Distinctiveness is the whole trick.</strong> The text writer is called from dozens of dumps, so "these two share a callee" is true of almost any pair. The checker counts, over every dump that printed instructions, how many routines form each address and call each target, and only rare features carry information.</li>
-    <li><strong>The cut follows the module.</strong> A module of window painters shares nothing rare by nature, so one fixed cut reports every painter as an orphan. The cut climbs per module until the module reads as cohesive, and only a member still unlinked there is a finding; a module that never coheres produces silence, not a finding per member.</li>
-    <li><strong>A pointer is not a claim.</strong> For <code>dual-label</code>, a directory row that links to the page it seems to contradict is filing that page's claim, and only subsystem, format and function-directory pages define a routine.</li>
+    <li><strong>Only rare features count.</strong> The text writer is called from dozens of dumps, so "these two share a callee" is true of almost any pair. The checker counts, over every dump that printed instructions, how many routines form each address and call each target, and uses only the rare ones.</li>
+    <li><strong>The limit for "rare" depends on the module.</strong> Window painters share nothing rare, so with one fixed limit every painter would be reported as an orphan. The checker raises the limit for each module until most of its routines are linked, and reports only a member that is still not linked. If the routines of a module never become linked, nothing is reported for it.</li>
+    <li><strong>Links are not separate descriptions.</strong> For <code>dual-label</code>, a directory row that links to the other page is only repeating it. Only subsystem, format and function-directory pages count as defining a routine.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="deleted" data-doc="rejected-signals">
   <h2>Rejected signals</h2>
-  <p><code>split-table</code>, a signal that was written and then removed, is not one of the five above. It reported every pair of tagged routines that shared a rare table across unrelated modules. It produced hundreds of findings, and none of the top ones was a defect. Sharing a subsystem's own tables is the normal case, and a dispatcher module pairs with everything it dispatches.</p>
-  <p>It survives only as corroboration on a <code>module-orphan</code> row. It is recorded here because the idea looks reasonable and someone extending the checker is likely to try it again.</p>
+  <p><code>split-table</code>, a signal that was written and then removed, is not one of the five above. It reported every pair of tagged routines that shared a rare table across unrelated modules. It produced hundreds of findings, and none of the top ones was a defect. It is normal for routines to share a subsystem's tables, and a dispatcher module pairs with everything it dispatches.</p>
+  <p>It is now used only as extra evidence on a <code>module-orphan</code> row. It is described here because the idea looks reasonable and someone may try it again.</p>
 </section>
 
 <section class="doc-section" id="precision" data-doc="precision">
   <h2>Precision</h2>
-  <p>The first run raised seven citation findings. Triaged by hand against the disassembly, six were checker defects and one was real.</p>
-  <p>Among the defects:</p>
+  <p>The first run reported seven citation findings. A check by hand against the disassembly showed that six were errors in the checker and one was real.</p>
+  <p>Errors in the checker included:</p>
   <ul class="bullets">
     <li>a tag line naming several routines was checked against every address on it;</li>
     <li>a dump's header size was read as its extent;</li>
     <li>the indexed jump-table idiom lost its base register.</li>
   </ul>
-  <p>Triage of the other signals found more of the same kind:</p>
+  <p>Checking the other signals found more:</p>
   <ul class="bullets">
-    <li>calls to a sibling not counted as corroboration;</li>
-    <li>a function-reference exemption keyed on whether a dump existed rather than on how the citation was written;</li>
-    <li>a tracker carrying an address through a pointer load and reporting a runtime field as a global the routine owns.</li>
+    <li>calls to another routine of the module were not counted as a link;</li>
+    <li>an exemption for function references depended on whether a dump existed, and not on how the citation was written;</li>
+    <li>an address was followed through a pointer load, so a runtime field was reported as a global that belongs to the routine.</li>
   </ul>
-  <div class="callout callout-tip"><p class="callout-title">The lesson generalises</p><p>When a new measurement's first output is a pile of findings, the first hypothesis to test is that the measurement is wrong, and hand-triage of the top rows is how you test it.</p></div>
+  <div class="callout callout-tip"><p class="callout-title">New checks</p><p>When a new check reports many findings on its first run, first suspect the check. Go through the top rows by hand to find out.</p></div>
 </section>
 
 <section class="doc-section" id="code" data-doc="where-the-code-and-the-rows-live">
   <h2>Where the code and the rows live</h2>
-  <p>The package's <code>rows.py</code> holds what a contributor edits:</p>
+  <p>Contributors edit these lists in the package's <code>rows.py</code>:</p>
   <ul class="bullets">
-    <li>modules split into directories for size (kept as one module so siblings and waiver keys survive the move);</li>
+    <li>modules split into directories for size (they still count as one module, so its grouping and waiver keys stay valid);</li>
     <li>the pages that define a routine;</li>
     <li>the accepted-site lists.</li>
   </ul>
-  <p>A split-module row whose directory was renamed matches no file and silently regroups every tag under it. So <code>path_check.py</code> requires each row's directory and parent file to exist and exits 1 before the corpus is read.</p>
+  <p>A split-module row whose directory was renamed matches no file, and every tag under it would be grouped wrongly without a message. <code>path_check.py</code> therefore requires each row's directory and parent file to exist, and otherwise exits 1 before the corpus is read.</p>
 </section>
 
 <section class="doc-section" id="reading" data-doc="reading-a-report">
   <h2>Running it and reading a report</h2>
-  <p>Four ways to run the report:</p>
+  <p>The main commands:</p>
 <pre><code>python3 scripts/ci/check-port-provenance.py              # ranked report
 python3 scripts/ci/check-port-provenance.py --live-only  # live ports only
 python3 scripts/ci/check-port-provenance.py --addr 801d5de0
 python3 scripts/ci/check-port-provenance.py \
     --funcs /path/to/checkout/ghidra/scripts/funcs     # from a worktree</code></pre>
   <ul class="bullets">
-    <li><strong><code>--funcs</code> / <code>--extracted</code></strong> point a worktree at another checkout's copies of the two corpora. Both are gitignored, and copying either in would stage Sony bytes.</li>
-    <li><strong><code>--live-only</code> is the one to prefer.</strong> A wrong tag on an inert port (one nothing calls) is a doc bug; a wrong tag on a live one also mis-credits disc coverage.</li>
+    <li><strong><code>--funcs</code> / <code>--extracted</code></strong> let a worktree use another checkout's copies of the two corpora. Both are gitignored; do not copy them into the worktree, because Sony bytes could be committed.</li>
+    <li><strong>Prefer <code>--live-only</code>.</strong> A wrong tag on an inert port (one that nothing calls) is only a documentation error. A wrong tag on a live one also makes disc coverage wrong.</li>
   </ul>
   <h3 id="gate">The gate</h3>
-  <p>The report is a worklist. <code>--check</code> turns it into a gate:</p>
+  <p>The report itself is a worklist. With <code>--check</code> it can fail a commit:</p>
   <ul class="bullets">
-    <li>It fails when the unwaived count of any signal, or the count of waivers matching no finding, rises above the baseline. The baseline sits at zero, so a commit that adds a finding owes it a read.</li>
-    <li>Reviewed findings go in <code>port-provenance-waivers.toml</code> with a reason that says what was read and what it showed. "Probably fine" is not a reason.</li>
-    <li><code>dual-label</code>, <code>doc-citation</code> and <code>non-entry</code> each found real defects at a rate worth gating on.</li>
-    <li><code>module-orphan</code> moves when a neighbouring instrument is corrected, so it is counted on the delta and not trusted on its own numbers.</li>
+    <li>It fails when the unwaived count of any signal, or the count of waivers matching no finding, rises above the baseline. The baseline is zero, so every new finding has to be reviewed.</li>
+    <li>Reviewed findings go in <code>port-provenance-waivers.toml</code> with a reason that says what was read and what it showed.</li>
+    <li><code>dual-label</code>, <code>doc-citation</code> and <code>non-entry</code> each found enough real defects to be part of the check.</li>
+    <li><code>module-orphan</code> changes when a related tool is corrected, so only the change in its count is used and not the number.</li>
   </ul>
   <aside class="callout callout-limit">
-    <p class="callout-title">What the signals cannot do</p>
-    <p>They only rank suspicion. A clean report does not prove a tag right: what proves one is a <a href="#differential">retail kernel differential</a> that runs the routine.</p>
+    <p class="callout-title">Limits of the signals</p>
+    <p>The signals only show which tags are suspicious, and a clean report does not prove that a tag is right. A <a href="#differential">retail kernel differential</a> that runs the routine does.</p>
   </aside>
 </section>
 
-<section class="doc-section" id="against-bytes" data-doc="reading-the-tags-against-the-bytes">
-  <h2>Reading the tags against the bytes</h2>
-  <p>The measurement the signals are ranked against is a person reading a tag's Rust beside the routine's disassembly. One full pass over the live tags in the engine's VM, world, audio, camera, locomotion and scene-host code sorted each tag into one of four verdicts:</p>
+<section class="doc-section" id="against-bytes" data-doc="review-of-the-tags-by-hand">
+  <h2>Review of the tags by hand</h2>
+  <p>To judge the signals, a person read the Rust code of each tag beside the routine's disassembly. This was done once for all live tags in the engine's VM, world, audio, camera, locomotion and scene-host code, with one of four results for each tag:</p>
   <div class="table-wrap"><table class="stack">
     <thead><tr><th>Verdict</th><th>Share</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td>match</td><td class="num">222 / 316</td><td>The Rust implements the routine and its prose fits the operands.</td></tr>
+      <tr><td>match</td><td class="num">222 / 316</td><td>The Rust implements the routine and its description fits the operands.</td></tr>
       <tr><td>misnamed</td><td class="num">45 / 316</td><td>Right routine, wrong description.</td></tr>
-      <tr><td>partial</td><td class="num">43 / 316</td><td>Right routine, arms missing.</td></tr>
+      <tr><td>partial</td><td class="num">43 / 316</td><td>Right routine, some branches missing.</td></tr>
       <tr><td>wrong routine</td><td class="num">6 / 316</td><td>The tagged address is not what the Rust implements.</td></tr>
     </tbody>
   </table></div>
-  <p>The wrong addresses share a few shapes:</p>
+  <p>The wrong addresses are of a few kinds:</p>
   <ul class="bullets">
     <li>a print at the wrong load base;</li>
     <li>a word that is not a function entry (a prologue word, an exit label);</li>
     <li>a module tag over code the module does not port;</li>
-    <li>the composite named for the leaf it inlines.</li>
+    <li>a larger routine tagged with the address of a small one that it inlines.</li>
   </ul>
-  <p><code>non-entry</code> reads the first two from verdicts already committed elsewhere (the ignore list, the dump-extent attribution, the overlay-band floor).</p>
+  <p><code>non-entry</code> finds the first two with results already committed elsewhere (the ignore list, the dump-extent attribution, the overlay-band floor).</p>
   <h3 id="tag-rules">Rules for writing a tag</h3>
   <ul class="bullets">
     <li><strong>An image-qualified tag is checked from the bytes.</strong> <code>overlay_&lt;label&gt;_&lt;NNNN&gt;_&lt;addr&gt;</code> is accepted when that image, at its recorded base, opens a stack frame at the address.</li>
@@ -151,69 +151,69 @@ python3 scripts/ci/check-port-provenance.py \
     <li><strong>A faithful copy of one fragment of a routine is a <code>REF:</code></strong> naming the instruction range, not a <code>PORT:</code>.</li>
   </ul>
   <aside class="callout callout-limit">
-    <p class="callout-title">What a waiver can miss</p>
-    <p>A waiver can check the operands and miss the owner. A misbased print is byte-for-byte the real routine, so a review of what it does without asking which image holds it answers a question the signal did not ask.</p>
+    <p class="callout-title">Limits of a waiver</p>
+    <p>A review can confirm the operands and still miss that the routine belongs to another image. A dump printed at the wrong base has the same bytes as the real routine, so check which image contains it, and not only what it does.</p>
   </aside>
 </section>
 
 <section class="doc-section" id="caller-sites" data-doc="caller-site-citations">
   <h2>Caller-site citations</h2>
-  <p>A row saying "called from the <code>jal</code> at <code>0x801E4B1C</code>" (<code>jal</code> is the MIPS call instruction) cites evidence that lives in somebody else's body. The dump corpus therefore read it as unsupported, and each such row carried a waiver.</p>
-  <p>But the word at that address either is a call to the subject or it is not. So the checker decodes the extracted images at their recorded bases and accepts six byte-derived relations. The citation:</p>
+  <p>A row saying "called from the <code>jal</code> at <code>0x801E4B1C</code>" (<code>jal</code> is the MIPS call instruction) cites evidence that is in another routine's body. The checker used to report such rows as unsupported, and each needed a waiver.</p>
+  <p>The word at that address shows whether it is a call to the routine. The checker now decodes the extracted images at their recorded bases and accepts a citation in six cases. The citation:</p>
   <ul class="bullets">
-    <li><em>reaches</em> the subject;</li>
+    <li><em>reaches</em> the routine;</li>
     <li>is the <em>return address</em> of a call to it;</li>
     <li>sits in an <em>adjacent</em> <code>jr ra</code>-delimited body;</li>
-    <li>is <em>co-sited</em> with a citation that reaches it;</li>
-    <li>holds it in a <em>jump table</em>;</li>
+    <li>is <em>beside</em> a citation that reaches it;</li>
+    <li>has it in a <em>jump table</em>;</li>
     <li>or <em>sets up an argument</em> a few words before a call to it.</li>
   </ul>
-  <p>Four further rules keep the evidence map from misleading:</p>
+  <p>Further rules for the evidence:</p>
   <ul class="bullets">
-    <li>A waiver that matches no current finding is listed on every run and counted by the ratchet; it is a claim nobody can check.</li>
-    <li>Dumps with no image tag were once left out of the evidence map, which silenced two signals over the whole executable while the run reported zero findings. One executable ships on the disc, so an untagged executable dump withholds nothing.</li>
-    <li>Which body wins at an overlay VA is taken from the dump-extent attribution first, so adding one more dump under a different image cannot flip a verdict with no byte on the disc changing.</li>
-    <li>A stale waiver is answered, silenced, re-keyed or moved; answered and silenced look identical from outside, and only a <code>--show-waived</code> run tells them apart.</li>
+    <li>A waiver that matches no current finding is listed on every run and counted by the ratchet, because nobody can check it.</li>
+    <li>Dumps with no image tag were once left out of the evidence. Two signals then did nothing for the whole executable, and the run still reported zero findings. There is only one executable on the disc, so an untagged executable dump is not ambiguous and is now included.</li>
+    <li>When several dumps share an overlay VA, the dump-extent attribution decides first which one is used, so adding a dump from another image does not change a result.</li>
+    <li>A waiver can stop matching because the finding was fixed, because the signal no longer works, or because its key or location changed. The first two look the same in the normal output. Use <code>--show-waived</code> to tell them apart.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="known-good" data-doc="excluded-cases">
   <h2>Excluded cases</h2>
-  <p>Five situations look like a mismatch and are not, so the checker is built never to report them:</p>
+  <p>Five situations look like a mismatch but are correct. The checker does not report them:</p>
   <ul class="bullets">
     <li>One routine linked into two overlays: identical bodies at different VAs never produce a finding.</li>
     <li>VA aliasing: corroboration across the overlay band needs a shared image tag.</li>
-    <li>Fragmentary dumps (a dispatcher printed as its head and epilogue) can corroborate a sibling and can never make a routine an orphan.</li>
-    <li>Call targets decoded from a dump window at a wrong load base contribute no callee signal.</li>
-    <li>Reusing a retail kernel in a different subsystem because the shape matches is not the defect; claiming the routine belongs to that subsystem is.</li>
+    <li>Fragmentary dumps (a dispatcher printed as its head and epilogue) can link another routine but never make a routine an orphan.</li>
+    <li>Call targets decoded from a dump window at a wrong load base are not used as callees.</li>
+    <li>Using a retail kernel in a different subsystem because the calculation is the same is allowed. Claiming that the routine belongs to that subsystem is an error.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="differential" data-doc="evidence-from-a-differential">
   <h2>Evidence from a differential</h2>
-  <p>A <a href="retail-kernel-differential.html#declaring-what-a-test-runs">retail kernel differential</a> runs one of the game's own routines off the disc in an interpreter, beside the Rust function that claims to port it. It fails unless the routine at the declared entry ran off the named image and a Rust kernel computed what it wrote.</p>
-  <p>The checker reads those declarations (no disc needed) and reports every tag site whose address a differential runs as <strong>verified</strong>. A <code>module-orphan</code> or citation finding there is settled by the run, not by a waiver.</p>
-  <p>The two divide the work: provenance ranks every tag cheaply and gates on the delta, and the differential proves the ones it runs. They are two rungs of <a href="verification-ladder.html">the verification ladder</a>.</p>
+  <p>A <a href="retail-kernel-differential.html#declaring-what-a-test-runs">retail kernel differential</a> runs one of the game's routines from the disc in an interpreter, and compares it with the Rust function that ports it. It fails unless the routine at the declared entry ran from the named image and a Rust kernel gave the same result.</p>
+  <p>The checker reads those declarations (no disc needed) and reports every tag site whose address a differential runs as <strong>verified</strong>. A <code>module-orphan</code> or citation finding there needs no waiver.</p>
+  <p>Provenance is a quick check of every tag, and the differential proves the ones it runs. Both are described on <a href="verification-ladder.html">the verification ladder</a>.</p>
 </section>
 
 <section class="doc-section" id="empty-corpus" data-doc="empty-corpora">
   <h2>Empty corpora</h2>
-  <p>A fresh clone or a worktree has no dumps, and every port looks unimpeachable. The tool refuses to read that as a pass:</p>
+  <p>A fresh clone or a worktree has no dumps, so there would be no findings. The tool does not count that as a pass:</p>
   <ul class="bullets">
-    <li>A report run with no corpus exits <strong>2</strong> and names the directory it looked in and the flag that fixes it.</li>
-    <li>A run with dumps but no extracted images exits 2 as well, because it reports too much rather than nothing.</li>
+    <li>Without a corpus, the report exits <strong>2</strong> and prints the directory it looked in and the flag to use.</li>
+    <li>A run with dumps but no extracted images also exits 2, because it would report too many findings.</li>
     <li><code>--allow-vacuous</code> accepts either.</li>
-    <li>The gate's own <code>--check</code> mode prints <code>SKIPPED, NOT RATCHETED</code> and exits 0, the convention every corpus ratchet here follows, so the log still says nothing was compared.</li>
+    <li>The gate's own <code>--check</code> mode prints <code>SKIPPED, NOT RATCHETED</code> and exits 0, as every corpus ratchet here does, so the log shows that nothing was compared.</li>
   </ul>
 </section>
 
-<section class="doc-section" id="register" data-doc="addresses-in-the-settled-register">
-  <h2>Addresses in the settled register</h2>
-  <p>The site keeps registers of settled questions, each row graded by what its answer rests on. A <a href="../reference/re-settled-threads.html">settled thread</a> graded <code>disassembly</code> may name only a function and a behaviour, and then reads exactly like a row checked against the listing.</p>
+<section class="doc-section" id="register" data-doc="addresses-in-the-list-of-settled-threads">
+  <h2>Addresses in the list of settled threads</h2>
+  <p>The site has lists of settled questions, with a grade for the kind of evidence behind each answer. A <a href="../reference/re-settled-threads.html">settled thread</a> graded <code>disassembly</code> may name only a function and a behaviour, and then looks the same as a row that was checked against the listing.</p>
   <p><code>scripts/ci/check-register-address-cites.py</code> lists every such row with no instruction-shaped address in its answer or its write-up.</p>
   <ul class="bullets">
-    <li>It is a worklist and always exits zero: many listed rows are not code claims at all and want a different grade rather than an address.</li>
-    <li>A cited row is not thereby a correct one. The tool answers whether a claim can be re-read.</li>
+    <li>It is a worklist and always exits zero: many listed rows are not claims about code and need a different grade instead of an address.</li>
+    <li>A row with an address is not necessarily correct. The tool only shows whether a claim can be checked.</li>
   </ul>
   <div class="see-also">
     <span class="see-also-label">Related</span>

@@ -22,11 +22,12 @@ affordability on `_DAT_800845A4`, the coin bank. The party gold purse
 `_DAT_8008459C` appears nowhere in its 151 instructions.
 
 The mis-attribution came from the dump filename `overlay_shop_save_801d5de0.txt`
-- a prefix that names the **image the routine was dumped from**, an overlay that
-carries menu, save, shop and casino code alike.
+- a prefix that names the **image the routine was dumped from**, an overlay that contains
+  menu, save, shop and casino code.
 [`dump-corpus-integrity.md`](dump-corpus-integrity.md) already states that law
 for load bases and [`phantom-print-index.md`](phantom-print-index.md) applies it
-address by address; this page is the same law applied to **function identity**.
+address by address; this page describes the same kind of error for **the identity of a
+function**.
 
 How far one filename travelled: the routine was described as the shop stock
 list in `docs/subsystems/shop.md`, in `docs/reference/functions/menus.md` and in
@@ -53,17 +54,17 @@ All five are cheap enough to run on the whole corpus in seconds. For every
 PORT-tagged address the checker recovers, from the **disassembly only**, the
 data addresses the routine forms and the `jal` targets it calls.
 
-| Signal | Question it asks |
+| Signal | What it checks |
 |---|---|
-| `module-orphan` | Does this routine corroborate anything else its module claims? |
-| `dual-label` | Is this routine given a defining description on two unrelated docs pages? |
-| `absent-citation` | Does a `PORT:` line cite evidence its routine's dump does not carry? |
+| `module-orphan` | Does this routine have anything in common with the other routines of its module? |
+| `dual-label` | Do two unrelated docs pages each describe this routine as their own? |
+| `absent-citation` | Does a `PORT:` line cite evidence that is not in the routine's dump? |
 | `doc-citation` | Same, for `docs/reference/functions/` rows. |
 | `non-entry` | Does the rest of the repo already say no routine starts at this `PORT:` address? |
 
 `module-orphan` is the one that reproduces the shop defect. It flags a routine
 that shares no distinctive data address, no distinctive callee and no call edge
-with any of its module's siblings while those siblings corroborate each other,
+with any of its module's siblings although those share features with each other,
 and it lifts the row when the same rare table turns up under a module with an
 unrelated name. For `FUN_801D5DE0` in `shop.rs` that second half reads
 `0x801E4518 is also formed by FUN_801dc1cc, PORT-tagged in prize_exchange.rs`.
@@ -173,8 +174,8 @@ defined.
 `split-table` is a signal that was written and then removed; it is not one of
 the five above. It reported every pair of PORT-tagged routines that shared a
 rare table across unrelated module names. It produced 328 findings, and none of
-the top ones were defects. The premise was wrong: sharing a
-subsystem's own tables is the normal case, and a host-dispatcher module such as
+the top ones were defects. The premise was wrong: it is normal for routines to share a
+subsystem's tables, and a host-dispatcher module such as
 `world/frame_tick.rs` pairs with every minigame it dispatches.
 
 Requiring a *consensus* to contradict - two or more mutually-related modules
@@ -183,8 +184,7 @@ did not rescue it. The largest groups are fifteen battle modules where "the odd
 one out by name" is arbitrary. What survived is its use as **corroboration** on
 a `module-orphan` row, where the conjunction is rare enough to act on.
 
-It is recorded here because the idea looks reasonable and someone extending the
-checker is likely to try it again.
+It is described here because the idea looks reasonable and someone may try it again.
 
 <a id="precision-measured"></a>
 
@@ -236,9 +236,8 @@ reads, a load base named as provenance - and no written form separates "the
 table I read" from "the table that indexes me", so those are waived rather than
 signalled.
 
-The lesson generalises past this script: when a new measurement's first output
-is a pile of findings, the first hypothesis to test is that the measurement is
-wrong, and hand-triage of the top rows is how you test it.
+New checks past this script: when a new check reports many findings on its first run, first
+suspect the check, and go through the top rows by hand to find out.
 
 <a id="the-tracker-synthesised-addresses-that-exist-in-no-dump"></a>
 
@@ -399,7 +398,7 @@ class. A corpus correction that raises `module-orphan` fails the commit that
 made it, and the new rows are owed a read there - they are the rows the
 correction changed - with the ledger as the record when that read is deferred.
 
-## Reading the tags against the bytes
+## Review of the tags by hand
 
 The signals rank suspicion; the measurement they are ranked against is a
 person reading a tag's Rust beside the routine's disassembly. One such pass
@@ -409,7 +408,7 @@ verdicts:
 
 | Verdict | Share | What it means |
 |---|---|---|
-| match | 222 / 316 | The Rust implements the routine and its prose fits the operands. |
+| match | 222 / 316 | The Rust implements the routine and its description fits the operands. |
 | misnamed | 45 / 316 | Right routine, wrong description - wrong subsystem, wrong noun, a table read as something else, a call graph written backwards. |
 | partial | 43 / 316 | Right routine, arms missing; some change behaviour against retail. |
 | wrong routine | 6 / 316 | The tagged address is not what the Rust implements. |
@@ -557,9 +556,8 @@ whose states already match retail's key-on census exactly.
 `0x801F90DC` had a `module-orphan` finding, and the signal was right: the code
 is the menu overlay's, not the Baka hub's. It had been waived with "the
 routine identity holds" after a careful read of its operands - which were
-correct, because the misbased print is byte-for-byte the real routine. A
-waiver that reviews what a routine does without asking which image holds it
-answers the question `module-orphan` did not ask.
+correct, because the misbased print is byte-for-byte the real routine. Before adding a waiver
+for `module-orphan`, check which image contains the routine, and not only what it does.
 
 <a id="a-caller-site-citation-is-checkable-from-the-bytes"></a>
 
@@ -660,9 +658,9 @@ settled turned out to have been silenced rather than answered.
 
 `consensus` groups an address's dumps by body fingerprint and keeps the
 plurality, which is right when the dumps disagree and wrong about *why* they
-disagree: a VA in the overlay band holds different code in different images, so
-adding one more dump taken under a different image can flip which body wins, or
-tie it and silence the address, with no byte on the disc changing. A signal that
+disagree: a VA in the overlay band holds different code in different images, so adding a dump
+taken under a different image can change which body is used, or cause a tie and drop the
+address. A signal that
 moves when the corpus grows reports the corpus.
 
 `scripts/ghidra-analysis/dump-extent-attribution.csv` has already answered the
@@ -709,8 +707,7 @@ corroborating siblings in a `--show-waived --signal module-orphan` run.
   only - or from none, when they tie.
 - **Fragmentary dumps.** A jump-table dispatcher is routinely dumped as its
   head plus its shared epilogue, printing a tenth of its own address span.
-  Such a dump can still corroborate a sibling, and can never make a routine an
-  orphan.
+  Such a dump can still link another routine, but never makes a routine an orphan.
 - **Untrusted call targets.** `jal` targets decoded from the `overlay_0896`
   window below `0x801CE818` are a property of a wrong load base
   ([`call-target-integrity.md`](call-target-integrity.md)); those dumps
@@ -731,7 +728,7 @@ unless the routine at that entry was run off the named image, and the test
 fails unless a Rust kernel computed what it wrote. So the checker reads the
 declarations (no disc needed) and reports every tag site whose address a
 differential runs as **verified**. A `module-orphan` or `absent-citation`
-finding on a verified site is settled by the run, not by a waiver, and prints
+finding on a verified site needs no waiver, and prints
 `[differential-verified: <test>]` under `--show-waived`. `non-entry` is not
 settled this way - it is a contradiction between two committed files - and the
 doc-side signals are about prose.
@@ -745,15 +742,14 @@ differential, which runs the same routine's other half. The waiver there still
 says which half the tag ports.
 
 This is why the two checks are rungs of one ladder rather than alternatives:
-provenance ranks every tag cheaply and gates on the delta, and the
-differential proves the ones it runs ([the verification ladder](verification-ladder.md)).
+provenance is a quick check of every tag, and the differential proves the ones it runs ([the verification ladder](verification-ladder.md)).
 
 <a id="an-empty-corpus-is-not-a-clean-run"></a>
 
 ## Empty corpora
 
-`ghidra/scripts/funcs/` is gitignored, so a fresh clone or a worktree has no
-dumps and every port looks unimpeachable. The checker says so explicitly rather
+`ghidra/scripts/funcs/` is gitignored, so a fresh clone or a worktree has no dumps, and there
+would be no findings. The checker says so explicitly rather
 than printing a clean report, because this repo has already shipped the other
 kind: `check-port-tags.py` once printed "0 warnings across 0 file(s)", which
 reads as a pass and meant it had scanned nothing.
@@ -765,8 +761,8 @@ corpus-blind run now exits **2**, and the message names the directory it looked
 in and the `--funcs` flag that fixes it. `--allow-vacuous` restores the old exit
 0 for a caller that genuinely wants the no-op. The gate's own mode, `--check`,
 takes the other branch on purpose: it prints `SKIPPED, NOT RATCHETED` and exits
-0, the convention every corpus ratchet here follows, so a clone without the
-corpus passes and the log still says nothing was compared.
+0, as every corpus ratchet here does, so a clone without the corpus passes and the log shows
+that nothing was compared.
 
 A run with the dumps and without the extracted images is the same failure in
 the other direction: it reports too much rather than nothing, and the excess
@@ -775,18 +771,18 @@ looks like work. It exits **2** too, after printing its report, and
 
 <a id="the-sibling-question-for-the-register-does-a-disassembly-row-cite-an-address"></a>
 
-## Addresses in the settled register
+## Addresses in the list of settled threads
 
 The same gap exists one level up, in prose. A row of
 [`re-settled-threads/`](../reference/re-settled-threads.md) graded `disassembly`
-may name only a `FUN_x` and a behaviour, and then reads exactly like a row that
-was checked against the listing.
+may name only a `FUN_x` and a behaviour, and then looks the same as a row that was checked
+against the listing.
 `scripts/ci/check-register-address-cites.py` lists every such row: a row counts
 as cited when its answer cell, or the `###` section its `[details ↓]` link
 names, holds at least one instruction-shaped address. It is a worklist and
 always exits zero, because many of the rows it prints are not code claims at
 all - a disc census, a tool's behaviour, a capture graded beside the listing -
-and want a different grade rather than an address. `--summary` prints the
+and need a different grade instead of an address. `--summary` prints the
 per-page counts, which is what makes the unchecked bucket a number rather than
-an impression. A cited row is not thereby a correct one: the tool answers
+an impression. A row with an address is not necessarily correct: the tool answers
 whether a claim can be re-read, and re-reading it is still the work.

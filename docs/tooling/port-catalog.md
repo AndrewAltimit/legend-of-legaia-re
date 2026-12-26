@@ -45,7 +45,7 @@ One row per function address in the code ranges (SCUS `0x80010000-0x8006FFFF`, o
 | **replaced** | Not live, and no host is owed: the port carries a `REPLACED-BY:` marker naming the Rust mechanism that does the routine's job. In `catalog.csv` and `--live-audit`; excluded from the wiring worklist and its denominator. See [`REPLACED-BY`](#replaced-by). |
 | **ignored** | The address is listed in `scripts/ci/port-catalog-ignore.toml` as a non-port-site (BIOS thunk / libc shim / libgte / libgs / libgpu / libcd / libsnd / libspu / libapi / libetc). Excluded from `--missing-ports` by default. |
 
-**`ported` and `live` are different axes.** A `// PORT:` tag is a provenance marker: it records that a Rust function implements a retail function. It says nothing about whether anything calls that Rust function. A port can be faithful, tested and documented - and never execute. The `live` axis is what lets "how much of the game is covered" be answered from the tree.
+**`ported` and `live` are different axes.** A `// PORT:` tag is a provenance marker: it records that a Rust function implements a retail function. It does not show whether anything calls that Rust function. A port can be faithful, tested and documented - and never execute. The `live` axis is what lets "how much of the game is covered" be answered from the tree.
 
 <a id="what-the-columns-surface"></a>
 
@@ -57,9 +57,9 @@ One row per function address in the code ranges (SCUS `0x80010000-0x8006FFFF`, o
 | cited but not dumped, not ignored | **Dump worklist.** A dump references the address; no dump of it exists. | Add it to a dumper's `TARGETS` ([`ghidra.md`](ghidra.md#adding-a-new-function-dump)) - unless no routine begins there (below). |
 | ported but not documented | Provenance gap. | Backfill the doc, or remove the tag if the attribution is wrong. |
 | ported but not dumped | Provenance gap, opposite axis. | Dump it. |
-| ported + live, no differential | **Differential worklist.** Shipped code whose arithmetic nothing has run against the bytes. | Write a differential ([how](retail-kernel-differential.md#how-to-add-a-routine)); `--no-differential --live` lists them. |
+| ported + live, no differential | **Differential worklist.** Code in use that has never been compared with the original by running both. | Write a differential ([how](retail-kernel-differential.md#how-to-add-a-routine)); `--no-differential --live` lists them. |
 
-An ignore row retires a dump-worklist row exactly as it retires a port one. A `worklist_*` ignore section holds the claim "no routine begins at this VA", and such an address cannot be dumped without fabricating an entry point ([`dump-corpus-integrity.md`](dump-corpus-integrity.md)). The standing case is PROT 0896: its `jal`s name addresses in a *different* build's executable ([`static-overlay-pipeline.md`](static-overlay-pipeline.md)), every one of them mid-body in this disc's `SCUS_942.54`, so each is an address claim to file rather than a dump to take.
+An ignore row retires a dump-worklist row exactly as it retires a port one. A `worklist_*` ignore section holds the claim "no routine begins at this VA", and there is nothing to dump at such an address ([`dump-corpus-integrity.md`](dump-corpus-integrity.md)). The standing case is PROT 0896: its `jal`s name addresses in a *different* build's executable ([`static-overlay-pipeline.md`](static-overlay-pipeline.md)), every one of them mid-body in this disc's `SCUS_942.54`, so each is an address claim to file rather than a dump to take.
 
 ## The `// PORT:` tag
 
@@ -156,7 +156,7 @@ A tag is resolved to the symbol it sits on, most precise form first:
 
 A `///` doc block resolves to the item it documents: the first item after the block, however long the block is. Module scope belongs to `//!` blocks (and to a loose `//` tag that sits on no item); it is not a fall-through for doc blocks.
 
-- **Module anchors are the coarse case** and the main source of over-reporting: a `//!` block on a crate root claims the whole crate, so one wired function reports every address on that block as live.
+- **Module anchors** are the main source of ports wrongly counted as live: a `//!` block on a crate root claims the whole crate, so one wired function reports every address on that block as live.
 - **The type anchor's file fallback** covers a tag on a plain data struct whose behaviour lives in free functions or in another type's `impl` in the same file.
 - **The item anchor's verdict is *use***, since a `const` has no body to reach. The permissive graph matches the bare name tree-wide (two same-named consts share a verdict), which keeps the not-live list a floor. The strict graph, read only by the stale-`NOT WIRED:` test, demands an attributable reference: the referencing `fn` sits in the item's own file, or spells the item qualified by its defining module's stem or `impl` type (`module::NAME`, `Type::NAME`). An unqualified use behind a `use` import is under-counted there, which errs toward "not live" - a missed stale tag, never a false accusation.
 
@@ -224,7 +224,7 @@ The graph resolves calls by **name**, not by type. Qualified calls (`Type::f`, `
 - **False negatives on `live` are rare**, because every ambiguity resolves toward reachability. The one deliberate exception is an unresolved qualifier: `Vec::new` falls back to free functions only, never to methods, because letting external types reach every in-tree `Type::new` would wire up whole modules that nothing constructs.
 - **A dispatch edge that leaves the tree and comes back is invisible until something names it.** Trait default methods and winit callbacks are both modelled; [`live-audit-triage.md`](live-audit-triage.md#analysis-defects-this-triage-found) keeps their positive controls.
 
-Two things the axis structurally cannot see, both of which make a *live* verdict weaker than it looks:
+A port can be marked *live* in two cases where some or all of it does not run:
 
 - **Runtime gates.** A function called every frame behind a flag that is never set is statically reachable and behaviourally dead.
 - **Partial ports.** Reachability is a property of the entry symbol, not of its body. A reachable function that implements two of its source's five branches still reports live.
@@ -236,10 +236,10 @@ Two things the axis structurally cannot see, both of which make a *live* verdict
 | Section | Meaning |
 |---|---|
 | Tagged `NOT WIRED` / `REPLACED-BY` but analysed live | The tag and the analysis disagree. Needs a human - see the five causes below. |
-| Undisclosed inert ports | Unreachable, no tag. Either a wiring gap or a missing disclosure - the reason this mode exists. |
-| Disclosed inert ports | Unreachable, `NOT WIRED:` present. The declared wiring worklist, working as intended. |
-| Infra-replaced ports | Unreachable, `REPLACED-BY:` present. Not a worklist - each row prints the mechanism it names, so the exemption can be argued with. |
-| Tagged, live only on the permissive graph | A `NOT WIRED:` or `REPLACED-BY:` anchor that the permissive graph reaches and the receiver-gated one does not. The graphs disagree, so the tag is neither confirmed nor stale; the permissive edge is usually a name collision. |
+| Undisclosed inert ports | Unreachable, no tag. Either the port should be connected to a host or a tag is missing. Finding these is the main purpose of the audit. |
+| Disclosed inert ports | Unreachable, `NOT WIRED:` present. The ports that are known to need connecting. |
+| Infra-replaced ports | Unreachable, `REPLACED-BY:` present. They need no work. Each row prints the mechanism it names, so that it can be checked. |
+| Tagged, live only on the permissive graph | A `NOT WIRED:` or `REPLACED-BY:` anchor that the permissive graph reaches and the receiver-gated one does not. The graphs disagree, so this does not show whether the tag is still right. The permissive edge is usually a name collision. |
 
 Every anchor lands in exactly one section, and the summary's anchor lines count the same partition (`anchor_class` in [`render/live_audit.py`](../../scripts/ci/port_catalog/render/live_audit.py) is the one definition). The fifth section exists because the other four were written as independent filters: *disclosed* and *replaced* asked "permissive-dead", *stale* asked "strict-live", and a tagged anchor that is permissive-live but strict-dead satisfied neither, so it appeared nowhere - not in the report and not in any summary count. Under those filters the declared wiring worklist can read zero while the tree still carries `NOT WIRED:` disclosures, each kept permissively live by a module scope or a method-name collision.
 
@@ -259,7 +259,7 @@ Read the section as a queue of questions, not a defect list. [`stale-not-wired-t
 
 Cause 5 is a diagnostic, not a classification. When **every** `NOT WIRED` in an anchor's block sits inside backticks or quotes, the section's note says how many rows are that shape. The per-item search itself stays unanchored, because real per-item disclosures are spelled loosely (`//! ## NOT WIRED`, `// NOT WIRED, AND UNWIREABLE`, `/// NOT WIRED. "No caller" would be the wrong reason`), and anchoring it the way the module-blanket regex is anchored would silently un-disclose real inert ports. Backtick spans stop at the newline in that diagnostic; only quoted spans wrap.
 
-Comparison is per **anchor**, not per address. A formula ported into two crates has two anchors and can legitimately be wired in one and not the other.
+Comparison is per **anchor**, not per address. A formula ported into two crates has two anchors, and only one of them may be wired.
 
 <a id="where-the-reachability-pass-over-reports"></a>
 
@@ -377,7 +377,7 @@ Nothing read off the receiver-gated graph is baselined: its numbers move with gr
 
 - **`--check` fails on an uncompared figure.** A caller that cannot afford the slow pass says `--allow-uncompared` at the call site, which makes "the slow pass did not run" a visible decision rather than a default.
 - **The hook spends the pass when it can matter.** `--live` costs about 20s against 3s for the default run. The disclosure gap is a property of the Rust call graph and the `NOT WIRED:` tags, both under `crates/`, so the hook runs the full compare when the commit stages `crates/` and passes `--allow-uncompared` otherwise. The CI step never passes it.
-- **`--update-baseline` carries forward what it did not compute.** A run without `--live` keeps the existing `live` block and names the carried figures in its output, rather than writing a snapshot without them.
+- **`--update-baseline` keeps the figures that it did not compute.** A run without `--live` keeps the existing `live` block and names the carried figures in its output, rather than writing a snapshot without them.
 
 A regression report is a prompt to open the per-row pages - `--missing-ports`, `--live-audit`, and the triage pages [`live-audit-triage.md`](live-audit-triage.md) and [`stale-not-wired-triage.md`](stale-not-wired-triage.md). **Validate a surprise against rows, never against the count**: a count can move for a reason inside the measurement rather than inside the tree.
 
@@ -397,7 +397,7 @@ stop_at = ["801de840", "801e295c"]
 max_depth = 2
 ```
 
-The citation graph only has edges between *dumped* functions - an undumped helper has no outgoing edges - so a feature's frontier widens as dumps land. Use feature views to find unported helpers in one feature's scope (`--feature X --missing-ports`), confirm a port is reachable from the feature root, and spot shared-infrastructure spillover that wants a `stop_at` entry.
+The citation graph only has edges between *dumped* functions - an undumped helper has no outgoing edges - so a feature's graph grows as dumps are added. Use feature views to find unported helpers in one feature's scope (`--feature X --missing-ports`), confirm a port is reachable from the feature root, and find shared infrastructure that should have a `stop_at` entry.
 
 ## Ignore list
 
@@ -429,15 +429,15 @@ A section name is not evidence of the kind: several `library` sections also hold
 - `--missing-ports` excludes ignored entries; its summary line breaks the count down (`of which ignored`, by kind, then `remaining port worklist`).
 - `--include-ignored` opts back in; `--ignored-only` lists the ignore list itself.
 - **Adding an entry:** put the address in the matching table with a one-line factual reason naming the PsyQ function and, where known, the BIOS vector. The reason shows in drill-down output. Provenance citations belong in [`docs/reference/functions.md`](../reference/functions.md), not in the TOML.
-- **The list is curated, not exhaustive.** Newly dumped PsyQ helpers surface in `--missing-ports` until added. Treat unfamiliar 16-byte thunks in `0x8005xxxx` / `0x8006xxxx` as likely ignore candidates rather than ports.
+- **The list is kept by hand and is not complete.** Newly dumped PsyQ helpers appear in `--missing-ports` until they are added. Treat unfamiliar 16-byte thunks in `0x8005xxxx` / `0x8006xxxx` as likely ignore candidates rather than ports.
 - **Only the ignore TOML closes a worklist row.** Reclassifying a row in a generated CSV changes nothing the catalog reads.
-- **A hand port leaves the list.** When a routine gains a Rust body under a `// PORT:` tag, delete its row: the catalog counts the address ported either way, but the row goes on claiming it is out of scope. A row that also carries a tag is right in two cases only, and its reason says which: the tag is incidental (the address is named on another routine's `PORT:` line, or the tag marks a subsumption with no body behind it), or the VA is aliased and the tag ports a different image's routine. `catalog.csv` rows with `ignored` and `ported` both `1` are the set to review.
+- **A ported routine is removed from the list.** When a routine gains a Rust body under a `// PORT:` tag, delete its row: the catalog counts the address ported either way, but the row goes on claiming it is out of scope. A row that also carries a tag is right in two cases only, and its reason says which: the tag is incidental (the address is named on another routine's `PORT:` line, or the tag marks a subsumption with no body behind it), or the VA is aliased and the tag ports a different image's routine. `catalog.csv` rows with `ignored` and `ported` both `1` are the set to review.
 
 ### The `unreferenced` sections
 
 One family of sections is not PsyQ infrastructure and asserts something else. `unreferenced` holds **retail-unreachable entry points**: real routines nothing on the disc reaches, in any reference form, so a port of one could only be inert. What was scanned is on [`address-reference-scan.md`](address-reference-scan.md); how this differs from the other claim kinds a row can make is in [`worklist-classification.md`](worklist-classification.md#the-three-kinds-of-ignore-claim).
 
-**Unreferenced is not by itself a reason to exclude.** Being unreachable says the port cannot be *wired*; it says nothing about whether the routine is worth reproducing. `unreferenced_transport_and_runtime` excludes routines on what they *are* - drive transport and PsyQ runtime-lib tiers the port replaces wholesale - while game-mode handlers and a camera preset that are equally unreferenced stay on the worklist. A row moves to the ignore list on its subject matter, never on its reference count.
+**Unreferenced is not by itself a reason to exclude.** Being unreachable says the port cannot be *wired*; it says nothing about whether the routine is worth reproducing. `unreferenced_transport_and_runtime` excludes routines on what they *are* - drive transport and PsyQ runtime-lib tiers the port replaces wholesale - while game-mode handlers and a camera preset that are equally unreferenced stay on the worklist. A row is put on the ignore list because of what the routine is, never because of its reference count.
 
 <a id="why-the-port-worklist-is-not-held-at-zero"></a>
 
@@ -456,7 +456,7 @@ A worklist row often stalls on "what consumes this?". Two of the ways this game 
 | Scan result | Meaning | Action |
 |---|---|---|
 | A table or template word | The consumer is whatever spawns or dispatches through that record. | Real work; the doc gains a provenance citation. |
-| Nothing, anywhere | The address is linked but unreached; a port can only be inert. | Document the negative ([worked example](../reference/functions/battle.md#unreferenced-scus-entry-points)) and file the address under the ignore list's `unreferenced` section. |
+| Nothing, anywhere | The address is linked but unreached; a port can only be inert. | Document this ([example](../reference/functions/battle.md#unreferenced-scus-entry-points)) and add the address under the ignore list's `unreferenced` section. |
 | Branch sites but no call sites | An intra-function label, not an entry. | A `classify-worklist.py` `INTERIOR` row ([`worklist-classification.md`](worklist-classification.md)). |
 
 ## Open-work dashboard
@@ -469,13 +469,13 @@ A worklist row often stalls on "what consumes this?". Two of the ways this game 
 4. **Ignore-list summary** - count per category.
 5. **Provenance gaps** - addresses with a `// PORT:` tag but no dump or doc citation (shown only when nonzero).
 
-The question-level companion - open *hunts* rather than per-function status - is [`docs/reference/open-rev-eng-threads.md`](../reference/open-rev-eng-threads.md).
+Open research questions, as opposed to the status of single functions, are in [`docs/reference/open-rev-eng-threads.md`](../reference/open-rev-eng-threads.md).
 
 <a id="port--is-over-what-will-be-ported-not-over-what-was-reached"></a>
 
 ### The port percentage
 
-The denominator is **in scope** = reachable minus ignored, and the numerator counts in-scope ported rows only. An ignore-list row is an address the project will never port, so dividing by a set that includes them would cap a finished feature far below 100% and make the headline *fall* when the ignore list grows. The `cd-io` feature is the extreme case: nearly all of its reachable addresses are ignored libcd / libapi. The numerator takes the same cut because a few ignore-list rows do carry a `// PORT:` tag, which would otherwise let the ratio pass 100%.
+The denominator is **in scope** = reachable minus ignored, and the numerator counts in-scope ported rows only. An ignore-list row is an address the project will never port, so if these rows were counted, a finished feature would stay far below 100%, and the figure would *fall* when the ignore list grows. The `cd-io` feature is the extreme case: nearly all of its reachable addresses are ignored libcd / libapi. The numerator takes the same cut because a few ignore-list rows do carry a `// PORT:` tag, which would otherwise let the ratio pass 100%.
 
 Two consequences that look like defects and are not:
 
@@ -491,15 +491,15 @@ Two consequences that look like defects and are not:
 
 ## The runtime denominator (`replay-port-coverage.py`)
 
-Everything above is a static graph answering *could this be reached*. It cannot answer *was it reached*, and because the graph is permissive, `live` includes ports reachable only through a path no player takes.
+Everything above comes from a static graph, which shows what *could* be reached. It cannot answer *was it reached*, and because the graph is permissive, `live` includes ports reachable only through a path no player takes.
 
 `scripts/ci/replay-port-coverage.py` supplies the runtime side. It joins `cargo llvm-cov` output for replay tests against the catalog's address -> `(file, line)` anchors, resolving each anchor the way [Anchors](#anchors) describes: a tag inside a body belongs to the enclosing function, a module tag to the whole file, a type anchor to the executed methods of the type's own `impl` blocks, and an item anchor (no lines to execute) to its attributable references. The join needs no source edits. It reports these sets:
 
 | Set | Meaning |
 |---|---|
 | **inert-entered** | The static graph says no host root reaches it; the run executed it anyway. The graph is wrong or the tag is on the wrong symbol - each row is a finding. |
-| **disclosed-entered** | An anchor carrying a `NOT WIRED:` disclosure that a **passing** oracle executed. Highest priority: an oracle traversing stub code can certify behaviour nothing implements. |
-| **live-unentered** | Statically reachable, never reached. Not a defect - the wiring worklist ordered by what a playthrough needs. Triage: [`reach-triage.md`](reach-triage.md). |
+| **disclosed-entered** | An anchor carrying a `NOT WIRED:` disclosure that a **passing** oracle executed. Highest priority: the test may be passing on code that is only a stub. |
+| **live-unentered** | Statically reachable, never reached. This is not a defect. It shows which ports the playthroughs have not reached yet. Triage: [`reach-triage.md`](reach-triage.md). |
 | **not observable (const)** | Item anchors with no executed attributable reference. Neither entered nor never-entered: only executing a function that references the item can convert the row. |
 | **not observable in any of these binaries** | No binary in the union carries the anchor's file. Neither entered nor never-entered - and easy to mistake for progress, because such an address is simply *absent* from the never-entered set. Named per address for that reason. |
 
@@ -531,7 +531,7 @@ Each step of that recipe is load-bearing:
 |---|---|
 | Opening `clean --workspace` | The reader collapses duplicate spans keyed on the exact `(line_start, line_end)`, so a stale sibling binary left in `target/` can shadow a fresh executed record with its own zero. |
 | In-loop `clean --profraw-only` | Drops profile data between ladders so each export is that ladder alone, while keeping build artifacts so there is not one rebuild per ladder. |
-| No `--release` | An optimised build inlines small functions and leaves their out-of-line coverage record at zero, indistinguishable from never-called ([`reach-triage.md`](reach-triage.md#a---release-export-cannot-tell-never-called-from-inlined)). |
+| No `--release` | An optimised build inlines small functions and leaves their out-of-line coverage record at zero, as if they had never been called ([`reach-triage.md`](reach-triage.md#a---release-export-cannot-tell-never-called-from-inlined)). |
 | Build and report as two steps | `-p <pkg> --json` scopes the *report* to that package's own sources, silently dropping every other crate the ladder drives. |
 | One export per ladder | The report's per-ladder table then says what each contributed and how much of it no other ladder reached. |
 
