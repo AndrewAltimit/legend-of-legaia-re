@@ -368,8 +368,8 @@ hit drain it, down to zero. Range `-200..=200`. Patched sites:
 [internals](../randomizer-internals.md#enemy-damage-ap).
 
 <a id="the-signed-accrual-tail"></a>
-Negative values of both options need a floor at zero that retail does not have; see [the signed
-accrual tail](../randomizer-internals.md#negative-ap-values).
+Negative values of both options need a floor at zero that retail does not have; see [Negative AP
+values](../randomizer-internals.md#negative-ap-values).
 
 ### Oscillating AP costs
 

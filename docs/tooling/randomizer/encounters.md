@@ -96,9 +96,10 @@ per-scope multiset conservation, boss survival and EDC/ECC validity.
 
 ### Which kingdom a scene is in
 
-A scene belongs to the kingdom whose leg of the story it is played in: the kingdom of the nearest
+A scene belongs to the kingdom where the story takes place when you play it: the kingdom of
+the nearest
 overworld (`map01` / `map02` / `map03`) that its doors are reached from. The late-story returns to
-Drake ground (`jou`, Rim Elm under the Juggernaut; `edteien`, the first ending beat) count as
+Drake ground (`jou`, Rim Elm under the Juggernaut; `edteien`, the first ending scene) count as
 Karisto although `map01`'s doors lead to them. So does everything reached through them (the Bio
 Castle, the ending chain) or from Karisto ground (`town0d`, the Rim Elm revisit that past
 Conkram's ending leads to). The table is keyed by CDNAME label in
@@ -115,20 +116,20 @@ the game, drew Nova, Nova Lv2 and High Gomboo from the Sebucus pool, and every S
 (Jeremi, Ratayu, the Fire Path) could draw past Conkram's Kemaro Lv2 and Slippery (Kemaro Lv2 is
 also a Jette's Fortress monster).
 
-Three tests hold the table and its use to the disc:
+Three tests compare the table and its use with the disc:
 
 | Test | What it checks |
 |---|---|
 | `kingdom_table_matches_door_graph` (`tests/encounter_scope_real.rs`) | every scene with a random encounter is tagged with the kingdom found by a walk over the disc's doors |
-| `kingdom_scope_cells_draw_only_home_monsters_many_seeds` (same file) | after a `kingdom` run (both modes, eight seeds, solo-strong on), every cell seats only monsters whose retail encounters are in that cell's kingdom, both taken from the door walk |
+| `kingdom_scope_cells_draw_only_home_monsters_many_seeds` (same file) | after a `kingdom` run (both modes, eight seeds, solo-strong on), every cell has only monsters whose retail encounters are in that cell's kingdom, both taken from the door walk |
 | `balanced_kingdom_scope_keeps_every_cell_in_its_kingdom` (`crates/web-patcher`) | the same on the finished image of the browser page's own stage driver, with the Balanced preset and its door shuffles |
 
 The walk is breadth-first over every scene MAN's `0x3F` scene-change doors, starting from the
 three overworlds and the named late-story returns, and each scene takes the kingdom of its nearest
 start. It never steps through an overworld, a return, or `dream` (Noa's Dreams, whose doors lead
 back to an inn in any kingdom). Two encounter scenes have no door leading in and take a related
-scene's kingdom: `rikuroa2` takes Mt. Rikuroa's, and `edbalden` that of the ending beat its door
-leads to.
+scene's kingdom: `rikuroa2` takes Mt. Rikuroa's, and `edbalden` that of the ending scene its
+door leads to.
 
 ### Solo strong fights
 

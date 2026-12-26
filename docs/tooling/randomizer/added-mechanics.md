@@ -77,7 +77,7 @@ the patch is under [internals](../randomizer-internals.md#approach-softlock-fix)
 ## Fortress encounter fix
 
 `--fortress-encounter-fix` restores random battles in Jette's Absolute Fortress
-on a save that carries the Floating Castle's stale flag. The castle's six-minute
+on a save in which the Floating Castle's flag is still set. The castle's six-minute
 escape clock switches battles off for its last minute by raising system flag
 `0x15`, and the record that ends a successful escape never clears it. Both
 Fortress scenes (`deroa`, `chitei2`) open their encounter tables with a copy of
