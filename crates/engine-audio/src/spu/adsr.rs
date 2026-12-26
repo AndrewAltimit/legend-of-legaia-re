@@ -240,12 +240,18 @@ impl AdsrState {
             return out;
         }
         self.divider = 0;
+        self.take_step(cfg, spec.step);
+        out
+    }
+
+    /// Move the level by one `step` and turn the phase where that ends it.
+    fn take_step(&mut self, cfg: &AdsrConfig, step: i32) {
         let rising = match self.phase {
             Phase::Attack => true,
             Phase::Sustain => !cfg.sustain_decrease,
             _ => false,
         };
-        let next = i32::from(self.level) + spec.step;
+        let next = i32::from(self.level) + step;
         self.level = if next > 0x7FFF {
             if rising { 0x7FFF } else { 0 }
         } else if next < 0 {
@@ -275,7 +281,6 @@ impl AdsrState {
             }
             _ => {}
         }
-        out
     }
 }
 
@@ -294,18 +299,38 @@ impl AdsrState {
             if self.phase == Phase::Sustain && !cfg.sustain_decrease && self.level == 0x7FFF {
                 return;
             }
-            let inc = self.step_spec(cfg).divinco;
-            if inc == 0 {
+            let phase = self.phase;
+            let EnvStep { step, divinco } = self.step_spec(cfg);
+            if divinco == 0 {
                 return;
             }
-            let carry = (0x8000 - self.divider).div_ceil(inc);
+            // Every increment is a power of two, so the ticks to the next
+            // carry are a shift.
+            let shift = divinco.trailing_zeros();
+            let ticks = |left: u32| (left + divinco - 1) >> shift;
+            let carry = ticks(0x8000 - self.divider);
             if carry > n {
-                self.divider += n * inc;
+                self.divider += n * divinco;
                 return;
             }
-            self.divider += (carry - 1) * inc;
-            self.tick(cfg);
+            self.divider = 0;
+            self.take_step(cfg, step);
             n -= carry;
+            // A straight ramp repeats the same step: take all that stay
+            // short of the end the phase turns at.
+            let straight = match self.phase {
+                Phase::Attack => !cfg.attack_exp,
+                Phase::Sustain => !cfg.sustain_exp,
+                Phase::Release => !cfg.release_exp,
+                Phase::Decay | Phase::Off => false,
+            };
+            if straight && phase == self.phase {
+                let level = i32::from(self.level);
+                let room = if step < 0 { level - 1 } else { 0x7FFE - level };
+                let steps = (n / ticks(0x8000)).min((room.max(0) / step.abs()) as u32);
+                self.level = (level + step * steps as i32) as u16;
+                n -= steps * ticks(0x8000);
+            }
         }
     }
 }
@@ -385,7 +410,12 @@ mod tests {
             (0xFF85, 0x9FE6),
             (0x2B1F, 0x7FFF),
         ];
-        for (a, b) in words {
+        // Those, and a spread over every bit of both words.
+        let spread = (1..400u32).map(|k| {
+            let w = k.wrapping_mul(0x9E37_79B1);
+            ((w >> 16) as u16, w as u16)
+        });
+        for (a, b) in words.into_iter().chain(spread) {
             let cfg = AdsrConfig::from_words(a, b);
             let (mut one, mut many) = (AdsrState::default(), AdsrState::default());
             one.key_on();
