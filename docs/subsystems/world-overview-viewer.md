@@ -297,7 +297,7 @@ WASM accessors, in the same load, that the 3D draw list is built from.
 
 **Frame.** The label table's coordinates are `map << 7`, the position the
 game's own map display projects each name from (the label pass at
-`0x801CF368` in PROT 0981, [`place-names.md`](../formats/place-names.md#the-label-pass)).
+`0x801CF368` in PROT 0981, [`place-names.md`](../formats/place-names.md#drawing-the-labels)).
 That is the walk frame the heightfield and the stamps are built in, so a label
 lands on its town with no transform. `build_world_map_labels` filters the
 29-record table by the kingdom's `region` byte; the disc-gated
