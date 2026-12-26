@@ -217,7 +217,7 @@ The result also depends on the emulator core used for the recording. The interpr
 The tail at `LAB_801d01a4` runs every frame after the switch:
 
 - services three one-shot timers `DAT_801d9160` / `DAT_801d915c` / `DAT_801d90f0` through `FUN_801d78ec` / `FUN_801d75dc` / `FUN_801d71d4` ([banners](#banners)). Each is idle at `0`, seeded to `1` by its event, passed to its animator as the frame count, advanced by the frame step `DAT_1f800393` while the animator reports active, and zeroed when it expires. While the `FUN_801d75dc` timer runs, the tail forces the `FUN_801d78ec` timer to zero;
-- applies the screen fade and draws the persistent HUD (`FUN_801d13f0`) and, while a fish is hooked (`DAT_801d9058`), the catch HUD (`FUN_801d1580`);
+- applies the screen fade and draws the persistent HUD (`FUN_801d13f0`) and, while `DAT_801d9058` is set ([Catch HUD](#catch-hud)), the catch HUD (`FUN_801d1580`);
 - handles giving up the cast: Circle or L2 (`_DAT_8007B874 & 0x21` at `0x801D0318`), gated on the allow-leave flag (`s7`), drops the session back to state `10`. The switch sets `s7` in the wind-up and power meter (`li s7,1` at `0x801CFB68`, cleared again by the lock arm) and while the lure is in the water, state `0x19` (`0x801CFD2C`), fish on or not; states `0x21` / `0x22` load the result plate's accept word `DAT_801d90bc` into it (`0x801CFED8`). The shore, the flight and the line-break wait do not allow it, and neither does any state while the catch banner `DAT_801d915c` is running (`clear s7` at `0x801D01F8`).
 
 ### Hub menu
@@ -419,7 +419,7 @@ The sum is stored to `DAT_801D91B8` (`sw $a0,-0x6E48($v0)`, `0x801D3814`) - the 
 | `FUN_801D4004` (`0x801D40C0`) | `DAT_801D9108` | the per-frame pull's bias: `((rand & 0xFF) + DAT_801D9108) * factor / 150` |
 | `FUN_801D2050` (`0x801D2178`) | `DAT_801D9108` | the `+0x72` of the second fish object it spawns |
 
-Port: `hook_strength` sums the four terms off three `BiosRand` draws in retail's order, at the strike, after `spawn_species`; `PondSession::strength` / `fish_scale` are the sum and `sum + 0x400`. No host draws the hooked fish's body, so the scale is stored but not visible. `FishAi::tick` takes `fish_scale` as the pull's bias ([Tension and the fight](#tension-and-the-fight)).
+Port: `hook_strength` sums the four terms off three `BiosRand` draws in retail's order, at the strike, after `spawn_species`; `PondSession::strength` / `fish_scale` are the sum and `sum + 0x400`. The fish is hidden during the fight. All three hosts draw it at this scale once it is landed ([The landed fish](#the-landed-fish)). `FishAi::tick` takes `fish_scale` as the pull's bias ([Tension and the fight](#tension-and-the-fight)).
 
 ### Venue spawn tables
 
@@ -909,7 +909,7 @@ The `other1` walk ground references floor tiers `0..=3` only: tier `0` is the sh
 
 The ladder's other rungs are `-(i * 0x20)` in that capture (`-128 .. -480`). The tile actors that the floor pass `FUN_801d6bbc` spawns are placed once (it is called from the setup state only, at `0x801CF664`), so placed props keep the height they were spawned at; only the ground pass and the floor solver read the ladder every frame.
 
-Port: `fishing_chrome::water_swell` (pinned to the capture's ladder reads, and run against the routine by the retail kernel differential) over `fishing_venue::swell_sine_table` (the SCUS table, through `sin_4096`), run every venue frame by `fishing_venue::tick_venue_actors` into `FishingVenue::floor_ladder`, which the floor solves and `fishing_scene::swell_ground_positions` read. The venue frame is one vsync, so the angle steps `0x10` a frame, retail's rate in wall time; retail steps `DAT_1F800393 << 4` once per game frame.
+Port: `fishing_chrome::water_swell` (pinned to the capture's ladder reads, and run against the routine by the retail kernel differential) over `fishing_venue::swell_sine_table` (the SCUS table, through `sin_4096`), run every venue frame by `fishing_venue::tick_venue_actors` into `FishingVenue::floor_ladder`, which the floor solves and `fishing_scene::swell_ground_positions` read. The angle steps `DAT_1F800393 << 4` once per game frame, as in retail; a vsync between two game frames does not move it (`PondSession::vsync_step`).
 
 **The map's objects also use the ladder.** The floor pass places an object at its own tile's rung plus the record's `y` (`0x801D6D64..0x801D6D84`). The decoration sweep takes the mean of the four tiles of a cell's corner block each frame (`0x801F6FC8..0x801F7040`), so an object on the swell's tiers moves with the water: Buma's reed at cell `(40, 97)` is on tiers `3 0 1 0` (`minigame_fishing`). Port: `fishing_scene::AfloatCell` over `fishing_venue::setup_floor_lut`.
 
@@ -961,7 +961,7 @@ power % = power * 100 >> 12
 
 **LINE readout layout.** Digit style `0` draws an eight-slot right-aligned field at `x + 8 * slot`, so the whole part at `x = 0xDA` puts its units digit at `0x112` and the tenths at `0xE8` land at `0x120`. The plate (record `0xB`, `104 x 16` at `0xD4`) has its own `.` (about `0x11B`) and `m` (about `0x129`) in its texels.
 
-The routine then emits record `0x10` at `(0x114, 0x30)` (`0x801D16B0..0x801D16C8`, no branch around it) - a `16 x 16` cell at page `u = 128` with a second `m`. It falls on the whole part's units digit. Nothing patches record `0x10`, and the runtime table in the `minigame_fishing` state matches the disc. The overlapping "`11m3 m`" that both hosts draw therefore follows from the emit sequence; no retail cast-state frame has been captured to compare.
+The routine then emits record `0x10` at `(0x114, 0x30)` (`0x801D16B0..0x801D16C8`, no branch around it) - a `16 x 16` cell at page `u = 128` with a second `m`. It falls on the whole part's units digit. Nothing patches record `0x10`, and the runtime table in the `minigame_fishing` state matches the disc. It does not show, because the ordering table draws it before the plate and the plate's opaque band covers it ([HUD palette](#engine-port)).
 
 ### Banners
 
@@ -1023,7 +1023,7 @@ Each is pinned to PROT 0972 by content and reached from a fishing-overlay caller
 | `FUN_801d7964` | `(x, rgb0, rgb1, y, arg4, arg5)` | Coloured screen-fade spawn. Unpacks two packed 24-bit colours and the coordinates into an on-stack fade template, then spawns the fade actor via `FUN_80024e80(template, 1)`. |
 | `FUN_801d03b0` | - | The pond swell: rewrites the head of the floor-height ladder every frame, which moves the water. See [The pond swell](#the-pond-swell). |
 | `FUN_801d7c30` | `(actor, mode)` | Ripple spawn hook. Non-zero mode does nothing; mode zero spawns the `0x801D899C` part at `(actor+0x14, 0, actor+0x18)` - world XZ, not a screen point. Installed, never called: see below. |
-| `FUN_801d7a5c` | `(.., packed)` | Splash burst: spawns the `0x801D899C` part three times and fans them apart (below). |
+| `FUN_801d7a5c` | `(.., packed)` | Ring burst: spawns the part record that its caller passes (`0x801D8CDC` from the landed fish) three times and fans them apart (below). |
 
 **Splash burst forms.** `FUN_801d7a5c`'s fourth argument packs a spread in the low 12 bits and a form bit at `0x1000`:
 
@@ -1131,7 +1131,7 @@ Overlay-resident unless noted; `_DAT_8008xxxx` are in the persistent save block.
 | `0x801d927c` | `s32` | Line length / record value shown on the HUD. |
 | `0x801d9280` | `s32` | HUD length term `max(record - 300, 0)`, written back by `FUN_801d1580` each frame. |
 | `0x801d9178` | `s32` | Lure height, 24.8; also the second length-readout term (`>> 9`), drawn alone as the lower readout. |
-| `0x801d9298` | `s32` | Line depth / sink value during the fight (clamped against the cast power). |
+| `0x801d9298` | `s32` | Line depth / sink value during the fight, clamped to `0` .. half the ceiling `0x801d929c`. |
 | `0x801d90dc` | `u32` | Rod / lure select cursor (`0..2` = lures, `3`+ = rods). |
 | `0x801d90bc` | `u32` | Result-accept word, raised by the result plate. |
 
@@ -1153,8 +1153,8 @@ Overlay-resident unless noted; `_DAT_8008xxxx` are in the persistent save block.
 |---|---|---|
 | `0x801d9168` | `s32` | Tension gauge, `0..0x1000`. |
 | `0x801d91b4` | `u32` | Set at the hook; gates the catch HUD's depth + tension block and the strike-splash seed. |
-| `0x801d9058` | `u32` | "Fish hooked" flag; gates the catch HUD. |
-| `0x801d910c` | `u32` | Fish behaviour sub-state (run / dart / dive). |
+| `0x801d9058` | `u32` | Catch-HUD flag: set by the wind-up, cleared by the shore and by the catch. |
+| `0x801d910c` | `u32` | Fish behaviour sub-state: `0` sink, `1` run, `2` / `3` dart. |
 | `0x801d9110` | `s32` | Countdown to the next fish-behaviour re-roll. |
 | `0x801d91a4` | `u32` | Line-break latch (`2` tension roll, `3` line end off screen). |
 
@@ -1168,7 +1168,7 @@ Overlay-resident unless noted; `_DAT_8008xxxx` are in the persistent save block.
 | `0x801d9060` | `s32` | The lead's ambient-ripple dwell timer. |
 | `0x801d9294` | `u32` | Fish-sprite spawn step latch; seats the result actor. |
 | `0x801d928c` | `u32` | The lead angler's actor pointer, saved by `FUN_801d2050`, read by `FUN_801d4948`. |
-| `0x801d91c8` | `u32` | Reeling-line actor sub-state (`0` / `1` / `2`). |
+| `0x801d91c8` | `u32` | Line / landed-fish actor sub-state (`0` / `1` / `2`, and `4` for the landed fish). |
 | `0x801d91ac` | `u32` | Rod swing state: `1` cast, `2` hold, `10` recover, `0x14` done. |
 | `0x801d9134` | `s16` | Rod swing pitch term, `-700 .. 0x400`. |
 | `0x801d9150` | `s32` | Rod bend: a pitch term and the morph weight. |
@@ -1252,7 +1252,7 @@ With the table decoded, `FishingHudAtlas::sprites_drawn` leaves the text consume
 The gauge fills are sprite-pass primitives too, at the rect the bar helpers write (`BarFrame::fill_rect`: `x + 8`, `y + 5..y + 11` horizontally; `x + 5..x + 11` up from the bottom cap vertically). Both helpers `AddPrim` the fill ahead of the frame glyphs into the same bucket, so the fill draws over the frame.
 Retail textures it from a resident system patch (`tpage 0x1F`, CLUT `0x7F84`, one grey texel of `14` in five bits) that is not in the pond VRAM. The port fills it with the flat colour that this texel gives, `(14 * c) >> 7` per channel (`BarFrame::fill_drawn_rgb`). The text consumer's `solid_src` fill and the play page's `bars` payload remain only for a host without the table.
 
-**HUD palette.** Every HUD record is a semi-transparent (`ABR 1`) `POLY_GT4`, but the `(16, 503)` and `(0, 503)` palettes have no STP bit, so on the GPU every texel draws opaque.
+**HUD palette.** Every HUD record except the last three (`0x1A..0x1C`, whose semi-transparency byte is `0`) is a semi-transparent (`ABR 1`) `POLY_GT4`, but the `(16, 503)` and `(0, 503)` palettes have no STP bit, so on the GPU every texel draws opaque.
 The catch HUD depends on it: `FUN_801d1580` also draws the lone `m` glyph (record `0x10`) at `(0x114, 0x30)`, straddling the units digit and the LINE plate's baked-in point. Retail's ordering walk draws it first and the plate's opaque band over it, so it never shows.
 A renderer that blends every texel of a semi-transparent prim shows a stray `m` over the readout (`22m4 m` for `22.4 m`). The screen-prim passes therefore split a semi-transparent prim per texel ([renderer-port](renderer-port.md)).
 
@@ -1260,7 +1260,7 @@ A renderer that blends every texel of a semi-transparent prim shows a stray `m` 
 
 <a id="the-cast-and-the-line"></a>
 
-The cast starts when the power meter is locked (`FUN_801CF3BC` state `0x14`): the lure spawns `200` units behind the angler's facing, and the spawn point stays as `0x801D918C` / `0x801D9190`. The line record is the distance of the lure from that point, taken every frame in the lure tick's tail (`FUN_801D765C`, through the SCUS root `FUN_8005AF0C`), so it starts near `200` and grows with the flight.
+The cast starts when the power meter is locked (`FUN_801CF3BC` state `0x14`): the lure spawns `200` units per frame step behind the angler's facing, and the spawn point stays as `0x801D918C` / `0x801D9190`. The line record is the distance of the lure from that point, taken every frame in the lure tick's tail (`FUN_801D765C`, through the SCUS root `FUN_8005AF0C`), so it starts near `400` at the power meter's settled step of `2` and grows with the flight.
 
 **Flight** (`FUN_801D26CC`, `0x801D279C..0x801D2944`). Each frame the lure's 24.8 accumulators take `26 * polar(facing, -(power * 640 / 4096), step)` on X and Z, and the height takes `fall / 10 * step << 8`, with `fall` starting at `0x40` and rising `3 * step`. Once the tracked height is above zero the power falls an extra `120 * step`, and a height past `0xC8` sets it to zero; it always falls `50 * step`. The lure lands on the frame where it goes below zero: the cue `0x204` and the cast counter. A short cast lands within the `500` units that the band check requires, so no fish can bite on it.
 
@@ -1270,7 +1270,7 @@ The cast starts when the power meter is locked (`FUN_801CF3BC` state `0x14`): th
 
 <a id="open"></a>
 
-The retail tables, kernels and screens above are confirmed. The remaining points concern the code in `PondSession` that connects them; each is marked at its call site:
+The retail tables, kernels and screens above are confirmed. The points below describe the code in `PondSession` that connects them:
 
 - **Line break.** The ceiling roll and the loss of the lure are ported ([Port fight model](#port-fight-model)); the break starts the same banner as retail's break arm, the converging `LINE BREAK!` pair, and cancels the hook banner (`FishingBanners::on_snapped`). The session waits for the pair to finish as state `0x28` does and returns to the shore on the frame it ends (`fishing::tests::a_broken_line_returns_to_the_shore_when_its_banner_ends`). The far-record strain is ported as well.
 - **The lure's rings.** Record `0x801D892C` is spawned at the landing (`FUN_80021B04` at `0x801D29B4`) and, in the water, on every frame of a live reel pull or a hooked fish (`0x801D39A4`, `sh zero,0x16` so at `y = 0`): the trail of rings behind a reeled float (`PondEvent::LureRing`, `FishingVenue::seat_ring`). The ring grows through the mode-2 radius channels at scale `0x400`. Both spawns OR `0x800000` into the part's `+0x10` (`0x801D29D0`, `0x801D39B4`), so the ring links ten buckets nearer than its depth and clears the water in front of it; the lead's ripple is spawned without the bit. The ring is additive (TSB `0xC83F`, ABR `1`, packet colour `103`) and a PCSX-Redux film of `minigame_fishing_retail_lure_cast` shows it bright over the water *(capture)*.
@@ -1278,7 +1278,7 @@ The retail tables, kernels and screens above are confirmed. The remaining points
 - **Off-screen latch.** The latch's value `3` is ported too: `PondSession::line_frame_retail` projects the spawn point through the venue camera on each line frame, latches outside `-0x20..0x161`, and on an in-water frame breaks the line in place of the packet. The latch is cleared only by the cast lock (`0x801CFBEC`), so a latch raised in flight breaks the line on landing. Only a host that projects through the venue's own camera runs it (`fishing_venue::fishing_line_frame` with `venue_camera`); the minigames page's fitted framing calls `line_frame` and takes no off-screen breaks, and a point behind the port's eye latches nothing.
   On an ordinary cast the spawn point sits at the frame's centre column (`x` `157..160` over a full cast and fight on the play page), so the latch is set only when a fish turns the camera far to one side. Pinned by `fishing_line_frame::a_spawn_point_driven_off_screen_breaks_the_line` and `a_latch_raised_in_flight_breaks_the_line_on_landing`.
 - **State `0x2d`** has no writer on the disc. The driver's state word `0x801D926C` is referenced only from the fishing overlay, and every one of its stores resolves: literal `0`, `1`, `0xA`, `0x14`, `0x19`, `0x1E`, `0x20`, `0x28`, `0x32`, `0x64`, `0x66`, `0x78..0x7A`, `0x96`, `0xC8`, and `state + 1` in cases `0xA`, `0xB`, `0xC`, `0x14`, `0x21`, `0x22`. None yields `0x2D`. Its timer `0x801D9268` is stored only inside case `0x2D` itself (the advance at `0x801CFF70` and the zero at `0x801CFF78`), so the miss / retry banner `FUN_801d6f10` is unreachable in retail. The same is true in the port: nothing starts `FishingBanners::miss`.
-- **Mode states `0`, `0xb`, `200`.** The tackle grant, the fade ramps and the exit fade are not session phases; the hosts' own leave command replaces the exit fade, and state `0xb`'s lure gate runs on the frame the session returns to the shore ([The no-lure screen](#the-no-lure-screen)).
+- **Mode states `0`, `0xb`, `200`.** These are not values of `PondPhase`. State `0`'s tackle grant is not ported. The two fades are counters on the session (`PondSession::shore_fade_level` and `exit_fade_level`). State `0xb`'s lure gate runs on the frame the session returns to the shore ([The no-lure screen](#the-no-lure-screen)), and state `200`'s runs on every frame of the exit fade.
 
 ## Case notes
 

@@ -31,10 +31,10 @@
   <h2>HUD and sound</h2>
   <h3>HUD</h3>
   <ul class="bullets">
-    <li><strong>Three score boxes</strong> along the top, with the human always in the centre box. Free play draws only the centre one.</li>
+    <li><strong>Three score boxes</strong> along the top, each on the same side as its dancer on the floor. The player has the centre box, except in the finals, where the player&rsquo;s box is on the right and Mary&rsquo;s is in the centre. Free play draws only the centre one.</li>
     <li><strong>Gauge and beat track</strong> of the player. The code can also draw the rivals&rsquo; gauges, but only when a development counter is set, which never happens in retail. The gauge shows <code>Lv.</code> and one digit.</li>
     <li><strong>The beat track</strong> is twelve body tiles and the next eight chart cells as notes, scrolling under a clipped draw area. Body and caps flash on <code>beat &amp; 7 == 3</code> (<code>beat &amp; 3</code> at level 0) inside the first <code>0x46</code> phase units. Three stock markers show the Triangles left.</li>
-    <li>The whole HUD is blended additively, because every widget record has the additive blend rate.</li>
+    <li>Thirteen of the 34 widget records are marked semi-transparent and are blended additively. The rest, including the digits, the gauge, the score boxes and the notes, are opaque unless the drawing code asks for a blend.</li>
   </ul>
   <h3>Banners and sound</h3>
   <div class="table-wrap">

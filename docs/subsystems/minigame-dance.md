@@ -51,7 +51,7 @@ Sections of this page:
 
 ## Entry from the field
 
-The contest is reached by the **mode-24 minigame door-warp**: field-VM op `0x3E` with `op0 = 106` (`sub_id 6`), which sets game mode `0x18` and loads PROT 0980. The mechanism, its `sub_id` → overlay table and the return warp are in [`script-vm.md` § 0x3E WARP](script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp). The port's id decoder is `legaia_engine_mode::minigame_entry::MinigameSubId` (`crates/engine-field`).
+The contest is reached by the **mode-24 minigame door-warp**: field-VM op `0x3E` with `op0 = 106` (`sub_id 6`), which sets game mode `0x18` and loads PROT 0980. The mechanism, its `sub_id` → overlay table and the return warp are in [`script-vm.md` § 0x3E WARP](script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp). The port's id decoder is `legaia_engine_mode::minigame_entry::MinigameSubId` (`crates/engine-mode`).
 
 The loader's `sub_id` → PROT arithmetic adds two from `sub_id 6` on: `prot_index = sub_id + (2 if sub_id >= 6) + 0x4D + 0x37F`, so `sub_id 6` resolves to 0980 rather than 0978.
 
@@ -398,7 +398,8 @@ Per floor slot, `FUN_801d0190` writes:
 
 **Clip driver gate.** `FUN_801d4098` runs the shared clip driver `FUN_800204f8` only when `+0x5c > 0` (a clip is bound) or `+0x10` carries bit `0x1000` (the force-drive flag the field motion driver also uses).
 
-**Clip end and judging.** A dancer's clip returns to its loop when the clip driver raises its end flag (`+0x62 & 0x100`, tested at `0x801D14C8`). `FUN_801d1af4` is called only while the bound clip is the idle or the dance loop (`0x801D168C..0x801D16B4`), so the same end flag allows judging again: a move, including the miss reaction, blocks its dancer's presses until it ends, which is much longer than the eight-frame note latch. The same block sets the clip driver's hold bit (`+0x62 & 8`) on the clip it binds unless that clip is the kind's idle or dance loop (`0x801D16D0..0x801D1718`), so a move stays on its last frame until the end flag, and a loop wraps. In the port this is `Dancer::clamp` and the display track's `move_clip`.
+**Clip end and judging.** A dancer's clip returns to its loop when the clip driver raises its end flag (`+0x62 & 0x100`, tested at `0x801D14C8`). `FUN_801d1af4` is called only while the bound clip is the idle or the dance loop (`0x801D168C..0x801D16B4`), so the same end flag allows judging again: a move, including the miss reaction, blocks its dancer's presses until it ends, which is much longer than the note latch (`DAT_801d54cc`, seeded `0xF` and reduced by twice the frame step: three game frames at the hall's step of `3`).
+The same block sets the clip driver's hold bit (`+0x62 & 8`) on the clip it binds unless that clip is the kind's idle or dance loop (`0x801D16D0..0x801D1718`), so a move stays on its last frame until the end flag, and a loop wraps. In the port this is `Dancer::clamp` and the display track's `move_clip`.
 
 **Which loop.** The loop a clip end binds follows the hall's state `DAT_801D5334`, not the song's timer (`0x801D149C..0x801D14C4`): the idle (`+0x10`) below state `10`, the dance loop (`+0x18`) from there on. In the how-to the song's timer stays at `0` for the whole lesson, and Noa still dances (`DanceGame::hall_dances`).
 
@@ -596,7 +597,7 @@ Entry and exit are two different routines forming a save / restore pair. The ent
 
 **Entry camera.** The init stores angles `(0x3C, 0, 0)` at `0x8007B790` (`0x801CF29C..0x801CF2AC`), projection distance `H = 0x200` at `0x8007B6F4` (`0x801CF294`), and the eye-space trio `(0, 0x62C, 0xFF0)` at `0x800840B8`. The mode initialiser `FUN_8001DCF8` loads the 6x world scale for game mode `0x18` as for mode `2` (`0x8001DF4C..0x8001DF70`). The focus is the spawned beat-clock actor: its tick writes `-(+0x14)` / `-(+0x18)` into the focus trio every frame (`0x801CFF84..0x801CFFA4`), and focus Y keeps the `0` the mode initialiser cleared (`0x8001E154`). The entry record's `(0x1800, -0x64, 0x3300)` is therefore the point that the camera follows and not a drawn dancer.
 
-**Entry face stamps.** The init makes five `(dancer, pose)` face-stamp calls. It raises the mode global `DAT_801D514C` to `1` for the first three (no slot remap) and drops it to `0` for the last two (qualifier remap), clearing the three-word pose latch at `0x801D56CC` before each batch. The calls therefore stamp rigs `0`, `1`, `2`, `2`, `3`, which are all the faces that the floor can show, before the first frame.
+**Entry face stamps.** The init makes five `(dancer, pose)` face-stamp calls. It raises the mode global `DAT_801D514C` to `1` for the first three (no slot remap) and drops it to `0` for the last two (qualifier remap), setting the first three of the four pose-latch words at `0x801D56CC` to `-1` before each batch. The calls therefore stamp rigs `0`, `1`, `2`, `2`, `3`, which are all the faces that the floor can show, before the first frame.
 
 **Port.** `dance::dance_scene_entry` contains every store and fixed-argument call of the init; `dance::dance_scene_stage` is the exit. `engine-minigame-scenes::dance_venue` uses them. The step that sets and restores the world globals is `dance_venue::sync_dance_venue`:
 
@@ -778,7 +779,7 @@ The `id` argument has two fields. `id & 0x3FF` is the widget index; `id >> 10` (
 | non-zero | semi-transparency forced on, the mode value itself used as the ABR rate |
 | `2` | additionally replaces the record's CLUT with the fixed `0x7D0F` (palette 15 of the row-500 strip) |
 
-The ABR rate folds into the texpage attribute as `tpage + abr * 0x20`, so `abr = 1` is the additive `B + F` blend, and since all rows carry `1` the whole HUD draws additively. `legaia_minigame_formats::dance_art::parse_widgets` does not decode `+0x13`; the port lifts it separately (`dance_widgets_with_abr`) and passes it to `dance::dance_hud_widget_quad`.
+The ABR rate folds into the texpage attribute as `tpage + abr * 0x20`, so `abr = 1` is the additive `B + F` blend, and all 34 rows have rate `1`. The rate applies only where the primitive is semi-transparent, which the record's byte `+0x0F` decides unless the emitter's mode forces it. The byte is set in `13` rows (`0`, `2`, `3`, `9`, `12` and `22..29`), so those draw additively and the rest (the digits, the gauge, the score boxes, the notes and most of the rating words) draw opaque. `legaia_minigame_formats::dance_art::parse_widgets` does not decode `+0x13`; the port lifts it separately (`dance_widgets_with_abr`) and passes it to `dance::dance_hud_widget_quad`.
 
 **In-place patches.** Callers rewrite records before emitting:
 
@@ -831,7 +832,8 @@ Port: `engine-minigame-scenes::dance_hud_art::stage_dance_hud_vram`, driven from
 The rival rows are not drawn in retail. `_DAT_8007B6D0` is the dev counter. Its only writers disc-wide are the boot clear (`sw zero,0x3b8(gp)` at `0x80015F64`), the world-map dev menu's pad ring (`0x801EA00C` / `0x801EA030`, cleared at `0x801EABF8`) and the debug menu (`0x801CED54`, PROT 0971) - enumerated over SCUS, every based overlay and every PROT entry in all reference forms (`find-address-word-refs.py`, `find-gp-relative-refs.py`). The dance tick reads it twice more as a dev switch: raised, it freezes the [camera track](#the-camera-keyframe-track) (`0x801CF4F8`) and skips the song-end test (`0x801D00B0`). Retail's versus HUD is therefore three score boxes plus the human's own gauge and track; `DanceGame::rival_hud_visible` returns that.
 
 **Score-box permutation.** The mode decides which score slot each box shows, so that
-the human's is always in the centre box:
+in the two contest modes each box is on the same side as its dancer on the floor. The human (slot `0`) has the
+centre box in every mode except the finals, where it is on the right and Mary is in the centre:
 
 | Mode | centre `(0x40)` | left `(-0x20)` | right `(0xA0)` |
 |---|---|---|---|
@@ -853,7 +855,7 @@ The track shows the phase from before the frame's clock step: the HUD driver run
 
 The second note draws at brightness `0xFF` while the chain flash `DAT_801d558c` runs: the award routine arms it at `0x10` on a closed chain, each track draw steps it down by twice the frame step, and every track reads the human's word. A flash beat also sets `DAT_801d512c = 0x10`, which the lesson reads.
 
-Port: `dance::{dance_hud_draws, dance_score_box_slots}` behind `DanceGame::hud_draws`; `DanceGame::hud_draw_quads` keeps the retail emission order for the port's LIFO screen-primitive pass, and `DanceGame::beat_track_quads` applies the draw area by cropping. The second note's `0xFF` hit-flash pass (`DAT_801D558C`) is the one part not modelled: every note draws at `0x80`.
+Port: `dance::{dance_hud_draws, dance_score_box_slots}` behind `DanceGame::hud_draws`; `DanceGame::hud_draw_quads` keeps the retail emission order for the port's LIFO screen-primitive pass, and `DanceGame::beat_track_quads` applies the draw area by cropping. The `0xFF` hit flash (`DAT_801D558C`) is `DanceGame::chain_flash`, stepped by `chain_flash_step`.
 
 ### Count-in banner
 
@@ -975,8 +977,8 @@ Globals live in the overlay's data region around `0x801d5xxx` / `0x801d6xxx`. Pe
 | `DAT_801d54cc[]` | u32×3 | Hit-tier latch timer (`0xf`, `-2 * frame_delta`) |
 | `DAT_801d550c[]` | u32×3 | Direction-chain cursor (advanced per matched note; cleared every 8 beats) |
 | `DAT_801d564c[]` | u32×3 | Groovy-move spin turns left (`lane + 1`) |
-| `DAT_801d568c[]` | u32×3 | Miss / wrong-press counter *(I)* |
-| `DAT_801d56cc[]` | u32×3 | Face-pose latch (`FUN_801d03c4`) |
+| `DAT_801d568c[]` | u32×3 | Miss counter: `+1` for a missed Square, `+2` for a missed Circle, `-1` for a closed chain, never below `0` |
+| `DAT_801d56cc[]` | u32×4 | Face-pose latch (`FUN_801d03c4`); the init resets the first three |
 | `DAT_801d570c[]` | u32×3 | Last triangle landed on a combo slot (drives the banner and tutorial caption) |
 | `DAT_801d574c[]` | u32×3 | CPU triangle-schedule cursor (index into `DAT_801d41e4`'s kind row) |
 | `DAT_801d578c[]` | u32×3 | CPU combo slots banked since its last triangle |
@@ -1046,7 +1048,7 @@ The dance is fully playable in the port on all three surfaces. The rules, the ca
 | World wiring | `engine-core`: `World::enter_dance` / `tick_dance` / `exit_dance`, `SceneMode::Dance` | suspending scene mode, flag writes, count-in, SFX |
 | Venue | `engine-minigame-scenes::dance_venue`, `dance_cast_scene`; `engine-minigame-scenes::dance_venue::sync_dance_venue` | hall build, staging, camera, face stamps, posed cast surface |
 | Draw builders | `engine-ui::dance` | HUD / count-in / tutorial screen primitives |
-| Hosts | `engine-shell` (`window/minigames.rs`, `window/hud.rs`), `web-play` (`dance_presentation.rs`, `play_minigame_arena.rs`) | upload and input |
+| Hosts | `engine-shell` (`window/minigames.rs`, `window/hud.rs`), `web-play` (`play_dance_art.rs`, `play_minigame_arena.rs`), `web-minigames` (`dance_presentation.rs`) | upload and input |
 
 **Rules.** `DanceGame::press` returns the full event (Miss / Hit / Sequence with its points / Groovy with its landed flag, lock frames and remaining stock / NoCharge / Ignored-while-spinning) and applies the score, gauge and latch side effects. `judge_press` folds it to a three-way Miss / Hit / Sequence result. `advance` steps the clock and runs the competitors' auto-fed presses through the same award path; `dancer_score(i)` / `dancer_triangles(i)` expose their runs.
 

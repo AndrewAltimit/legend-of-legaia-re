@@ -808,7 +808,7 @@ A textured packet blends only where its texel has bit 15 set, and the files stor
 
 Port: `baka_fighter_chrome::{afterimage_pass, AfterimageActor}`, spawned by `BakaFight` and stepped with the impact parts by `BakaFight::tick_pool_actors` in every duel phase, a decided round included. If it were stepped only while the round is open, the ghosts would stay frozen for the whole hold. Every host draws the ghosts through the duel surface (`BakaDuelScene::push_ghost`): copies of the thrower's mesh under the colour word, the packet colour depth-cued toward black and every prim's TSB taking ABE and ABR `1`.
 
-The native window reads an untextured prim's word as its colour-mesh blend word (`engine-render::psx_blend::blend_words_of_tsb`, the same for the fishing, Muscle Dome and dance surfaces, where it carries the TMD group's ABE bit as every other colour-mesh draw does). The minigames page's pre-surface fallback in `site/js/minigame-baka.js` builds its ghosts from the same colour word. Pinned by `the_finishing_specials_afterimage_runs_out_after_the_round_is_decided` (`crates/engine-minigames/src/baka_fighter/tests.rs`).
+The native window reads an untextured prim's word as its colour-mesh blend word (`engine-render::psx_blend::blend_words_of_tsb`, the same for the fishing, Muscle Dome and dance surfaces, where it carries the TMD group's ABE bit as every other colour-mesh draw does). Pinned by `the_finishing_specials_afterimage_runs_out_after_the_round_is_decided` (`crates/engine-minigames/src/baka_fighter/tests.rs`).
 
 ### VRAM cell blit (`FUN_801D65F8`)
 
@@ -1503,7 +1503,6 @@ The minigames page hands the duel its held Triangle (`baka_set_held_pad`) for th
 **Known differences from retail.**
 
 - The VITAL bars draw untextured with the system texel's grey folded into their colours; the duel VRAM does not carry texpage `0x1F`.
-- The minigames page draws the duel HUD with its own code and does not use `baka_screen_prims`.
 - The keyframe editor's tick `FUN_801D4FC8` is ported as a kernel (`baka_fighter_chrome::editor_tick`, with its slot helpers `anim_slot_install` / `anim_slot_delete`), as are the developer menu and the action-table dump; no shipped path reaches the editor.
 
 **Tests.** World-level oracles in `crates/engine-core/tests/`: `baka_tally_world.rs` (disc-free: the tally, the accumulator and the return warp), `baka_front_end_world.rs`, `baka_ladder_world.rs`, and the disc-gated `baka_minigame_real.rs` (counter-play through the world tick beats a real ladder opponent and banks the parsed prize), `baka_duel_scene_real.rs`, `baka_impact_fx_real.rs`.

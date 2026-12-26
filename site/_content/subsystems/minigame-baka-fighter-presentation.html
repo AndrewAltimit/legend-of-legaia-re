@@ -31,7 +31,7 @@
   <p>A textured pixel blends only if bit 15 of its palette colour is set. The files store the hair and jacket colours with the bit clear, and the duel&rsquo;s loader sets it on every palette it uploads. Without that step those parts of a ghost draw as a dark solid copy.</p>
   <ul class="bullets">
     <li>The afterimage is a separate actor that runs every frame, in every state of the round. The special&rsquo;s last strike decides the round while the ghosts are still in the middle of the clip. They keep playing through the round-over hold until each passes the end of the clip, the nearer one first, and the actor is removed on the next frame. The impact effects finish the same way.</li>
-    <li>The port steps them in the same way and draws them additively on every host: the native window blends the untextured prims through the same colour-mesh blend word it uses for the other minigame surfaces, and the minigames page&rsquo;s fallback builds its ghosts from the same colour word.</li>
+    <li>The port steps them in the same way and draws them additively on every host: the native window blends the untextured prims through the same colour-mesh blend word it uses for the other minigame surfaces.</li>
   </ul>
   <h3>Ring girl</h3>
   <p>If Triangle is held while a round is being set up, the stage pack&rsquo;s fourth model, a ring girl, walks in, turns to the camera, poses, turns back and walks off. During the pose a VRAM copy replaces her open eye with a closed one, which makes her wink. A capture with and without Triangle held confirms that she appears only when it is held.</p>
@@ -67,7 +67,7 @@
     <p>A third timeline looks like a READY / FIGHT countdown for each round, but only the five all-clear states <code>0xFA..0xFE</code> call it. If it runs together with the round banner, its <code>XA33</code> line cuts off the spoken round number.</p>
   </aside>
   <p>The all-clear announcer&rsquo;s lines play one after another. Starting a line sets a word that stays set while the drive is playing it. The announcer waits for that word to clear, and so does the all-clear state that holds the screen black.</p>
-  <p>Both play hosts draw the duel HUD through one shared builder, whether the duel opened from a casino cabinet seat or from the launcher.  </p>
+  <p>All three hosts (the native window, the browser play page and the minigames page) draw the duel HUD through one shared builder, whether the duel opened from a casino cabinet seat or from the launcher.</p>
   <p class="provenance">HUD renderer <code>FUN_801D2AFC</code> over the 51-record widget table <code>DAT_801D7160</code>; banner draw hook <code>FUN_801D67F0</code>; title card <code>FUN_801D59D4</code>, round banner <code>FUN_801D5C7C</code>, all-clear announcer <code>FUN_801D21FC</code>.</p>
 </section>
 
@@ -103,8 +103,7 @@
   <p>The play hosts run the full ladder in one visit. NEXT GAME loads the next opponent by the same rule as retail, the tally moves the prize into the same accumulator, and the return warp on exit pays it into the coin bank. Leaving the duel before the tally finishes also pays the remainder.</p>
   <h3>Known differences from retail</h3>
   <ul class="bullets">
-    <li>The play hosts draw the tally&rsquo;s digit strips as font glyphs, and the VITAL bars untextured with the system texel&rsquo;s grey folded into their colour.</li>
-    <li>The minigames page has its own code to draw the duel HUD.</li>
+    <li>The port draws the VITAL bars untextured, with the system texel&rsquo;s grey folded into their colour.</li>
     <li>The keyframe editor&rsquo;s tick, its slot helpers, the developer menu and the action-table dump are ported, but the editor cannot be opened in normal play.</li>
   </ul>
 </section>

@@ -69,7 +69,7 @@ power % = power * 100 &gt;&gt; 12</code></pre>
   </table>
   </div>
   <h4 id="why-the-hud-draws-opaque">HUD transparency</h4>
-  <p>Every HUD record is a semi-transparent quad whose palette has no STP bit set, so on the GPU every texel draws opaque. The catch HUD relies on it: a stray <code>m</code> glyph drawn over the line readout&rsquo;s units digit is hidden under the plate&rsquo;s opaque band. A renderer that blends every texel of a semi-transparent quad shows <code>22m4 m</code> for <code>22.4 m</code>, so the port&rsquo;s screen-primitive passes split them per texel.</p>
+  <p>Every HUD record except the last three is a semi-transparent quad, but its palette has no STP bit set, so on the GPU every texel draws opaque. The catch HUD relies on it: a stray <code>m</code> glyph drawn over the line readout&rsquo;s units digit is hidden under the plate&rsquo;s opaque band. A renderer that blends every texel of a semi-transparent quad shows <code>22m4 m</code> for <code>22.4 m</code>, so the port&rsquo;s screen-primitive passes split them per texel.</p>
   <p class="provenance">Persistent HUD <code>FUN_801D13F0</code>, catch HUD <code>FUN_801D1580</code>, bars <code>FUN_801D1870</code> / <code>FUN_801D1A90</code>, digit field <code>FUN_801D76E0</code>, sprite emitter <code>FUN_801D63B0</code> over the 29-record table at <code>0x801D8590</code>.</p>
   <h3 id="landed-fish">Display of the landed fish</h3>
   <p>The catch is shown twice, by two actors with the same model: the venue&rsquo;s model <code>0x1C + species</code> on its own swim clip, at the render scale the hook gave the fish (bigger for better water).</p>
