@@ -50,6 +50,8 @@ pub struct ScenePointLight {
     /// Influence radius in world units; the attenuation reaches exactly
     /// zero here ([`point_attenuation`]).
     pub radius: f32,
+    /// Whether the light draws its own glow sprites (`glow_sprites`).
+    pub halo: bool,
 }
 
 /// One emitter-looking triangle, in whatever space the mesh data was in.
@@ -331,6 +333,7 @@ pub fn cluster_all_scene_lights(samples: &[EmitterSample]) -> Vec<ScenePointLigh
                 pos: (c.pos_sum / w - Vec3::Y * LIGHT_LIFT).to_array(),
                 color: color.to_array(),
                 radius: (RADIUS_SCALE * c.weight.sqrt()).clamp(RADIUS_MIN, RADIUS_MAX),
+                halo: true,
             }
         })
         .collect()

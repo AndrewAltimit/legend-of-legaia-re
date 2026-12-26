@@ -466,6 +466,9 @@ be listed from its descriptors, the pack length is unknown and no box can be app
 box on such a scene is refused at entry.
 A tile has one cell mesh, so a style cannot have both a `mesh` ground and a `wall`.
 
+A decoration on a tile at a tier's edge stands on the slope under it, at its
+own offset, and one past the tile's edge at the edge's height.
+
 A wall cell draws at the mean of its four corner tiles' floor heights, as
 every decoration cell does, so a box on the edge between two floors would leave a gap
 above the lower one. The box therefore extends down to its cell's lowest corner
@@ -721,8 +724,11 @@ by size (a prepared terrain map is tens of MiB, a tower floor one or two). Every
 adds to it, so a map the player has just left can be entered again quickly. With preloading on (`SceneHost::set_expansion_preload`,
 which both play hosts set), entering a map also starts preparing every map
 its exits lead to: on a worker thread natively, and on the browser page a
-phase per tick once the player has stood idle on the field for half a second
-(the wasm build has no threads). Natively the requests start on the frame
+step per tick once the player has stood idle on the field for half a second
+(the wasm build has no threads). The steps are the mesh library, the
+terrain's tile meshes a run of tiles at a time
+(`expansion_map::terrain::mesh_library_tiles`), the field image, the
+placements and the resource build. Natively the requests start on the frame
 after the entry, once the window's own rebuild of the entered map is done. An exit taken while its map is still
 preparing waits for that preparation rather than starting another. The
 native window also starts its own render build of the map from the entry's,
@@ -730,6 +736,12 @@ rather than building the same scene a second time, and its scene upload (any
 scene's, retail included) builds the CPU half of each environment mesh, and
 the coplanar offsets, occluder set and fog ground source, in parallel - the
 same products in the same order as a serial build.
+
+A prepared map is then warmed (`expansion_map::warm::WarmJob`): the
+occluders, fog surfaces, coplanar planes and lifts a host derives from the
+map's static draws are derived ahead of the entry, on the worker or a product
+a tick, into the content memos described below. The host's own build finds
+them there; one whose draws or VRAM differ misses and derives its own.
 
 The preparation reads only the `ProtIndex` and the pack - no `World` state,
 no RNG - and its result is the same as what the entry would build, so an entry from the
@@ -749,7 +761,10 @@ rest checks and the surface read) and its resolved surface
 for), each decoration mesh a bake places (`tmd_ops::BakeCache`), and per mesh the
 occluder triangles, fog surfaces and coplanar planes and the coplanar lifts
 of the whole draw list (`legaia_engine_scene::mesh_memo`, kept for the last
-two builds within a byte budget). The browser page keeps each static
+two builds within a byte budget; what a warming made waits for its first
+build instead). Occluders and fog surfaces key on the mesh and the texels and
+palettes it samples, so a palette cycling elsewhere, or VRAM a scene before
+left behind, does not cost a second derivation. The browser page keeps each static
 environment mesh it uploaded under the mesh's content key
 (`LegaiaRuntime::field_mesh_key`: the TMD's bytes and the VRAM it samples)
 and uses it again in the next scene build.
@@ -1077,7 +1092,9 @@ as in a retail scene.
 
 Each light used in a frame also draws glow sprites (a halo around it and a soft shaft
 below), scaled by the mood's glow. The halo of a lamp with `breathe` changes with the
-lamp.
+lamp. `halo = false` on a lamp removes the sprites and keeps the light. Use it for a lamp
+under water, where the surface would cut the glow along a line, or for one that lights a
+wall from a place where nothing burns.
 
 With enhanced lighting off the map renders retail-faithful: baked texel
 colours through the depth cue, no light at all. Placed lamps then draw
@@ -1275,6 +1292,12 @@ rather than a sheet hung in nothing. `shade` darkens both the
 `texel * colour / 128` way; an [animated material](#animated-materials) on the ground's
 cell also animates the drop, for example a lava floor far below a stair.
 
+The renderer draws the tiles in a window around the player, sized for a floor at the
+player's height. A drop stays in the picture for longer, so the window grows with the
+map's deepest drop (`MapDef::deepest_drop`: the surround's, a region's or the water's): one
+tile ahead for every `128` units, and half as many to the sides
+(`field_view_window::window_over_drop`).
+
 It is only drawn; nobody can walk on it, because the tiles it covers are walls already (void
 tiles and everything off the map). It is added as decoration cells
 ([`expansion_map::surround`](../../crates/engine-scene/src/expansion_map/surround.rs)): a
@@ -1414,7 +1437,8 @@ The shaft is a camera-facing ribbon around its axis, drawn in the field screen-e
 step: a grid of additive (ABR 1) Gouraud quads, with the falloff in the corner colours -
 dark at both edges, and along the length the
 `profile`: `fall` fades in below the top and softens a little toward the
-foot, `rise` is brightest at the foot and fades out upward. Each corner has the scene
+foot, `rise` is brightest just above the foot, fades in over its
+lowest fifth and fades out upward. Each corner has the scene
 depth of its axis point, so a wall or a pillar in front
 of the beam hides it. A `fall` beam with `pool` draws a soft diamond of light on the floor
 around its foot. The motes are the

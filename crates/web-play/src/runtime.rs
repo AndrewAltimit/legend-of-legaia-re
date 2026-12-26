@@ -196,6 +196,10 @@ pub struct LegaiaRuntime {
     /// (`FogView::depth_affine`) - what the page inverts to put those
     /// depths back into `w` ([`Self::play_fx_depth_affine`]).
     pub(crate) fx_depth_affine: Option<(f32, f32)>,
+    /// The page's debug orbit while it draws the scene through it
+    /// ([`Self::play_debug_orbit_vp`]): what the field effects project
+    /// through then.
+    pub(crate) page_vantage: Option<legaia_engine_camera::psx_camera::FieldCameraView>,
     /// FMV (STR / MDEC) playback state ([`crate::play_fmv`]).
     pub(crate) fmv: crate::play_fmv::FmvState,
     /// In-world minigame presentation state ([`crate::play_minigames`]):
@@ -597,6 +601,7 @@ impl LegaiaRuntime {
             camera_azimuth_override: None,
             scene_aabb: None,
             fx_depth_affine: None,
+            page_vantage: None,
             fmv: Default::default(),
             minigame_ui: Default::default(),
             battle_vram: Default::default(),

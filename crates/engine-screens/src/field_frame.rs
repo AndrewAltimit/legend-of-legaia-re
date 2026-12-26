@@ -177,6 +177,7 @@ mod tests {
             pos: [(col * 128 + 64) as f32, -120.0, (row * 128 + 64) as f32],
             color: [1.0; 3],
             radius: 520.0,
+            halo: true,
         };
         let lit = lamp(32, 92);
         let cropped = lamp(32, 107);

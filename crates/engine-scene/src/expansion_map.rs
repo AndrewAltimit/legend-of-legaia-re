@@ -1158,10 +1158,7 @@ fn write_objects(
         // The offset that carries the record from its anchor tile back to the
         // prop's own; the floor tiers' difference with it.
         let ladder = def.floor_ladder().unwrap_or([0; FLOOR_TIERS]);
-        let tier = |c: u16, r: u16| {
-            grid.get(usize::from(c), usize::from(r))
-                .map_or(0, |t| ladder[usize::from(t.tier)])
-        };
+        let corners = |c: u16, r: u16| grid.corners(&ladder, c.into(), r.into());
         let shift = |v: i16, d: i32| (i32::from(v) + d).clamp(-32768, 32767) as i16;
         // On a terrain the prop stands on the surface under it.
         let lift = match surface {
@@ -1175,7 +1172,10 @@ fn write_objects(
                     .unwrap_or(0)
             }
             None => {
-                i32::from(tier(col, row)) - i32::from(tier(anchor.0, anchor.1))
+                corners(col, row)
+                    .floor_at(f32::from(prop.offset[0]), f32::from(prop.offset[2]))
+                    .round() as i32
+                    - corners(anchor.0, anchor.1).cell_height()
                     + kept.step_up_on(
                         def,
                         col,
@@ -1434,17 +1434,9 @@ fn write_decorations(
     };
     let cell_off = |gc: usize, gr: usize| OBJECT_GRID_OFFSET + (gr * GRID_DIM + gc) * 2;
     let ladder = def.floor_ladder().unwrap_or([0; FLOOR_TIERS]);
-    let tier_height = |c: u16, r: u16| -> f32 {
-        if surface.is_some() {
-            return 0.0;
-        }
-        let t = grid
-            .get(usize::from(c), usize::from(r))
-            .map_or(0, |t| usize::from(t.tier));
-        f32::from(ladder[t])
-    };
+    let corners = |tile: [u16; 2]| grid.corners(&ladder, tile[0].into(), tile[1].into());
     // The floor an item stands on: its own lift, the terrain under it, or
-    // its tile's tier.
+    // the tile's floor there, sloped between its corners at a tier's edge.
     let item_floor = |d: &Item| -> f32 {
         if let Some(l) = d.lift {
             return l;
@@ -1460,7 +1452,7 @@ fn write_decorations(
                     .unwrap_or(0) as f32
             }
             None => {
-                tier_height(d.tile[0], d.tile[1])
+                corners(d.tile).floor_at(d.offset[0], d.offset[2])
                     + kept.step_up_on(
                         def,
                         d.tile[0],
@@ -1621,7 +1613,7 @@ fn write_decorations(
         let h0 = if surface.is_some() {
             0.0
         } else {
-            tier_height(anchor[0], anchor[1])
+            corners(anchor).cell_height() as f32
         };
         for d in list.iter() {
             let raw: &[u8] = match &d.src {
@@ -1700,22 +1692,18 @@ pub fn wall_box_tmd(height: u16, tpage: u8, clut: u16, tile: u8) -> Result<Vec<u
     wall_box_tmd_from(height, 0, tpage, clut, tile)
 }
 
-/// How far below the height its cell draws at (the mean of its four corner
-/// tiles' floor heights, `Placement::world_y`) field-grid tile `(gc, gr)`'s
+/// How far below the height its cell draws at field-grid tile `(gc, gr)`'s
 /// lowest corner lies: what a wall box there reaches down by.
 fn wall_foot(img: &[u8], gc: usize, gr: usize, ladder: &[i16; FLOOR_TIERS]) -> u16 {
-    let h = |c: usize, r: usize| -> i32 {
-        let b = img
-            .get(COLLISION_GRID_OFFSET + r.min(GRID_DIM - 1) * GRID_DIM + c.min(GRID_DIM - 1))
-            .copied()
-            .unwrap_or(0);
-        i32::from(ladder[usize::from(b & 0x0F)])
-    };
-    let c = [h(gc, gr), h(gc + 1, gr), h(gc, gr + 1), h(gc + 1, gr + 1)];
-    // Retail sums the corners' Y-down heights and divides toward zero.
-    let mean = -((-c.iter().sum::<i32>()) / 4);
-    let low = c.iter().copied().min().unwrap_or(0);
-    (mean - low).clamp(0, i32::from(u16::MAX)) as u16
+    let c = legaia_expansion_format::map::TileCorners([(0, 0), (1, 0), (0, 1), (1, 1)].map(
+        |(dc, dr)| {
+            let (c, r) = ((gc + dc).min(GRID_DIM - 1), (gr + dr).min(GRID_DIM - 1));
+            let b = img.get(COLLISION_GRID_OFFSET + r * GRID_DIM + c);
+            i32::from(ladder[usize::from(b.copied().unwrap_or(0) & 0x0F)])
+        },
+    ));
+    let low = c.0.iter().copied().min().unwrap_or(0);
+    (c.cell_height() - low).clamp(0, i32::from(u16::MAX)) as u16
 }
 
 /// [`wall_box_tmd`] whose sides reach on `foot` world units below the

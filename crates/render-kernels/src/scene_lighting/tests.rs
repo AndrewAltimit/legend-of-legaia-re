@@ -324,6 +324,7 @@ fn point_gain_mirror() {
         pos: [0.0, -100.0, 0.0],
         color: [1.0, 0.8, 0.5],
         radius: 800.0,
+        halo: true,
     };
     let g = point_gain([0.0, 0.0, 0.0], [0.0, -1.0, 0.0], &[l], 2.0);
     let att = point_attenuation(100.0, 800.0);
@@ -518,11 +519,14 @@ fn glow_geometry_counts() {
         pos: [0.0, -200.0, 0.0],
         color: [1.0, 0.8, 0.5],
         radius: 800.0,
+        halo: true,
     };
     let s = glow_sprites(&[l, l], &LightingMood::NIGHT);
     assert_eq!(s.len(), 4);
     let v = glow_vertices(&s, [1.0, 0.0, 0.0], [0.0, -1.0, 0.0]);
     assert_eq!(v.len(), 24);
+    let bare = ScenePointLight { halo: false, ..l };
+    assert_eq!(glow_sprites(&[bare, l], &LightingMood::NIGHT).len(), 2);
     let mut none = LightingMood::NIGHT;
     none.glow = 0.0;
     assert!(glow_sprites(&[l], &none).is_empty());

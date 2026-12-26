@@ -760,6 +760,41 @@ impl LegaiaRuntime {
         }
     }
 
+    /// The page's **debug orbit** (`F3`) as a view-projection, column-major
+    /// in the page's Y-up draw frame, and the camera the field effects the
+    /// engine projects (light beams, particles, fog sheets, drop shadows) go
+    /// through until [`Self::play_clear_debug_orbit`]. `focus` is in the draw
+    /// frame; `pitch` is the page's, from straight down; `distance` is the
+    /// eye's from the focus and `fov_y` the vertical field of view, radians.
+    /// Empty when the focus is not three numbers.
+    pub fn play_debug_orbit_vp(
+        &mut self,
+        focus: &[f32],
+        yaw: f32,
+        pitch: f32,
+        distance: f32,
+        fov_y: f32,
+        aspect: f32,
+    ) -> Vec<f32> {
+        let &[x, y, z] = focus else {
+            return Vec::new();
+        };
+        let view = legaia_engine_camera::psx_camera::FieldCameraView::orbit(
+            [x, -y, z],
+            std::f32::consts::FRAC_PI_2 - pitch,
+            yaw,
+            distance,
+            fov_y,
+        );
+        self.page_vantage = Some(view);
+        view.vp(aspect).to_vec()
+    }
+
+    /// The page draws through the engine's camera again.
+    pub fn play_clear_debug_orbit(&mut self) {
+        self.page_vantage = None;
+    }
+
     /// Whether the user's follow-camera knobs steer this frame
     /// ([`legaia_engine_field::camera::Camera::follow_knobs_live`]): free-roam
     /// field with no cutscene timeline owning the camera. `false` while a

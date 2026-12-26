@@ -862,6 +862,59 @@ impl TileGrid {
     pub fn char_at(&self, col: usize, row: usize) -> Option<char> {
         (col < self.width && row < self.height).then(|| self.chars[row * self.width + col])
     }
+
+    /// The tier the ground takes its corner height from at `(col, row)`: the
+    /// tile's own, a void tile's a floor neighbour's left of, above or
+    /// diagonal to it (`0` with none), and one tile past the right and
+    /// bottom edges the edge tile's.
+    pub fn corner_tier(&self, col: usize, row: usize) -> u8 {
+        let (col, row) = (
+            col.min(self.width.saturating_sub(1)),
+            row.min(self.height.saturating_sub(1)),
+        );
+        let floor = |c: Option<usize>, r: Option<usize>| {
+            self.get(c?, r?).filter(|t| !t.void).map(|t| t.tier)
+        };
+        floor(Some(col), Some(row))
+            .or_else(|| floor(col.checked_sub(1), Some(row)))
+            .or_else(|| floor(Some(col), row.checked_sub(1)))
+            .or_else(|| floor(col.checked_sub(1), row.checked_sub(1)))
+            .unwrap_or(0)
+    }
+
+    /// The floor heights of tile `(col, row)`'s four corners through the
+    /// map's ladder.
+    pub fn corners(&self, ladder: &[i16; FLOOR_TIERS], col: usize, row: usize) -> TileCorners {
+        TileCorners(
+            [(0, 0), (1, 0), (0, 1), (1, 1)].map(|(dc, dr)| {
+                i32::from(ladder[usize::from(self.corner_tier(col + dc, row + dr))])
+            }),
+        )
+    }
+}
+
+/// The floor heights of one tile's corners, `[-X -Z, +X -Z, -X +Z, +X +Z]`:
+/// a tier is the height of a tile's own low corner, and the floor runs
+/// between them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TileCorners(pub [i32; 4]);
+
+impl TileCorners {
+    /// The height the tile's cell draws at: the corners' mean, retail's
+    /// (`Placement::world_y`) - their Y-down heights summed and divided
+    /// toward zero.
+    pub fn cell_height(self) -> i32 {
+        -((-self.0.iter().sum::<i32>()) / 4)
+    }
+
+    /// The floor `(ox, oz)` world units from the tile's centre: flat inside
+    /// a tier, sloped at a tier's edge, and held at the tile's edge past it.
+    pub fn floor_at(self, ox: f32, oz: f32) -> f32 {
+        let at = |o: f32| (o / 128.0 + 0.5).clamp(0.0, 1.0);
+        let (x, z) = (at(ox), at(oz));
+        let [a, b, c, d] = self.0.map(|h| h as f32);
+        (a * (1.0 - x) + b * x) * (1.0 - z) + (c * (1.0 - x) + d * x) * z
+    }
 }
 
 const VOID: Tile = Tile {
@@ -1091,6 +1144,27 @@ mod tests {
 
     fn parse(text: &str) -> MapDef {
         toml::from_str(text).expect("map parses")
+    }
+
+    /// At a tier's edge the floor slopes between the corners' tiers, and an
+    /// item stands on it where it is, not on the tile's own tier. A void
+    /// tile takes a floor neighbour's tier, so an edge over a drop is level.
+    #[test]
+    fn a_tiles_floor_slopes_between_its_corner_tiers() {
+        let def = parse(
+            "name = \"t\"\nfloor_heights = [0, 64]\n[tiles]\nrows = [\"..\", \"^^\", \"  \"]\n\
+             [tiles.legend]\n\".\" = {}\n\"^\" = { height = 1 }\n",
+        );
+        let grid = def.tile_grid().unwrap();
+        let ladder = def.floor_ladder().unwrap();
+        let edge = grid.corners(&ladder, 0, 0);
+        assert_eq!(edge, TileCorners([0, 0, 64, 64]));
+        assert_eq!(edge.cell_height(), 32);
+        assert_eq!(edge.floor_at(0.0, 0.0), 32.0);
+        assert_eq!(edge.floor_at(40.0, -64.0), 0.0);
+        assert_eq!(edge.floor_at(0.0, 32.0), 48.0);
+        assert_eq!(edge.floor_at(0.0, 200.0), 64.0, "held past the edge");
+        assert_eq!(grid.corners(&ladder, 1, 1), TileCorners([64; 4]));
     }
 
     const ARENA: &str = r######"

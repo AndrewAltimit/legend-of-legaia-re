@@ -142,6 +142,7 @@ impl World {
                 pos: [x, floor - offset[1], z],
                 color: color.map(|c| f32::from(c) / 255.0 * g),
                 radius: f32::from(radius),
+                halo: true,
             }
         };
         let mut out: Vec<_> = def
@@ -150,7 +151,7 @@ impl World {
             .iter()
             .enumerate()
             .map(|(i, l)| {
-                light(
+                let mut lamp = light(
                     i as u32,
                     l.tile,
                     l.offset.map(f32::from),
@@ -158,7 +159,9 @@ impl World {
                     l.radius,
                     [l.flicker, l.breathe],
                     [l.period, l.breathe_period],
-                )
+                );
+                lamp.halo = l.halo;
+                lamp
             })
             .collect();
         // A prop a mode table hides takes its light with it.

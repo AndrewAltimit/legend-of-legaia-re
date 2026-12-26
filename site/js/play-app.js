@@ -2066,8 +2066,10 @@ void main() {
      * the VR spawn and the FX billboards read a sane camera basis if the
      * engine ever hands back nothing.
      *
-     * Debug orbit (`F3`): clear `cam.vp` and let the page's own vantage frame
-     * the scene, mirroring the native window's `field_debug_camera`. */
+     * Debug orbit (`F3`): the page's own vantage frames the scene, mirroring
+     * the native window's `field_debug_camera`. The engine builds its matrix
+     * too (`play_debug_orbit_vp`), so the effects it projects land on the
+     * meshes; without the export `buildWorldOrbitVp` frames it alone. */
     _stageEngineCamera(pt) {
       const t = pt || this.rt.player_transform();
       this.cam.centerX = t[0];
@@ -2085,8 +2087,19 @@ void main() {
       this.cam.roll = 0;
       if (this.debugCamera || typeof this.rt.play_camera_vp !== 'function') {
         this.cam.vp = null;
+        if (this.debugCamera && typeof this.rt.play_debug_orbit_vp === 'function') {
+          const c = this.renderer.canvas;
+          const aspect = c.width / Math.max(c.height, 1);
+          const cam = this.cam;
+          const m = this.rt.play_debug_orbit_vp(
+            Float32Array.of(cam.centerX, cam.centerY, cam.centerZ), cam.yaw || 0,
+            Math.max(0, Math.min(1.45, cam.pitch || 0)),
+            worldOrbitDistance(cam, aspect), WORLD_ORBIT_FOV_Y, aspect);
+          if (m.length === 16) cam.vp = Float32Array.from(m);
+        }
         return;
       }
+      if (typeof this.rt.play_clear_debug_orbit === 'function') this.rt.play_clear_debug_orbit();
       let vp = null;
       try {
         const c = this.renderer.canvas;

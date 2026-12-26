@@ -10,8 +10,7 @@ use legaia_engine_menu_runtime::menu_runtime::MenuRuntime;
 use legaia_engine_mode::mode::SceneMode;
 use legaia_engine_render::{
     CaptureImage, ColorSceneDraw, RenderTarget, Scene as RenderScene, SceneDraw, TextOverlay,
-    UploadedColorMesh, UploadedFontAtlas, UploadedVram, UploadedVramMesh,
-    window::{EngineWindow, orbit_camera_mvp},
+    UploadedColorMesh, UploadedFontAtlas, UploadedVram, UploadedVramMesh, window::EngineWindow,
 };
 use legaia_engine_scene::scene::Scene;
 use legaia_engine_scene::scene_resources::{BuildOptions, SceneLoadKind, SceneResources};

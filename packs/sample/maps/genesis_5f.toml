@@ -468,7 +468,7 @@ solid = true
 
 [[decor]]
 mesh = { object = 142 }
-tile = [21, 17]
+tile = [21, 16]
 offset = [-63, -127, 64]
 solid = true
 

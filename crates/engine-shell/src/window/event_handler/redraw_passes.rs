@@ -81,6 +81,7 @@ impl PlayWindowApp {
             self.scene_aabb,
         )
         .presented()
+        .through(self.debug_orbit_frame())
     }
 
     /// The mood enhanced lighting lights this frame under
@@ -1893,6 +1894,7 @@ impl PlayWindowApp {
             link_entries,
         );
         prims.extend(view.beam_prims_spanning(
+            self.frame_cutscene_view,
             self.dynamic_lighting,
             legaia_engine_camera::widescreen::stage_extra(self.view_widen()),
         ));

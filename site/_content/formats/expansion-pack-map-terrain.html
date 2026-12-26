@@ -12,6 +12,7 @@
 <section class="doc-section" id="surround">
   <h2>Surround</h2>
   <p>A map with <code>geometry = "none"</code> draws nothing beyond its floor. When the follow camera is near the map's edge, for example when the player arrives next to a low parapet, a black void is visible there. The surround fills it with a drop.</p>
+  <p>The renderer draws the tiles in a window around the player. A drop stays in the picture for longer, so the window grows with the map's deepest drop: one tile ahead for every 128 units, and half as many to the sides.</p>
 <pre><code>[surround]
 ground = { tpage = 5, clut = 30720, tile = 0 }      # the drop's floor, one cell a tile
 side = { tpage = 11, clut = 32523, tile = 38 }      # the floor edge's face down to it

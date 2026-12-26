@@ -163,6 +163,7 @@ function lightingEd(mctx, box, map) {
       { k: 'period', t: 'int', label: 'Flicker period (frames)' },
       { k: 'breathe', t: 'float', label: 'Breathe 0..1', hint: 'a slow, even swell' },
       { k: 'breathe_period', t: 'int', label: 'Breath period (frames)' },
+      { k: 'halo', t: 'dbool', label: 'Glow round the lamp', hint: 'off for a lamp under water' },
     ], p)),
   });
   box.append(sec);

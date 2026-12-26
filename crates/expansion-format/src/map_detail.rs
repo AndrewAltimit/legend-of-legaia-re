@@ -863,6 +863,10 @@ pub struct LampDef {
     pub breathe: f32,
     /// Breath speed: frames per full breath.
     pub breathe_period: i32,
+    /// Draw the glow round the lamp itself. Off for a light with nothing to
+    /// see at its place: one under water, whose surface would cut the glow.
+    #[serde(skip_serializing_if = "is_true")]
+    pub halo: bool,
 }
 
 /// The breath period a light takes when its file names none: four
@@ -881,6 +885,7 @@ impl Default for LampDef {
             period: 24,
             breathe: 0.0,
             breathe_period: DEFAULT_BREATHE_PERIOD,
+            halo: true,
         }
     }
 }
@@ -1093,6 +1098,10 @@ impl MapFog {
 
 fn is_full_strength(v: &f32) -> bool {
     *v == 1.0
+}
+
+fn is_true(v: &bool) -> bool {
+    *v
 }
 
 fn is_white(v: &[u8; 3]) -> bool {

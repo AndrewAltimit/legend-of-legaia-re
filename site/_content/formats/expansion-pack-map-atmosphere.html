@@ -118,6 +118,7 @@ light = { color = [255, 150, 70], radius = 560, height = 0, flicker = 0.25, peri
       <tr><td><code>period</code></td><td data-label="type">int</td><td data-label="default"><code>24</code></td><td>Frames per waver.</td></tr>
       <tr><td><code>breathe</code></td><td data-label="type">float</td><td data-label="default"><code>0.0</code></td><td>Depth <code>0..=1</code> of a slow, regular change in brightness.</td></tr>
       <tr><td><code>breathe_period</code></td><td data-label="type">int</td><td data-label="default"><code>240</code></td><td>Frames per full breath.</td></tr>
+      <tr><td><code>halo</code></td><td data-label="type">bool</td><td data-label="default"><code>true</code></td><td>Draw the glow round the lamp. Turn it off for a lamp under water or one with nothing burning at its place; the light stays.</td></tr>
     </tbody>
   </table>
   <ul class="bullets">
@@ -150,6 +151,16 @@ regions = [{ rect = [1, 1, 13, 3], angle = 90.0, spread = 40.0, speed = 18 }]</c
       <tr><td><code>speed</code></td><td data-label="type">int</td><td data-label="default"><code>24</code></td><td>Drift speed.</td></tr>
     </tbody>
   </table>
+  <p>Three keys on <code>[fog]</code> itself set how the wisps draw:</p>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>strength</code></td><td data-label="type">float</td><td data-label="default"><code>1.0</code></td><td>How strongly the wisps draw, <code>0..=1</code>.</td></tr>
+      <tr><td><code>color</code></td><td data-label="type">[r, g, b]</td><td data-label="default"><code>[255, 255, 255]</code></td><td>The wisps' tint; <code>255</code> a channel is the pool's own grey.</td></tr>
+      <tr><td><code>count</code></td><td data-label="type">int</td><td data-label="default"><code>0</code></td><td>The most wisps alive at once, at most 72; <code>0</code> is the pool's own 24.</td></tr>
+    </tbody>
+  </table>
+  <p>The sheets are additive and lie over one another, so a small region keeps all its wisps in the same place and burns out to white bands. A <code>strength</code> around <code>0.3</code> reads as mist over a dark floor.</p>
   <details class="disclosure">
     <summary>How the fog is started</summary>
     <div class="disclosure-body">
@@ -277,7 +288,7 @@ seed = 3</code></pre>
   <p>The shaft is a camera-facing ribbon around its axis, drawn in the field screen-effect step: a grid of additive (ABR 1) Gouraud quads, with the falloff in the corner colours. It is dark at both edges, and along the length it follows the <code>profile</code>:</p>
   <ul class="bullets">
     <li><code>fall</code> fades in below the top and softens a little toward the foot. With <code>pool</code> it draws a soft diamond of light on the floor around its foot.</li>
-    <li><code>rise</code> is brightest at the foot and fades out upward.</li>
+    <li><code>rise</code> is brightest just above the foot, fades in over its lowest fifth and fades out upward.</li>
   </ul>
   <p>Each corner has the scene depth of its axis point, so a wall or a pillar in front of the beam hides it.</p>
   <p>The motes are the <a href="#particles">particle sheet</a>'s soft dot, additive; a map with beams loads the sheet whether or not it has emitters. A beam costs a few dozen screen quads and no VRAM of its own, so several on one map cost little.</p>

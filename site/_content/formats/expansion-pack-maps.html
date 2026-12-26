@@ -311,6 +311,7 @@ table = "room_1"</code></pre>
     <li>A tile has one cell mesh, so a style cannot have both a <code>mesh</code> ground and a <code>wall</code>.</li>
   </ul>
   <h4 id="walls-between-floors">A wall between two floor heights</h4>
+  <p>A decoration on a tile at a tier's edge stands on the slope under it, at its own offset.</p>
   <p>A wall cell draws at the mean of its four corner tiles' floor heights, as every decoration cell does, so a box on the edge between two floors would leave a gap above the lower one. The box therefore extends down to its cell's lowest corner (<code>wall_box_tmd_from</code>).</p>
   <p>For this reason a wall should have the tier of the floor on its north or west side. Tiers are corner heights (<a href="#tiers-are-corner-heights">corner heights</a>), so if the wall has another tier, the last row of that floor slopes up or down to it. The slope of the wall's own cell is hidden under its box.</p>
   <p>A wall between a terrace and the lower hall south of it has the terrace's tier and reaches down to the hall's floor.</p>

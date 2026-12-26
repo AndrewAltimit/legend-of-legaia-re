@@ -218,6 +218,7 @@ mod tests {
             pos: [500.0, -200.0, 300.0],
             color: [1.0; 3],
             radius: 1000.0,
+            halo: true,
         };
         let vp = light_view_proj(&l);
         let clip = vp * glam::Vec4::new(500.0, 200.0, 300.0, 1.0);

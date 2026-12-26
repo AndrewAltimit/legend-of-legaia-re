@@ -59,7 +59,11 @@ impl LegaiaRuntime {
         scene_box: ([f32; 3], [f32; 3]),
     ) -> Option<screen_passes::HostView<'_>> {
         let (host, camera) = self.scene_host.host_cam()?;
-        Some(screen_passes::HostView::new(&host.world, camera, scene_box).presented())
+        Some(
+            screen_passes::HostView::new(&host.world, camera, scene_box)
+                .presented()
+                .through(self.page_vantage),
+        )
     }
 
     /// Run the fog pool's render step for this tick and return its sheets as
@@ -122,6 +126,7 @@ impl LegaiaRuntime {
                     link_entries,
                 );
                 prims.extend(v.beam_prims_spanning(
+                    cutscene,
                     lit,
                     legaia_engine_camera::widescreen::stage_extra(self.page_toggles.view_widen),
                 ));
