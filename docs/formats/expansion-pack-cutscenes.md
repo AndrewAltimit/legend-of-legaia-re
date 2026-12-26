@@ -110,7 +110,7 @@ A pack NPC with a `present` condition ([`expansion-pack-maps.md`](expansion-pack
 The camera steps change the view relative to the follow camera, so a cutscene with no camera steps looks like the field:
 
 - `focus` replaces the follow focus: `{ tile = [c, r] }` a tile's centre, `{ actor = "id" }` an actor, followed while it moves.
-- `yaw` and `pitch` are degrees added to the follow shot's yaw and pitch (positive pitch looks further down).
+- `yaw` and `pitch` are degrees added to the follow shot's yaw and pitch (positive pitch looks further down). A shot with a `yaw` is moved in to stay inside the map's walls and ceiling; without one the camera looks in over the map's open front. Quest and card messages wait until the cutscene ends.
 - `zoom` scales the eye-space translation, so the camera moves back along its line of sight (`> 1` is further out).
 
 A step moves the camera from the current pose to the new one over `frames` with a smoothstep curve (slow at both ends); `frames = 0` cuts. When the cutscene ends the shot is the follow camera's again.

@@ -131,7 +131,7 @@ frames = 300</code></pre>
     <thead><tr><th>Camera key</th><th>Type</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>focus</code></td><td data-label="type">inline table</td><td>Replaces the follow focus: <code>{ tile = [c, r] }</code> a tile's centre, <code>{ actor = "id" }</code> an actor, followed while it moves.</td></tr>
-      <tr><td><code>yaw</code>, <code>pitch</code></td><td data-label="type">float</td><td>Degrees added to the follow shot's yaw and pitch (positive pitch looks further down).</td></tr>
+      <tr><td><code>yaw</code>, <code>pitch</code></td><td data-label="type">float</td><td>Degrees added to the follow shot's yaw and pitch (positive pitch looks further down). A shot with a <code>yaw</code> is moved in to stay inside the map's walls and ceiling.</td></tr>
       <tr><td><code>zoom</code></td><td data-label="type">float</td><td>Scales the eye-space translation, so the camera moves back along its line of sight (<code>&gt; 1</code> is further out).</td></tr>
       <tr><td><code>frames</code></td><td data-label="type">integer</td><td>The duration of the movement; <code>frames = 0</code>, the default, changes the view at once.</td></tr>
     </tbody>
