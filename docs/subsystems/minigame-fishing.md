@@ -212,6 +212,8 @@ The two ponds draw different ground, so `pacing::venue_work` has a cost table fo
 
 The result also depends on the emulator core used for the recording. The interpreter, which breakpoint films need, costs about `8` hblanks more per frame than the recompiler. This raises Vidna's flight from `504` to `512`, past the `0x1FF` limit, so the flight runs at step `3` in such a film. The tables use the recompiler's values.
 
+On a console the frames cost less. Mednafen's ring over a Buma shore, cast and reeled line (`minigame_fishing`) holds `390` hblanks on the shore, `312..318` on the meter, `321..331` in flight and `342..357` on the line with rings live, `690` to `750` thousandths of the recompiler's, and every frame runs at step `2` *(capture)*. A session on a console's timing (`WorldToggles::field_cd_timing`, what both play hosts use) takes `CONSOLE_WORK_PER_MILLE` of the table. Vidna, a hooked fish, the plate and the close-up have no Mednafen film, so their share is an inference from the measured phases.
+
 ### Shared tail
 
 The tail at `LAB_801d01a4` runs every frame after the switch:

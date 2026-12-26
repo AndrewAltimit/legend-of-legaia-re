@@ -3253,9 +3253,10 @@ impl PlayWindowApp {
             self.session.host.world.rng_state = pending as u32;
             // The cabinet keeps a stream of its own where retail draws off the
             // one word. The pond does too and is left on its own: its draws
-            // count its game frames, which run at step `3` for a ring's length
-            // after a reel press where retail's hold `2`, so the word alone
-            // does not stand it on retail's rolls.
+            // match retail's in number, but a bite needs one draw to fall on
+            // the frame that first reads a press, and one long retail frame
+            // moves the press off it. The word alone does not stand the pond
+            // on retail's bites.
             if let Some(f) = self.session.host.world.minigames.baka_fighter.as_mut() {
                 f.seat_rng(pending as u32);
             }

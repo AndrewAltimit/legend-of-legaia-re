@@ -62,6 +62,7 @@ impl PondSession {
             vsync_phase: 1,
             pacer: Default::default(),
             frame_cost: true,
+            console_cost: false,
             plate_frame: 0,
             seated_frame: None,
             driver_hud: None,
@@ -697,6 +698,13 @@ impl PondSession {
         self.frame_cost = on;
     }
 
+    /// Whether the frames are priced for a console
+    /// ([`super::pacing::CONSOLE_WORK_PER_MILLE`]) or for PCSX-Redux, whose
+    /// films the tables come from.
+    pub fn set_console_cost(&mut self, on: bool) {
+        self.console_cost = on;
+    }
+
     /// The frame pacer: its ring, step and live lure rings.
     pub fn pacer(&self) -> &PondPacer {
         &self.pacer
@@ -767,6 +775,11 @@ impl PondSession {
             self.plate_frame.saturating_sub(1),
             self.pacer.live_rings(),
         );
+        let work = if self.console_cost {
+            work * super::pacing::CONSOLE_WORK_PER_MILLE / 1000
+        } else {
+            work
+        };
         let span = self.pacer.end_frame(work);
         self.vsync_phase = if self.frame_cost {
             span as i32

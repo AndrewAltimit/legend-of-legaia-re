@@ -212,7 +212,7 @@
   <details class="knob">
     <summary><h4 id="knob-fishing-frame-cost">Fishing frame cost</h4><p class="knob-what">Computes a fishing frame's step from its per-phase price</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Switch</b> <code>LEGAIA_FISHING_FRAME_COST</code></li></ul></summary>
     <div class="knob-body">
-  <p>Each fishing-venue frame's step is computed from its per-phase price with retail's pacer rule: <code>3</code> on the shore, while reeling and in the fight, <code>2</code> with the line idle, <code>4</code> in the close-up. Off keeps the venue's minimum of <code>2</code> (<a href="minigame-fishing.html#pace">fishing: the venue's game tick</a>).</p>
+  <p>Each fishing-venue frame's step is computed from its per-phase price with retail's pacer rule: <code>3</code> on the shore, while reeling and in the fight, <code>2</code> with the line idle, <code>4</code> in the close-up. Those are PCSX-Redux's steps; on console timing, which both play hosts use, the price is three quarters of that and the shore and a reeled line hold <code>2</code>. Off keeps the venue's minimum of <code>2</code> (<a href="minigame-fishing.html#pace">fishing: the venue's game tick</a>).</p>
     <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.fishing_frame_cost</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FISHING_FRAME_COST</code>, <code>0</code> turns it off, on a native session.</p>
     </div>

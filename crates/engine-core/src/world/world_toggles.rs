@@ -1137,7 +1137,8 @@ pub struct WorldToggles {
     /// `FUN_80016B6C`'s longest-of-sixteen over the venue's floor of `2`: the
     /// shore, a reeled wait and the fight run at `3`, an idle line and the
     /// plate at `2`, the catch close-up at `4`, as the PCSX-Redux films read
-    /// them. On by default; off, every frame holds the floor, a game frame
+    /// them; on a console's timing ([`Self::field_cd_timing`]) the price is
+    /// `CONSOLE_WORK_PER_MILLE` of that and the shore and the line hold `2`. On by default; off, every frame holds the floor, a game frame
     /// every second vsync. A timing model, not a fidelity knob, so
     /// [`Self::pin_retail`] leaves it alone; the native session takes
     /// `LEGAIA_FISHING_FRAME_COST=0` / `=1` over the default.
