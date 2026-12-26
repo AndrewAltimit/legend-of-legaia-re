@@ -12,7 +12,7 @@
   <table>
     <thead><tr><th>Capability</th><th>Module</th><th>Why it is needed</th></tr></thead>
     <tbody>
-      <tr><td>LZS encoder</td><td><code>psx_lzs::compress</code></td><td>Retail ships only a decoder. Monster records, scene MANs and art records are LZS streams, so editing one means producing a stream the retail decoder accepts - and packing it no larger than the original. <a href="../formats/lzs.html">LZS &rarr;</a></td></tr>
+      <tr><td>LZS encoder</td><td><code>psx_lzs::compress</code></td><td>The game contains only a decoder. Monster records, scene MANs and art records are LZS streams, so an edited one must be compressed into a stream that the retail decoder accepts and that is not larger than the original. <a href="../formats/lzs.html">LZS &rarr;</a></td></tr>
       <tr><td>Sector write-back</td><td><code>psx_iso::write</code></td><td>Overwriting a sector's 2048-byte payload also means recomputing its 4-byte EDC and 276-byte P/Q ECC, or the drive reads it as corrupt. <a href="../formats/disc.html">Disc geometry &rarr;</a></td></tr>
       <tr><td>Disc bridge</td><td><code>legaia_disc_patch::disc::DiscPatcher</code></td><td>Turns "byte <code>K</code> of PROT entry <code>N</code>" into physical sector writes through the <a href="../formats/prot.html">PROT.DAT</a> table of contents.</td></tr>
     </tbody>
@@ -26,7 +26,7 @@
     <li><b>ISO 9660</b><span><code>PROT.DAT</code>'s own LBA turns that into a disc sector. <code>psx_iso</code></span></li>
     <li><b>Sector write</b><span>The 2352-byte sector is rewritten with fresh EDC/ECC. <code>psx_iso::write</code></span></li>
   </ol>
-  <p class="hint">These are the steps of <code>DiscPatcher::patch_prot_entry</code>. <code>patch_named_file</code> is the sibling for edits straight into <code>SCUS_942.54</code>; <code>patch_monster_slot</code> wraps the battle_data archive.</p>
+  <p class="hint">These are the steps of <code>DiscPatcher::patch_prot_entry</code>. <code>patch_named_file</code> does the same for direct edits of <code>SCUS_942.54</code>, and <code>patch_monster_slot</code> for the battle_data archive.</p>
   <p>Features make four kinds of edit. All four end as whole-sector writes:</p>
   <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 860 372" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ri-wp-title ri-wp-desc">
@@ -81,7 +81,7 @@
     <li><b>Output</b><span>a PPF 3.0 patch (the difference from the original image, no game bytes) and, if asked, a patched <code>.bin</code> + <code>.cue</code></span></li>
   </ul>
   <h3 id="sector">One sector on the disc</h3>
-  <p>A data sector is 2352 bytes, of which the game sees 2048. The patcher replaces the payload and recomputes the two fields that guard it.</p>
+  <p>A data sector is 2352 bytes, of which the game sees 2048. The patcher replaces the payload and recomputes its two checksum fields.</p>
   <div class="byte-map">
     <div class="bm-cell bm-dim"><span class="bm-off">0x000</span><span class="bm-name">sync</span><span class="bm-size">12</span></div>
     <div class="bm-cell bm-dim"><span class="bm-off">0x00C</span><span class="bm-name">header</span><span class="bm-size">4</span></div>
@@ -90,21 +90,21 @@
     <div class="bm-cell"><span class="bm-off">0x818</span><span class="bm-name">EDC</span><span class="bm-size">4</span></div>
     <div class="bm-cell" style="--w:2"><span class="bm-off">0x81C</span><span class="bm-name">ECC P + Q</span><span class="bm-size">276</span></div>
   </div>
-  <p class="dg-note">Not to scale. Mode 2 Form 1; the EDC covers the subheader and the payload, and the ECC treats the header as zero so parity does not depend on where the sector sits.</p>
+  <p class="dg-note">Not to scale. Mode 2 Form 1; the EDC covers the subheader and the payload, and the ECC treats the header as zero so parity does not depend on the position of the sector.</p>
   <h3 id="editing-rule">Edits of the same size</h3>
-  <p>The patcher changes bytes where they already are. Four consequences follow from that rule:</p>
+  <p>The patcher changes bytes in place. This has four consequences:</p>
   <ul class="bullets">
-    <li>By default no sector address, PROT entry or ISO directory record moves, so a patch is a pure byte overwrite plus checksum recompute and the disc image's size never changes.</li>
-    <li>A monster record is re-emitted zero-padded back to its <code>0x14000</code>-byte slot in the battle_data archive (PROT 867). A scene MAN has no compressed slack, so the encoder's lazy matching has to fit the exact original span; the rare stream that overflows is skipped and reported.</li>
+    <li>By default no sector address, PROT entry or ISO directory record moves, so a patch only overwrites bytes and recomputes checksums, and the size of the disc image does not change.</li>
+    <li>A monster record is re-emitted zero-padded back to its <code>0x14000</code>-byte slot in the battle_data archive (PROT 867). A scene MAN has no free space after its compressed data, so the new stream must fit in the original span. In rare cases it does not, and the edit is skipped and reported.</li>
     <li>A MAN's re-pack budget is its span up to the next descriptor, and not its current compressed length. Otherwise each further pass over the same scene (encounters, then chests, then shops) would have a smaller budget.</li>
-    <li>Doors and place names are exceptions. A destination carries its scene name inline and a banner name is stored unpadded, so re-pointing or renaming changes a record's length. The <a href="../formats/man-relocation.html">MAN relocation engine</a> fixes every offset the resize disturbs and rewrites the descriptor's size word.</li>
+    <li>Doors and place names are exceptions. A destination contains its scene name and a banner name is stored without padding, so changing them changes a record's length. The <a href="../formats/man-relocation.html">MAN relocation engine</a> corrects every affected offset and rewrites the descriptor's size word.</li>
   </ul>
   <h3 id="more-room">When an edit needs more room</h3>
-  <p>When content does not fit its slot, the patcher tries three methods in this order. The first two keep the image the same size, so they still ship as a PPF.</p>
+  <p>When content does not fit its slot, the patcher tries three methods in this order. The first two keep the image the same size, so the result can still be a PPF.</p>
   <ul class="bullets">
-    <li><strong>Move a boundary.</strong> Neighbouring PROT entries can trade whole sectors: re-packing one with a tighter LZS parse frees sectors its neighbour takes, and only the table-of-contents words between them change (<code>DiscPatcher::reassign_prot_entries</code>).</li>
-    <li><strong>The <code>DMY.DAT</code> annex.</strong> <code>DMY.DAT</code> is developer fixture data no retail code path loads, so its space can be reused. New data is parked there in whole sectors behind a bump allocator, and the table or loader that needs it is pointed at the new sector (<code>DiscPatcher::annex_blob</code>).</li>
-    <li><strong>Whole-disc relayout.</strong> With <code>--allow-relayout</code> an entry grows by whole sectors and everything after it shifts, with the PROT table and the ISO directory rewritten to match (<code>DiscPatcher::grow_prot_entries</code>). The image changes size, so this path writes a full image and no PPF. <a href="translation.html">Translation imports</a> use it to give long dialog room; the randomizer falls back to it only when the annex is missing or full.</li>
+    <li><strong>Move a boundary.</strong> Neighbouring PROT entries can trade whole sectors: better LZS compression of one entry frees sectors for its neighbour, and only the table-of-contents words between them change (<code>DiscPatcher::reassign_prot_entries</code>).</li>
+    <li><strong>The <code>DMY.DAT</code> annex.</strong> <code>DMY.DAT</code> contains developer test data that the retail game never loads, so its space can be reused. New data is stored there in whole sectors, one block after the other, and the table or loader that needs it is changed to use the new sector (<code>DiscPatcher::annex_blob</code>).</li>
+    <li><strong>Whole-disc relayout.</strong> With <code>--allow-relayout</code> an entry grows by whole sectors and everything after it shifts, with the PROT table and the ISO directory rewritten to match (<code>DiscPatcher::grow_prot_entries</code>). The image changes size, so this path writes a full image and no PPF. <a href="translation.html">Translation imports</a> use it to make space for long dialog. The randomizer uses it only if the annex is missing or full.</li>
   </ul>
   <h3 id="edc-ecc">EDC/ECC</h3>
   <p>The error-correction math is the generic CD-ROM scheme (ECMA-130):</p>
@@ -118,40 +118,40 @@
 
 <section class="doc-section" id="terms">
   <h2>Terms</h2>
-  <p>These terms are used on the whole page. The <a href="../reference/glossary.html">glossary</a> carries the rest of the site's vocabulary.</p>
+  <p>These terms are used on the whole page. The <a href="../reference/glossary.html">glossary</a> explains the other terms of the site.</p>
   <dl class="kv terms">
     <dt>PROT entry</dt><dd>One numbered item of <a href="../reference/glossary.html#t-prot-dat"><code>PROT.DAT</code></a>, the game's main archive. Pages cite one as PROT 0898. Almost every asset and every code overlay is an entry.</dd>
     <dt>SCUS</dt><dd><a href="../reference/glossary.html#t-scus-942-54"><code>SCUS_942.54</code></a>, the game's executable on the USA disc. It stays in memory for the whole game.</dd>
     <dt>Overlay</dt><dd>A <a href="../reference/glossary.html#t-overlay">block of code</a> the game loads from a PROT entry when a mode needs it (PROT 0898 is the battle overlay, PROT 0899 the menu overlay) and replaces when it does not.</dd>
     <dt>LZS</dt><dd>The game's <a href="../reference/glossary.html#t-lzs">compression</a>. A value inside a compressed record can only be changed by decompressing, editing and compressing again.</dd>
     <dt>MAN</dt><dd>A scene's <a href="../reference/glossary.html#t-man">script-and-placement file</a>: its actors, triggers, scripts and banner name. A <a href="../reference/glossary.html#t-scene">scene</a> is one loadable place.</dd>
-    <dt>Sector, EDC, ECC</dt><dd>The disc's 2352-byte unit and the <a href="../reference/glossary.html#t-sector-edc-ecc">two checksum fields</a> that guard its 2048 bytes of data.</dd>
-    <dt>PPF</dt><dd>A <a href="../reference/glossary.html#t-patcher-ppf">patch file</a> that holds only the bytes that differ from the original disc.</dd>
+    <dt>Sector, EDC, ECC</dt><dd>The disc's 2352-byte unit and the <a href="../reference/glossary.html#t-sector-edc-ecc">two checksum fields</a> for its 2048 bytes of data.</dd>
+    <dt>PPF</dt><dd>A <a href="../reference/glossary.html#t-patcher-ppf">patch file</a> with only the bytes that differ from the original disc.</dd>
     <dt>Rodata</dt><dd>The read-only data region of the executable: string constants and lookup tables.</dd>
-    <dt><a href="../reference/glossary.html#t-hook">Hook, detour</a></dt><dd>A <em>hook site</em> is a place in the game's code where a feature takes control. A <em>detour</em> is how it does so: two instructions at the site are replaced with a jump to a new routine, which does its work and jumps back.</dd>
+    <dt><a href="../reference/glossary.html#t-hook">Hook, detour</a></dt><dd>A <em>hook site</em> is a place in the game's code where a feature takes control. A <em>detour</em> replaces two instructions at the site with a jump to a new routine, which runs and then jumps back.</dd>
     <dt>Dead region</dt><dd>A run of bytes in memory that no code reads or writes, so new code can be placed there. The <em>arena</em> is the set of four such regions inside the executable.</dd>
   </dl>
 </section>
 
 <section class="doc-section" id="ladder">
   <h2>Seven techniques</h2>
-  <p>Every feature uses one of seven techniques, called <em>tiers</em> and lettered A to G. Tier A overwrites a byte in a table; tier G stores a block of new code on the disc and loads it into free memory. Each tier makes changes that the tiers before it cannot. The <a href="../writeups/disc-patching/index.html">disc-patching write-ups</a> give each tier a page with a worked example.</p>
+  <p>Every feature uses one of seven techniques, called <em>tiers</em> and lettered A to G. Tier A overwrites a byte in a table; tier G stores a block of new code on the disc and loads it into free memory. Each tier makes changes that the tiers before it cannot. The <a href="../writeups/disc-patching/index.html">disc-patching write-ups</a> have a page with an example for each tier.</p>
   <dl class="kv terms">
     <dt>A &middot; Static table</dt><dd><p>Bytes in a <code>SCUS_942.54</code> data table, same size.</p><p><strong>Features:</strong> Steals, spell costs, equip bonuses and masks, casino prizes, item prices, Seru Bell name.</p></dd>
     <dt>B &middot; LZS slot</dt><dd><p>Decompress, mutate, recompress, pad back into a fixed slot.</p><p><strong>Features:</strong> Drops, monster stats, arts power and combos, difficulty scale, custom monster models, Delilas party swap.</p></dd>
     <dt>C &middot; Script operand</dt><dd><p>An operand byte inside a scene MAN's field-VM script, same size, MAN re-packed.</p><p><strong>Features:</strong> Chests, shops, encounters, house doors, inn costs, Earth Egg threshold.</p></dd>
     <dt>D &middot; MAN relocation</dt><dd><p>A record grows or shrinks; every dependent offset is fixed.</p><p><strong>Features:</strong> Doors, place names, starting-bag overflow, Delilas Challenge script, custom-item narration.</p></dd>
-    <dt>E &middot; Code in the executable's dead space</dt><dd><p>A hand-assembled routine hosted in bytes of the executable the game never uses, reached by a two-word detour.</p><p><strong>Features:</strong> Equipment drops, run-away EXP, enemy ally, Shiny Seru, Super Arts list, Seru Bell string, arts AP override, Delilas Challenge course, custom items.</p></dd>
-    <dt>F &middot; Overlay dead region</dt><dd><p>Code hosted inside a resident overlay: in a reference-free zero run, or over a routine nothing on the disc references.</p><p><strong>Features:</strong> Seru trading, enemy HP bars.</p></dd>
-    <dt>G &middot; RAM payload carried on disc</dt><dd><p>A block of code parked in spare <code>DMY.DAT</code> sectors and streamed into free RAM by an injected loader.</p><p><strong>Features:</strong> Super Arts Pack.</p></dd>
+    <dt>E &middot; Code in the executable's dead space</dt><dd><p>A hand-written routine in bytes of the executable that the game never uses, called with a two-word detour.</p><p><strong>Features:</strong> Equipment drops, run-away EXP, enemy ally, Shiny Seru, Super Arts list, Seru Bell string, arts AP override, Delilas Challenge course, custom items.</p></dd>
+    <dt>F &middot; Overlay dead region</dt><dd><p>Code inside a loaded overlay, either in a run of zeros that nothing references or in place of a routine that nothing on the disc references.</p><p><strong>Features:</strong> Seru trading, enemy HP bars.</p></dd>
+    <dt>G &middot; RAM payload carried on disc</dt><dd><p>A block of code stored in spare <code>DMY.DAT</code> sectors and loaded into free RAM by an added loader.</p><p><strong>Features:</strong> Super Arts Pack.</p></dd>
   </dl>
-  <p>Tier E has three kinds of host in the executable: preserved SCUS padding (the <a href="../reference/glossary.html#t-rodata-gap">rodata gap</a>), the verified-dead SCUS <a href="../reference/glossary.html#t-arena">arena</a>, and the body of a SCUS function nothing on the disc references.</p>
-  <p>A feature is filed under its main technique, as the <a href="../writeups/disc-patching/index.html">mod catalog</a> files it, and some reach into a second tier:</p>
+  <p>Tier E uses three kinds of space in the executable: preserved SCUS padding (the <a href="../reference/glossary.html#t-rodata-gap">rodata gap</a>), the verified-dead SCUS <a href="../reference/glossary.html#t-arena">arena</a>, and the body of a SCUS function nothing on the disc references.</p>
+  <p>Each feature is listed under its main technique, as in the <a href="../writeups/disc-patching/index.html">mod catalog</a>. Some also use a second tier:</p>
   <ul class="bullets">
-    <li><strong>Arts AP override.</strong> Its three hook sites are in the battle overlay (PROT 0898), but the routines they jump to sit in the SCUS arena, so it is tier E.</li>
+    <li><strong>Arts AP override.</strong> Its three hook sites are in the battle overlay (PROT 0898), but the routines are in the SCUS arena, so it is tier E.</li>
     <li><strong>Delilas Challenge.</strong> The clerk's new option is a tier D script edit in the <code>koin1</code> scene. The course itself is same-size edits in the arena overlay (PROT 0977) plus routines in the executable: in the SCUS arena at <code>0x8007AE00</code> and over <code>FUN_80035274</code>, a function nothing references.</li>
     <li><strong>Custom items.</strong> Their routines go over code retail never uses (the arm for an item class no item has, and three more functions nothing references) and into the tails of the course's two routines, with no arena bytes. Their narration is the tier D part.</li>
-    <li><strong>Enemy HP bars.</strong> The routine is laid over four routines nothing references, three in the battle overlay and one (<code>FUN_8005126C</code>) in SCUS.</li>
+    <li><strong>Enemy HP bars.</strong> The code replaces four routines that nothing references, three in the battle overlay and one (<code>FUN_8005126C</code>) in SCUS.</li>
     <li><strong>Delilas party swap.</strong> It is a tier B rebuild of the battle files. Its cast route adds routines in the executable's dead space and in the dead party-wipe bodies of two cast modules (PROT 958 and 960).</li>
   </ul>
   <p class="provenance">Tiers per feature: <code>site/_content/writeups/disc-patching/mods.toml</code>. Hosts: <a href="randomizer-code-hooks.html#hooks">the hooks list</a> and <a href="randomizer-delilas.html">the Delilas page</a>.</p>
@@ -162,11 +162,11 @@
   <dl class="kv">
     <dt>Crate</dt><dd><code>crates/patcher</code> (<code>legaia_patcher</code>); disc bridge <code>disc::DiscPatcher</code>, orchestration <code>apply</code>, patch output <code>ppf</code></dd>
     <dt>Three capabilities</dt><dd>LZS <em>encoder</em> (<code>psx_lzs::compress</code>), Mode 2/2352 sector write-back with EDC/ECC (<code>psx_iso::write</code>), PROT-entry &rarr; LBA addressing (<code>DiscPatcher</code>)</dd>
-    <dt>Editing rule</dt><dd>Same-size in place; only doors and place names resize a record, through <a href="../formats/man-relocation.html">MAN relocation</a></dd>
-    <dt>Code hosts</dt><dd>SCUS rodata gap <code>0x8007AB38</code> (1024 B), the SCUS arena (652 B in four regions), reference-free dead runs inside overlays 0898 / 0899 / 0958, the <code>DMY.DAT</code> annex</dd>
-    <dt>Detour shape</dt><dd>Two words at the hook site become <code>j routine</code> + <code>nop</code>; the routine replays the two displaced instructions and jumps back</dd>
-    <dt>Guards</dt><dd>Every hook word must match the US build; every landing zone must be all-zero, outside every known table, and read-watch-verified unreferenced</dd>
-    <dt>Confidence</dt><dd>Confirmed: disc oracles pin every byte; the MIPS hooks are additionally verified by emulator playtest (the from-scratch engine cannot execute them)</dd>
+    <dt>Editing rule</dt><dd>Edits keep the same size; only doors and place names resize a record, through <a href="../formats/man-relocation.html">MAN relocation</a></dd>
+    <dt>Space for code</dt><dd>SCUS rodata gap <code>0x8007AB38</code> (1024 B), the SCUS arena (652 B in four regions), reference-free dead runs inside overlays 0898 / 0899 / 0958, the <code>DMY.DAT</code> annex</dd>
+    <dt>Detour shape</dt><dd>Two words at the hook site become <code>j routine</code> + <code>nop</code>; the routine also executes the two replaced instructions and jumps back</dd>
+    <dt>Guards</dt><dd>Every hook word must match the US build. Every region for code must be all-zero and outside every known table, and a read watch must show that nothing reads it</dd>
+    <dt>Confidence</dt><dd>Confirmed: disc tests check every byte, and the MIPS hooks are also tested by playing in an emulator (the port's engine cannot execute them)</dd>
   </dl>
 </section>
 
@@ -185,15 +185,15 @@
           <tr><td><code>encounter</code> / <code>kingdom</code></td><td>Formation shuffle per scene, kingdom or world; the kingdom partition of the scene namespace comes from CDNAME anchored on the overworld maps.</td></tr>
           <tr><td><code>chest</code> / <code>shop</code> / <code>door</code> / <code>house_door</code></td><td>Opcode-aware MAN walks for give-item (<code>0x39</code>), vendor (<code>0x49</code>), scene-change (<code>0x3F</code>) and cross-context move sites; doors go through <code>man_edit</code>.</td></tr>
           <tr><td><code>casino</code> / <code>steal</code> / <code>spell_cost</code> / <code>equip_*</code></td><td>Same-size static-table edits in the menu overlay (casino, raw file offset <code>0x15D00</code>) and <code>SCUS_942.54</code>.</td></tr>
-          <tr><td><code>monster_stats</code> / <code>move_power</code> / <code>element_affinity</code></td><td>Battle tuning: per-stat column redistribution over PROT 867 with tutorial enemies and bosses pinned; move-power halfwords and the 8&times;8 affinity matrix in PROT 0898.</td></tr>
-          <tr><td><code>starting_items</code> / <code>starting_bag</code> / <code>starting_level</code></td><td>Rewrite the new-game seed code; splice overflow gives into <code>town01</code>; stamp level and recompute growth templates for Vahn / Noa / Gala.</td></tr>
+          <tr><td><code>monster_stats</code> / <code>move_power</code> / <code>element_affinity</code></td><td>Battle tuning: each stat is redistributed over PROT 867, without tutorial enemies and bosses; move-power halfwords and the 8&times;8 affinity matrix in PROT 0898.</td></tr>
+          <tr><td><code>starting_items</code> / <code>starting_bag</code> / <code>starting_level</code></td><td>Rewrite the new-game code; add items that do not fit to <code>town01</code>; set the level and recompute growth templates for Vahn / Noa / Gala.</td></tr>
           <tr><td><code>bonus_drop</code> / <code>flee_exp</code> / <code>enemy_ally</code> / <code>shiny_seru</code></td><td>The SCUS-resident MIPS hooks of the table above.</td></tr>
           <tr><td><code>seru_overlay</code> / <code>super_art_list</code> / <code>super_art_menu</code> / <code>super_arts_pack</code> / <code>arts_ap_grant</code></td><td>The overlay- and arena-resident hooks.</td></tr>
           <tr><td><code>delilas_dome</code> / <code>delilas_challenge</code> / <code>delilas_cast</code> / <code>custom_items</code> / <code>nivora_field</code></td><td>The Delilas features: dome course injection, koin1 script edit, cast route, custom item set, field-form mesh swap.</td></tr>
           <tr><td><code>jewel_fix</code> / <code>approach_fix</code> / <code>fortress_encounter_fix</code> / <code>conkram_freeze_fix</code></td><td>The seedless retail-bug fixes: two battle-code rewrites, one encounter-table edit and one move-VM rewrite.</td></tr>
           <tr><td><code>unused</code> / <code>item_name</code> / <code>texture</code> / <code>model</code></td><td>Cut-content ids, the Seru Bell name, PNG &rarr; TIM texture swaps, custom monster models.</td></tr>
-          <tr><td><code>mips_sim</code></td><td>In-crate MIPS interpreter (load-delay-accurate) the hook stubs execute under in unit tests.</td></tr>
-          <tr><td><code>disc</code> / <code>apply</code> / <code>ppf</code></td><td>The disc bridge; the orchestration every CLI verb drives, each returning an apply report; PPF 3.0 diff / write / apply.</td></tr>
+          <tr><td><code>mips_sim</code></td><td>MIPS interpreter with load delays that runs the hook stubs in unit tests.</td></tr>
+          <tr><td><code>disc</code> / <code>apply</code> / <code>ppf</code></td><td>The disc bridge; the functions behind every CLI command, each of which returns a report; PPF 3.0 diff / write / apply.</td></tr>
         </tbody>
       </table>
     </div>
@@ -208,25 +208,25 @@
     <li>The encoder round-trips.</li>
     <li>Sector encoding is idempotent and address-independent.</li>
     <li>The planner is seed-deterministic.</li>
-    <li>Hook stubs behave under the in-crate MIPS interpreter (<code>mips_sim</code>).</li>
+    <li>Hook stubs give the expected results in the crate's MIPS interpreter (<code>mips_sim</code>).</li>
     <li>A synthetic disc round-trips through the disc &rarr; ISO &rarr; PROT chain.</li>
   </ul>
   <h3 id="tests-disc">2. Disc round-trip tests</h3>
-  <p>Each oracle patches a feature onto a scratch copy of a real disc, re-decodes off the patched image, and asserts that:</p>
+  <p>Each test patches a feature onto a temporary copy of a real disc, decodes the patched image again, and checks that:</p>
   <ul class="bullets">
     <li>the multiset or invariant is preserved;</li>
     <li>every touched sector is EDC/ECC-valid;</li>
-    <li>neighbours are untouched;</li>
-    <li>a fixed seed is byte-deterministic;</li>
+    <li>neighbouring data does not change;</li>
+    <li>a fixed seed always gives the same bytes;</li>
     <li>scripted and boss formations stay byte-identical.</li>
   </ul>
-  <p>For code hooks it also asserts that the stock words match, the detour and routine decode as the hand-assembled bytes, every landing region is dead and outside every live table, and the build guard refuses an unknown layout.</p>
+  <p>For code hooks it also checks that the original words match, that the detour and routine decode to the intended instructions, that every region for code is unused and outside every table, and that an unknown layout is refused.</p>
   <p>Each test also runs on the unpatched disc, so it cannot pass without having tested anything.</p>
   <h3 id="tests-runtime">3. Runtime tests</h3>
-  <p>These drive the from-scratch engine's own grant / spawn / warp kernel over the patched bytes (chest, drop, encounter, steal, door). They also find patches that a save state would hide, because a save state already has the scene or archive in RAM.</p>
+  <p>These run the port's engine code for giving items, spawning and warping with the patched bytes (chest, drop, encounter, steal, door). They also find errors that a save state would hide, because a save state already has the scene or archive in RAM.</p>
   <aside class="callout callout-limit">
     <p class="callout-title">Limits of the runtime tests</p>
-    <p>The engine cannot execute injected MIPS, so hook features are covered by the disc oracle plus an emulator playtest instead.</p>
+    <p>The engine cannot execute injected MIPS, so hook features are tested with the disc tests and by playing in an emulator.</p>
   </aside>
 </section>
 
@@ -234,7 +234,7 @@
   <h2>Game data</h2>
   <ul class="bullets">
     <li>The crate never embeds, commits or redistributes game bytes. Injected routines are the project's own code; item and equipment ids come from the user's disc at patch time.</li>
-    <li>A patched <code>.bin</code> contains Sony data and is never committed. The distribution form is a patcher plus seed, or the PPF the CLI emits. A PPF holds only the differences between the user's original disc and the patched one, and it is useless without the original.</li>
+    <li>A patched <code>.bin</code> contains Sony data and is never committed. Share a seed for the patcher, or the PPF that the CLI writes. A PPF holds only the differences between the user's original disc and the patched one, and it is useless without the original.</li>
   </ul>
 </section>
 

@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; delilas features</div>
   <h1>Randomizer: the Delilas features</h1>
-  <p class="lede">Three <a href="randomizer.html">patcher</a> features are built around the Delilas siblings - Gi, Lu and Che, three recurring bosses. This page describes for modders what each feature edits, and how it works as a whole.</p>
+  <p class="lede">Three <a href="randomizer.html">patcher</a> features use the Delilas siblings Gi, Lu and Che, three recurring bosses. This page describes for modders what each feature edits and how it works.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
@@ -12,8 +12,8 @@
     <thead><tr><th>Feature</th><th>Flag</th><th>What the player gets</th></tr></thead>
     <tbody>
       <tr><td><a href="#delilas-challenge">Delilas Challenge</a></td><td><code>--delilas-challenge</code></td><td>a fourth Muscle Dome enrollment option: a two-round arena course (Che and Lu together, then Gi) paying 5000 coins and a reward item</td></tr>
-      <tr><td><a href="randomizer-delilas-challenge.html#reward">Custom items</a></td><td><code>--custom-items</code></td><td>three new items in cut item slots; standalone, and the course's reward when both are set</td></tr>
-      <tr><td><a href="#delilas-party-swap">Delilas party swap</a></td><td><code>--delilas-party V,N,G</code></td><td>play as the siblings: the party wears their battle models, names, voices and elements, and the story duels field Vahn, Noa and Gala instead</td></tr>
+      <tr><td><a href="randomizer-delilas-challenge.html#reward">Custom items</a></td><td><code>--custom-items</code></td><td>three new items in unused item slots; also the course's reward if both are set</td></tr>
+      <tr><td><a href="#delilas-party-swap">Delilas party swap</a></td><td><code>--delilas-party V,N,G</code></td><td>play as the siblings: the party has their battle models, names, voices and elements, and the opponents in the story duels are Vahn, Noa and Gala</td></tr>
     </tbody>
   </table>
   </div>
@@ -22,22 +22,22 @@
   <div class="cli"><code>legaia-patcher randomize --input DISC.bin --delilas-party gi,lu,che --delilas-moves delilas</code></div>
   <ul class="bullets">
     <li>Sub-options of the swap are <code>--delilas-moves hybrid|delilas</code>, <code>--delilas-arts-voice original|adjusted|removed</code> and <code>--delilas-che-hammer</code>.</li>
-    <li>Two read-only checkers ship with them: <code>legaia-patcher delilas-verify</code> and <code>delilas-audit</code>.</li>
+    <li>Two read-only commands check the result: <code>legaia-patcher delilas-verify</code> and <code>delilas-audit</code>.</li>
     <li>All three features also run in the in-browser <a href="rom-patcher.html">ROM patcher</a>, with no command line.</li>
     <li>The shared write path is on <a href="randomizer-internals.html">Randomizer: internals</a>, the injected-code arenas on <a href="randomizer-code-hooks.html#arena">Randomizer: code hooks</a>, and the <a href="randomizer.html#group-hooks">randomizer page</a> lists the hook options.</li>
   </ul>
-  <p>Three pages describe the passes for someone changing or extending them:</p>
+  <p>Three pages describe the details for changing or extending the features:</p>
   <ul class="bullets">
     <li><a href="randomizer-delilas-challenge.html">The Challenge course</a>: its menu, its arena course, its battle rules, and the reward with the custom items.</li>
     <li><a href="randomizer-delilas-models.html">Models, poses and voices</a> of the party swap, with the enemy side, the story scenes and the saves.</li>
     <li><a href="randomizer-delilas-arts.html">The signature arts</a>: the art itself, the element, the move set, and the retail cast route.</li>
   </ul>
   <h3 id="terms">Terms</h3>
-  <p>The sections below are written for someone changing or extending these mods, and they use the patcher's vocabulary. The <a href="randomizer.html#terms">randomizer page</a> defines the rest (tier, code hook, arena, PPF), and the glossary has <a href="../reference/glossary.html#t-hook">hook, detour and cave</a> and <a href="../reference/glossary.html#t-arena">arena</a> in one place.</p>
+  <p>The sections below use some terms of the patcher. The <a href="randomizer.html#terms">randomizer page</a> defines the rest (tier, code hook, arena, PPF), and the glossary has <a href="../reference/glossary.html#t-hook">hook, detour and cave</a> and <a href="../reference/glossary.html#t-arena">arena</a> in one place.</p>
   <dl class="kv terms">
     <dt>PROT</dt><dd>the disc archive <code>PROT.DAT</code>, addressed by entry number; 0898 is the battle overlay, 0977 the Muscle Dome arena overlay</dd>
     <dt>SCUS</dt><dd>the executable <code>SCUS_942.54</code></dd>
-    <dt><a href="../reference/glossary.html#t-cave">Cave</a></dt><dd>injected code hosted in bytes nothing references</dd>
+    <dt><a href="../reference/glossary.html#t-cave">Cave</a></dt><dd>unused bytes that contain injected code</dd>
     <dt><code>koin1</code></dt><dd>the Sol casino scene that holds the dome clerk</dd>
     <dt><a href="../reference/glossary.html#t-man">MAN</a></dt><dd>a scene's script-and-placement file</dd>
   </dl>
@@ -45,14 +45,14 @@
 
 <section class="doc-section" id="delilas-challenge" data-doc="delilas-challenge">
   <h2>Delilas Challenge</h2>
-  <p><code>--delilas-challenge</code> adds a new dome <em>course</em> of two rounds - <strong>Che and Lu together (1v2), then Gi (1v1)</strong> - paying 5000 coins into the dome winnings counter on a full clear, plus a <a href="randomizer-delilas-challenge.html#reward">reward item</a>. Retail has no such fight: the Nivora Ravine duels are solo, and no retail formation fields two distinct Delilas.</p>
-  <p>It is a dome course rather than a scripted battle because a normal battle staged from <code>koin1</code> freezes on any spell: that scene never installs battle-effect, summon or player-magic asset residency - the same reason the <a href="../subsystems/minigame-muscle-dome.html">Muscle Dome</a> disables magic.</p>
-  <p>The feature is two halves that always ship together:</p>
+  <p><code>--delilas-challenge</code> adds a new dome <em>course</em> of two rounds - <strong>Che and Lu together (1v2), then Gi (1v1)</strong> - paying 5000 coins into the dome winnings counter on a full clear, plus a <a href="randomizer-delilas-challenge.html#reward">reward item</a>. Retail has no such fight: each Nivora Ravine duel is against one sibling, and no retail formation has two different Delilas.</p>
+  <p>It is a dome course because a normal battle started from <code>koin1</code> freezes on any spell: that scene never loads the battle-effect, summon or player-magic assets. The <a href="../subsystems/minigame-muscle-dome.html">Muscle Dome</a> disables magic for the same reason.</p>
+  <p>The feature has two parts that are always applied together:</p>
   <ul class="bullets">
     <li>a <code>koin1</code> script edit (<a href="randomizer-delilas-challenge.html#koin1-menu">the menu and warp</a>);</li>
     <li>an arena code injection (<a href="randomizer-delilas-challenge.html#arena-course">the arena course</a>).</li>
   </ul>
-  <p>It is seedless, re-applying it is a no-op, and it is on in the web patcher's Balanced and Full Chaos presets.</p>
+  <p>It needs no seed, applying it again changes nothing, and it is on in the web patcher's Balanced and Full Chaos presets.</p>
   <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 880 360" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Delilas Challenge flow. The koin1 clerk's fourth who-menu option, gated on story flag 0x378, shows a confirm picker that sets the dome-active flag 0x509 and the course-3 request flag 0x539 and clears the three course-unlock flags, then runs the retail arena warp. The arena's seed hook turns the request into course 3, course word 0x131. Round 0 fields Che and Lu as slim clones; a win leads to round 1 against Gi, course word 0x132; a win there settles through the cleared latch and pays 5000 coins plus the reward and sets flag 0x50A, and the koin1 award ceremony names the reward. A loss in either round goes through the dome's own loss scenes, winnings halved, back to Sol.">
       <defs><marker id="rdl-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -112,8 +112,8 @@
 
 <section class="doc-section" id="delilas-party-swap" data-doc="delilas-party-swap">
   <h2>Delilas party swap</h2>
-  <p><code>--delilas-party gi,lu,che</code> (any permutation, in Vahn, Noa, Gala order) swaps the playable party's battle identity with the siblings. Each character keeps their own stats, magic and story but wears the mapped sibling's battle model, name, voice and element. In exchange each sibling's monster block is rebuilt around the mapped hero's model, so the three Nivora Ravine duels and the Muscle Dome Master legs field Vahn, Noa and Gala. It is in no preset and ignores the seed.</p>
-  <p>The swap is possible because both pose systems use flat per-part rigid transforms addressed by <strong>part index</strong>, and both texture systems are 4bpp indices with 16-colour palettes. A same-part-count model therefore inherits every clip.</p>
+  <p><code>--delilas-party gi,lu,che</code> (any permutation, in Vahn, Noa, Gala order) exchanges the party with the siblings in battle. Each character keeps their own stats, magic and story but gets the sibling's battle model, name, voice and element. Each sibling's monster block is rebuilt with the hero's model, so the opponents in the three Nivora Ravine duels and the Muscle Dome Master legs are Vahn, Noa and Gala. It is in no preset and ignores the seed.</p>
+  <p>The swap is possible because both pose systems use flat per-part rigid transforms addressed by <strong>part index</strong>, and both texture systems are 4bpp indices with 16-colour palettes. A model with the same number of parts can therefore use every clip.</p>
   <div class="table-wrap">
   <table class="stack">
     <thead><tr><th>Pass</th><th>What it rewrites</th><th>Disc oracle</th></tr></thead>
@@ -132,8 +132,8 @@
   </table>
   </div>
   <div class="callout callout-warn">
-    <p class="callout-title">Exclusive with the Challenge</p>
-    <p>Both features edit the AI picker's Delilas arm: the Challenge detours one word of it, and the swap's enemy-side conversion rewrites the body and refuses an arm that is neither retail nor its own. The CLI and the site patcher reject the pair before writing anything. Menu portraits and battle HUD faces stay retail.</p>
+    <p class="callout-title">Not possible together with the Challenge</p>
+    <p>Both features edit the Delilas branch of the AI picker. The Challenge replaces one word of it with a jump. The swap rewrites the whole branch, and refuses one that is neither the retail version nor its own. The CLI and the site patcher reject the combination before writing anything. Menu portraits and battle HUD faces do not change.</p>
   </div>
 </section>
 

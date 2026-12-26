@@ -369,7 +369,7 @@ hit drain it, down to zero. Range `-200..=200`. Patched sites:
 
 <a id="the-signed-accrual-tail"></a>
 Negative values of both options need a floor at zero that retail does not have; see [the signed
-accrual tail](../randomizer-internals.md#the-signed-accrual-tail).
+accrual tail](../randomizer-internals.md#negative-ap-values).
 
 ### Oscillating AP costs
 

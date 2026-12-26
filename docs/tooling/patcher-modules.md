@@ -700,7 +700,7 @@ raw battle-action overlay (PROT 0898) and uses no injected code, so it combines 
 
 A negative value also rewrites the shared add and clamp tail into a signed add with a floor at
 zero, and moves retail's over-100 branch into the AP-Boost-1 block, which a negative value makes
-unreachable ([the signed accrual tail](randomizer-internals.md#the-signed-accrual-tail)). The
+unreachable ([negative AP values](randomizer-internals.md#negative-ap-values)). The
 build is checked before writing, the setting can be changed again later, and `32` restores the
 original bytes. Disc oracle `crates/patcher/tests/spirit_ap_real.rs`.
 

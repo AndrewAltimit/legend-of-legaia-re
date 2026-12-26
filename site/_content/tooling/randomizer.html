@@ -70,12 +70,12 @@
 <section class="doc-section" id="glance">
   <h2>Summary</h2>
   <dl class="kv">
-    <dt>Two front ends</dt><dd>The <a href="rom-patcher.html">browser patcher</a> (nothing uploaded; presets or fine-tuning) and the <code>legaia-patcher</code> <a href="#cli">CLI</a> (scriptable). Both can write a patch file (<code>.ppf</code>) to share. Same code, same bytes for the same seed.</dd>
-    <dt>Editing rule</dt><dd>Same-size in place - the disc layout never moves. Only door retargets and place renames resize a record, through the <a href="../formats/man-relocation.html">MAN relocation engine</a>. Anything that cannot re-pack into its footprint is skipped and reported.</dd>
+    <dt>Two front ends</dt><dd>The <a href="rom-patcher.html">browser patcher</a> (nothing uploaded; presets or fine-tuning) and the <code>legaia-patcher</code> <a href="#cli">CLI</a> (scriptable). Both can write a patch file (<code>.ppf</code>) to share. Both use the same code, and the same seed gives the same result.</dd>
+    <dt>Editing rule</dt><dd>Edits keep the size of the data, so the disc layout does not change. Only changed doors and place names resize a record, with the <a href="../formats/man-relocation.html">MAN relocation engine</a>. Anything that does not fit in its space after compression is skipped and reported.</dd>
     <dt>Disc</dt><dd>USA only (<code>SCUS-94254</code>); a PAL disc is refused.</dd>
     <dt>Crate</dt><dd><code>crates/patcher</code> (<code>legaia_patcher</code>), built on <code>psx_lzs::compress</code>, <code>psx_iso::write</code> and <code>DiscPatcher</code>. Internals: <a href="randomizer-internals.html">randomizer internals</a>.</dd>
-    <dt>Sony bytes</dt><dd>None ship. A PPF carries only the deltas between your disc and the patched one.</dd>
-    <dt>Engine</dt><dd>Never involved - the disc is edited and retail (or the port) plays it. Exception: <a href="#seru-trade">Seru trading</a>, whose vendor UI the port draws.</dd>
+    <dt>Sony bytes</dt><dd>None are included. A PPF contains only the differences between your disc and the patched one.</dd>
+    <dt>Engine</dt><dd>Not involved: the patcher edits the disc, and the original game or the port plays it. One exception is <a href="#seru-trade">Seru trading</a>, where the port draws the shop screen.</dd>
   </dl>
 </section>
 
@@ -85,19 +85,19 @@
   <dl class="kv">
     <dt>Goes in</dt><dd>Your disc (<code>--input</code>, a raw Mode 2/2352 <code>.bin</code> or a <code>.cue</code>) and a seed (<code>--seed</code>, a number or any string, which is hashed).</dd>
     <dt>Comes out</dt><dd>A portable PPF (<code>--patch</code>, default <code>&lt;input&gt;.ppf</code>); optionally a patched <code>.bin</code> + <code>.cue</code> (<code>--output</code>) and a spoiler-safe TOML run record (<code>--manifest</code>).</dd>
-    <dt>Repeatable</dt><dd>The resolved seed is always printed, so a run reproduces byte-for-byte.</dd>
+    <dt>Repeatable</dt><dd>The resolved seed is always printed, so you can repeat a run and get the same bytes.</dd>
   </dl>
   <p>A typical session is three commands: randomize, check the patch against the disc, and (optionally) list what a feature would touch.</p>
   <div class="cli"><code>legaia-patcher randomize --input DISC.bin --seed myrun --drops shuffle --encounters shuffle --chests shuffle --shops shuffle --steals shuffle --doors shuffle --door-coupling coupled --starting-items 3 --patch run.ppf --manifest run.toml</code></div>
   <div class="cli"><code>legaia-patcher verify --input DISC.bin --patch run.ppf</code></div>
   <div class="cli"><code>legaia-patcher chests --input DISC.bin</code></div>
-  <p><code>verify</code> applies the patch to a copy and sanity-checks it; <code>chests</code> is one of the read-only listings below.</p>
+  <p><code>verify</code> applies the patch to a copy and checks the result; <code>chests</code> is one of the read-only listings below.</p>
   <h3 id="cli-subcommands">Subcommands</h3>
   <table class="layout">
     <thead><tr><th>Subcommand</th><th>Does</th></tr></thead>
     <tbody>
       <tr><td>randomize</td><td>Applies every flag in the feature blocks below. <code>--dry-run</code> plans without writing; <code>--allow-region-mismatch</code> overrides the USA-disc check.</td></tr>
-      <tr><td>verify</td><td>Applies a PPF to a copy of your disc and confirms it still parses end to end - a recipient's check.</td></tr>
+      <tr><td>verify</td><td>Applies a PPF to a copy of your disc and confirms that it can still be read completely. Use it to check a patch that you received.</td></tr>
       <tr><td>monster-block</td><td><code>--dump</code> one monster's decoded record for hex editing; <code>--write</code> re-packs it into its slot. Walkthrough: <a href="../guides/modding-and-translation.html">modding guide</a>.</td></tr>
       <tr><td>tim-list, tim-export, tim-replace</td><td><a href="#texture-replacement">Texture replacement</a>.</td></tr>
       <tr><td>monster-model</td><td><a href="#custom-models">Custom monster models</a> (export / import).</td></tr>
@@ -105,7 +105,7 @@
     </tbody>
   </table>
   <h3 id="cli-listings">Read-only listings</h3>
-  <p>The listing subcommands change nothing. Each prints the population one feature edits, with item and scene names read off your disc, so you can see what a flag would touch before using it:</p>
+  <p>The listing subcommands change nothing. Each prints the entries that one feature edits, with item and scene names from your disc, so you can see what a flag would touch before using it:</p>
   <p><code>drops</code>, <code>chests</code>, <code>steals</code>, <code>shops</code>, <code>casino</code>, <code>doors</code>, <code>house-doors</code>, <code>map-doors</code>, <code>starting-items</code>, <code>monster-stats</code>, <code>move-powers</code>, <code>affinity</code>, <code>spell-costs</code>, <code>arts</code>, <code>equip-bonuses</code>, <code>weapon-specialty</code>, <code>equipment</code>, <code>fishing</code>, <code>locations</code>, <code>earth-egg</code>.</p>
   <h3 id="cli-flags">Flags</h3>
   <p>Mode flags (<code>--drops</code>, <code>--encounters</code>, &hellip;) take <code>shuffle</code> / <code>random</code> / <code>none</code>; the rest are toggles or values. Each flag is documented in its feature block.</p>
@@ -123,18 +123,18 @@
 
 <section class="doc-section" id="group-loot">
   <h2>Loot &amp; economy</h2>
-  <p>These options change monster drops, chests, shops, the casino and what the Evil God Icon steals. Quest and story items always stay put, so a re-rolled game is finishable.</p>
+  <p>These options change monster drops, chests, shops, the casino and what the Evil God Icon steals. Quest and story items never move, so you can always finish the game.</p>
 </section>
 
 <section class="doc-section" id="drops">
   <h3>Monster drops</h3>
-  <p>Every monster has one drop slot (item + chance); the pass deals those slots out again across the roster.</p>
+  <p>Every monster has one drop (an item and a chance). This option gives the drops to different monsters.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
-    <tbody><tr><td>--drops</td><td>shuffle / random / none</td><td>Shuffle preserves the drop economy; random draws from real, named items, never Meta, Terra or Ozma.</td></tr></tbody>
+    <tbody><tr><td>--drops</td><td>shuffle / random / none</td><td>Shuffle keeps the same drops overall; random draws from real, named items, never Meta, Terra or Ozma.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><a href="#how">Tier B</a> (inside an LZS slot). The drop is the byte pair at <code>+0x48</code> (item) / <code>+0x49</code> (chance) of the decoded monster record; each edit is decompress &rarr; mutate &rarr; recompress &rarr; zero-pad of that monster's slot. A slot too tight to re-pack is skipped and reported. See <a href="../formats/battle-data-pack.html">battle data pack</a> and the <a href="../writeups/disc-patching/b-lzs-slots.html">tier B write-up</a>.</p>
+    <p><a href="#how">Tier B</a> (inside an LZS slot). The drop is the byte pair at <code>+0x48</code> (item) / <code>+0x49</code> (chance) of the decoded monster record; each edit is decompress &rarr; mutate &rarr; recompress &rarr; zero-pad of that monster's slot. A record that no longer fits in its slot is skipped and reported. See <a href="../formats/battle-data-pack.html">battle data pack</a> and the <a href="../writeups/disc-patching/b-lzs-slots.html">tier B write-up</a>.</p>
   </div></details>
 </section>
 
@@ -149,7 +149,7 @@
     </tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><a href="#how">Tier E</a> (rodata-gap code) code hook. A record has one drop slot, so no data edit can make a monster drop two things; instead the battle-end reward routine is detoured after it grants the normal drop. The injected routine rolls <code>rand() % 100 &lt; chance</code> with the battle RNG, picks an id from an embedded equipment table, adds it, replays the two displaced instructions and returns. It runs once per battle.</p>
+    <p><a href="#how">Tier E</a> (rodata-gap code) code hook. A record has only one drop slot, so a second drop needs new code: the battle-end reward routine jumps to an added routine after it gives the normal drop. The injected routine rolls <code>rand() % 100 &lt; chance</code> with the battle RNG, picks an id from an embedded equipment table, adds it, replays the two displaced instructions and returns. It runs once per battle.</p>
     <p>Equipment ids are recovered by <strong>name</strong>: the curated <a href="../reference/gamedata.html">gamedata</a> weapon / armor / accessory names are matched case-insensitively against the disc's own item-name table, so no Sony bytes ship.</p>
     <p>The chance is the same for every battle and every monster, and each piece in the table is equally likely, whatever its price. The piece goes straight into the bag; the victory screen does not name it.</p>
   </div></details>
@@ -157,7 +157,7 @@
 
 <section class="doc-section" id="chests">
   <h3>Treasure chests</h3>
-  <p>A chest's item and the message announcing it are reassigned together, so the text always names what you got; keys, quest tools, letters and every other progression item stay where they are.</p>
+  <p>A chest's item and its message are changed together, so the text always names the item you get. Keys, quest tools, letters and all other items needed for the story stay where they are.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody>
@@ -166,26 +166,26 @@
     </tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><a href="#how">Tier C</a> (script operand). A chest grants its item through the field VM's <code>GIVE_ITEM</code> opcode <code>0x39</code>, a single inline operand byte in the scene's script.</p>
-    <p>The sites are found by an opcode-aware walk that skips inline dialogue segments (a byte scan would false-hit a <code>0x39</code> inside text) and is bounded to each record.</p>
+    <p><a href="#how">Tier C</a> (script operand). A chest grants its item through the field VM's <code>GIVE_ITEM</code> opcode <code>0x39</code>, which has the item id as one operand byte in the scene's script.</p>
+    <p>The sites are found by reading the script opcode by opcode within each record. Inline dialogue is skipped, because a simple byte search would also find a <code>0x39</code> inside text.</p>
     <p>The chest's announcement names the item again through a separate dialogue token <code>0xC2 &lt;id&gt;</code>; both bytes are rewritten together (<em>display vs grant</em>) so the flavour text matches the grant.</p>
-    <p>Scenes arrive as either a bundle MAN or a raw streaming chunk; both carriers are walked, so the streamed dungeons (Mt. Rikuroa, Mt. Balden) join the pool. A scene too tight to re-pack keeps its items and its ids leave the shuffle pool.</p>
-    <p><strong>Keep-static items.</strong> The protected set is derived from the disc, not a hand list: every named item the item table prices at <code>0</code> (the game's own &ldquo;never sold&rdquo; marker) minus the chest-found gear that is merely unsold (the Ra-Seru set and the Astral Sword). A protected chest keeps its item and its id never enters another chest.</p>
+    <p>A scene is stored either as a bundle MAN or as a raw streaming chunk. Both are read, so the streamed dungeons (Mt. Rikuroa, Mt. Balden) are included. A scene that does not fit after compression keeps its items, and they are removed from the shuffle.</p>
+    <p><strong>Keep-static items.</strong> The protected items are found from the disc: every named item with a price of <code>0</code> in the item table (which means that it is never sold), except the gear that is found in chests and not sold (the Ra-Seru set and the Astral Sword). A protected chest keeps its item and its id never enters another chest.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="shops">
   <h3>Town shops (what stores sell)</h3>
-  <p>Each store's stock list is rewritten across every shop on the disc; quest items never appear, and gear that is normally chest-only is given a price so it can.</p>
+  <p>The stock of every shop on the disc is changed. Quest items never appear. Gear that is normally found only in chests gets a price, so that shops can sell it.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody><tr><td>--shops</td><td>shuffle / random / none</td><td>Random draws from the sellable (priced &gt; 0) pool.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
     <p><a href="#how">Tier C</a> (script operand). A gold merchant's stock is inline in the scene MAN, in the payload of field-VM op <code>0x49</code> sub-op <code>0</code>: <code>[u8 count][count &times; u8 item_id][ASCII name\0]</code>.</p>
-    <p>Sites are found by a <strong>signature scan</strong> rather than an opcode walk, because a confirm-picker ahead of the op desyncs a linear walk; strict validation (sub-op byte, small count, non-zero ids, printable name, id names a real item) rules out false hits.</p>
+    <p>Sites are found by a <strong>signature scan</strong>, because a confirm prompt before the op makes it impossible to read the script opcode by opcode. Strict checks (sub-op byte, small count, non-zero ids, printable name, id names a real item) exclude wrong matches.</p>
     <p>Item ids are rewritten same-size and the MAN recompressed.</p>
-    <p>The chest-only Ra-Seru gear and Astral Sword ship at price 0, so the pass first prices them (approximated from the nearest priced gear of the same type) with a same-size SCUS edit.</p>
+    <p>The chest-only Ra-Seru gear and Astral Sword ship at price 0, so the patcher first gives them a price (taken from the nearest priced gear of the same type) with a same-size SCUS edit.</p>
   </div></details>
 </section>
 
@@ -194,40 +194,40 @@
   <p>The casino counter's prizes are shuffled. Each prize keeps its coin price and the story point that unlocks it, so new prizes still appear as you play.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
-    <tbody><tr><td>--casino</td><td>shuffle / random / none</td><td>Whole records move, so price + gate stay with the prize.</td></tr></tbody>
+    <tbody><tr><td>--casino</td><td>shuffle / random / none</td><td>Whole records move, so price and unlock condition stay with the prize.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><a href="#how">Tier A</a> (static table). The prize list is a static table in the menu overlay's data segment (PROT entry 899, stored raw): four <code>0x60</code>-byte blocks of 8-byte <code>[u16 item][u16 story-gate][u32 coin-price]</code> records. It debits the casino <strong>coin</strong> bank, not gold, which is how it is told apart from a merchant. Same-size raw edit, no LZS.</p>
+    <p><a href="#how">Tier A</a> (static table). The prize list is a static table in the menu overlay's data segment (PROT entry 899, stored raw): four <code>0x60</code>-byte blocks of 8-byte <code>[u16 item][u16 story-gate][u32 coin-price]</code> records. It takes casino <strong>coins</strong> and not gold, which distinguishes it from a merchant. Same-size raw edit, no LZS.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="steals">
   <h3>Steal items (Evil God Icon)</h3>
-  <p>What each monster carries for the Evil God Icon changes; the odds of stealing it never do.</p>
+  <p>Changes which item you can steal from each monster with the Evil God Icon. The chance to steal does not change.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody><tr><td>--steals</td><td>shuffle / random / none</td><td>Chance byte preserved per monster.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><a href="#how">Tier A</a> (static table). The <a href="../formats/steal-table.html">steal table</a> is a static <code>SCUS_942.54</code> table of <code>[chance, item]</code> per 1-based monster id - not part of the monster record. The item byte is overwritten straight into the executable; nothing can overflow, so nothing is ever skipped.</p>
+    <p><a href="#how">Tier A</a> (static table). The <a href="../formats/steal-table.html">steal table</a> is a static <code>SCUS_942.54</code> table of <code>[chance, item]</code> per 1-based monster id. It is separate from the monster record. The item byte is overwritten in the executable. The size never changes, so nothing is skipped.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="fishing-prices">
   <h3>Fishing prize prices</h3>
-  <p>Reprice any prize at the Buma and Vidna fishing exchanges; a prize only appears once you can afford it, so the price also moves when it shows up.</p>
+  <p>Sets the price of any prize at the Buma and Vidna fishing exchanges. A prize appears only once you can afford it, so the price also affects when you see it.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody><tr><td>--fishing-price</td><td>ITEM=POINTS, repeatable</td><td>e.g. <code>0x6F=500</code>. A prize sold at both venues is one row.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><a href="#how">Tier A</a> (static table). Each prize is a raw 12-byte row <code>[u32 limit][u32 price][u32 item]</code> in the fishing-exchange table (parser <code>legaia_minigame_formats::fishing_exchange</code>); rows can be repriced, not added, removed or swapped. See the <a href="../minigames.html">fishing minigame</a> and the <a href="../writeups/spirit-fish.html">spirit fish write-up</a>.</p>
+    <p><a href="#how">Tier A</a> (static table). Each prize is a raw 12-byte row <code>[u32 limit][u32 price][u32 item]</code> in the fishing-exchange table (parser <code>legaia_minigame_formats::fishing_exchange</code>); only the price of a row can be changed; rows cannot be added, removed or swapped. See the <a href="../minigames.html">fishing minigame</a> and the <a href="../writeups/spirit-fish.html">spirit fish write-up</a>.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="earth-egg">
   <h3>Earth Egg coin threshold</h3>
-  <p>Set how many casino coins the Sol Tower Prize Counter demands for the Earth Ra-Seru Egg (retail 100,000); the game debits exactly that many.</p>
+  <p>Sets how many casino coins the Sol Tower Prize Counter asks for the Earth Ra-Seru Egg (100,000 in the original game). The game takes the same number of coins.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody><tr><td>--earth-egg-price</td><td>1 &ndash; 8,388,608</td><td>A hidden scripted exchange, not a casino-table row.</td></tr></tbody>
@@ -239,41 +239,41 @@
 
 <section class="doc-section" id="group-fights">
   <h2>Fights</h2>
-  <p>What jumps you on the road, how tough it is, how hard its specials hit and which element beats which. The shuffles move values between monsters; the sliders scale every monster together, ignore the seed, and compose with the shuffles.</p>
+  <p>These options change which monsters you meet, how strong they are, how much damage their special attacks do, and which element is strong against which. The shuffles move values between monsters. The sliders scale every monster equally, do not depend on the seed, and can be combined with the shuffles.</p>
 </section>
 
 <section class="doc-section" id="encounters">
   <h3>Random encounters</h3>
-  <p>Each area's random formations are refilled from its own roster, from anywhere in its kingdom, or from the whole disc; bosses and story fights are never touched, and an over-strong monster dropped into an early area arrives alone.</p>
+  <p>The random encounters of each area get new monsters: from the same area, from the same kingdom, or from the whole disc. Bosses and story fights never change. If a very strong monster is placed in an early area, it appears alone.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody>
-      <tr><td>--encounters</td><td>shuffle / random / none</td><td>Shuffle conserves the scope-wide monster census.</td></tr>
-      <tr><td>--encounter-scope</td><td>scene (default) / kingdom / world</td><td>A scene's kingdom is the one whose leg of the story it is played in.</td></tr>
-      <tr><td>--no-solo-strong-encounters</td><td>toggle</td><td>Opts out of the solo pass (on by default).</td></tr>
+      <tr><td>--encounters</td><td>shuffle / random / none</td><td>Shuffle keeps the number of each monster within the scope.</td></tr>
+      <tr><td>--encounter-scope</td><td>scene (default) / kingdom / world</td><td>A scene belongs to the kingdom where the story takes place when you play it.</td></tr>
+      <tr><td>--no-solo-strong-encounters</td><td>toggle</td><td>Turns off the rule that strong monsters appear alone (on by default).</td></tr>
       <tr><td>--solo-strong-threshold</td><td>percent, default 200</td><td>A pack whose strongest member exceeds this share of the area's norm collapses to one enemy.</td></tr>
     </tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><a href="#how">Tier C</a> (script operand). Formations are <a href="../formats/encounter.html">encounter records</a> <code>[3 reserved][u8 count][u8 ids]</code> inside the scene MAN; monster id bytes are rewritten and the stream recompressed. Both MAN carriers are walked (bundle MAN and raw streaming chunk), so the v12-family dungeons are covered.</p>
-    <p><strong>Boss protection.</strong> A formation is random only if some region with a non-zero encounter rate reaches it; formations the script starts by index (bosses, story fights) stay byte-identical and never enter a donor pool. An explicit id guard pins Gimard, whose tutorial formation a rate&gt;0 region happens to span.</p>
-    <p><strong>Kingdoms.</strong> The partition is a table keyed by CDNAME label, resolved against the disc at run time. Block order is not kingdom order: Mt. Rikuroa, East Voz Forest, Zeto's Dungeon and the Ancient Wind Cave are Drake scenes filed after <code>map01</code>, past Conkram is a Karisto scene filed among the Sebucus towns, and the Fire Path, Mt. Letona and the Sky Gardens are Sebucus scenes filed after <code>map02</code>.</p>
-    <p>A scene carries the kingdom of the nearest overworld its doors are reached from; the late-story returns to Drake ground (Rim Elm under the Juggernaut, the Rim Elm revisit, the endings) count with Karisto. Patches made before v1.44.0 partitioned on block order, so Sebucus areas such as Jeremi could draw Kemaro Lv2 and Slippery, past Conkram's monsters (Kemaro Lv2 also roams Jette's Fortress); re-patch to get the fixed pools.</p>
-    <p>Disc tests hold the table to the disc's own door graph (a walk of every scene's doors from the three overworlds), then randomize under kingdom scope over eight seeds in both modes and require every encounter cell to seat only monsters native to its kingdom. A browser-side test runs the Balanced preset through the page's own stage driver and checks the finished image the same way.</p>
-    <p><strong>Solo-strong pass.</strong> Each monster is scored by its combat-stat budget; each area's baseline is the mean of its <em>original</em> random monsters, taken per MAN carrier so the streaming-only dungeons (Mt. Rikuroa among them) are covered too. Any multi-monster random formation whose strongest member clears the threshold is cut to that monster alone (same-size: count set to 1, rest zeroed). Wider scopes work because the battle loader streams any monster's slot by id on demand.</p>
+    <p><a href="#how">Tier C</a> (script operand). Formations are <a href="../formats/encounter.html">encounter records</a> <code>[3 reserved][u8 count][u8 ids]</code> inside the scene MAN; monster id bytes are rewritten and the stream recompressed. Both kinds of MAN are read (bundle MAN and raw streaming chunk), so the v12-family dungeons are included.</p>
+    <p><strong>Boss protection.</strong> A formation is random only if some region with a non-zero encounter rate reaches it; formations the script starts by index (bosses, story fights) stay byte-identical and never enter a donor pool. Gimard is protected by id, because his tutorial formation is inside a region with a rate above 0.</p>
+    <p><strong>Kingdoms.</strong> The partition is a table keyed by CDNAME label, resolved against the disc at run time. The order of the blocks does not match the kingdoms: Mt. Rikuroa, East Voz Forest, Zeto's Dungeon and the Ancient Wind Cave are Drake scenes filed after <code>map01</code>, past Conkram is a Karisto scene filed among the Sebucus towns, and the Fire Path, Mt. Letona and the Sky Gardens are Sebucus scenes filed after <code>map02</code>.</p>
+    <p>A scene belongs to the kingdom of the nearest overworld from which its doors can be reached. The late returns to Drake (Rim Elm under the Juggernaut, the Rim Elm revisit, the endings) count as Karisto. Patches made before v1.44.0 used the block order, so Sebucus areas such as Jeremi could get Kemaro Lv2 and Slippery, which are monsters of past Conkram (Kemaro Lv2 is also in Jette's Fortress). Patch your disc again to correct this.</p>
+    <p>Tests with the disc compare the table with the disc's doors, followed from the three overworlds. They then randomize with kingdom scope, with eight seeds in both modes, and check that every encounter has only monsters from its kingdom. A browser test applies the Balanced preset with the page's code and checks the finished image in the same way.</p>
+    <p><strong>Strong monsters alone.</strong> Each monster gets a score from its combat stats. The norm of an area is the mean score of its <em>original</em> random monsters, calculated separately for each MAN so that dungeons that exist only as streaming chunks (such as Mt. Rikuroa) are included. If the strongest monster of a random group is above the threshold, the group is reduced to that monster (same size: the count is set to 1 and the rest to zero). Monsters from other areas can be used because the battle loader loads any monster's slot by id when needed.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="monster-stats">
   <h3>Monster combat stats</h3>
-  <p>Each stat column is dealt out again across the roster, so the total difficulty budget is unchanged but individual monsters are stronger or weaker than in retail; tutorial enemies and story bosses keep their numbers.</p>
+  <p>Each stat is shuffled between the monsters. The total stays the same, but single monsters are stronger or weaker than in the original game. Tutorial enemies and story bosses keep their stats.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody><tr><td>--monster-stats</td><td>shuffle / random / none</td><td>HP / MP / ATK / DEF&uarr; / DEF&darr; / INT / SPD; AGL untouched.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><a href="#how">Tier B</a> (inside an LZS slot). Stats are <code>u16</code> halfwords at fixed offsets of the decoded monster record (HP <code>+0x0C</code>, MP <code>+0x10</code>, then ATK / DEF&uarr; / DEF&darr; / INT / SPD). The pass is column-wise: shuffle permutes one stat across the roster (multiset preserved), random draws each cell from that column.</p>
-    <p>The AGL action gauge (<code>+0x0E</code>) is excluded because it gates the AI's action economy. Protected ids (the Rim Elm sparring partner, the first wild Piura, every story-boss form) are neither source nor target. Each slot re-packs to <code>0x14000</code>.</p>
+    <p><a href="#how">Tier B</a> (inside an LZS slot). Stats are <code>u16</code> halfwords at fixed offsets of the decoded monster record (HP <code>+0x0C</code>, MP <code>+0x10</code>, then ATK / DEF&uarr; / DEF&darr; / INT / SPD). Each stat is handled separately: shuffle exchanges its values between the monsters, and random draws each value from the existing ones.</p>
+    <p>The AGL action gauge (<code>+0x0E</code>) is excluded because it decides how many actions an enemy gets. Protected ids (the Rim Elm sparring partner, the first wild Piura, every story-boss form) are neither source nor target. Each slot re-packs to <code>0x14000</code>.</p>
   </div></details>
 </section>
 
@@ -284,20 +284,20 @@
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody>
       <tr><td>--enemy-stat-scale</td><td>0.1 &ndash; 5 (retail 1)</td><td>Whole roster. Seedless; applied after <code>--monster-stats</code>.</td></tr>
-      <tr><td>&nbsp;&nbsp;stat=mult list</td><td><code>hp=3</code>, <code>attack=2,defense=0.5</code></td><td>Scales only the named stats.</td></tr>
+      <tr><td>&nbsp;&nbsp;stat=mult list</td><td><code>hp=3</code>, <code>attack=2,defense=0.5</code></td><td>Scales only the stats you name.</td></tr>
       <tr><td>&nbsp;&nbsp;regular: / boss: split</td><td><code>'regular:0.75|boss:2'</code></td><td>Each half may itself be a stat list.</td></tr>
     </tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
     <p><a href="#how">Tier B</a> (inside an LZS slot), same seven halfwords as the stat shuffle. Integer permille arithmetic (<code>(v * permille + 500) / 1000</code>), zero stays zero, non-zero floors at 1, saturates at <code>u16</code>.</p>
-    <p>Bosses <em>are</em> scaled, since they are the hardest fights, except the unwinnable Rim Elm sparring partner, pinned in both directions. AGL is left alone because scaling it would give enemies many more actions per round; EXP, gold and drops never move.</p>
-    <p>Which enemies are bosses is read off the disc through the encounter randomizer's mask (a monster seen only in script-started formations), unioned with the curated story-boss list for the mid-battle forms no formation names, and with the tutorial enemies forced back to regular. The loader's own fixed ATK / DEF / INT boost applies on top when a record becomes a live actor.</p>
+    <p>Bosses <em>are</em> scaled, since they are the hardest fights, except the Rim Elm sparring partner, who cannot be beaten and always keeps his stats. AGL is left alone because scaling it would give enemies many more actions per round; EXP, gold and drops do not change.</p>
+    <p>A monster counts as a boss if it appears only in formations started by a script, as in the encounter randomizer. A list of story bosses adds the forms that appear only during a battle, and tutorial enemies always count as regular. The loader's own fixed ATK / DEF / INT boost applies on top when a record becomes a live actor.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="exp-scale">
   <h3>Experience multiplier</h3>
-  <p>Every monster pays a multiple of its usual experience, on wins and on escapes alike; gold and drops are untouched.</p>
+  <p>Every monster gives a multiple of its usual experience, both when you win and when you escape. Gold and drops do not change.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody><tr><td>--exp-scale</td><td>0.1 &ndash; 5 (retail 1)</td><td>Seedless. Browser: Experience multiplier slider.</td></tr></tbody>
@@ -309,7 +309,7 @@
 
 <section class="doc-section" id="gold-scale">
   <h3>Gold multiplier</h3>
-  <p>Every monster pays a multiple of its usual gold; experience and drops are untouched.</p>
+  <p>Every monster gives a multiple of its usual gold. Experience and drops do not change.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody><tr><td>--gold-scale</td><td>0.1 &ndash; 5 (retail 1)</td><td>Seedless. Browser: Gold multiplier slider. Engine: the Gold rate row.</td></tr></tbody>
@@ -321,7 +321,7 @@
 
 <section class="doc-section" id="seru-catch-rate">
   <h3>Seru catch rate</h3>
-  <p>Replace the per-monster absorb odds with one flat chance - from &ldquo;every kill absorbs&rdquo; to &ldquo;never&rdquo;, for a run without Seru magic.</p>
+  <p>Sets one chance to absorb a Seru for all monsters, from always to never. Use 0 for a game without Seru magic.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody><tr><td>--seru-catch-rate</td><td>0 &ndash; 100 percent</td><td>Only the 63 capturable records change; the Ivory Book's +30 still applies.</td></tr></tbody>
@@ -333,20 +333,20 @@
 
 <section class="doc-section" id="enemy-attack-count">
   <h3>Enemy attack count</h3>
-  <p>Enemies swing more (or fewer) times per attack turn without changing how hard each hit lands; nothing drops below one hit.</p>
+  <p>Enemies attack more (or fewer) times per turn. The damage of each hit does not change, and there is always at least one hit.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody><tr><td>--enemy-attack-count</td><td>0.1 &ndash; 5 (retail 1)</td><td>Seedless. Movesets never change, only counts.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><a href="#how">Tier B</a> (inside an LZS slot). The hit count is not stored: the AI queues strikes while a per-round AGL budget (the record's AGL stat) affords each attack move's AGL-cost byte, bounded at 15.</p>
-    <p>The dial divides each retail-affordable cost byte by the multiplier (round half up) and clamps it to the budget, so an attacker always keeps at least one hit. Sentinel, overpriced and zero-cost entries and spell casts are byte-identical; AGL itself never moves, so this composes with the difficulty scale.</p>
+    <p><a href="#how">Tier B</a> (inside an LZS slot). The number of hits is not stored. The AI adds strikes as long as the monster's AGL for the round covers the AGL cost of the attack, up to 15.</p>
+    <p>The option divides each cost that retail can pay by the multiplier (round half up) and limits it to the monster's AGL, so there is always at least one hit. Special values, costs that are too high, zero costs and spell casts do not change. AGL does not change either, so the option can be combined with the difficulty scale.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="move-power">
   <h3>Special-attack power</h3>
-  <p>How hard enemy specials and Seru magic hit is redistributed across the moves; animations, effects and sounds stay with their move, and party Tactical Arts are a separate table.</p>
+  <p>Shuffles the power of enemy special attacks and Seru magic between the moves. Animations, effects and sounds stay with their move. Your Tactical Arts are not affected.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody><tr><td>--move-power</td><td>shuffle / random / none</td><td>Populated records only.</td></tr></tbody>
@@ -358,7 +358,7 @@
 
 <section class="doc-section" id="element-affinity">
   <h3>Element-affinity matrix</h3>
-  <p>The 8&times;8 grid of which element hurts which is scrambled; shuffle keeps the same number of weaknesses and resistances, between different pairs.</p>
+  <p>Changes which element is strong or weak against which (an 8×8 table). Shuffle keeps the same number of weaknesses and resistances, but between different elements.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody><tr><td>--element-affinity</td><td>shuffle / random / none</td><td>Per-character elements and summon rows untouched.</td></tr></tbody>
@@ -370,7 +370,7 @@
 
 <section class="doc-section" id="spell-cost">
   <h3>Spell MP costs</h3>
-  <p>Every named spell's MP cost is dealt out again; free enemy-only entries never gain a cost.</p>
+  <p>Shuffles the MP costs between the named spells. Free spells that only enemies use stay free.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody><tr><td>--spell-cost</td><td>shuffle / random / none</td><td>Named, non-zero-cost spells only.</td></tr></tbody>
@@ -382,12 +382,12 @@
 
 <section class="doc-section" id="group-party">
   <h2>Your party</h2>
-  <p>Tactical Arts, the AP gauge that pays for them, gear, and how a new game starts. Most of these are targeted edits aimed at one art or one item rather than seeded shuffles.</p>
+  <p>These options change Tactical Arts, the AP gauge, equipment, and how a new game starts. Most of them change one art or one item that you choose.</p>
 </section>
 
 <section class="doc-section" id="arts-combos">
   <h3>Arts button combos</h3>
-  <p>The arrow combo that fires each Tactical Art is reassigned; every art keeps its input count, the menu's arrows always match the real trigger, and Miracle Arts are left alone.</p>
+  <p>Each Tactical Art gets a different button combo with the same number of inputs. The arrows in the menu show the new combo. Miracle Arts do not change.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody><tr><td>--arts</td><td>shuffle / random / none</td><td>Combos permute within each length class.</td></tr></tbody>
@@ -399,160 +399,160 @@
 
 <section class="doc-section" id="arts-damage-power">
   <h3>Arts damage power</h3>
-  <p>Tune how hard any single Tactical Art hits - power a favourite down for a challenge run, or turn its damage off.</p>
+  <p>Sets the damage of any single Tactical Art. You can make it weaker for a challenge, or turn its damage off.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody><tr><td>--arts-power</td><td>COMBO=VALUE; tier <code>0x0C..=0x1F</code> or 0</td><td>e.g. <code>RDLDL=0x16</code>. Lower = weaker; 0 disables the hits. Browser: Tactical-Art overrides picker.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
     <p><a href="#how">Tier B</a> (inside an LZS slot). An art's 1&ndash;4 per-strike power bytes sit at <code>+0x24</code> of its <code>0xD0</code>-stride record in the character's player battle file; a byte is a tier, <code>mult = [12,18,20,22,28][(v-0xC)%5]</code>.</p>
-    <p>Every active byte of the matched record is set (hit count preserved; a spirit-only art with no damage byte is skipped) and the record recompressed. There is no menu copy to sync. A combo shared by two characters edits both files.</p>
+    <p>Every active byte of the matched record is set (hit count preserved; a spirit-only art with no damage byte is skipped) and the record recompressed. The menu does not show this value. A combo shared by two characters edits both files.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="super-art-damage-power">
   <h3>Super Art damage power</h3>
-  <p>Super Arts - the finishers a chain of ordinary arts triggers - have no button combo and no AP of their own, so their damage is edited by name; their AP is the AP of the arts that trigger them.</p>
+  <p>Super Arts are finishers that a chain of ordinary arts triggers. They have no button combo or AP cost of their own, so you choose them by name. Their AP cost is the cost of the arts in the chain.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody><tr><td>--super-art-power</td><td>NAME=VALUE; tier <code>0x0C..=0x1F</code> or 0</td><td>e.g. <code>"Tri-Somersault"=0x1A</code>. Names match ignoring case and punctuation.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
     <p><a href="#how">Tier B</a> (inside an LZS slot). A Super Art has its own <code>0xD0</code>-stride record (name at <code>+0x10</code>, power bytes at <code>+0x24</code>) indexed by action constant: <code>base + (c - 0x10) * 0xD0</code>.</p>
-    <p>The finisher constants are known, so the address is derived and self-checked against the record's name; an unrecognised build yields nothing. To make a Super cheaper to set up, retune its chain arts with <a href="#arts-ap-override">the AP override</a> - the browser's Super Art row names them and offers an <em>Add rows</em> button. No per-Super AP field is injected.</p>
+    <p>The finisher constants are known, so the address is calculated and checked against the record's name. On an unknown build nothing is changed. To make a Super Art cheaper, change the arts of its chain with <a href="#arts-ap-override">the AP override</a> - the browser's Super Art row names them and offers an <em>Add rows</em> button. Super Arts do not get an AP value of their own.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="show-super-arts">
   <h3>Show Super Arts on the move list</h3>
-  <p>Retail never lists a Super Art anywhere; with this on, a Super Art you have performed appears on the in-battle Triangle arts list and on the pause menu's Moves page, sorted by AP, with its name, the AP its chain costs and the arrows you type.</p>
+  <p>The original game does not list Super Arts. With this option, a Super Art that you have performed appears on the in-battle Triangle arts list and on the pause menu's Moves page, sorted by AP, with its name, the AP its chain costs and the arrows you type.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody><tr><td>--show-super-arts</td><td>toggle</td><td>Arena feature: exclusive with <code>--shiny-seru</code>, <code>--super-arts-pack</code>, <code>--arts-ap-grant</code> / <code>--arts-ap-cost</code>, <code>--oscillating-ap</code>, <code>--delilas-challenge</code>. Terra has no Super Arts.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p>Tiers E + F. <strong>Performed</strong> is a per-character bitfield in the one free, save-persistent byte of the character record (<code>+0x75D</code>, the sixteenth learned-id slot no fifteen-art character reaches), set by a two-word detour at the Super applier's match arm. It rides in the save block, so rows survive a save/load.</p>
-    <p>A row's AP is the chain's sum, read off the arts-name table at patch time; its name is chased from the live art record; its arrows are the Super's <strong>physical input</strong> derived by the byte-exact retail tokenizer (arts overlap, so Tri-Somersault is seven arrows).</p>
-    <p>The battle list synthesises a 20-byte arts-table record in dead space and jumps the list renderer past its scan into its own hit arm, so retail draws every field; the pager is replaced in place so pages step.</p>
-    <p>The pause-menu half detours the menu overlay's panel renderer with routines hosted in that overlay's dead runs.</p>
-    <p>Both halves are verified live under PCSX-Redux. Known cosmetic gap: the Triangle prompt's page caption can still read &ldquo;View Hyper Arts list&rdquo; on a later page.</p>
-    <p>The battle-list half needs 613 bytes of the 652-byte verified-dead SCUS arena - hence the exclusivity; the <a href="randomizer-code-hooks.html#arena">arena budget</a> explains why it cannot move into the battle overlay.</p>
+    <p>Tiers E + F. <strong>Performed</strong> is a per-character bitfield in the one free, save-persistent byte of the character record (<code>+0x75D</code>, the sixteenth learned-id slot no fifteen-art character reaches), set by a two-word detour at the Super applier's match arm. It is part of the save block, so the list is kept in saves.</p>
+    <p>A row's AP is the sum of the chain, calculated from the arts-name table when patching. Its name is read from the art record in memory. Its arrows are the <strong>buttons you press</strong> for the Super Art, calculated with retail's tokenizer (arts overlap, so Tri-Somersault is seven arrows).</p>
+    <p>For the battle list, the added code builds a 20-byte arts-table record in unused space and jumps to the point in retail's list renderer where a record has been found, so that retail draws every field. The pager is replaced in place, so that the pages work.</p>
+    <p>The pause-menu half uses a jump from the menu overlay's panel renderer to routines in unused parts of that overlay.</p>
+    <p>Both halves were tested in PCSX-Redux. One small display error is known: the Triangle prompt's page caption can still say “View Hyper Arts list” on a later page.</p>
+    <p>The battle-list half needs 613 bytes of the 652 unused bytes in the SCUS arena, so it cannot be combined with the other arena features. The <a href="randomizer-code-hooks.html#arena">arena budget</a> explains why it cannot move into the battle overlay.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="super-arts-pack">
   <h3>Super Arts Pack (by ZetaPhoenix)</h3>
-  <p>A community mod by ZetaPhoenix that gives each character five more Super Arts - each with its own banner, hit count, animation and trigger chain - installed as a disc patch so it works from a cold boot instead of a cheat device.</p>
+  <p>A community mod by ZetaPhoenix that gives each character five more Super Arts - each with its own banner, hit count, animation and trigger chain - installed as a disc patch, so no cheat device is needed.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
-    <tbody><tr><td>--super-arts-pack</td><td>toggle</td><td>Off by default, in no preset. Arena feature (exclusive with <code>--show-super-arts</code> and its siblings). The retail five per character are untouched.</td></tr></tbody>
+    <tbody><tr><td>--super-arts-pack</td><td>toggle</td><td>Off by default, in no preset. Arena feature (exclusive with <code>--show-super-arts</code> and its siblings). The five original Super Arts of each character do not change.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
     <p>ZetaPhoenix authored the payload as a GameShark-style RAM patch: a 3764-byte block at <code>0x801FD000</code> holding trigger tables, fifteen names, four MIPS routines and seventeen animation edit-lists.</p>
-    <p>It is installed <strong>unmodified</strong>: parked in the <code>DMY.DAT</code> annex and streamed in by a twelve-instruction stub entered from battle init, one instruction after the battle overlay's own CD read finishes. That address is free RAM in every state of the project's save library, with no overlay covering it.</p>
-    <p>Fourteen same-size word edits across ten sites point the game at it - ZetaPhoenix's own hook set, supplied by him and installed verbatim: seven retarget the retail Super-Art applier onto the pack's wider tables (doubling one register turns the 5-row strides into the pack's 10-row strides, and the match arm's exit seed widens with the loop bound so a match still ends the scan), the rest jump into his routines.</p>
-    <p>The one addition is the battle-load stub and its hook, this project's by construction - his RAM patch had nothing to load.</p>
+    <p>It is installed <strong>unmodified</strong>. It is stored in the <code>DMY.DAT</code> annex, and a twelve-instruction stub loads it during battle init, one instruction after the CD read of the battle overlay finishes. That address is free RAM in every state of the project's save library, and no overlay uses it.</p>
+    <p>Fourteen same-size word edits across ten sites make the game use it. ZetaPhoenix supplied these hooks and they are installed without changes. Seven make retail's Super-Art applier use the pack's larger tables: doubling one register turns the 5-row strides into 10-row strides, and the value that ends the scan after a match grows with the loop bound. The rest jump to his routines.</p>
+    <p>Only the battle-load stub and its hook are from this project, because his RAM patch did not need to load anything.</p>
     <p>New arts: Vahn - Ultra Elbow, Somersault Duo, Searing Rush, Criss-Cross, Blazing Typhoon; Noa - Double Lizard, Falcon Talons, Chilling Smash, Zephyr Swipes, Grand Maelstrom; Gala - Ground Pound, Storm Kick, System Shock, Skyvolt Knee, Raging Bull.</p>
-    <p>The pack also ships the author's fix for retail's mis-centred art name banner (the banner is measured against a placeholder name and only re-measured for regular/Hyper arts), its routine parked behind the battle-load stub - his instruction stream verbatim, relocated out of the SsAPI zero-padding window to read-watch-verified arena space.</p>
+    <p>The pack also ships the author's fix for retail's mis-centred art name banner (the banner is measured against a placeholder name and only re-measured for regular/Hyper arts), with its routine placed after the battle-load stub. The instructions are his, moved from the SsAPI zero padding to arena space that a read watch showed to be unused.</p>
     <p>His licence is to be confirmed before a tagged release ships it.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="arts-ap-override">
   <h3>Arts AP override</h3>
-  <p>Make any Tactical Art cheaper, dearer, or turn it into one that <em>pays you</em> AP each time it lands in a combo.</p>
+  <p>Makes any Tactical Art cheaper or more expensive, or lets it <em>give you</em> AP each time you use it in a combo.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody>
       <tr><td>--arts-ap-grant</td><td>[CHAR:]COMBO=1..100</td><td>Grants AP (capped at 100), castable at any AP level. Menu AP shows <code>0</code>.</td></tr>
-      <tr><td>--arts-ap-cost</td><td>[CHAR:]COMBO=1..100</td><td>Flat cost in place of retail's computed one. Without a prefix, every character holding the combo.</td></tr>
+      <tr><td>--arts-ap-cost</td><td>[CHAR:]COMBO=1..100</td><td>Flat cost in place of retail's computed one. Without a prefix, it applies to every character with that combo.</td></tr>
     </tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><a href="#how">Tier E</a> (rodata-gap code). Retail has no per-art AP number - it computes the cost from the art's position in the character's list - so one code hook into the party arts queue-builder (PROT 0898; party slots only) reads a <code>4 &times; 32</code> <code>i8</code> config table keyed by (character, arts row) hosted in the verified-dead SCUS arena, which is why it is exclusive with the other arena features.</p>
+    <p><a href="#how">Tier E</a> (rodata-gap code). Retail has no per-art AP number - it computes the cost from the art's position in the character's list - so one code hook into the party arts queue-builder (PROT 0898; party slots only) reads a <code>4 &times; 32</code> <code>i8</code> config table keyed by (character, arts row) in the unused SCUS arena, so it cannot be combined with the other arena features.</p>
     <p>Each targeted art's menu AP byte (<code>+2</code> of the arts-name record) is rewritten to match. Sites and AP math: <a href="../subsystems/arts-command-gauge.html#art-cost">arts command gauge</a>. It is verified against the disc; it has not been tested in a live battle.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="oscillating-ap-costs">
   <h3>Oscillating AP costs</h3>
-  <p>Every battle deals each Tactical Art onto one of two sides at random: the <strong>cost</strong> side is exactly retail, the <strong>grant</strong> side is castable at any AP level, <em>gives back</em> the AP it would have cost, and deals a fraction of its damage. Fresh deal every fight, per art, so a battle is a mix of both.</p>
+  <p>In every battle, each Tactical Art is randomly put on one of two sides. On the <strong>cost</strong> side it works as in the original game. On the <strong>grant</strong> side you can use it at any AP level, it <em>gives back</em> the AP it would have cost, and it does only part of its damage. The sides are chosen again for each art in every fight.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody>
-      <tr><td>--oscillating-ap</td><td>[0..100] (default 20)</td><td>Grant-side damage as a percent of retail. Enemies untouched. The in-battle arts list (Triangle) shows a grant-side art as <code>0</code> AP for that battle.</td></tr>
+      <tr><td>--oscillating-ap</td><td>[0..100] (default 20)</td><td>Grant-side damage as a percent of the original. Enemies are not affected. The in-battle arts list (Triangle) shows a grant-side art as <code>0</code> AP for that battle.</td></tr>
     </tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
     <p><a href="#how">Tier E</a> (rodata-gap code). The AP half is the <a href="#arts-ap-override">arts AP override</a>'s hook with its config byte replaced by a per-battle side bit: sixteen bytes in the SCUS gap, filled at the battle loader's setup site by sixteen calls to retail's own <code>rand</code>.</p>
     <p>A grant-side art adds the charge the builder had just computed instead of subtracting it.</p>
-    <p>The damage half is a detour in the arms execution resolver at the word after the 9999 cap, where <code>s0 - s1</code> is the strike's final damage; the kernel does not know which art it is running, but the action entry it was called with is a pointer into the character's <code>0xD0</code>-stride art bank (the one the queue builder walks), so the routine recovers the row as <code>(entry - bank - 0x28) / 0xD0 - 0x0B</code> when that division is exact.</p>
+    <p>The damage half is a jump in the arms execution resolver at the word after the 9999 cap, where <code>s0 - s1</code> is the strike's final damage. The resolver does not know which art is running. Its action entry is a pointer into the character's <code>0xD0</code>-stride art bank (the one that the queue builder reads), so the routine calculates the row as <code>(entry - bank - 0x28) / 0xD0 - 0x0B</code> when that division is exact.</p>
     <p>The playing anim id at <code>actor[+0x1D9]</code> is a staging slot handed out in queue order, not the art, and is not used.</p>
     <p>A third detour in the SCUS arts-list widget draws a grant-side row's AP as <code>0</code> while the game mode is battle.</p>
-    <p>Occupies all four arena regions, so it excludes every other arena feature.</p>
-    <p>The roll and the damage fraction are emulator-verified (a Tri-Somersault chain with the table forced to grant lands Cyclone's 218 and 239 as 43 and 47), and the AP side and the list read-out have been played.</p>
+    <p>It uses all four arena regions, so it cannot be combined with any other arena feature.</p>
+    <p>The roll and the damage fraction were tested in an emulator (in a Tri-Somersault chain with the table forced to grant, Cyclone's 218 and 239 damage became 43 and 47). The AP side and the list display were tested by playing.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="ap-gauge-tuning">
   <h3>AP gauge tuning</h3>
-  <p>The AP gauge that pays for Super and Miracle Arts fills two ways - pressing Spirit and getting hit - and each gets a slider, including negative values that turn the fill into a drain.</p>
+  <p>The AP gauge for Super and Miracle Arts fills when you use Spirit and when you are hit. Each has its own setting. With a negative value, the gauge goes down instead.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody>
       <tr><td>--spirit-ap</td><td>-100 &ndash; 100 (retail 32)</td><td>0 = pure defensive stance; 100 fills the gauge in one press; negative drains.</td></tr>
-      <tr><td>--damage-ap</td><td>-200 &ndash; 200 (retail 100)</td><td>AP per 100% of max HP lost; 0 also drops the min-1 floor; negative drains.</td></tr>
+      <tr><td>--damage-ap</td><td>-200 &ndash; 200 (retail 100)</td><td>AP per 100% of max HP lost; 0 also removes the minimum of 1; negative drains.</td></tr>
     </tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p>Same-size immediates inside the battle overlay (PROT 0898), no arena. <strong>Spirit</strong> is the per-action accrual the battle-action state machine adds in its state-<code>0x50</code> cleanup (<code>8</code> per action, <code>0x20</code> for Spirit) plus the three gauge-widget ramp targets that mirror it, so the animation matches the value.</p>
-    <p><strong>Damage</strong> is <code>pct = max(1, damage * 100 / max_hp)</code>; the 100 is a shift/add chain, restated as an explicit multiply for any other factor, and it is inlined <strong>twice</strong> (the closed-form finisher for magic / specials, the arms resolver for physical hits) - the patch writes both and refuses an image whose copies disagree.</p>
-    <h4 id="the-signed-accrual-tail">The signed accrual tail</h4>
-    <p>The gauge is a <code>u16</code> and every retail site clamps only against the 100 ceiling, so a negative value also needs a lower limit where the gauge is used.</p>
-    <p>On the damage site the dead ceiling words host a <code>bgez</code> floor. The Spirit tail is shared with the <code>+8</code> every action grants, so the floor and the surviving ceiling do not both fit; they fit because a negative setting makes the AP-Boost-1 arm dead, and its head hosts the relocated over-100 clamp.</p>
-    <p>Consequence: <strong>while a slider is negative, the AP-Boost accessory arm is inert</strong>. Negative modes are statically verified only. The assembled tail is listed on the <a href="randomizer-code-hooks.html#signed-tail">internals page</a>.</p>
+    <p>Same-size immediates inside the battle overlay (PROT 0898), no arena. <strong>Spirit</strong> is the per-action accrual the battle-action state machine adds in its state-<code>0x50</code> cleanup (<code>8</code> per action, <code>0x20</code> for Spirit) plus the three gauge-widget ramp targets that mirror it, so that the animation matches the value.</p>
+    <p><strong>Damage</strong> is <code>pct = max(1, damage * 100 / max_hp)</code>; the 100 is calculated with shifts and adds, and is replaced by a multiply for any other factor. The code exists <strong>twice</strong> (in the finisher for magic / specials and in the arms resolver for physical hits). The patch changes both and refuses an image in which the two differ.</p>
+    <h4 id="negative-ap-values">Negative AP values</h4>
+    <p>The gauge is a <code>u16</code> and every retail site checks only the maximum of 100, so a negative value also needs a lower limit.</p>
+    <p>For damage, the lower limit (a <code>bgez</code>) replaces the check for the maximum of 100, which is then not needed. The code for Spirit is also used for the <code>+8</code> of every action, so it needs both limits, and there is not enough space for both. A negative setting makes the AP-Boost-1 branch unused, so the check for the maximum is moved to its start.</p>
+    <p>As a result, <strong>the AP-Boost accessory has no effect while a slider is negative</strong>. Negative values have been checked only in the code and not in play. The assembled tail is listed on the <a href="randomizer-code-hooks.html#signed-tail">internals page</a>.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="equip-bonus">
   <h3>Equipment stat bonuses</h3>
-  <p>Gear stat bonuses are dealt out again within each slot type - a weapon's numbers only land on another weapon - so the best sword might be an early one.</p>
+  <p>Shuffles the stat bonuses of equipment within each slot type, so a weapon only gets the bonuses of another weapon. An early sword may become the best one.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
-    <tbody><tr><td>--equip-bonus</td><td>shuffle / random / none</td><td>Masks, passives and slot types stay with their row. Meta, Terra and Ozma are not gear and never move.</td></tr></tbody>
+    <tbody><tr><td>--equip-bonus</td><td>shuffle / random / none</td><td>Who can equip an item, its passive effect and its slot do not change. Meta, Terra and Ozma are not gear and never change.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><a href="#how">Tier A</a> (static table). The <code>[INT, ATK, UDF, LDF, SPD]</code> tuples of the static <a href="../formats/equipment-table.html">equipment table</a> in <code>SCUS_942.54</code>, permuted within slot category. Rows are edited, not item ids (several items can share a row), and unreferenced rows are left alone. Composes with <a href="#equip-mask">the mask pass</a>, which edits the disjoint <code>+6</code> byte.</p>
+    <p><a href="#how">Tier A</a> (static table). The <code>[INT, ATK, UDF, LDF, SPD]</code> tuples of the static <a href="../formats/equipment-table.html">equipment table</a> in <code>SCUS_942.54</code>, permuted within slot category. Rows are edited, not item ids (several items can share a row), and unreferenced rows are left alone. It can be combined with <a href="#equip-mask">the mask option</a>, which edits a different byte (<code>+6</code>).</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="equip-mask">
   <h3>Equip mask (who can equip what)</h3>
-  <p>Who can wear what is reshuffled within each slot type; each character keeps exactly as many equippable weapons, body, head and footwear pieces as in retail, just different ones.</p>
+  <p>Changes who can equip which item within each slot type. Each character can equip as many weapons, body, head and footwear pieces as in the original game, but different ones.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
-    <tbody><tr><td>--equip-mask</td><td>shuffle / random / none</td><td>Nobody is ever left with zero gear in a slot under shuffle. Meta, Terra and Ozma keep their owners. Runs after the equipment editor. Browser: Who can equip what.</td></tr></tbody>
+    <tbody><tr><td>--equip-mask</td><td>shuffle / random / none</td><td>With shuffle, every character has something to equip in every slot. Meta, Terra and Ozma keep their owners. Runs after the equipment editor. Browser: Who can equip what.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><a href="#how">Tier A</a> (static table). The <code>+6</code> equip-character mask (<code>1</code> Vahn, <code>2</code> Noa, <code>4</code> Gala, <code>7</code> any) of the same table, permuted within slot category (<code>+7 &amp; 0x60</code>). The engine's equip picker reads the same byte, so a patched disc re-gates it there too.</p>
+    <p><a href="#how">Tier A</a> (static table). The <code>+6</code> equip-character mask (<code>1</code> Vahn, <code>2</code> Noa, <code>4</code> Gala, <code>7</code> any) of the same table, permuted within slot category (<code>+7 &amp; 0x60</code>). The port's equip menu reads the same byte, so the change also applies there.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="weapon-specialty">
   <h3>Weapon specialty</h3>
-  <p>Vahn favours blades, Noa claws, Gala clubs - and an off-class weapon makes that character's Arms command wider on the arts bar, so fewer commands fit; this permutes who favours what.</p>
+  <p>Vahn is best with blades, Noa with claws and Gala with clubs. With another type of weapon, the character's Arms command is wider on the arts bar, so fewer commands fit. This option changes who is best with which type.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
-    <tbody><tr><td>--weapon-specialty</td><td>toggle</td><td>Seeded bijection: each class keeps one specialist. The Astral Sword stays always-wide.</td></tr></tbody>
+    <tbody><tr><td>--weapon-specialty</td><td>toggle</td><td>Depends on the seed. Each weapon type still has one specialist. The Astral Sword stays wide for everyone.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><a href="#how">Tier B</a> (inside an LZS slot). The arm cost is not a runtime class check but a per-(character, weapon) byte baked into the player battle files; each weapon section is decompressed, the byte rewritten for the new relationship, and recompressed in place. See <a href="../subsystems/arts-command-gauge.html">arts command gauge</a>.</p>
+    <p><a href="#how">Tier B</a> (inside an LZS slot). The cost is not calculated from the weapon type. It is a byte for each character and weapon in the player battle files. Each weapon section is decompressed, the byte is changed, and the section is recompressed in place. See <a href="../subsystems/arts-command-gauge.html">arts command gauge</a>.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="equipment-editor">
   <h3>Equipment editor (command costs and equip owners)</h3>
-  <p>Two manual edits: set exactly what any weapon costs on the arts bar for any character, and set who can equip any item - give someone a weapon their battle file never had and the patcher carries the model over.</p>
+  <p>Two manual settings: the cost of any weapon on the arts bar for any character, and who can equip any item. If a character gets a weapon that they could not use before, the patcher also copies its model.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody>
@@ -563,17 +563,17 @@
     </tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><strong>Command cost</strong> (tier B): each of the four commands is priced by the equipment section that fills it in the character's player battle file - Left and Right by the weapon and the Ra-Seru arm, Down and Up by the footwear's two records (<code>:up</code>).</p>
-    <p>The cost byte is the AP a press charges and the pennant width plus 6. An item the file has no section for falls to the section's default record. Applied after <code>--weapon-specialty</code>, so a named cost wins.</p>
-    <p><strong>Equip owner</strong> (tier A + B): rewrites the item's mask in the SCUS table, then for a weapon cuts the model out of the donor file's record, re-seats it into the new owner's grip (calibrated per weapon class from the weapons both files carry) with the donor's texture tile, palettes and arm cost.</p>
-    <p>Room comes first from re-packing the three player files (PROT 863..865) with the optimal LZS parse, then from parking the rebuilt records in the <strong><code>DMY.DAT</code> annex</strong> the loader reaches by descriptor offsets alone - same-size image, still a PPF.</p>
-    <p>Ra-Seru forms, body, head and footwear are never carried over. Details: <a href="../formats/battle-data-pack-items.html#weapon-transplant">battle data pack</a>.</p>
+    <p><strong>Command cost</strong> (tier B): the cost of each of the four commands comes from an equipment section in the character's player battle file - Left and Right by the weapon and the Ra-Seru arm, Down and Up by the footwear's two records (<code>:up</code>).</p>
+    <p>The cost byte is the AP a press charges and the pennant width plus 6. For an item without its own section, the default record is used. Applied after <code>--weapon-specialty</code>, so a named cost wins.</p>
+    <p><strong>Equip owner</strong> (tier A + B): rewrites the item's mask in the SCUS table, and then, for a weapon, copies the model from the other character's file and moves it into the new owner's grip (calibrated for each weapon type with weapons that both files have). The texture tile, palettes and arm cost are copied too.</p>
+    <p>To make space, the three player files (PROT 863..865) are first compressed again with the best possible LZS result. If this is not enough, the new records are stored in the <strong><code>DMY.DAT</code> annex</strong>, which the loader reaches through descriptor offsets. The image keeps its size, so a PPF still works.</p>
+    <p>Models of Ra-Seru forms, body, head and footwear are never copied. Details: <a href="../formats/battle-data-pack-items.html#weapon-transplant">battle data pack</a>.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="starting-items">
   <h3>Starting bag and starting level</h3>
-  <p>A vanilla New Game begins with five Healing Leaves and a level-1 party; these flags seed a different bag, named extras, warps everywhere, and a higher starting level with real level-N stats.</p>
+  <p>A normal New Game starts with five Healing Leaves and a level-1 party. These options change the starting items, let you add items by name, open all warps, and raise the starting level with the stats of that level.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody>
@@ -586,14 +586,14 @@
     </tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p>Tiers A + D. There is no starting-inventory table: the new-game init routine builds the bag in code, so the seed code is rewritten in a reclaimable 40-byte region, one packed halfword store per slot (cap 7, or 5 with all-warps). Overflow is granted by splicing a guarded run of silent <code>GIVE_ITEM</code> ops into the opening scene's entry script through the MAN relocation engine.</p>
-    <p>The starting level is three coordinated SCUS edits: the level literal on every roster slot (magic rank kept at 1); each growth character's cumulative XP seeded to the midpoint of level N's band and the next threshold to <code>reach(N+1)</code> from the disc's own thresholds; and each stat template recomputed from the disc's growth curves (Terra has none). See <a href="../formats/new-game-table.html">new-game table</a>, <a href="../formats/save-record.html">save record</a>, <a href="../subsystems/level-up.html">level-up</a>.</p>
+    <p>Tiers A + D. There is no table for the starting items: the new-game init routine fills the bag in code. That code is rewritten in a 40-byte region, with one packed halfword store per slot (up to 7, or 5 with all-warps). Further items are given by silent <code>GIVE_ITEM</code> ops, which the MAN relocation engine adds to the opening scene's entry script and which run only once.</p>
+    <p>The starting level needs three SCUS edits: the level literal on every roster slot (magic rank kept at 1); each growth character's cumulative XP seeded to the midpoint of level N's band and the next threshold to <code>reach(N+1)</code> from the disc's own thresholds; and each stat template recomputed from the disc's growth curves (Terra has none). See <a href="../formats/new-game-table.html">new-game table</a>, <a href="../formats/save-record.html">save record</a>, <a href="../subsystems/level-up.html">level-up</a>.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="location-names">
   <h3>Location names</h3>
-  <p>Rename a town or dungeon everywhere the game shows it: the quick-travel list, the world-map label and the on-entry banner each read their own copy off the disc.</p>
+  <p>Renames a town or dungeon everywhere the game shows it. The quick-travel list, the world-map label and the banner on entry each have their own copy of the name on the disc.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody><tr><td>--rename-location</td><td>TARGET=NAME, repeatable</td><td>TARGET = quick-travel index or exact current name; ASCII, up to 23 characters.</td></tr></tbody>
@@ -607,28 +607,28 @@
         <tr><td>entry banner (+ save-screen row)</td><td>scene MAN section-2 name, unpadded</td><td>tier D relocation</td></tr>
       </tbody>
     </table>
-    <p>Places with a label but no quick-travel cell (Hunter's Spring, Sol Tower, &hellip;) are addressed by name; matching is exact, so <code>Conkram</code> leaves <code>Conkram (Past)</code> alone. The rename runs in the door randomizer's slot, after a language pack. See <a href="../formats/place-names.html">place names</a>.</p>
+    <p>Places with a label but no quick-travel cell (Hunter's Spring, Sol Tower, &hellip;) are addressed by name; matching is exact, so <code>Conkram</code> leaves <code>Conkram (Past)</code> alone. Renaming runs at the same point as the door randomizer, after a language pack. See <a href="../formats/place-names.html">place names</a>.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="group-hooks" data-doc-sub="added-mechanics">
   <h2>New mechanics and fixes</h2>
-  <p>Things retail has no table for. Each is hand-assembled MIPS hosted in space the executable never uses; several share one small arena of dead bytes, so only one arena feature can be on at a time.</p>
+  <p>These options need new code, because the original game has no data for them. Each is hand-written MIPS code in space that the executable never uses. Several share one small area of unused bytes (the <em>arena</em>), so only one arena feature can be on at a time.</p>
 </section>
 
 <section class="doc-section" id="flee-exp">
   <h3>Run-away EXP</h3>
-  <p>A successful escape banks a slice of the fight's experience; it shows on the status screen at once and counts toward the next level-up.</p>
+  <p>You get part of the fight's experience when you escape. It appears on the status screen at once and counts toward the next level.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody>
       <tr><td>--flee-exp</td><td>toggle</td><td>On in the Balanced / Full Chaos presets.</td></tr>
-      <tr><td>--flee-exp-pct</td><td>percent, default 5</td><td>Share of the fled formation's EXP.</td></tr>
+      <tr><td>--flee-exp-pct</td><td>percent, default 5</td><td>Share of the EXP of the enemies in that fight.</td></tr>
     </tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><a href="#how">Tier E</a> (rodata-gap code). The battle-action state machine's successful-escape teardown state runs once per escape, after party HP has been floored to 1; its first two instructions are detoured to a routine in the SCUS rodata gap that sums each live enemy's EXP halfword, scales it, adds it to every member's cumulative-experience cell (capped at 9,999,999) and returns.</p>
-    <p>The grant is banked, never a level-up mid-fade. The routine shares the gap with the equipment-drop hook, clear of it, so both battle hooks coexist.</p>
+    <p><a href="#how">Tier E</a> (rodata-gap code). The battle-action state machine's successful-escape teardown state runs once per escape, after party HP has been floored to 1; its first two instructions are replaced by a jump to a routine in the SCUS rodata gap that sums each live enemy's EXP halfword, scales it, adds it to every member's cumulative-experience cell (capped at 9,999,999) and returns.</p>
+    <p>The experience is only added, so there is no level-up during the fade. The routine and the equipment-drop hook use different parts of the gap, so both can be on.</p>
   </div></details>
 </section>
 
@@ -643,14 +643,14 @@
     </tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><a href="#how">Tier E</a> (rodata-gap code). A battle-setup hook sets the game's own AI-delegated confuse/charm flag (<code>+0x16E |= 0x380</code>) on the frontmost enemy, and a one-word widen of the victory check stops the ally counting as an enemy left.</p>
-    <p>A bundled <code>charm_fix</code> guard closes the hard-freeze the widen otherwise arms: a living ally can be the acting actor at victory, and the win-pose staging would index the 3-byte party roster with a monster slot; a single-word detour keeps the acting slot only when it is a living party slot. See the <a href="../subsystems/battle-action.html">battle action SM</a>.</p>
+    <p><a href="#how">Tier E</a> (rodata-gap code). A battle-setup hook sets the game's own AI-delegated confuse/charm flag (<code>+0x16E |= 0x380</code>) on the frontmost enemy, and a one-word change of the victory check means that the ally does not count as a remaining enemy.</p>
+    <p>The <code>charm_fix</code> that is part of this option prevents a freeze that this change could cause: an ally can be the acting actor at victory, and the code for the win pose would then use a monster slot as an index into the 3-byte party roster. A one-word jump keeps the acting slot only if it is a living party member. See the <a href="../subsystems/battle-action.html">battle action SM</a>.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="enemy-hp-bars">
   <h3>Enemy HP bars</h3>
-  <p>Every living enemy carries a red HP gauge - an <strong>HP</strong> label, a red meter and the remaining percentage, no frame - on its own row along the top of the screen, following the enemy left and right as the battle camera moves and stepping down hit by hit inside a combo. The game never shows a monster's HP on its own.</p>
+  <p>Every living enemy gets a red HP gauge at the top of the screen: an <strong>HP</strong> label, a red bar and the remaining percentage, without a frame. Each gauge has its own row, moves left and right with its enemy, and goes down with every hit of a combo. The original game never shows a monster's HP.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody>
@@ -658,16 +658,16 @@
     </tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><a href="#how">Tier F</a> (overlay dead space), with no arena byte claimed. The plate is the roster panel's HP label and the AP meter's gauge primitive, drawn by the game's own icon and gauge routines; the routine calls the primitive with the percentage of the displayed-HP mirror (the value each hit moves) and recolours the gold end of the two strips it just emitted.</p>
-    <p>Each plate's X comes from the billboard projector the damage numbers use, so it tracks the monster under any camera; the rows are fixed so plates never pile up when a zoomed camera brings monsters together.</p>
-    <p>A two-word detour at the head of the damage-popup renderer runs it once per fighting-phase frame, and the code is laid over four routines nothing on the disc references - three in the battle overlay, one in the executable - each fingerprinted before it is overwritten.</p>
+    <p><a href="#how">Tier F</a> (overlay dead space). It uses no arena bytes. The gauge consists of the roster panel's HP label and the AP meter's gauge primitive, drawn with the game's icon and gauge routines. The added routine draws the gauge with the percentage of the displayed HP (the value that changes with each hit) and then changes the colour of the gold end of its two strips.</p>
+    <p>The X position of a gauge comes from the same projection as the damage numbers, so it follows the monster with any camera. The rows are fixed, so the gauges never overlap when a zoomed camera brings monsters together.</p>
+    <p>A two-word detour at the head of the damage-popup renderer runs it once per frame of the fight. The code replaces four routines that nothing on the disc references, three in the battle overlay and one in the executable. Each is checked by fingerprint before it is overwritten.</p>
     <p>The placement is described in the <a href="../reference/functions.html">function reference</a> and the repo's <code>docs/tooling/randomizer.md</code>.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="shiny-seru">
   <h3>Shiny Seru</h3>
-  <p>Now and then a capturable enemy spawns translucent and 35% stronger; absorb it and the Seru keeps a permanent +35% damage boost, shown in a caption every cast.</p>
+  <p>Sometimes an enemy that you can capture is translucent and 35% stronger. If you absorb it, that Seru does 35% more damage permanently, and a caption shows this every time you cast it.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody>
@@ -676,48 +676,48 @@
     </tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><a href="#how">Tier E</a> (rodata-gap code): nine same-size detours into SCUS regions verified dead and outside every live indexed table (618 of the arena's 652 bytes). &ldquo;Capturable&rdquo; is an allowlist built at patch time from the disc's monster names matching the player Seru-magic names; the permanent flag is a parallel per-spell byte inside the saved character record, so it survives a memory-card save. See <a href="../formats/spell-table.html">spell table</a>.</p>
+    <p><a href="#how">Tier E</a> (rodata-gap code): nine same-size detours into SCUS regions verified dead and outside every indexed table that is in use (618 of the arena's 652 bytes). &ldquo;Capturable&rdquo; is an allowlist built at patch time from the disc's monster names matching the player Seru-magic names; the permanent flag is a parallel per-spell byte inside the saved character record, so it survives a memory-card save. See <a href="../formats/spell-table.html">spell table</a>.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="seru-trade">
   <h3>Seru trading</h3>
-  <p>Every shop gains a Trade row: swap one of a party member's learned Seru-magic for a different one at a set level; offers rotate with play time and differ per vendor.</p>
+  <p>Every shop gets a Trade row, where you can exchange a Seru spell that a party member has learned for a different one at a certain level. The offers change with play time and differ between shops.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody>
-      <tr><td>--seru-trade</td><td>toggle</td><td>Composes with every gap-based hook.</td></tr>
+      <tr><td>--seru-trade</td><td>toggle</td><td>Can be combined with every hook in the rodata gap.</td></tr>
       <tr><td>--seru-trade-offers</td><td>count, default 4</td><td>Offers listed per vendor at once.</td></tr>
     </tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><a href="#how">Tier F</a> (overlay dead space). Hand-assembled MIPS hosted entirely in the menu overlay's (PROT 0899) reference-free dead region: a fourth Buy / Sell / Trade / Quit row, a Wants / Offers screen, and a &ldquo;No &lt;want&gt; available&rdquo; message when nobody holds the wanted Seru.</p>
-    <p>Levels are curved low (1-3 common, 7-9 very rare); offers rotate on a play-time bucket, phased per vendor by an offset summed from its shop record, all deterministic from the seed (kernel <code>legaia_game_tables::seru_trade</code>).</p>
+    <p><a href="#how">Tier F</a> (overlay dead space). Hand-written MIPS code in a region of the menu overlay (PROT 0899) that nothing references: a fourth Buy / Sell / Trade / Quit row, a Wants / Offers screen, and a &ldquo;No &lt;want&gt; available&rdquo; message when nobody holds the wanted Seru.</p>
+    <p>Low levels are more likely (1-3 common, 7-9 very rare). The offers change with play time, with an offset for each shop calculated from its shop record, all deterministic from the seed (kernel <code>legaia_game_tables::seru_trade</code>).</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="jewel-fix">
   <h3>Jewel fix</h3>
-  <p>A few boss cinematic casts - Xain's Bloody Horns and Terio Punch, Cort's Guilty Cross, the Delilas signature moves - bypass the elemental resist ladder in retail, so a Jewel or All Guard does nothing against them; this makes elemental guards apply. The casts then use the damage roll every other boss cast uses, which reads the caster's INT rather than its ATK, so the hits change size too.</p>
+  <p>A few boss cinematic casts - Xain's Bloody Horns and Terio Punch, Cort's Guilty Cross, the Delilas signature moves - ignore elemental resistance in the original game, so a Jewel or All Guard has no effect against them. With this option they work. These attacks then use the same damage calculation as every other boss spell, based on INT instead of ATK, so the amount of damage also changes.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody><tr><td>--jewel-fix</td><td>toggle, seedless</td><td>On in the Balanced / Full Chaos presets.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p>Same-size retargets of those casts' damage path onto the ordinary elemental route. See <a href="../subsystems/battle-formulas.html">battle formulas</a> and <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/cast-module.md" target="_blank" rel="noopener">cast modules</a>.</p>
+    <p>Same-size edits that make these casts use the normal elemental damage code. See <a href="../subsystems/battle-formulas.html">battle formulas</a> and <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/cast-module.md" target="_blank" rel="noopener">cast modules</a>.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="approach-softlock-fix">
   <h3>Approach-softlock fix</h3>
-  <p>Retail can freeze a boss fight forever - the boss's walking animation ends before it reaches you, and the camera circles the party forever. With the fix, the boss starts walking again.</p>
+  <p>In the original game a boss fight can freeze: the boss's walking animation ends before it reaches you, and the camera circles the party forever. With the fix, the boss starts walking again.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
-    <tbody><tr><td>--approach-softlock-fix</td><td>toggle, seedless</td><td>On in the Balanced / Full Chaos presets. Healthy fights are byte-identical.</td></tr></tbody>
+    <tbody><tr><td>--approach-softlock-fix</td><td>toggle, seedless</td><td>On in the Balanced / Full Chaos presets. Fights without the problem do not change.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p>A monster approaching an out-of-reach target waits in a range poll with no movement code and no timeout while its staged Move clip carries it; when Kemaro's put-back leaves the target's exit-to-idle flag set and its melee follows inside one idle loop, that clip dies and nothing re-stages it.</p>
-    <p>The fix is a nine-word rewrite of the poll's redundant per-frame facing recompute: when the clip reads dead while the poll still fails, the state bounces back to staging and retail's own code resumes the walk. Runtime-verified on both live-caught park states. Details: <a href="../writeups/gaza-orbit-softlock.html">the endless camera orbit</a>.</p>
+    <p>A monster approaching an out-of-reach target waits in a loop that only checks the distance and has no timeout, while its Move clip moves it. If Kemaro's put-back leaves the target's exit-to-idle flag set and its melee attack follows within one idle loop, that clip ends and nothing starts it again.</p>
+    <p>The fix is a nine-word rewrite of the poll's redundant per-frame facing recompute: if the clip has ended and the target is still too far away, the state goes back to staging, and retail's code starts the walk again. It was tested on both save states with the freeze. Details: <a href="../writeups/gaza-orbit-softlock.html">the endless camera orbit</a>.</p>
   </div></details>
 </section>
 
@@ -726,11 +726,11 @@
   <p>In some retail saves Jette's Absolute Fortress has no random battles at all and the Door of Light is greyed out inside it; this brings both back, including on a save that is already affected.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
-    <tbody><tr><td>--fortress-encounter-fix</td><td>toggle, seedless</td><td>On in the Balanced / Full Chaos presets. A healthy save, and Zora's Floating Castle itself, play as retail.</td></tr></tbody>
+    <tbody><tr><td>--fortress-encounter-fix</td><td>toggle, seedless</td><td>On in the Balanced / Full Chaos presets. A save without the problem, and Zora's Floating Castle, play as in the original game.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p>Zora's Floating Castle switches battles off for the last minute of its escape clock by raising system flag <code>0x15</code>, and the record that ends a successful escape never lowers it. Both Fortress scenes (<code>deroa</code>, <code>chitei2</code>) open their encounter condition list with a copy of the castle's flag-gated silent group.</p>
-    <p>The fix rewrites that group - 14 decoded bytes of each scene MAN, same size - into a duplicate of the scene's own post-Jette group (flag <code>0x521</code>), so the Fortress never tests flag <code>0x15</code>. The duplicate is checked to read the same as the group retail reaches one record later, so no other story state changes.</p>
+    <p>Zora's Floating Castle switches battles off for the last minute of its escape clock by raising system flag <code>0x15</code>, and the record that ends a successful escape never clears it. Both Fortress scenes (<code>deroa</code>, <code>chitei2</code>) open their encounter condition list with a copy of the castle's flag-gated silent group.</p>
+    <p>The fix rewrites that group - 14 decoded bytes of each scene MAN, same size - into a duplicate of the scene's own post-Jette group (flag <code>0x521</code>), so the Fortress never tests flag <code>0x15</code>. The duplicate is checked to match the group that retail reaches one record later, so no other story state changes.</p>
     <p>Details: <a href="../writeups/glitches/field-oddities.html#fortress-no-encounters">no encounters in Jette's Absolute Fortress</a>.</p>
   </div></details>
 </section>
@@ -740,70 +740,70 @@
   <p>On emulators that run the CPU faster than a console, the Room of Mirrors scene in present-day Conkram can lock the game up; this stops it.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
-    <tbody><tr><td>--conkram-freeze-fix</td><td>toggle, seedless</td><td>On in the Balanced / Full Chaos presets. Console-speed play is unchanged.</td></tr></tbody>
+    <tbody><tr><td>--conkram-freeze-fix</td><td>toggle, seedless</td><td>On in the Balanced / Full Chaos presets. Play at console speed does not change.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
     <p>The scene runs with almost no free heap, and a faster emulated CPU keeps more mirror-effect particles alive until their requests for memory fail.</p>
-    <p>The move VM's keyframe-pose seat (op <code>0x3C</code>) never tests its request and copies the particle's animation through the NULL pointer onto the CPU's exception vector; the render-node request is tested, but leaves its NULL pointer for later code to write through.</p>
-    <p>The fix makes four same-size edits of <code>SCUS_942.54</code>: op <code>0x3C</code> is rearranged so a NULL block ends the particle through the move VM's own halt, a failed render node gets a shared stand-in node in free RAM, and both requests go through a quiet copy of the allocation routine, placed over an unreferenced thunk, so an absorbed failure never reaches the <code>PRG ERR</code> readout.</p>
+    <p>The move VM's op <code>0x3C</code>, which sets a keyframe pose, does not check whether its request succeeded, and copies the particle's animation through the NULL pointer onto the CPU's exception vector. The request for the render node is checked, but its NULL pointer stays in place and later code writes through it.</p>
+    <p>The fix makes four same-size edits of <code>SCUS_942.54</code>: op <code>0x3C</code> is rearranged so that a NULL block ends the particle with the move VM's halt; a failed render node gets a shared replacement node in free RAM; and both requests use a copy of the allocation routine that prints no error, placed over an unreferenced thunk, so that these failures do not appear as <code>PRG ERR</code>.</p>
     <p>Every allocation that succeeds runs the retail instructions. Details: <a href="../writeups/glitches/field-oddities.html#conkram-mirror-freeze">Conkram mirror freeze</a>.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="delilas-challenge">
   <h3>Delilas Challenge</h3>
-  <p>The Muscle Dome clerk gains a fourth course: Che and Lu Delilas together, then Gi with two borrowed tricks; a full clear pays 5,000 coins and, with custom items on, three items retail never shipped.</p>
+  <p>The Muscle Dome clerk offers a fourth course: Che and Lu Delilas together, then Gi with two extra attacks. If you win both, you get 5,000 coins and, with custom items on, three new items.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody><tr><td>--delilas-challenge</td><td>toggle, seedless</td><td>Unlocks after the Koru event in Nivora Ravine. Arena feature. On in Balanced / Full Chaos.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p>A <code>koin1</code> script edit grows the enrollment picker to its four-option ceiling, plus a small arena/SCUS code injection. The 1v2 fits the battle heap by streaming <strong>slim clones</strong> of Che and Lu from two unreferenced archive slots; the real records, the ravine duels and the Master course are untouched.</p>
-    <p>The pair fire their specials once every four turns, staggered two apart. Gi borrows two streamed capture-class casts - Divide below half HP (after which Blazing Slash is locked out and the clone only melees) and Spore Gas from turn 3. Losing returns you to the Sol venue; the course repeats.</p>
+    <p>A <code>koin1</code> script edit adds a fourth option to the course list, which is the maximum, and a small amount of code is added to the arena in SCUS. For a 1v2 fight to fit in the battle heap, <strong>smaller copies</strong> of Che and Lu are loaded from two unreferenced archive slots. The original records, the ravine duels and the Master course do not change.</p>
+    <p>Che and Lu each use their special attack every four turns, two turns apart. Gi has two extra casts: Divide below half HP (after that he no longer uses Blazing Slash, and the clone only uses melee attacks) and Spore Gas from turn 3. If you lose, you return to the Sol venue. The course can be repeated.</p>
     <p id="custom-items-reward">With <a href="#custom-items">custom items</a> on, a clear also hands out Nature's Elixir, the Ra-Seru Tear and the Fury Bloom in place of the Honey reward.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="custom-items">
   <h3>Custom items</h3>
-  <p>Three items the game never had, built into three blank slots of the item table: <strong>Nature's Elixir</strong> (full HP and MP, field or battle), the <strong>Ra-Seru Tear</strong> (a free cast of the user's own Ra-Seru summon, castable by anyone) and the <strong>Fury Bloom</strong> (a party-wide Fury Boost).</p>
+  <p>Adds three new items in three empty slots of the item table: <strong>Nature's Elixir</strong> (full HP and MP, field or battle), the <strong>Ra-Seru Tear</strong> (a free cast of the user's own Ra-Seru summon, castable by anyone) and the <strong>Fury Bloom</strong> (a party-wide Fury Boost).</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
-    <tbody><tr><td>--custom-items</td><td>toggle, seedless</td><td>Obtained through <code>random</code> drop / chest / steal fills or the Delilas Challenge reward; with neither, they exist but nothing hands them out.</td></tr></tbody>
+    <tbody><tr><td>--custom-items</td><td>toggle, seedless</td><td>Obtained through <code>random</code> drop / chest / steal fills or the Delilas Challenge reward; without either, you cannot get them.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><a href="#how">Tier A</a> (static table) + E: name, description and effect-descriptor rows written into the three free slots of the <a href="../formats/item-table.html">item table</a> and <a href="../formats/item-effect-table.html">item effect table</a>, with the effects hosted as code hooks.</p>
+    <p><a href="#how">Tier A</a> (static table) + E: name, description and effect-descriptor rows written into the three free slots of the <a href="../formats/item-table.html">item table</a> and <a href="../formats/item-effect-table.html">item effect table</a>, with code hooks for the effects.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="delilas-party-swap">
   <h3>Delilas party swap</h3>
-  <p>Play as Gi, Lu and Che: the siblings take the heroes' place in battle, in the field, on the save screen and in dialogue, while Vahn, Noa and Gala step into the siblings' story duels; each sibling brings their signature special in place of a Hyper Art.</p>
+  <p>Play as Gi, Lu and Che: the siblings take the heroes' place in battle, in the field, on the save screen and in dialogue, while Vahn, Noa and Gala are the opponents in the siblings' story duels. Each sibling has their signature special in place of a Hyper Art.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody>
       <tr><td>--delilas-party</td><td>any permutation of gi,lu,che</td><td>Maps onto Vahn, Noa, Gala in order. Seedless; in no preset. Cannot be combined with <code>--delilas-challenge</code>.</td></tr>
       <tr><td>--delilas-moves</td><td>hybrid (default) / delilas</td><td><a href="#delilas-move-set">Move set</a>.</td></tr>
       <tr><td>--delilas-arts-voice</td><td>original (default) / adjusted / removed</td><td><a href="#delilas-arts-voice">Arts voices</a>.</td></tr>
-      <tr><td>--delilas-che-hammer</td><td>toggle</td><td>Che keeps his welded hammer instead of the mirrored fist; <code>--allow-kept-hammer</code> waives the audit's radius check.</td></tr>
+      <tr><td>--delilas-che-hammer</td><td>toggle</td><td>Che keeps his hammer, which is part of his model, instead of a mirrored fist; <code>--allow-kept-hammer</code> turns off the audit's radius check.</td></tr>
     </tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p>Each character keeps their animations, arts, magic, stats and story but wears the mapped sibling's battle model; each sibling's monster block is rebuilt around the mapped hero's model, and because the animation streams pose parts by index, a same-part-count model inherits every move.</p>
-    <p>The swap is an anatomy permutation plus a per-part rest-pose bake between the rigs and a bit-exact 4bpp texel re-layout between the monster page and the party texture band, applied to every equipment variant of the player files.</p>
-    <p>Field models rebuild from the siblings' Nivora Ravine NPC meshes; battle grunts resample from their voice banks; save-select faces, memory-card icons and load-screen portraits follow the mapping; every dialog line naming a sibling is rewritten. Pause-menu portraits and battle HUD faces stay retail.</p>
+    <p>Each character keeps their animations, arts, magic, stats and story but uses the sibling's battle model. Each sibling's monster block is rebuilt with the hero's model. The animations move model parts by index, so a model with the same number of parts can use every move.</p>
+    <p>The swap reorders the body parts, converts the rest pose of each part, and moves the 4bpp texels without loss between the monster page and the party texture band. This is done for every equipment variant in the player files.</p>
+    <p>Field models rebuild from the siblings' Nivora Ravine NPC meshes; battle grunts resample from their voice banks; save-select faces, memory-card icons and load-screen portraits follow the mapping; every dialog line naming a sibling is rewritten. Pause-menu portraits and battle HUD faces do not change.</p>
     <h4 id="delilas-signature-timing">Timing of the signature special</h4>
-    <p>The reskinned Hyper Art plays the sibling's multi-stage signature chain, and its damage frames and visual burst are re-derived onto the frames the chain actually connects on: a stage with authored contact beats (Lu's strikes) uses them; one without (Gi's and Che's, damaged by cast modules as enemies) takes the frame the whole body arrests hardest.</p>
-    <p>Anchoring on the final stage's start instead lands the first hit 1&ndash;3 seconds late, because that stage opens with its own approach.</p>
+    <p>The reskinned Hyper Art plays the sibling's multi-stage signature chain, and its damage and visual burst are moved to the frames where the attack hits. If a stage has contact frames in its data (Lu's strikes), these are used. Otherwise (Gi's and Che's, whose damage comes from cast modules when they are enemies) the frame where the whole body stops most suddenly is used.</p>
+    <p>The start of the final stage cannot be used: the first hit would be 1–3 seconds late, because that stage begins with an approach.</p>
     <h4 id="delilas-element">Element of each slot</h4>
-    <p>Retail keeps one element byte per character in the battle overlay (Vahn fire, Noa wind, Gala thunder), read by both affinity readers. The swap copies each sibling's element from their monster record - Gi fire, Che earth, Lu thunder - into the slot, so Lu's Plasma Strike deals thunder out of Vahn's slot. It is per character, not per art.</p>
+    <p>Retail keeps one element byte per character in the battle overlay (Vahn fire, Noa wind, Gala thunder), read by both affinity readers. The swap copies each sibling's element from their monster record - Gi fire, Che earth, Lu thunder - into the slot, so Lu's Plasma Strike does thunder damage in Vahn's slot. It is per character, not per art.</p>
     <h4 id="delilas-move-set">Move set</h4>
-    <p><strong>Hybrid</strong> changes nothing but the one reskinned Hyper Art.</p>
-    <p><strong>Delilas</strong> rebuilds the character's whole battle-animation archive from the sibling's monster clips (the signature, the locomotion clip and one entry per distinct swing), repoints and re-times every art, renames each surviving art after the clip it plays, and blanks the combos of arts neither a Super Art nor the Miracle Art needs - a blanked combo is never performed, so never learned.</p>
-    <p>The archive is rebuilt rather than extended because retail leaves too little free space (Noa's slot has room for no extra clip); repeated names are also what keeps the art bank inside its compressed footprint.</p>
+    <p><strong>Hybrid</strong> changes only one Hyper Art.</p>
+    <p><strong>Delilas</strong> rebuilds the character's whole battle-animation archive from the sibling's monster clips (the signature, the locomotion clip and one entry per distinct swing), assigns a new clip and timing to every art, names each remaining art after its clip, and removes the combos of arts that neither a Super Art nor the Miracle Art needs. An art without a combo is never performed and so never learned.</p>
+    <p>The archive is rebuilt because retail leaves too little free space to add clips (Noa's slot has none). Using the same name more than once also keeps the art bank within its compressed size.</p>
     <p>Result: 12 / 16 / 12 performable arts, 3 / 1 / 3 hidden; Super and Miracle Arts remain reachable.</p>
     <h4 id="delilas-arts-voice">Arts voices</h4>
-    <p><strong>Original</strong> leaves the retail XA arts shouts untouched. <strong>Adjusted</strong> re-voices them toward the mapped sibling through a tuned pitch/formant map. <strong>Removed</strong> silences the XA2/4/6 arts banks and the party's three swing-grunt channels, routing intact, leaving the resampled battle grunts. The grunt resample is SPU-side and rides with the swap in every mode.</p>
+    <p><strong>Original</strong> does not change the shouts for arts (XA). <strong>Adjusted</strong> changes their pitch and formants to sound more like the sibling. <strong>Removed</strong> silences the XA2/4/6 arts banks and the party's three swing-grunt channels without changing which cue plays them, so only the resampled battle grunts are heard. The grunts are SPU samples and are changed in every mode.</p>
   </div></details>
 </section>
 
@@ -811,30 +811,30 @@
   <h3>Common errors in code injection</h3>
   <ul class="bullets">
     <li><strong>Load-delay slot.</strong> On the R3000, a register that was just loaded is not ready for the next instruction, so every injected routine has a filler instruction between a load and its first use.</li>
-    <li><strong>Zero bytes that are in use.</strong> A run of zero bytes can hold injected code only if no code reads it. A region qualifies when it is zero in the clean image, constant across states, outside every known table, <em>and</em> read-watch-verified unreferenced on a live session.</li>
+    <li><strong>Zero bytes that are in use.</strong> A run of zero bytes can hold injected code only if no code reads it. A region qualifies when it is zero in the clean image, constant across states, outside every known table, <em>and</em> a read watch in a running game shows that nothing reads it.</li>
   </ul>
   <p>Three cases of the second error, and the space calculation behind the options that exclude each other, are on the <a href="randomizer-code-hooks.html#traps">internals page</a>.</p>
 </section>
 
 <section class="doc-section" id="group-world">
   <h2>Getting around</h2>
-  <p>Three kinds of door live on the disc, each a different edit: a scene-transition door names its destination scene inline; a house door inside a town is a scripted teleport of the player; and most house <em>exits</em> are a bare trigger tile in the map data with no script at all.</p>
+  <p>There are three kinds of door on the disc, and each needs a different edit: a scene-transition door names its destination scene inline; a house door inside a town is a scripted teleport of the player; and most house <em>exits</em> are a bare trigger tile in the map data with no script at all.</p>
 </section>
 
 <section class="doc-section" id="doors">
   <h3>Doors (scene transitions)</h3>
-  <p>Walk through the Rim Elm gate and come out somewhere else; doors are re-paired two-way by default so turning around still takes you back, and the big overworld hubs keep theirs because their data cannot grow in place.</p>
+  <p>Doors between areas lead to different places. By default they are changed in pairs, so if you turn around you go back to where you came from. The three overworld maps keep their doors, because their data cannot grow in place.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody>
       <tr><td>--doors</td><td>shuffle / random / none</td><td>160 doors across 48 scenes on the retail disc.</td></tr>
-      <tr><td>--door-coupling</td><td>coupled (default) / decoupled</td><td>Two-way pairs via a random involution, or fully independent one-way destinations.</td></tr>
+      <tr><td>--door-coupling</td><td>coupled (default) / decoupled</td><td>Doors in two-way pairs, or an independent one-way destination for each door.</td></tr>
     </tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
     <p><a href="#how">Tier D</a> (MAN relocation) - the only randomizer that resizes an asset. The field VM's <code>0x3F</code> named-scene-change op carries <code>[i16 index][u8 name_len][name][entry_x][entry_z][dir]</code> inline in partition-2 MAN records; the destination name is variable length, so the op is rewritten through the <a href="../formats/man-relocation.html">relocation engine</a>, the MAN recompressed and the descriptor's size word updated.</p>
-    <p>The whole destination (scene + entry tile + facing) moves as one unit, so a re-pointed door always lands somewhere valid.</p>
-    <p>Doors with no reverse partner fall back to one-way and are reported; a scene whose MAN cannot grow in its footprint keeps its doors.</p>
+    <p>The whole destination (scene + entry tile + facing) moves as one unit, so a changed door always leads to a valid place.</p>
+    <p>Doors without a matching door in the other direction become one-way and are reported. A scene whose MAN has no space to grow keeps its doors.</p>
   </div></details>
 </section>
 
@@ -843,35 +843,35 @@
   <p>Inside a town the front doors lead to different houses; entries stay entries and exits stay exits, so you can never be trapped indoors.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
-    <tbody><tr><td>--house-doors</td><td>shuffle / none</td><td>Per-scene, class-preserving. Also drives <a href="#map-doors">map doors</a>.</td></tr></tbody>
+    <tbody><tr><td>--house-doors</td><td>shuffle / none</td><td>Within each scene, entries and exits separately. Also controls <a href="#map-doors">map doors</a>.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><a href="#how">Tier C</a> (script operand). Entering a house is an intra-scene reposition: the cross-context player move <code>0xA3 0xF8 xb zb</code> (opcode <code>0x23 | 0x80</code> into the player channel), in partition-0 records paired by a fullwidth naming convention (ＩＮ/ＯＵＴ, 入口/出口, Ａ/Ｂ elevator endpoints). 56 warps across 12 scenes; a same-size 2-byte operand edit, recompressed in place. A record carrying several player warps is choreography (the tower's multi-stop elevator), not a door, and stays vanilla.</p>
+    <p><a href="#how">Tier C</a> (script operand). Entering a house is an intra-scene reposition: the cross-context player move <code>0xA3 0xF8 xb zb</code> (opcode <code>0x23 | 0x80</code> into the player channel), in partition-0 records paired by a fullwidth naming convention (ＩＮ/ＯＵＴ, 入口/出口, Ａ/Ｂ elevator endpoints). 56 warps across 12 scenes; a same-size 2-byte operand edit, recompressed in place. A record with several player warps is a scripted sequence (the tower's elevator with several stops) and is not changed.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="map-doors">
   <h3>Map doors (<code>.MAP</code> intra-scene teleports)</h3>
-  <p>Most house exits are not a script at all: crossing the tile just inside the doorway repositions the player outright - by far the largest door population on the disc, rewired only when the scene's walk geometry proves nothing becomes unreachable.</p>
+  <p>Most house exits have no script: stepping on the tile just inside the doorway moves the player directly. This is by far the most common kind of door on the disc. They are changed only if a check of the scene's map shows that every place can still be reached.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody><tr><td>--house-doors</td><td>shuffle</td><td>2319 records across 72 scenes. <code>legaia-patcher map-doors</code> lists them with walk-component classes.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
     <p>Same-size 2-byte writes into the raw <code>.MAP</code> sectors - the per-scene <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/field-map.md" target="_blank" rel="noopener">field map</a>'s trigger block carries a kind-0 sub-table of <code>[tile_x][tile_z][dest_x][dest_z]</code> records with no object, record or name; landing is <code>(dest_x*64 + 64, (dest_z+1)*64)</code>.</p>
-    <p>Records have no entry/exit class, so the softlock policy is <strong>reachability verification</strong>: the walkable surface (walk-visible floor minus collision wall bits) partitions into 4-connected components, each record is a directed edge, and a permutation is accepted only if the component graph keeps every retail reachability pair and adds no one-way trap - retried deterministically, vanilla when nothing verifies.</p>
-    <p>Endpoints that cannot be attributed on the base grid stay vanilla. See <a href="../subsystems/field-locomotion.html">field locomotion</a>.</p>
+    <p>Records have no entry/exit class, so the patcher prevents softlocks with a <strong>reachability check</strong>. The walkable floor (visible floor without collision walls) is divided into 4-connected areas, and each record is a one-way connection between two of them. A new arrangement is accepted only if every place that could be reached from another in retail still can, and there is no new one-way trap. Otherwise the next arrangement is tried, in a fixed order, and if none passes the doors stay as they are.</p>
+    <p>Doors whose ends cannot be placed on the base grid do not change. See <a href="../subsystems/field-locomotion.html">field locomotion</a>.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="group-extras">
   <h2>Cut content and custom art</h2>
-  <p>Two kinds of addition that change no table the shuffles touch: content the disc ships and the finished game never reaches, put back into play, and replacement art - textures, multi-palette textures and custom models - written onto the patched disc.</p>
+  <p>These options restore content that is on the disc but not used in the finished game, and let you replace textures and monster models. They do not affect the shuffles.</p>
 </section>
 
 <section class="doc-section" id="unused-content">
   <h3>Unused content</h3>
-  <p>The disc ships two monsters and two items the finished game never uses; these toggles put them back into play.</p>
+  <p>The disc contains two monsters and two items that the finished game never uses. These options add them to the game.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody>
@@ -880,17 +880,17 @@
     </tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p>The battle loader streams a monster's slot by id on demand with no per-scene preload list, so a formation byte alone makes a cut monster spawn.</p>
-    <p>The unnamed accessory's name string is written into preserved rodata padding of <code>SCUS_942.54</code> and only <code>0xFD</code>'s name pointer is repointed; the region is chosen by its flanking rodata surviving file&rarr;RAM byte-for-byte, since the data segment's trailing zero-fill is scratch the game overwrites every frame. The accessory's documented effect (only Seru-class random encounters) is never exercised in retail, so treat it as experimental.</p>
+    <p>The battle loader streams a monster's slot by id on demand with no per-scene preload list, so one byte in a formation is enough to make an unused monster appear.</p>
+    <p>The unnamed accessory's name string is written into preserved rodata padding of <code>SCUS_942.54</code> and only <code>0xFD</code>'s name pointer is repointed; the region is safe because the data on both sides of it is the same in the file and in RAM. The zeros at the end of the data segment cannot be used, because the game overwrites them every frame. The accessory's documented effect (only Seru-class random encounters) is never exercised in retail, so treat it as experimental.</p>
   </div></details>
-  <details class="disclosure"><summary>The unused Cort copies stay out</summary><div class="disclosure-body">
-    <p>Monster ids 183-186 are unused too: four byte-for-byte copies of Cort's first form (id 180) that no formation seats. The toggle leaves them out on purpose. Cort's record has no physical attack, and the battle AI's action picker divides by the number of physical attacks whenever it rolls one. The real Cort is exempted by its id, so a copy would hit the divide-by-zero trap and crash on about half its turns.</p>
+  <details class="disclosure"><summary>Unused copies of Cort</summary><div class="disclosure-body">
+    <p>Monster ids 183-186 are unused too: four byte-for-byte copies of Cort's first form (id 180) that no formation uses. The option deliberately does not add them. Cort's record has no physical attack, and the battle AI divides by the number of physical attacks whenever it picks one. The real Cort is exempted by its id, so a copy would hit the divide-by-zero trap and crash on about half its turns.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="texture-replacement">
   <h3>Texture replacement</h3>
-  <p>Swap any texture on the disc - a town's ground, a monster's skin, the party's in-battle art, the save-slot portraits - for your own PNG, in the <a href="rom-patcher.html">browser</a> or with three CLI subcommands.</p>
+  <p>Replaces any texture on the disc (a town's ground, a monster's skin, the party's textures in battle, the save-slot portraits) with your own PNG, in the <a href="rom-patcher.html">browser</a> or with three CLI subcommands.</p>
   <table class="layout">
     <thead><tr><th>Subcommand</th><th>Args</th><th>Notes</th></tr></thead>
     <tbody>
@@ -902,29 +902,29 @@
     </tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p>The encoder copies the original's pixel mode, CLUT layout and VRAM placement fields (<a href="../formats/tim.html#encoding">TIM</a>); alpha maps to the semi-transparency bit. A raw-tier texture always applies; an lzs-tier one only when its section re-compresses into the original footprint - the battle-equipment art is the tightest, with as little as two spare bytes in one record.</p>
-    <p>A monster sheet is shown through the palettes its model uses and its palettes are never rewritten. Browser change packs carry your images plus a fingerprint of each retail texture, never the game's pixels. See also <a href="../formats/npc-palette.html">NPC palettes</a> and <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/save-icon.md" target="_blank" rel="noopener">save icons</a>.</p>
+    <p>The encoder copies the original's pixel mode, CLUT layout and VRAM placement fields (<a href="../formats/tim.html#encoding">TIM</a>); alpha maps to the semi-transparency bit. A raw texture can always be replaced. An lzs texture can be replaced only if its section still fits after compression. The battle-equipment textures have the least space: one record has only two spare bytes.</p>
+    <p>A monster texture is shown with the palettes that its model uses, and these palettes are never changed. Browser change packs contain your images and a fingerprint of each original texture, but none of the game's pixels. See also <a href="../formats/npc-palette.html">NPC palettes</a> and <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/save-icon.md" target="_blank" rel="noopener">save icons</a>.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="multi-palette-textures">
   <h3>Textures with several palettes</h3>
-  <p>A 4bpp texture stores color <em>numbers</em>, not colors, and many carry several 16-color palettes. The game picks the palette per sprite, so one texture is several colorings of the same pixels - the menu / battle UI sheet holds sixteen, and through any single one most of its badges, plates and labels show the wrong colors.</p>
-  <p>Three downloads cover the edit loop, and the upload box (or <code>tim-replace</code>) recognises each one by its shape:</p>
+  <p>A 4bpp texture stores color <em>numbers</em>, not colors, and many carry several 16-color palettes. The game chooses the palette for each sprite, so the same pixels can appear in several colorings. The menu / battle UI sheet has sixteen palettes, and with any single one most of its badges, plates and labels have the wrong colors.</p>
+  <p>You can download the texture in several forms, and the upload box (or <code>tim-replace</code>) recognises each one by its shape:</p>
   <table class="layout">
     <thead><tr><th>Download</th><th>What it is</th><th>What an edit changes</th></tr></thead>
     <tbody>
-      <tr><td>The texture</td><td>Its own size, through the palette chosen in <em>Show colors through</em> (or each region's in-game palette).</td><td>Pixels, and a new color lands in a free slot of the palette that region is drawn with.</td></tr>
-      <tr><td>With every palette</td><td>That image, plus one row of color cells per palette below it.</td><td>Pixels and palette colors together; a recolored cell carries to every pixel using it.</td></tr>
-      <tr><td>Palettes only</td><td>One row of 16 cells per palette.</td><td>Colors only - no pixel moves.</td></tr>
-      <tr><td>Indexed PNG</td><td>The stored color numbers, one palette attached for display.</td><td>Color numbers only - no palette moves.</td></tr>
+      <tr><td>The texture</td><td>Its own size, through the palette chosen in <em>Show colors through</em> (or each region's in-game palette).</td><td>Pixels. A new color goes into a free slot of the palette used for that region.</td></tr>
+      <tr><td>With every palette</td><td>That image, plus one row of color cells per palette below it.</td><td>Pixels and palette colors together; a changed cell changes every pixel that uses it.</td></tr>
+      <tr><td>Palettes only</td><td>One row of 16 cells per palette.</td><td>Colors only. The pixels do not change.</td></tr>
+      <tr><td>Indexed PNG</td><td>The stored color numbers, one palette attached for display.</td><td>Color numbers only. The palettes do not change.</td></tr>
     </tbody>
   </table>
   <details class="disclosure"><summary>How the palette of a region is known</summary><div class="disclosure-body">
-    <p>The texture file does not say which palette a region is drawn with; the draw call does.</p>
+    <p>The texture file does not contain the palette of a region. It is given in the draw call.</p>
     <p>For the UI sheet it is disc data: the executable's widget table lists every sprite's rectangle and the palette it is drawn through (<code>tim-palette-map</code> prints it).</p>
-    <p>Three of its status badges use palettes stored in a small sibling texture, which stay read-only here, and one rectangle (the button glyphs) is covered at runtime by another texture - edit that one instead.</p>
-    <p>For every other texture, every palette is an equally valid view. Only the palettes an edit actually changes are rewritten; every other palette stays byte-identical, and a no-change round trip writes nothing.</p>
+    <p>Three of its status badges use palettes in a separate small texture, which cannot be changed here. One rectangle (the button glyphs) is covered by another texture while the game runs; edit that one instead.</p>
+    <p>For all other textures, the correct palette is not known, so you can view them with any. Only the palettes that you change are written. If you upload an unchanged file, nothing is written.</p>
   </div></details>
 </section>
 
@@ -939,17 +939,17 @@
     </tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><strong>The part-count law:</strong> battle animations pose TMD objects rigidly by index with no skeleton (<a href="../formats/monster-animation.html">monster animation</a>), so a replacement with the retail object count inherits every move; the importer rejects any other count.</p>
-    <p>Material names carry render state (<code>skin_pNN</code>, <code>skin_semi_abrN_pNN</code>, <code>flat</code>) so a round trip reproduces the palette partition; faces without a hint are re-palettized greedily into at most 15 sixteen-colour CLUTs.</p>
-    <p>The bosses <code>0xB3..=0xBA</code> (Songi's third form, the Cort forms, Koru) also have faces on the shared boss effect page: they export as <code>boss_pNN</code> / <code>boss_semi_abrN_pNN</code>, re-import onto that page's palette row and column untouched, and come with a reference-only <code>&lt;stem&gt;_boss.png</code> render of the page.</p>
-    <p>The block is re-packed into its <code>0x14000</code> slot and the patched image re-decoded before success is reported. Two worked examples ship in the repo. See <a href="../formats/tmd.html">TMD</a> and the <a href="../monsters.html">bestiary</a>.</p>
+    <p><strong>The number of parts must match.</strong> Battle animations move TMD objects by index, without a skeleton (<a href="../formats/monster-animation.html">monster animation</a>), so a replacement with the same number of objects works with every animation. The importer rejects any other number.</p>
+    <p>Material names contain the render settings (<code>skin_pNN</code>, <code>skin_semi_abrN_pNN</code>, <code>flat</code>), so that exporting and importing keeps the palettes. Faces without such a name get new palettes, at most 15 CLUTs of sixteen colours.</p>
+    <p>The bosses <code>0xB3..=0xBA</code> (Songi's third form, the Cort forms, Koru) also have faces on the shared boss effect page: they export as <code>boss_pNN</code> / <code>boss_semi_abrN_pNN</code>, are imported again with the same palette row and column, and come with a <code>&lt;stem&gt;_boss.png</code> picture of the page for reference.</p>
+    <p>The block is compressed into its <code>0x14000</code> slot, and the patched image is decoded again as a check. The repository contains two examples. See <a href="../formats/tmd.html">TMD</a> and the <a href="../monsters.html">bestiary</a>.</p>
   </div></details>
 </section>
 
 <section class="doc-section" id="how">
   <h2>How a patch reaches the disc</h2>
-  <p>A PlayStation disc is not a folder of files. Almost every value the randomizer changes is inside a compressed block, on a disc sector whose checksums must be recomputed, and other files depend on its address staying the same.</p>
-  <p>Every feature on this page uses one of seven techniques. The simplest overwrites a byte in a table. The most involved stores a block of new machine code on the disc and loads it into free memory.</p>
+  <p>Almost every value the randomizer changes is inside a compressed block, on a disc sector whose checksums must be recomputed, and other files depend on its address staying the same.</p>
+  <p>Every feature on this page uses one of seven techniques. The simplest overwrites a byte in a table. The most complex stores a block of new machine code on the disc and loads it into free memory.</p>
   <figure class="diagram">
     <svg viewBox="0 0 780 414" role="img" aria-label="The seven patch tiers, top to bottom: A static tables, B inside LZS slots, C script operands (all same-size in place), D MAN relocation (resizes one record), E rodata-gap code, F overlay dead space and G RAM payload (new machine code), each with the features that use it">
       <defs><marker id="tl-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -991,25 +991,25 @@
     </svg>
     <figcaption>Tier A: <a href="../writeups/disc-patching/a-static-tables.html">static tables</a> &middot; B: <a href="../writeups/disc-patching/b-lzs-slots.html">LZS slots</a> &middot; C: <a href="../writeups/disc-patching/c-field-vm-operands.html">field-VM operands</a> &middot; D: <a href="../writeups/disc-patching/d-man-relocation.html">MAN relocation</a> &middot; E: <a href="../writeups/disc-patching/e-rodata-gap-code.html">rodata-gap code</a> &middot; F: <a href="../writeups/disc-patching/f-overlay-dead-region.html">overlay dead region</a> &middot; G: <a href="../writeups/disc-patching/g-ram-payload-carrier.html">RAM payload</a>.</figcaption>
   </figure>
-  <h3 id="terms">Words the feature blocks use</h3>
-  <p>Each feature block above has a folded &ldquo;How it is patched&rdquo; note for readers who want the mechanism. Those notes use these terms.</p>
+  <h3 id="terms">Terms in the “How it is patched” notes</h3>
+  <p>The “How it is patched” notes in the feature blocks use these terms.</p>
   <dl class="kv terms">
-    <dt>Tier A &ndash; G</dt><dd>The seven techniques in the figure above, from the simplest (A, overwrite bytes in a table) to the most invasive (G, a block of new code stored on the disc and loaded into free memory). A note that opens &ldquo;Tier B&rdquo; is saying which technique the feature uses.</dd>
+    <dt>Tier A &ndash; G</dt><dd>The seven techniques in the figure above, from the simplest (A, overwrite bytes in a table) to the most complex (G, a block of new code stored on the disc and loaded into free memory). “Tier B” at the start of a note is the technique that the feature uses.</dd>
     <dt><code>SCUS</code></dt><dd>The game's main executable, <code>SCUS_942.54</code>. A &ldquo;SCUS edit&rdquo; changes bytes in that file.</dd>
     <dt>PROT entry</dt><dd>One numbered item of <code>PROT.DAT</code>, the archive that holds almost everything else on the disc.</dd>
-    <dt>LZS</dt><dd>The game's compression. Data stored compressed has to be unpacked, changed and packed again, and the result has to fit where the original sat.</dd>
-    <dt>MAN</dt><dd>A scene's script-and-data bundle: its encounters, chests, shops, doors and dialogue, LZS-compressed with no slack. Re-packing it must land inside its original span.</dd>
+    <dt>LZS</dt><dd>The game's compression. Compressed data has to be unpacked, changed and packed again, and the result has to fit in the original space.</dd>
+    <dt>MAN</dt><dd>A scene's script-and-data bundle: its encounters, chests, shops, doors and dialogue, LZS-compressed with no free space. The changed version must fit in the original space.</dd>
     <dt>Monster slot</dt><dd>Each monster's record in the battle archive (PROT entry 867) has a fixed <code>0x14000</code>-byte slot, so a re-packed record is zero-padded back to size.</dd>
-    <dt><a href="../reference/glossary.html#t-hook">Code hook</a></dt><dd>A two-word jump from a retail routine into hand-assembled MIPS (the PlayStation CPU's machine code) hosted in space the game never reads, which replays the displaced instructions and returns.</dd>
-    <dt><a href="../reference/glossary.html#t-arena">Arena</a></dt><dd>The few small regions of unused bytes in the executable where code hooks are hosted. There is little of it, so several hooks share it and are mutually exclusive: a feature described as an &ldquo;arena feature&rdquo; cannot be combined with another one.</dd>
-    <dt>PPF</dt><dd>A patch file holding only the bytes that differ between your disc and the patched one. It contains none of the game, so it can be shared.</dd>
+    <dt><a href="../reference/glossary.html#t-hook">Code hook</a></dt><dd>A two-word jump from a retail routine into hand-assembled MIPS (the PlayStation CPU's machine code) in space that the game never reads. That code also executes the replaced instructions and then returns.</dd>
+    <dt><a href="../reference/glossary.html#t-arena">Arena</a></dt><dd>The few small regions of unused bytes in the executable that contain code hooks. There is little space, so several hooks use the same bytes: an “arena feature” cannot be combined with another one.</dd>
+    <dt>PPF</dt><dd>A patch file with only the bytes that differ between your disc and the patched one. It contains none of the game, so it can be shared.</dd>
   </dl>
   <p>The patch chain, the checksum math and two common errors in code injection are on the <a href="randomizer-internals.html">internals page</a>.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
   <h2>Evidence</h2>
-  <p>These are the retail routines that each group of edits relies on. Per-function dumps live in <code>ghidra/scripts/funcs/&lt;addr&gt;.txt</code>.</p>
+  <p>These are the retail routines that each group of edits relies on. Per-function dumps are in <code>ghidra/scripts/funcs/&lt;addr&gt;.txt</code>.</p>
   <table class="layout">
     <thead><tr><th>Function</th><th>Address</th><th>What it shows</th></tr></thead>
     <tbody>
@@ -1029,14 +1029,14 @@
       <tr><td>New-game init</td><td><code>FUN_80034A6C</code>, seed <code>0x80034B04</code></td><td>The bag is built in code; the starting-item rewrite site.</td></tr>
       <tr><td>Actor loader boost</td><td><code>FUN_80054CB0</code></td><td>The fixed ATK / DEF / INT boost applied on top of scaled records.</td></tr>
       <tr><td>Static tables</td><td><code>DAT_80077828</code> steals, <code>DAT_800754C8</code> spells, <code>DAT_80074F68</code> equipment, <code>DAT_801E4518</code> casino, <code>0x801F4F5C</code> move power</td><td>Tier A targets, each verified against the curated gamedata tables.</td></tr>
-      <tr><td>Rodata gap</td><td><code>0x8007AB38</code> (1024 bytes)</td><td>Tier E host; flanking rodata survives file&rarr;RAM, proving it is not boot-cleared scratch.</td></tr>
+      <tr><td>Rodata gap</td><td><code>0x8007AB38</code> (1024 bytes)</td><td>Tier E code space. The data on both sides is the same in the file and in RAM, so it is not cleared at boot.</td></tr>
     </tbody>
   </table>
 </section>
 
 <section class="doc-section" id="modules">
-  <h2>Under the hood</h2>
-  <p>The crate's module map, how a patch is verified, and the no-Sony-bytes rules are on <a href="randomizer-internals.html">randomizer internals</a>: <a href="randomizer-internals.html#modules" id="tests">modules</a> &middot; <a href="randomizer-internals.html#tests">tests</a> &middot; <a href="randomizer-internals.html#hygiene" id="hygiene">hygiene</a>.</p>
+  <h2>Internals</h2>
+  <p>The crate's modules, how a patch is verified, and the rules against including Sony bytes are on <a href="randomizer-internals.html">randomizer internals</a>: <a href="randomizer-internals.html#modules" id="tests">modules</a> &middot; <a href="randomizer-internals.html#tests">tests</a> &middot; <a href="randomizer-internals.html#hygiene" id="hygiene">hygiene</a>.</p>
 </section>
 
 <section class="doc-section" id="see-also">

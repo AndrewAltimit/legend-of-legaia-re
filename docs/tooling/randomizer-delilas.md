@@ -9,7 +9,7 @@ edits, where, why, and which test checks it.
 |---|---|---|
 | [Delilas Challenge](#delilas-challenge) | `--delilas-challenge` | a fourth Muscle Dome enrollment option: a new 2-round arena course (Che and Lu together, then Gi) paying 5000 coins and a reward item |
 | [Custom items](#completion-reward---a-honey-or-three-custom-items) | `--custom-items` | three new items (Nature's Elixir, Ra-Seru Tear, Fury Bloom) in cut item slots; standalone, and the course's reward when both are set |
-| [Delilas party swap](#delilas-party-swap) | `--delilas-party V,N,G` | play as the siblings: the party wears their battle models, names, voices and elements, and the story duels field Vahn, Noa and Gala instead |
+| [Delilas party swap](#delilas-party-swap) | `--delilas-party V,N,G` | play as the siblings: the party has their battle models, names, voices and elements, and the opponents in the story duels are Vahn, Noa and Gala |
 
 ```bash
 legaia-patcher randomize --input DISC.bin --delilas-challenge --custom-items
@@ -25,8 +25,7 @@ injected-code arenas are on [`randomizer-internals.md`](randomizer-internals.md)
 
 Terms: **PROT** is the disc archive `PROT.DAT`, addressed by entry number;
 **SCUS** is the executable `SCUS_942.54`; PROT 0898 is the battle overlay, 0977
-the Muscle Dome arena overlay; a **cave** is injected code hosted in bytes
-nothing references; `koin1` is the Sol casino scene that holds the dome clerk;
+the Muscle Dome arena overlay; a **cave** is unused bytes that contain injected code; `koin1` is the Sol casino scene that holds the dome clerk;
 a **MAN** is a scene's script-and-placement file; **VA** is a runtime address.
 
 ## Delilas Challenge
@@ -35,8 +34,8 @@ a **MAN** is a scene's script-and-placement file; **VA** is a runtime address.
 clerk's "who will be entering" menu: a new dome *course* of two rounds -
 **Che and Lu together (1v2), then Gi (1v1)** - paying **5000 coins** into the
 dome winnings counter on a full clear, plus a [reward item](#completion-reward---a-honey-or-three-custom-items).
-Retail has no such fight: the Nivora Ravine duels are solo, and no retail
-formation fields two distinct Delilas.
+Retail has no such fight: each Nivora Ravine duel is against one sibling, and no retail
+formation has two different Delilas.
 
 It is a dome course rather than a scripted battle because a normal battle
 staged from `koin1` freezes on any spell: the scene never installs
@@ -95,20 +94,19 @@ Script and data only (`delilas_challenge` module).
   (`compress_within`). If another edit (a grown language pack, say) has consumed
   the headroom, the koin1 half skips with a note instead of failing the run.
 
-Losing a round returns to the Sol venue without a game over, as in any dome course. The dome fields whichever fighter the arena normally seats; routing a
-chosen party member into the arena's fighter slot is an open RE thread.
+Losing a round returns to the Sol venue without a game over, as in any dome course. The dome uses the fighter that the arena normally selects. How to choose the party member for the arena is not known yet.
 
 ### The arena course
 
-The arena overlay (PROT 0977) has no course beyond Master, so course 3 is
-added by same-size edits there plus caves in SCUS.
+The arena overlay (PROT 0977) has no course beyond Master, so course 3 is added with same-size
+edits there and caves in SCUS.
 
 | Edit | Site | Effect |
 |---|---|---|
 | Seed detour | `FUN_801CEA6C` @ `0x801CEBCC` (course-select init) | decodes flag `0x539` into the packed course/round word as course 3, then clears `0x539` |
-| Course descriptor | `0x801D1A08 + 3*8` | `{round_count=3, roster_ptr}` for course 3; all four descriptor readers compute `base + course*8`, so one write serves all |
+| Course descriptor | `0x801D1A08 + 3*8` | `{round_count=3, roster_ptr}` for course 3; all four readers compute `base + course*8`, so one write is enough |
 | Hub actor template | relocated into a SCUS routine cave | it occupied the course-3 descriptor slot; its one `lui`/`addiu` reference is repointed |
-| Roster | SCUS cave | Gi / Che / Lu, with the dome's own name strings |
+| Roster | SCUS cave | Gi / Che / Lu, with the name strings from the dome |
 | Payout detour | `FUN_801D0F60` @ `0x801D1118` (settlement payout-table load) | returns 5000 for course 3 |
 | Intermission score detour | `FUN_801D1184` @ `0x801D1258` (between-leg score read) | scores 0 for course 3 in `DAT_801D1AAC`, which the tally screen pays into the tally |
 | Reward detour | `0x801D1148` (the settle's `lui s0` join) | grants the reward item(s) on a won course-3 settle; routine at `0x800352EC` |
@@ -133,7 +131,7 @@ Design facts behind those rows:
   (`DAT_801D1ADC`, raised only on *course exhausted and survived*), so a loss
   pays nothing and retail's halve-the-winnings-on-a-loss behaviour is
   untouched.
-- **The intermission pays too.** The table has a second reader: after every leg
+- **The intermission also pays.** The table has a second reader: after every leg
   but the last, `FUN_801D1184` stages the leg's cell in `DAT_801D1AAC` and the
   tally screen drains it into the tally (`0x801CF244..0x801CF288`) - it is a
   payment, not a display. Unhooked, the course-3 intermission after the Che and
@@ -174,7 +172,7 @@ arithmetic:
 [`battle.md`](../subsystems/battle.md#the-battle-heap-budget---why-a-formation-of-large-distinct-bosses-cannot-load)).
 The fix streams **slim clones** without touching the originals.
 
-- **What a clone drops.** `legaia_actor_formats::monster_archive::slim_castables`
+- **What a clone leaves out.** `legaia_actor_formats::monster_archive::slim_castables`
   rebuilds Che's and Lu's blocks minus most castable spell entries
   (policy: `delilas_dome::slim_policy`). Mesh, stats, name and reactions stay
   byte-identical. The entry count and index space are preserved: a kept entry
@@ -195,7 +193,7 @@ The fix streams **slim clones** without touching the originals.
 - **Where the clones live.** Archive slots 190 / 191, two ids no formation,
   encounter or dome roster on the disc references (full-disc sweep; also
   outside the `--unused-enemies` pool). The real slots 163 / 164 are never
-  modified, so the ravine duels and the Master course keep every move.
+  modified, so the ravine duels and the Master course have every move.
 - **How they are reached.** The formation seats the **real ids** 163 / 164, so
   the bespoke AI, the names and every id-keyed table stay genuine. Two 10-word
   cave routines hook the loader's two id-to-slot-offset sites - `0x8005451C` in
@@ -204,7 +202,7 @@ The fix streams **slim clones** without touching the originals.
   register, so the hook cannot sit on it). They add 27 to the id **for the
   archive fetch only**, and only while the course word reads `0x131`. Every
   other battle streams the untouched originals.
-- **Lu holds seat 0, Che seat 1.** Lu's Plasma Strike (PROT 0960) reads the
+- **Lu is in seat 0, Che seat 1.** Lu's Plasma Strike (PROT 0960) reads the
   monster record table's first entry, `*0x801C9348` (seat 3), takes word 32
   (`+0x80`) as a pointer and stores through it at two sites (`0x801F7BF8..`,
   `0x801F85E4..`). Retail only casts it from seat 0, where that word is Lu's own
@@ -225,8 +223,8 @@ The fix streams **slim clones** without touching the originals.
 |---|---|---|
 | Magic lockout | two mask words in PROT 0898 (`overlay_0898_801d0748`) | widen `_DAT_8007BAC0 & 0x200` to `& 0x300` |
 | Special cadence | AI arm ctx reload `0x801EB7C4` -> cave over `FUN_80035274` | stagger the two siblings' specials |
-| Gi's borrowed casts | second cave arm over `FUN_80050d40` | Divide and Spore Gas, one-shot each |
-| `PRG ERR%d` paint | reporter `0x80016444` | hide a benign malloc-failure counter |
+| Gi's borrowed casts | second branch of the cave over `FUN_80050d40` | Divide and Spore Gas, once each |
+| `PRG ERR%d` paint | reporter `0x80016444` | hide a counter of harmless malloc failures |
 
 - **Magic lockout.** The battle round driver's two Magic-command input arms
   reject the selection when `_DAT_8007BAC0 & 0x200`, the Master course's
@@ -561,7 +559,7 @@ unless `--allow-kept-hammer` is passed.
 
 <a id="two-runtime-readers-the-layout-must-respect"></a>
 
-### Runtime readers of the layout
+### Code that uses the layout during a battle
 
 **The face animator writes to the texture page.** The per-frame facial animator
 (`FUN_8004C7B4`) MoveImages the character's eye and mouth frames onto fixed
@@ -841,9 +839,9 @@ Coordinated edits per slot (`delilas_party::reskin_signature_art`):
 | Name | the arts-table record's own `+0xC` pointer, into its NUL-padded field (`arts_table::name_field`) | never by searching the image for the old text: names nest (`Hurricane` is inside `Hurricane Kick`) |
 | Combo | both copies retail keeps in sync - the SCUS display glyphs and the player-file `record0` matcher | after a collision check against every one of that character's arts |
 | Animation | the host art's "ME" stream | the sibling's choreography, addressed by monster-archive **entry index** (Gi's and Che's signature clips are both tagged `0x23`, so no tag band reaches them) |
-| Hit timing | entry `+0x10..0x13` | re-scheduled on the measured connect frames |
+| Hit timing | entry `+0x10..0x13` | moved to the measured frames where the attack hits |
 | Effects | the entry's 8-record effect script and `+0x7A` | sibling's burst; host's element cues removed |
-| Camera | one arm of the swing-camera dispatcher | thresholds re-timed to the longer clip |
+| Camera | one branch of the swing-camera dispatcher | thresholds adjusted to the longer clip |
 
 The spell-table rows `0x79..=0x7B` keep their retail names: under the
 [retail cast route](#the-retail-cast-route) the player-side cast banner reads
@@ -1105,7 +1103,7 @@ picks how much of the hero's Tactical Arts kit becomes the sibling's.
 
 | Mode | Behaviour |
 |---|---|
-| `hybrid` (default) | every art keeps the animation retail authored for it; only the reskinned Hyper plays a Delilas motion |
+| `hybrid` (default) | every art keeps its retail animation; only the replaced Hyper has a Delilas motion |
 | `delilas` | the rest of the kit is re-authored (`delilas_party::apply_delilas_moveset` + `legaia_party_swap::moveset`) |
 
 **The archive is rebuilt, not extended.** A character's art streams live in one
@@ -1257,7 +1255,7 @@ per-scene coordinate table (`party_swap::event_field::EVENT_SCENES` via
 | Scene | Bundle | Members | Anchor ANM records |
 |---|---|---|---|
 | `stone` (map-stone confrontation) | `0175` | 33 / 34 / 35 | 37 / 52 / 62 |
-| `taiku2` (Zora's floating castle) | `0426` | 116..127 (four per-beat shading copies per sibling, one bake) | placement records 14 / 20 / 26 |
+| `taiku2` (Zora's floating castle) | `0426` | 116..127 (four copies per sibling with different shading, one bake) | placement records 14 / 20 / 26 |
 | `conc2` (past Conkram) | `0624` | court-outfit meshes 165 / 166 / 167 | 64 / 66 / 68; head TIMs in the sibling `tim_pack` entry `0625` |
 
 Every coordinate is the scene's own MAN actor placement (`model_index` =
@@ -1298,9 +1296,9 @@ static battery (no emulator) over the three rebuilt player files.
 | Check | Passes when |
 |---|---|
 | Stream census | every base-archive lead-in frame the battle can reach mid-fight is byte-retail (the loop window and ME streams may differ) |
-| Pose battery | FK arm-closure and extent metrics over every battle and art clip sit inside bands taken from the baseline's own numbers |
-| Hand radius | no textured hand's radius exceeds twice the baseline (the welded-weapon class) |
-| Equip invariance | every record of an equipment section carries the same texture pool as the section default, so equipping any item is a VRAM no-op |
+| Pose battery | FK measurements of closed arms and extents, over every battle and art clip, are within the range of the baseline's own numbers |
+| Hand radius | no textured hand has more than twice the baseline radius (a hand with a welded weapon does) |
+| Equip invariance | every record of an equipment section has the same texture pool as the section's default, so equipping an item changes nothing in VRAM |
 
 The equip-invariance check also flags a half-applied or version-mixed swap: a
 record still holding its retail pool would stomp the sibling's body texels at
@@ -1346,18 +1344,18 @@ arena pockets, so the route is not installed alongside `--shiny-seru`,
 or `--oscillating-ap`. On a conflict the patch keeps the art-side signature and
 says so in the summary.
 
-#### Module edits by defect class
+#### Edits to the modules
 
 Each is an expect-verified word edit inside the module.
 
 | Class | Modules | Defect on a player cast | Fix |
 |---|---|---|---|
-| Seat-0 damage / HP sites | all | damage and HP writes hardcoded to party seat 0 | retargeted to the derived victim |
-| Dead-victim wipe arm | all | a boss cast's victim is a hero, so a dead victim meant game over | taken out of the player path; the dead wipe body hosts caves |
-| Finale teardown | per module (959 and 960 share one pattern) | a model-less effect entity stays in a carrier's draw table; the kill-marked corpse routes the TMD walk's colour read to unmapped memory and hard-freezes on the frame the choreography ends | its stream words are neutralised at the settle tail (same `ctx+0x102C` halt-quad pattern in both) |
-| Finale reaction wait | 958 | a monster corpse never leaves the reaction row, so a kill at the finale deadlocks | wait gated on the victim being alive |
-| Cast-bed audio | 960 | the cue is dropped when XA is busy; the walk reaches damage early | preempt cave + deterministic tick counter |
-| Seat-3 record toggles | 960 | two stores through an arbitrary victim's record `+0x80` word | nop'd |
+| Seat-0 damage / HP sites | all | damage and HP writes hardcoded to party seat 0 | changed to the actual victim |
+| Branch for a dead victim | all | a boss cast's victim is a hero, so a dead victim meant game over | taken out of the player path; the dead wipe body hosts caves |
+| Finale teardown | per module (959 and 960 share one pattern) | a model-less effect entity stays in a carrier's draw table; the kill-marked corpse routes the TMD walk's colour read to unmapped memory and hard-freezes on the frame the choreography ends | its stream words are cleared at the end (same `ctx+0x102C` halt-quad pattern in both) |
+| Finale reaction wait | 958 | a dead monster never leaves the reaction row, so the battle waits forever after a kill in the finale | waits only if the victim is alive |
+| Cast-bed audio | 960 | the cue is dropped when XA is busy, and damage comes too early | a cave that interrupts the other audio, and a tick counter |
+| Seat-3 record toggles | 960 | two stores use the `+0x80` word of an unrelated victim's record | replaced by `nop` |
 
 - **958's finale wait.** The finale arm opens with a reaction-row wait
   (`beq playing(+0x1D9), reaction(+0x1F1)`) before the HP fork, where 959 forks

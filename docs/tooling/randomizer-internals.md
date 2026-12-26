@@ -192,7 +192,7 @@ may occupy is listed once, with its owner, in `legaia_disc_patch::space_ledger`.
 | `--jewel-fix` | thirteen `jal` words in PROT 944 / 952 / 953 / 958 / 959 / 960 | in place | [Jewel fix](#jewel-fix) |
 | `--approach-softlock-fix` | nine words at PROT 0898 `0x801E3568` | in place | [Approach-softlock fix](#approach-softlock-fix) |
 | `--fortress-encounter-fix` | 14 decoded bytes in each of the `deroa` (PROT 606) and `chitei2` (PROT 706) scene MANs | in place (data edit, no code) | [Fortress encounter fix](#fortress-encounter-fix) |
-| `--conkram-freeze-fix` | SCUS: 9 words of move-VM op `0x3C`, the render-node call and failure block in `FUN_80020F88` | the unreferenced thunk `0x80025B10`; a stand-in node in free RAM at `0x801FAA00` | [Conkram freeze fix](#conkram-freeze-fix) |
+| `--conkram-freeze-fix` | SCUS: 9 words of move-VM op `0x3C`, the render-node call and failure block in `FUN_80020F88` | the unreferenced thunk `0x80025B10`; a replacement node in free RAM at `0x801FAA00` | [Conkram freeze fix](#conkram-freeze-fix) |
 | `--show-super-arts` | SCUS `0x800343C4`, `0x80034450`; PROT 0898 `0x801EFBCC`, `0x801D3748`; four PROT 0899 detours | all four arena regions + PROT 0899 dead band | [Show Super Arts](#show-super-arts-on-the-in-battle-move-list) |
 | `--super-arts-pack` | fourteen words over ten sites + the banner fix at `0x8004BC3C` | `DMY.DAT` annex, streamed to `0x801FD000`; loader stub in `ARENA1` | [Super Arts Pack](#super-arts-pack-by-zetaphoenix) |
 | `--arts-ap-grant` / `--arts-ap-cost` | three detours in PROT 0898 `FUN_801EED1C` | arena regions | [Arts AP override](#arts-ap-override) |
@@ -1502,7 +1502,7 @@ In the browser patcher it is the Spirit AP slider in the Gameplay group.
   back with `lbu` and adds it under a ceiling clamp only, so a two's-complement
   byte alone would read as +200-odd and pin the gauge at 100. A negative setting
   therefore also rewrites the add / clamp tail into a signed add with a floor at
-  zero; see [the signed accrual tail](#the-signed-accrual-tail).
+  zero; see [negative AP values](#negative-ap-values).
 - **Re-application.** Re-applying a different value re-targets cleanly
   (including across the sign) and `32` restores the stock bytes. The build is
   fingerprint-verified (the adjacent category-test / store / boost-branch
@@ -1583,7 +1583,7 @@ oracle `crates/patcher/tests/damage_ap_real.rs` (stock-word baseline over all 31
 sites across both copies, surgical diff, the `0` floor removal, the negative
 tail, determinism, idempotence, retarget across the sign + restore round trip).
 
-### The signed accrual tail
+### Negative AP values
 
 Both AP sliders share one constraint at negative settings: the gauge is a `u16`
 at `actor[+0x170]` and every retail site that grows it clamps only against the
