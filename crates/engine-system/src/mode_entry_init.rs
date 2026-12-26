@@ -615,6 +615,10 @@ pub struct BattleReturnReads {
     /// ([`PLAYER_PACK_READ_SETTLE_VSYNCS`]): the way back from a minigame,
     /// whose return warp zeroes the pack's residency word.
     pub player_pack_read: bool,
+    /// The entry's and the pack's reads on PCSX-Redux in thousandths of a
+    /// vsync. With them a fight's return is summed from cycle-stamped gaps
+    /// ([`PcsxReturnReads`]); without, from the whole vsyncs above.
+    pub pcsx: Option<PcsxReturnReads>,
     /// Vsyncs a frame ran on the way out of the fight, `0` where not known:
     /// [`BATTLE_RETURN_LEAD_STEP`] stands in ([`battle_return_lead_past_vsyncs`]).
     pub departing_step: u8,
@@ -715,16 +719,93 @@ impl SeekingReturnReads {
     }
 }
 
+/// A battle return's reads on PCSX-Redux, each from its command to the end of
+/// its pause, in thousandths of a vsync.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct PcsxReturnReads {
+    /// The scene's main entry.
+    pub block: u32,
+    /// The scene's streamed pack, `0` for a scene that streams none.
+    pub pack: u32,
+}
+
+/// The gaps between a battle return's reads on PCSX-Redux and the reads every
+/// return makes, in thousandths of a vsync: cycle-stamped on eight returns at
+/// each `CdRead` and at the pause that ends it. The reads of one length are
+/// the drive's law (`legaia_engine_battle_vm::battle_cd_drive`).
+mod pcsx_gap {
+    /// The field overlay, `74` sectors.
+    pub const OVERLAY: u32 = 41_650;
+    /// The pacer's return behind the frame that ends each of the two leads
+    /// ([`super::battle_return_lead_past_vsyncs`]), both together.
+    pub const LEADS: u32 = 110;
+    /// `FUN_80020118` to the main entry's read.
+    pub const RELOCATION: u32 = 14_870;
+    /// Behind the vblank that the wait for the main entry sees it on.
+    pub const POLL: u32 = 200;
+    /// The fixed `40` sectors, and the least the drive idles behind them.
+    pub const FIXED: u32 = 28_960;
+    /// The walk of the main entry beside its decode.
+    pub const WALK: u64 = 5_720;
+    /// The ramp to the pack's read; the pack's walk to the restore's.
+    pub const PACK: u32 = 2_540;
+    pub const PACK_TAIL: u32 = 1_780;
+    /// The ramp to the sound restore where no pack stands between.
+    pub const RESTORE_LEAD: u32 = 3_670;
+    /// The sound restore: `110` sectors, a gap, `5` sectors.
+    pub const RESTORE: u32 = 56_050 + 950 + 14_050;
+    /// A `105`-sector block, the track's or the side band's.
+    pub const TRACK: u32 = 54_050;
+    /// The restore to the poller's one read, and that read to mode `3`.
+    pub const LATCHED: u32 = 720 + 950;
+    /// The same where it makes two, with the gap between them.
+    pub const TWO: u32 = 1_700 + 1_660 + 700;
+}
+
+impl PcsxReturnReads {
+    /// Thousandths of a vsync from the store of mode `2` to the end of the
+    /// main entry's decode.
+    fn to_ramp(self, decode_steps: u64, departing_step: u8) -> u32 {
+        use pcsx_gap as gap;
+        let lead = u32::from(departing_step.max(BATTLE_RETURN_LEAD_STEP)) * 2_000;
+        let read = gap::RELOCATION + self.block;
+        let seen = read.saturating_sub(gap::POLL).div_ceil(1000) * 1000 + gap::POLL;
+        let decode = decode_steps * FIELD_INIT_DECODE_CYCLES_PER_STEP * 1000 / PSX_VSYNC_CYCLES;
+        let work = ((decode + gap::WALK) as u32).max(gap::FIXED);
+        lead + gap::LEADS + gap::OVERLAY + seen + work
+    }
+
+    /// Thousandths of a vsync from there to the store of mode `3`.
+    fn past_ramp(self, pack_walk_cycles: u64, track_latched: bool) -> u32 {
+        use pcsx_gap as gap;
+        let lead = if self.pack > 0 {
+            let walk = (pack_walk_cycles * 1000 / PSX_VSYNC_CYCLES) as u32;
+            gap::PACK + self.pack + walk + gap::PACK_TAIL
+        } else {
+            gap::RESTORE_LEAD
+        };
+        let poller = if track_latched {
+            gap::LATCHED + gap::TRACK
+        } else {
+            gap::TWO + 2 * gap::TRACK
+        };
+        lead + gap::RESTORE + poller
+    }
+}
+
+/// The nearest whole vsync.
+fn whole_vsyncs(milli: u32) -> u16 {
+    u16::try_from((milli + 500) / 1000).unwrap_or(u16::MAX)
+}
+
 /// Vsyncs from a battle return's first mode-`2` vsync to the end of the field
 /// overlay's read (PROT 0897, `74` sectors, `FUN_8003EBE4(2)`): every
 /// cd-traced return reads it over vsyncs `1..42`.
 pub const BATTLE_RETURN_OVERLAY_VSYNCS: u16 = 42;
 
 /// Vsyncs between the overlay's read and the scene block's: the overlay's
-/// relocation and the init's set-up. Cycle-stamped on eight returns the block's
-/// read is issued `60.6` to `60.7` vsyncs behind the store of mode `2` where
-/// the fight's last frames ran two vsyncs, and `62.7` where they ran three.
-pub const BATTLE_RETURN_OVERLAY_SETTLE_VSYNCS: u16 = 18;
+/// relocation and the init's set-up. `17` or `18` on every traced return.
+pub const BATTLE_RETURN_OVERLAY_SETTLE_VSYNCS: u16 = 17;
 
 /// The departing frame step [`BATTLE_RETURN_OVERLAY_SETTLE_VSYNCS`] holds for.
 pub const BATTLE_RETURN_LEAD_STEP: u8 = 2;
@@ -891,14 +972,11 @@ pub const BATTLE_RETURN_TRACK_READ_VSYNCS: u16 = 55;
 /// sound set `_DAT_8007B880` is negative (`0x80024524..0x8002456C`): a fight
 /// on the field's own score reads one `0x34800` block, any other two.
 ///
-/// Measured against the model on the battle-end films (mode `0x02` in vsyncs,
-/// the scene's decode read off its main entry,
-/// [`battle_return_decode_idle_vsyncs`]): `garmel` `307` / `308` and `gaza2`
-/// (`korb3`) `281` / `284` (both latched), `jou` `324` / `324`, `map01` `346` /
-/// `346`, `rugi` `354` / `353` and `map03` `363` / `362` (both left on frames
-/// of three vsyncs, [`battle_return_lead_past_vsyncs`]), and with a pack
-/// `rikuroa` `424` / `424`, `ropeway` `429` / `429`, the pack's settle read
-/// off its walk ([`battle_return_pack_settle_vsyncs`]).
+/// Where the reads are known to the sector ([`BattleReturnReads::pcsx`]) the
+/// length is the sum of the reads and of the gaps between them, each
+/// cycle-stamped on eight returns; `a_return_on_pcsx_redux_is_its_reads_and_gaps`
+/// holds them. The widest miss is `gaza2`'s, two vsyncs. The whole-vsync sum
+/// stands where they are not, and for the way back from a minigame.
 ///
 /// On a drive that takes time to seek ([`BattleReturnReads::seeking`]) the same
 /// init runs `53` and `59` vsyncs longer: frame-stepped on Mednafen, mode `2`
@@ -909,6 +987,12 @@ pub fn battle_return_mode2_vsyncs(reads: BattleReturnReads) -> u16 {
     if let Some(drive) = reads.seeking {
         let milli = drive.to_ramp(reads.decode_steps) + drive.past_ramp(reads.pack_walk_cycles);
         return u16::try_from((milli + 500) / 1000).unwrap_or(u16::MAX);
+    }
+    if let Some(drive) = reads.pcsx.filter(|_| !reads.player_pack_read) {
+        return whole_vsyncs(
+            drive.to_ramp(reads.decode_steps, reads.departing_step)
+                + drive.past_ramp(reads.pack_walk_cycles, reads.track_latched),
+        );
     }
     let pack = if reads.pack_read_vsyncs > 0 {
         reads
@@ -959,6 +1043,9 @@ pub fn battle_return_ramp_left_vsyncs(reads: BattleReturnReads) -> u16 {
     if let Some(drive) = reads.seeking {
         let milli = drive.past_ramp(reads.pack_walk_cycles);
         return u16::try_from((milli + 500) / 1000).unwrap_or(u16::MAX);
+    }
+    if let Some(drive) = reads.pcsx.filter(|_| !reads.player_pack_read) {
+        return whole_vsyncs(drive.past_ramp(reads.pack_walk_cycles, reads.track_latched));
     }
     let pack = if reads.pack_read_vsyncs > 0 {
         reads
@@ -1826,6 +1913,39 @@ mod tests {
             battle_return_hold_vsyncs(true, BattleReturnReads::default()),
             0
         );
+    }
+
+    #[test]
+    fn a_return_on_pcsx_redux_is_its_reads_and_gaps() {
+        // `(block, pack)` sectors, the entry's decode in thousandths of a
+        // vsync, the pack's walk, latched, the step the fight left on, and
+        // mode `2` as recorded.
+        let read = |sectors: u32| (7_029_100 + (sectors - 1) * 225_792) / 564;
+        for (block, pack, decode, walk, latched, step, measured) in [
+            (129, 0, 28_320, 0, false, 2, 346),       // map01
+            (176, 91, 33_060, 4_600, false, 2, 424),  // rikuroa
+            (153, 0, 35_660, 0, true, 2, 307),        // garmel
+            (86, 0, 16_370, 0, false, 2, 324),        // jou
+            (161, 127, 28_690, 6_430, false, 2, 429), // ropeway
+            (113, 181, 28_030, 1_310, false, 2, 424), // town0b
+            (116, 0, 26_430, 0, true, 2, 281),        // gaza2
+            (128, 0, 35_050, 0, false, 3, 354),       // rugi
+            (156, 0, 31_440, 0, false, 3, 363),       // map03, a flee
+        ] {
+            let reads = BattleReturnReads {
+                track_latched: latched,
+                decode_steps: decode * PSX_VSYNC_CYCLES / 1000 / FIELD_INIT_DECODE_CYCLES_PER_STEP,
+                pack_walk_cycles: walk * PSX_VSYNC_CYCLES / 1000,
+                departing_step: step,
+                pcsx: Some(PcsxReturnReads {
+                    block: read(block),
+                    pack: if pack > 0 { read(pack) } else { 0 },
+                }),
+                ..Default::default()
+            };
+            let got = battle_return_mode2_vsyncs(reads);
+            assert!(got.abs_diff(measured) <= 2, "{block}: {got} vs {measured}");
+        }
     }
 
     #[test]

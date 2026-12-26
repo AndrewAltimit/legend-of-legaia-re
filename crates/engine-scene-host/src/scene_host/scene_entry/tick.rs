@@ -360,8 +360,32 @@ impl SceneHost {
             pack_walk_cycles: self.entered_scene_pack_walk_cycles(),
             player_pack_read: false,
             departing_step: self.world.battle.departing_step,
+            pcsx: self.battle_return_pcsx_reads(),
             seeking: self.battle_return_seeks(),
         }
+    }
+
+    /// The entry's and the pack's reads on PCSX-Redux; `None` where the index
+    /// places no scene.
+    fn battle_return_pcsx_reads(
+        &self,
+    ) -> Option<legaia_engine_system::mode_entry_init::PcsxReturnReads> {
+        use legaia_engine_battle_vm::battle_cd_drive::pcsx_read_vsyncs_milli;
+        let (start, _) = self
+            .index
+            .block_range_extraction(&self.world.active_scene_label)?;
+        let read = |at: u32| {
+            let entry = self.index.entries().get(at as usize)?;
+            Some(pcsx_read_vsyncs_milli(entry.size_sectors))
+        };
+        Some(legaia_engine_system::mode_entry_init::PcsxReturnReads {
+            block: read(start + 3)?,
+            pack: if self.entered_scene_pack_vsyncs() > 0 {
+                read(start + 4)?
+            } else {
+                0
+            },
+        })
     }
 
     /// The same reads as a drive that takes time to seek runs them, one from
