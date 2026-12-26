@@ -1,17 +1,17 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../../index.html">home</a> &middot; <a href="../index.html">write-ups</a> &middot; disc patching</div>
   <h1>Disc patching</h1>
-  <p class="lede">A randomizer seed changes what a chest holds, what a monster drops, where a door leads and what a shop sells, on a retail disc that comes without source code, an SDK or extension points. Every one of those changes uses one of seven techniques. They range from same-size byte edits, through edits inside compressed data and scene scripts, to hand-written MIPS code placed in an overlay's dead space. This series has one page for each.</p>
+  <p class="lede">A randomizer seed changes what a chest holds, what a monster drops, where a door leads and what a shop sells, on a retail disc that comes without source code, an SDK or extension points. Each of those changes uses one of seven techniques. They range from same-size byte edits, through edits inside compressed data and scene scripts, to hand-written MIPS code placed in an unused part of an overlay. This series has one page for each.</p>
 </header>
 
 <div class="notice">
   <div class="notice-title">Summary</div>
-  The disc is never resized. Almost every edit overwrites bytes <strong>in place</strong> and re-encodes the sector's error-correction fields, so no file offset or table of contents ever moves. Where an edit's meaning forces a length change (a door name), the scene's script is rebuilt and recompressed into the <em>same</em> footprint - or the scene is skipped. New behaviour is hand-written MIPS parked in bytes the game never reads, reached by a two-instruction detour.
+  The disc is never resized. Almost every edit overwrites bytes <strong>in place</strong> and re-encodes the sector's error-correction fields, so file offsets and the table of contents do not change. Some edits, such as a door name, change the length of the data. The scene's script is then rebuilt and recompressed into the <em>same</em> space, or the scene is skipped if it does not fit. New behaviour is hand-written MIPS code stored in bytes the game never reads and reached through a two-instruction detour.
 </div>
 
 <section class="doc-section" id="ladder">
   <h2>The seven tiers</h2>
-  <p>Each technique is called a tier. They are listed in order of what they can change, which is also the order of how much reverse engineering each one needs first.</p>
+  <p>Each technique is called a tier. They are listed in order of what they can change, and the later ones also need more reverse engineering first.</p>
   <figure class="overlay-strip">
     <svg viewBox="0 0 880 510" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The disc-patching techniques: tier A static-table overwrites at the bottom, up through LZS editing, field-VM bytecode, variable-length relocation, rodata-gap code and overlay dead-region injection, to tier G carrying a RAM patch on disc at the top">
       <title>The disc-patching techniques, tier A (simplest) up to tier G (most advanced)</title>
@@ -27,7 +27,7 @@
       </style>
       <line x1="34" y1="56" x2="34" y2="490" class="ld-axis"/>
       <path d="M34 56 l-5 9 h10 z" fill="var(--border)"/>
-      <text x="50" y="44" class="ld-axlab">More advanced - more reversing</text>
+      <text x="50" y="44" class="ld-axlab">More advanced: more reverse engineering</text>
 
       <rect x="54" y="56" width="34" height="48" rx="5" class="ld-badge"/>
       <text x="71" y="80" class="ld-bid">G</text>
@@ -78,9 +78,9 @@
       <text x="116" y="455" class="ld-ex">Steal items &middot; spell costs &middot; element affinity &middot; prices &middot; casino</text>
       <text x="844" y="444" class="ld-tag">same-size data</text>
 
-      <text x="50" y="488" class="ld-axlab">Foundational - same-size data edits</text>
+      <text x="50" y="488" class="ld-axlab">Simplest: same-size data edits</text>
     </svg>
-    <figcaption>Each tier is a page in this series. Variants (the <code>GIVE_ITEM</code> splice, the new-game seed stamp, the string injection, the engine-facing config blob) are specialisations of a parent tier, tagged on their catalog rows rather than given their own page.</figcaption>
+    <figcaption>Each tier is a page in this series. Variants (the <code>GIVE_ITEM</code> splice, the new-game seed stamp, the string injection, the engine-facing config blob) belong to a parent tier. They are tagged on their rows in the catalog and have no page of their own.</figcaption>
   </figure>
 </section>
 
@@ -88,33 +88,33 @@
   <h2>Uses and limits of each tier</h2>
   <p>The tier depends on what has to change, and each tier covers an edit that the one below it cannot make. The third column gives what has to be reverse engineered or built first, and the fourth gives the limit of the technique.</p>
   <table>
-    <thead><tr><th>Tier and page</th><th>What it lets you change</th><th>What it needs first</th><th>Where it stops</th></tr></thead>
+    <thead><tr><th>Tier and page</th><th>What it lets you change</th><th>What it needs first</th><th>Limit</th></tr></thead>
     <tbody>
       <tr><td><strong>A</strong> <a href="a-static-tables.html">Static-table overwrites</a></td><td>A value the game keeps in a fixed-width table: steal items, spell costs, element affinities, prices, casino prizes.</td><td>The exact byte, found in a stripped executable with no symbol names.</td><td>The value must already be a table field, and its size cannot change.</td></tr>
       <tr><td><strong>B</strong> <a href="b-lzs-slots.html">Editing inside LZS</a></td><td>A value inside a compressed record: monster stats, drops, weapon specialty.</td><td>A compressor the game's own decompressor accepts. The disc ships only the decompressor.</td><td>The re-packed stream must fit the record's fixed slot.</td></tr>
       <tr><td><strong>C</strong> <a href="c-field-vm-operands.html">Rewriting field-VM bytecode</a></td><td>What a scene's script hands out: what a chest in Rim Elm holds, shop stock, encounters, house doors.</td><td>A decoder for the field VM's instructions, to find the one operand.</td><td>The operand keeps its size, and the recompressed script must fit its original footprint.</td></tr>
-      <tr><td><strong>D</strong> <a href="d-man-relocation.html">Variable-length relocation</a></td><td>A script record whose length changes: a door's destination name, an inserted block of instructions (the high-capacity starting bag).</td><td>A relocation engine that fixes every offset the resize disturbs.</td><td>The rebuilt script must still fit the footprint; a scene that does not fit is left as retail.</td></tr>
-      <tr><td><strong>E</strong> <a href="e-rodata-gap-code.html">Code injection via the rodata gap</a></td><td>Behaviour the disc has no value for: a bonus drop, EXP for running away, an enemy that changes sides.</td><td>Hand-assembled MIPS, a two-instruction detour into it, and proof that the bytes hosting it are never read.</td><td>A 1024-byte run of unused bytes in the executable and three small dead regions beside it, shared by every hook.</td></tr>
+      <tr><td><strong>D</strong> <a href="d-man-relocation.html">Variable-length relocation</a></td><td>A script record whose length changes: a door's destination name, or an inserted block of instructions (the high-capacity starting bag).</td><td>A relocation engine that fixes every offset the resize disturbs.</td><td>The rebuilt script must still fit the footprint; a scene that does not fit is left unchanged.</td></tr>
+      <tr><td><strong>E</strong> <a href="e-rodata-gap-code.html">Code injection via the rodata gap</a></td><td>Behaviour the disc has no value for: a bonus drop, EXP for running away, an enemy that changes sides.</td><td>Hand-assembled MIPS, a two-instruction detour into it, and proof that the game never reads the bytes it is stored in.</td><td>A 1024-byte run of unused bytes in the executable and three small dead regions beside it, shared by every hook.</td></tr>
       <tr><td><strong>F</strong> <a href="f-overlay-dead-region.html">Overlay dead-region injection</a></td><td>A whole new screen: the Seru-trading vendor.</td><td>An overlay's load address and layout, read from its disassembly, and a region of it that nothing references.</td><td>The size of that one region.</td></tr>
-      <tr><td><strong>G</strong> <a href="g-ram-payload-carrier.html">Carrying a RAM patch on disc</a></td><td>Someone else's finished RAM patch, installed byte-for-byte: the Super Arts Pack, a GameShark mod by ZetaPhoenix.</td><td>Evidence that the RAM it lands in is free, unused disc sectors to park it in, and a loader stub that streams it in.</td><td>The free band at the top of RAM and the annex sectors that carry it.</td></tr>
+      <tr><td><strong>G</strong> <a href="g-ram-payload-carrier.html">Carrying a RAM patch on disc</a></td><td>RAM, using someone else's finished patch installed byte-for-byte. The example is the Super Arts Pack, a GameShark mod by ZetaPhoenix.</td><td>Evidence that the target RAM is free, unused disc sectors to store the patch in, and a loader stub that reads it into RAM.</td><td>The size of the free area at the top of RAM and of the annex sectors that store the patch.</td></tr>
     </tbody>
   </table>
 </section>
 
 <section class="doc-section" id="reading-order">
   <h2>Where to start</h2>
-  <p>Later pages build on the earlier ones, so tier A is the simplest start. If you read only one page, read <a href="b-lzs-slots.html">tier B</a>: it shows how a compressor removes most of the limits of editing in place. <a href="e-rodata-gap-code.html">Tier E</a> is the first to add behaviour, and it covers the common mistakes.</p>
+  <p>Later pages build on the earlier ones, so tier A is the simplest start. If you read only one page, read <a href="b-lzs-slots.html">tier B</a>: it shows how a compressor removes most of the limits of editing in place. <a href="e-rodata-gap-code.html">Tier E</a> is the first tier that adds behaviour, and its page covers the common mistakes.</p>
 </section>
 
 <section class="doc-section" id="foundation">
   <h2>What writing a disc needs</h2>
-  <p>The asset-preservation half of the project only <em>reads</em> the disc. Writing one back needs three pieces, and every mod stands on them.</p>
+  <p>The asset-preservation half of the project only <em>reads</em> the disc. Writing one back needs three more pieces, and every mod uses them.</p>
   <table>
     <thead><tr><th>Capability</th><th>Module</th><th>Why</th></tr></thead>
     <tbody>
-      <tr><td>LZS encoder</td><td><code>psx_lzs::compress</code></td><td>Retail ships only a decoder. An LZSS matcher with one-step lazy matching, not a bit-exact clone of Sony's packer; the retail decoder accepts its output - <a href="../../formats/lzs.html">Legaia LZS</a>.</td></tr>
-      <tr><td>Sector write-back</td><td><code>psx_iso::write</code></td><td>A CD sector carries error-correction fields over its payload; overwrite the payload and they must be recomputed or the sector reads as damaged - <a href="../../formats/disc.html">disc geometry</a>.</td></tr>
-      <tr><td>Disc bridge</td><td><code>disc::DiscPatcher</code></td><td>Maps a "PROT entry N, offset K" edit to the sector it lives in through the <a href="../../formats/prot.html">PROT.DAT table of contents</a>.</td></tr>
+      <tr><td>LZS encoder</td><td><code>psx_lzs::compress</code></td><td>Retail ships only a decoder. This one is an LZSS matcher with one-step lazy matching. Its output differs from that of Sony's packer, but the retail decoder accepts it. See <a href="../../formats/lzs.html">Legaia LZS</a>.</td></tr>
+      <tr><td>Sector write-back</td><td><code>psx_iso::write</code></td><td>A CD sector carries error-correction fields over its payload; after the payload is overwritten they must be recomputed, or the sector reads as damaged. See <a href="../../formats/disc.html">disc geometry</a>.</td></tr>
+      <tr><td>Disc bridge</td><td><code>disc::DiscPatcher</code></td><td>Maps a "PROT entry N, offset K" edit to the right sector through the <a href="../../formats/prot.html">PROT.DAT table of contents</a>.</td></tr>
     </tbody>
   </table>
 </section>
@@ -122,9 +122,9 @@
 <section class="doc-section" id="editing-model">
   <h2>Editing model</h2>
   <ul>
-    <li>In place: each target sits in a fixed slot with slack (a monster's <code>0x14000</code>-byte slot) or is a fixed-width table field, so the patch is a byte overwrite plus a sector re-encode. No offset anywhere moves.</li>
-    <li>Relocate: when the edit itself changes a byte count, the <a href="../../formats/man-relocation.html">MAN relocation engine</a> rebuilds the decompressed script, fixes every disturbed offset, and recompresses into the asset's original footprint - or leaves the scene vanilla.</li>
-    <li>Either way the disc's total size never changes, which is what makes a PPF patch a complete description of the edit.</li>
+    <li>In place: each target sits in a fixed slot with slack (a monster's <code>0x14000</code>-byte slot) or is a fixed-width table field, so the patch is a byte overwrite plus a sector re-encode, and all offsets stay the same.</li>
+    <li>Relocate: when the edit itself changes a byte count, the <a href="../../formats/man-relocation.html">MAN relocation engine</a> rebuilds the decompressed script, fixes every disturbed offset, and recompresses into the asset's original footprint. If the result does not fit, the scene is left unchanged.</li>
+    <li>Either way the disc's total size never changes, so a PPF patch can describe the whole edit.</li>
   </ul>
 </section>
 
@@ -138,11 +138,11 @@
 <section class="doc-section" id="at-a-glance">
   <h2>Facts and tests</h2>
   <dl class="kv">
-    <dt>Tool</dt><dd><code>legaia-patcher</code> (CLI) and the <a href="../../tooling/rom-patcher.html">browser ROM patcher</a> - same code, nothing uploaded</dd>
+    <dt>Tool</dt><dd><code>legaia-patcher</code> (CLI) and the <a href="../../tooling/rom-patcher.html">browser ROM patcher</a> (same code, nothing uploaded)</dd>
     <dt>Input / output</dt><dd>Your own USA disc image &rarr; a shareable PPF patch (no Sony bytes) and an optional patched copy</dd>
     <dt>Three foundations</dt><dd>LZS encoder <code>psx_lzs::compress</code> &middot; sector write-back <code>psx_iso::write</code> &middot; PROT-entry bridge <code>disc::DiscPatcher</code></dd>
     <dt>Edit classes</dt><dd><em>in-place</em> (same-size) for tiers A, B, C, E, F; <em>relocate</em> (footprint-bounded) for tier D; tier G adds <em>annex sectors</em> (sectors the disc already has and the game never reads) to in-place word edits</dd>
-    <dt>Confidence</dt><dd><span class="tag tag-done">Shipped</span> - every mod has a disc-gated oracle test that re-decodes the patched image</dd>
+    <dt>Confidence</dt><dd>tag-done">Shipped</span> Every mod has a disc-gated oracle test that re-decodes the patched image</dd>
     <dt>Full reference</dt><dd><a href="../../tooling/randomizer.html">Randomizer / disc patcher</a> (every flag, every hook)</dd>
   </dl>
 </section>

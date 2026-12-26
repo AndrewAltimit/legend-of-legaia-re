@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../../index.html">home</a> &middot; <a href="../index.html">write-ups</a> &middot; <a href="index.html">glitches</a> &middot; WORK ERR</div>
   <h1>WORK ERR on Mt. Rikuroa</h1>
-  <p class="lede">After the Golem fight the words &ldquo;WORK ERR2&rdquo; can appear in the corner of the screen and stay there. It is a developer&rsquo;s error counter that was left switched on. It says that the scene asked for two more moving objects than the game has room for.</p>
+  <p class="lede">After the Golem fight the words &ldquo;WORK ERR2&rdquo; can appear in the corner of the screen and stay there. This is a developer&rsquo;s error counter that was left switched on. It means that the scene asked for two more moving objects than the game has room for.</p>
 </header>
 <section class="doc-section" id="work-err-rikuroa">
   <h2>The debug text after the Golem fight</h2>
@@ -23,8 +23,8 @@
 </dd>
 <dt>Why it happens</dt>
 <dd>
-<p>Everything that moves in a scene is an <em>actor</em>: the player, each townsperson, each door, each rock and each puff of dust. The game has room for exactly 143 of them. When something asks for a place and there is none, the game skips that object, adds one to an error counter, and prints the counter on every frame from then on. The 2 means that two requests have failed.</p>
-<p>Mt. Rikuroa is already busy, and the game brings back everything that was there before the fight. The collapse then throws up to 40 rocks and dust puffs at once.</p>
+<p>Everything that moves in a scene is an <em>actor</em>: the player, each townsperson, each door, each rock and each puff of dust. The game has room for 143 of them. When something asks for a place and there is none, the game skips that object, adds one to an error counter, and prints the counter on every frame from then on. The 2 means that two requests have failed.</p>
+<p>Mt. Rikuroa is already busy, and the game brings back everything that was there before the fight. The collapse then adds up to 40 rocks and dust puffs at once.</p>
   <figure class="diagram">
     <svg viewBox="0 0 800 290" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The 143-slot actor pool as three bars drawn to scale. When Mt. Rikuroa loads, 97 slots are taken and 46 are free. When the field resumes after the Golem fight, 110 are taken and 33 are free. At the peak of the cave collapse all 143 are taken: 7 sentinels, 82 props and NPCs, 40 effect parts, 3 dialogue-box actors and 11 others.">
       <text x="40" y="32" class="dg-label dg-start">Scene loaded: 97 of 143</text>
@@ -59,7 +59,7 @@
     </svg>
     <figcaption>The actor pool at three moments, to scale (143 slots of <code>0xD8</code> bytes). The top bar is measured on a loaded save. The other two are captured on a poked state: flags cleared and the player teleported to replay the climb. The pool is full in 7 of 32 replays, and no request was seen to fail.</figcaption>
   </figure>
-<p>A played run must hold at least five more actors at that moment than the replay did. Which ones they are is not known, and neither is why the number is always 2.</p>
+<p>In a played run there must be at least five more actors at that moment than in the replay. It is not known which ones they are, or why the number is always 2.</p>
 </dd>
 <dt>Useful or harmful</dt>
 <dd>
@@ -74,26 +74,26 @@
 <summary>Evidence, addresses and open questions</summary>
 <div class="disclosure-body">
   <dl class="kv">
-    <dt>Reported as</dt><dd>The debug text &ldquo;WORK ERR2&rdquo; appears in the top-left corner on Mt. Rikuroa right after the Golem fight, as the cave collapses, and stays (community reports; one <a href="https://www.youtube.com/watch?v=Y212XJ_qQEQ">recorded playthrough</a> shows it, and two viewers of that recording report the same text at the same place). Also reported on a console and in DuckStation, both relayed rather than recorded, so it is not one emulator's artefact</dd>
+    <dt>Reported as</dt><dd>The debug text &ldquo;WORK ERR2&rdquo; appears in the top-left corner on Mt. Rikuroa right after the Golem fight, as the cave collapses, and stays (community reports; one <a href="https://www.youtube.com/watch?v=Y212XJ_qQEQ">recorded playthrough</a> shows it, and two viewers of that recording report the same text at the same place). Also reported on a console and in DuckStation, both relayed rather than recorded, so no single emulator causes it</dd>
     <dt>Cause</dt><dd>The rock and dust burst after the Golem fight fills the fixed 143-slot actor pool; the number is how many requests arrived while it was full</dd>
     <dt>Where</dt><dd><code>SCUS_942.54</code>: print in <code>FUN_80016444</code>, counter <code>0x8007B8A0</code>, spawn <code>FUN_80020DE0</code>, effect <a href="../../reference/glossary.html#t-stager">stager</a> <code>FUN_80021B04</code></dd>
-    <dt>Affects</dt><dd>Any scene, minigame or battle stage that runs the pool dry</dd>
-    <dt>Status</dt><dd><span class="tag tag-partial">Partially explained</span> - the message is proven and the event that fills the pool is captured; the failed request itself was never caught, and a played run is several actors heavier than the replay for a reason not yet measured</dd>
+    <dt>Affects</dt><dd>Any scene, minigame or battle stage that uses up the pool</dd>
+    <dt>Status</dt><dd><span class="tag tag-partial">Partially explained</span> The source of the message is proven and the event that fills the pool is captured. The failed request was never caught, and a played run has several more actors than the replay for a reason not yet measured</dd>
   </dl>
-  <p>Everything that moves in a scene - the player, each townsperson, each door and prop, each rock and dust puff of a visual effect, each open dialogue box - is an <em>actor</em>, and all of them come out of one fixed pool of <strong>143 slots</strong>.</p>
+  <p>Everything that moves in a scene is an <em>actor</em>: the player, each townsperson, each door and prop, each rock and dust puff of a visual effect, each open dialogue box. All of them share one fixed pool of <strong>143 slots</strong>.</p>
   <p>When something asks for a slot and the pool is empty, the request fails, an error counter goes up by one, and from then on the frame loop prints <code>WORK ERR</code> followed by that counter on every frame.</p>
   <p>The 2 in "WORK ERR2" is a count. It says that two actor requests have failed since the current stage was set up. There is no separate "WORK ERR1" message: the digit is a <code>%d</code>.</p>
-  <p>Mt. Rikuroa uses 97 of the 143 slots before anything happens. When the Golem is beaten the game does not rebuild the scene: it restores the mountain exactly as it was before the fight, every actor included, and at once plays the cave collapse, which throws up to <strong>40 rocks and dust puffs</strong> at the same moment a dialogue box opens.</p>
-  <p>Replayed from a memory-card save, that moment leaves between four slots and no slots to spare. A few more actors alive at the peak and the next requests fail: the counter reads 2 in every report and stays on screen until the next battle or scene load. Nothing else breaks; a part or two of the collapse never appears.</p>
-  <p>A recorded playthrough shows the text arrive at the moment the replay's pool is fullest, but with the dialogue box already closed, which the replay survives with three or four slots free. A played run is therefore several actors heavier than the replay, and which actors those are is not known.</p>
+  <p>Mt. Rikuroa uses 97 of the 143 slots before anything happens. When the Golem is beaten the game does not rebuild the scene: it restores the mountain as it was before the fight, every actor included, and at once plays the cave collapse, which adds up to <strong>40 rocks and dust puffs</strong> at the moment a dialogue box opens.</p>
+  <p>Replayed from a memory-card save, that moment leaves between zero and four slots free. With a few more actors at the peak, the next requests fail. The counter reads 2 in every report and stays on screen until the next battle or scene load. The only other effect is that one or two parts of the collapse never appear.</p>
+  <p>In a recorded playthrough the text appears at the moment when the replay's pool is fullest, but with the dialogue box already closed. With the box closed the replay still has three or four slots free. A played run therefore has several more actors than the replay, and it is not known which ones.</p>
   <h4>The chain from text to cause</h4>
   <ol class="steps steps-vertical">
     <li><b>The print</b><span>The frame driver <code>FUN_80016444</code> loads the signed 16-bit counter at <code>0x8007B8A0</code> (<code>lh a1,0x588(gp)</code> at <code>0x800164B0</code>) and, when it is non-zero, calls the dev text formatter <code>FUN_8001A068</code> with the string at <code>0x800100F4</code>. Unlike the two prints above it, it is not behind the development switch <code>gp+0x3B8</code>.</span></li>
     <li><b>The counter</b><span>Cleared by stage init <code>FUN_8001E1B4</code> at <code>0x8001E304</code>; incremented in one place, <code>0x80020E0C..0x80020E1C</code>.</span></li>
-    <li><b>The failing spawn</b><span>That place is the failure arm of the actor spawn <code>FUN_80020DE0</code>: it calls the pop <code>FUN_80020454</code>, and when the pop returns null it bumps the counter, logs to the dev console and returns 0.</span></li>
+    <li><b>The failing spawn</b><span>That place is the failure branch of the actor spawn <code>FUN_80020DE0</code>: it calls the pop <code>FUN_80020454</code>, and when the pop returns null it increments the counter, logs to the dev console and returns 0.</span></li>
     <li><b>The pool</b><span><code>FUN_800203EC</code> seeds a free stack of 143 slot pointers, <code>0x8007C5AC + i * 0xD8</code>. The pop refuses when the top index at <code>0x8007C348</code> is negative; free slots = top index + 1. Stage init takes 7 slots as list sentinels, leaving 136.</span></li>
-    <li><b>The battle return keeps the pool</b><span>Stage init always clears the counter, but skips the reseed and the seven pops when the field resumes from a battle: resume word <code>0x8007B8B8 == 2</code> and next mode 2 (<code>bne</code> at <code>0x8001E308</code>, <code>beq</code> at <code>0x8001E31C</code> to <code>0x8001E36C</code>). The pool block is parked on the way into the fight and copied back, so every actor alive before the fight is alive after it.</span></li>
-    <li><b>The collapse</b><span>The Golem record <code>P2[47]</code> is respawned by the system script when the field returns, and its post-battle arm installs two effect trees (<code>34 30 0D</code>, <code>34 30 07</code>). Their parts are spawned by <code>FUN_80021B04</code> (<code>jal 0x80020de0</code> at <code>0x80021B78</code>), two to seven per frame at the peak.</span></li>
+    <li><b>The battle return keeps the pool</b><span>Stage init always clears the counter, but skips the reseed and the seven pops when the field resumes from a battle: resume word <code>0x8007B8B8 == 2</code> and next mode 2 (<code>bne</code> at <code>0x8001E308</code>, <code>beq</code> at <code>0x8001E31C</code> to <code>0x8001E36C</code>). The pool block is saved on the way into the fight and copied back, so every actor alive before the fight is alive after it.</span></li>
+    <li><b>The collapse</b><span>The Golem record <code>P2[47]</code> is respawned by the system script when the field returns, and its post-battle branch installs two effect trees (<code>34 30 0D</code>, <code>34 30 07</code>). Their parts are spawned by <code>FUN_80021B04</code> (<code>jal 0x80020de0</code> at <code>0x80021B78</code>), two to seven per frame at the peak.</span></li>
   </ol>
 
     <h4>The instructions</h4>
@@ -116,11 +116,11 @@
 8001e314  lh    v0,-0x47c4(v0)      ; 0x8007B83C, next mode
 8001e31c  beq   v0,v1,0x8001e36c    ; == 2 -> skip the reseed and the seven pops
 8001e324  jal   0x800203ec</code></pre>
-    <p>The stage-init branch is read from the instructions. The park of the pool block (in the mode-entry prologue <code>FUN_80016230</code>) and the <code>0x7B0C</code>-byte copy back are read from the decompiled C and not re-read as instructions; their consequence is what the capture shows.</p>
+    <p>The stage-init branch is read from the instructions. The saving of the pool block (in the mode-entry prologue <code>FUN_80016230</code>) and the <code>0x7B0C</code>-byte copy back are read from the decompiled C and not re-read as instructions; their consequence is what the capture shows.</p>
   <h4>Pool contents</h4>
-  <p>The scene is <code>rikuroa</code>: its field map is PROT entry 153, its walk-on triggers PROT entry 154 and its story-state script container the variant MAN in PROT entry 157 (13 / 29 / 64 records in its three partitions). The Golem record <code>P2[47]</code> sits on tiles <code>(69,97)</code> to <code>(69,99)</code>: it sets flag <code>0x285</code> and starts a scripted battle against <a href="../../reference/glossary.html#t-formation">formation</a> row 16 (<code>3E FF 10</code>).</p>
+  <p>The scene is <code>rikuroa</code>: its field map is PROT entry 153, its walk-on triggers PROT entry 154 and its story-state script container the variant MAN in PROT entry 157 (13 / 29 / 64 records in its three partitions). The Golem record <code>P2[47]</code> is on tiles <code>(69,97)</code> to <code>(69,99)</code>: it sets flag <code>0x285</code> and starts a scripted battle against <a href="../../reference/glossary.html#t-formation">formation</a> row 16 (<code>3E FF 10</code>).</p>
   <div class="notice">
-    <div class="notice-title">Capture pedigree</div>
+    <div class="notice-title">How the capture was made</div>
     A retail disc cold-booted in PCSX-Redux, and a memory-card save loaded through the title screen: Vahn alone on Mt. Rikuroa, just after the Golem. No save from before the Golem was available, so this is <strong>captured on a poked state</strong>: story flags <code>0x281..0x286</code>, <code>0x300</code> and <code>0x366</code> were cleared, the player's position was written to stand on each trigger tile in route order, and the Golem's HP was set to 1. The triggers, the battle, the return and the collapse then ran on the game's own code.
   </div>
   <table>
@@ -145,14 +145,14 @@
       <tr><td>At rest afterwards</td><td>43</td></tr>
     </tbody>
   </table>
-  <p>Thirty-two replays of the same battle, differing only in when Cross is pressed after the fight, bottom out at:</p>
+  <p>Thirty-two replays of the same battle, differing only in when Cross is pressed after the fight, reach these minimums:</p>
   <table>
     <thead><tr><th>Fewest free slots</th><th>4</th><th>3</th><th>2</th><th>1</th><th>0</th></tr></thead>
     <tbody>
       <tr><td>Replays</td><td>2</td><td>15</td><td>2</td><td>6</td><td>7</td></tr>
     </tbody>
   </table>
-  <p>At zero free the pool holds 82 props and NPCs, 40 effect parts (tick <code>0x80021DF4</code>), 7 sentinels, 3 dialogue-box actors, 4 list-8 actors and 7 others. The spread between replays is whether the three-actor &ldquo;!&rdquo; text box is open on the burst's peak frame. In none of the 32 did a request arrive while the stack was empty: the counter stayed zero.</p>
+  <p>At zero free the pool holds 82 props and NPCs, 40 effect parts (tick <code>0x80021DF4</code>), 7 sentinels, 3 dialogue-box actors, 4 list-8 actors and 7 others. The replays differ in whether the three-actor &ldquo;!&rdquo; text box is open on the burst's peak frame. In none of the 32 did a request arrive while the stack was empty: the counter stayed zero.</p>
   <p>With breakpoints on the spawn, 81 of the 96 spawns between the field's return and the peak come from return address <code>0x80021B80</code>, the effect-tree stager <code>FUN_80021B04</code> with template <code>0x8007062C</code>. The stager tests the result (<code>bnez s0</code> at <code>0x80021B84</code>), so a failed part is a rock or dust puff that is not drawn.</p>
   <h4>The recorded run</h4>
   <p>One <a href="https://www.youtube.com/watch?v=Y212XJ_qQEQ">community recording</a> shows the event in an ordinary playthrough. It is the only played run in this section, and everything read off it is graded <strong>community report</strong>: a video of someone else's session, with no access to its RAM. Times are positions in the video.</p>
@@ -170,21 +170,21 @@
     </tbody>
   </table>
   <ul>
-    <li>When: About four seconds, some 240 vsyncs, after the field returns. That is the replay's second burst (237 vsyncs after the return), the moment the replay measures the pool at its fullest. It is not the return from the battle and not the fade to the mountainside, which starts about 0.6 seconds later.</li>
+    <li>When: about four seconds, some 240 vsyncs, after the field returns. That is the replay's second burst (237 vsyncs after the return), when the replay measures the pool at its fullest. The fade to the mountainside starts about 0.6 seconds later.</li>
     <li>The digit: it reads 2 from the first frame it is drawn and never changes: both requests fail within one frame of the recording. No frame reads 1.</li>
-    <li>How long: About 82 seconds, across the fade to the mountainside and a walk through a cave mouth, until the next battle. That matches the counter's one clear, in stage init. The &ldquo;transition to the next area&rdquo; in the reports is not a scene change: the Golem record <code>P2[47]</code> fades the screen (<code>34 01 FF FF FF 3C 00</code> at <code>+0x131</code>), moves the player and Terra to tile <code>(0x5D,0x5D)</code> (<code>A3 F8 5D 5D</code> at <code>+0x13D</code>) and plays the mountainside dialogue from the same record, so no stage init runs.</li>
-    <li>The run: Noa alone with Terra following, in Noa's opening chapter, after ordinary random battles and a menu visit on the climb. The player does nothing unusual, and two commenters report the same text at the same place: in a played run this is the common outcome.</li>
+    <li>How long: about 82 seconds, across the fade to the mountainside and a walk through a cave mouth, until the next battle. That matches the counter's one clear, in stage init. The &ldquo;transition to the next area&rdquo; in the reports is not a scene change: the Golem record <code>P2[47]</code> fades the screen (<code>34 01 FF FF FF 3C 00</code> at <code>+0x131</code>), moves the player and Terra to tile <code>(0x5D,0x5D)</code> (<code>A3 F8 5D 5D</code> at <code>+0x13D</code>) and plays the mountainside dialogue from the same record, so no stage init runs.</li>
+    <li>The run: Noa alone with Terra following, in Noa's opening chapter, after ordinary random battles and a menu visit on the climb. The player does nothing unusual, and two commenters report the same text at the same place, so in a played run this seems to be the usual outcome.</li>
     <li>The platform: an emulator at a raised internal resolution, by inference from the picture; the uploader names none.</li>
   </ul>
   <p>The recording contradicts the replay on one point, the dialogue box. In the replay the pool only fills when the three-actor box is open on the peak frame; with the box closed, three or four slots stay free. In the recording the box has been closed for about a second when two requests fail.</p>
   <p>A played run therefore holds <strong>at least five more actors</strong> at the peak than the replay. The replay is a different party on a poked state (Vahn alone, teleported between trigger tiles); the reported runs are Noa with Terra, walked. Which of those differences supplies the actors is not measured.</p>
-  <p>The number on screen is then a derivation, and it is <strong>inference</strong>: the counter goes up once per request made while the stack is empty, the stager asks for two to seven slots a frame at the peak, and parts free themselves shortly after.</p>
-  <p>A run that reaches the peak with the pool already full fails the requests of one frame and recovers. Every report reads 2; nothing in the instructions fixes that number, so its constancy says a played run is the same few actors over the limit each time.</p>
+  <p>The explanation of the number on screen is <strong>inference</strong>. The counter goes up once per request made while the stack is empty, the stager asks for two to seven slots a frame at the peak, and parts free themselves shortly after.</p>
+  <p>A run that reaches the peak with the pool already full fails the requests of one frame and recovers. Every report reads 2; nothing in the instructions fixes that number, so a played run seems to exceed the limit by the same few actors each time.</p>
   <p>The failing caller is most likely the stager creating a part of the collapse, since the dialogue box is closed when the text appears.</p>
-  <p>Three sources of extra actors are tested and ruled out on the replay's set-up: finished cutscene records do not accumulate, ordinary random battles do not leak slots, and nothing survives a real scene change.</p>
+  <p>Three possible sources of extra actors were tested on the replay's set-up and ruled out: finished cutscene records do not accumulate, ordinary random battles do not leak slots, and nothing survives a real scene change.</p>
 <h4>The port</h4>
-  <p>The port avoids this by construction: it has no single 143-slot pool and no failed-spawn counter, so nothing prints <code>WORK ERR</code> and no part of the collapse waits on a slot shared with the props and the dialogue box.</p>
-  <p>The effect parts a stager record seats (op <code>0x34</code>'s install, <code>World::spawn_ambient_record_at</code>) have a cap of their own, <code>MAX_AMBIENT_PARTS</code> (143), and a part refused there is logged rather than counted on screen. <code>World::actor_pool_top</code> only estimates the retail free-stack top for the move VM's headroom tests.</p>
+  <p>This cannot happen in the port. It has no single 143-slot pool and no failed-spawn counter, so nothing prints <code>WORK ERR</code>, and the parts of the collapse do not share slots with the props and the dialogue box.</p>
+  <p>The effect parts that a stager record creates (op <code>0x34</code>'s install, <code>World::spawn_ambient_record_at</code>) have their own limit, <code>MAX_AMBIENT_PARTS</code> (143). A part refused there is logged and not counted on screen. <code>World::actor_pool_top</code> only estimates the retail free-stack top for the move VM's headroom tests.</p>
   <h4>Addresses</h4>
   <table>
     <thead><tr><th>Address</th><th>Image</th><th>What</th><th>Evidence</th></tr></thead>
@@ -195,12 +195,12 @@
       <tr><td><code>0x8001E304</code></td><td>SCUS_942.54</td><td>counter clear, in stage init <code>FUN_8001E1B4</code></td><td>disassembly</td></tr>
       <tr><td><code>0x8001E308..0x8001E31C</code></td><td>SCUS_942.54</td><td>battle-return test: skips the reseed, to <code>0x8001E36C</code></td><td>disassembly</td></tr>
       <tr><td><code>0x8007B8B8</code>, <code>0x8007B83C</code></td><td>RAM</td><td>resume word; next mode</td><td>disassembly</td></tr>
-      <tr><td><code>0x80020E00..0x80020E30</code></td><td>SCUS_942.54</td><td>failure arm of the spawn <code>FUN_80020DE0</code></td><td>disassembly</td></tr>
+      <tr><td><code>0x80020E00..0x80020E30</code></td><td>SCUS_942.54</td><td>failure branch of the spawn <code>FUN_80020DE0</code></td><td>disassembly</td></tr>
       <tr><td><code>0x80020454</code></td><td>SCUS_942.54</td><td>free-stack pop; null when the top index is negative</td><td>disassembly</td></tr>
       <tr><td><code>0x800203EC</code></td><td>SCUS_942.54</td><td>seed: top <code>0x8E</code>, 143 slots of <code>0xD8</code> bytes</td><td>disassembly</td></tr>
       <tr><td><code>0x8007C348</code></td><td>RAM</td><td>pool control block: <code>+0x00</code> top index, <code>+0x28</code> free stack</td><td>disassembly</td></tr>
       <tr><td><code>0x8007C5AC</code></td><td>RAM</td><td>slot 0; slot i at <code>+ i * 0xD8</code>, last slot <code>0x80083D7C</code></td><td>disassembly</td></tr>
-      <tr><td><code>0x80016230</code></td><td>SCUS_942.54</td><td>mode-entry prologue: parks the pool block when the field is left for a battle</td><td>inference (decompiled C)</td></tr>
+      <tr><td><code>0x80016230</code></td><td>SCUS_942.54</td><td>mode-entry prologue: saves the pool block when the field is left for a battle</td><td>inference (decompiled C)</td></tr>
       <tr><td><code>0x80021B78</code></td><td>SCUS_942.54</td><td>the spawn call in the effect-tree stager <code>FUN_80021B04</code>; result tested at <code>0x80021B84</code></td><td>disassembly</td></tr>
       <tr><td>return address <code>0x80021B80</code></td><td>SCUS_942.54</td><td>81 of 96 spawns between the battle return and the peak; template <code>0x8007062C</code></td><td>capture (poked state)</td></tr>
       <tr><td>PROT entry 153</td><td>disc</td><td>Mt. Rikuroa field map: 54 bound objects</td><td>disc data</td></tr>
@@ -211,12 +211,12 @@
     </tbody>
   </table>
   <p class="dg-note">The same routine prints <code>PRG ERR%d</code> (<code>0x80010100</code>, counter <code>0x8007B828</code>) and <code>READ ERR%d</code> (<code>0x80010134</code>, counter <code>gp+0x556</code>) the same way.</p>
-  <p>Mt. Rikuroa is singled out by the burst, not by its standing load: read from catalogued save states at rest it has 44 to 46 slots free, and the scenes <code>ropeway</code> (15), <code>garmel</code> (20 to 27), <code>koin3</code> (21) and <code>dolk</code> (25) are tighter.</p>
+  <p>The burst makes Mt. Rikuroa special; its load at rest does not. In catalogued save states at rest it has 44 to 46 slots free, and the scenes <code>ropeway</code> (15), <code>garmel</code> (20 to 27), <code>koin3</code> (21) and <code>dolk</code> (25) are tighter.</p>
   <h4>Verifying it</h4>
   <p>Put an execute breakpoint on <code>0x80020E0C</code> and play the climb from the mountain entrance through the Golem, from a save made before the Golem tile (flag <code>0x284</code> clear) in Noa's opening chapter, with Terra following.</p>
-  <p>A hit is a failed spawn: the caller's return address is at <code>sp+0x38</code> and <code>s1</code> is the template of the actor that did not get a slot. The word at <code>0x8007C348</code>, logged every frame, shows the load directly: <code>0x8E</code> is an empty pool, <code>-1</code> is exhaustion. That played, unpoked run is the one measurement still missing.</p>
+  <p>A hit is a failed spawn: the caller's return address is at <code>sp+0x38</code> and <code>s1</code> is the template of the actor that did not get a slot. The word at <code>0x8007C348</code>, logged every frame, shows the load directly: <code>0x8E</code> is an empty pool, <code>-1</code> is exhaustion. That played, unpoked run has not been measured yet.</p>
   <p>Without a debugger, the recording gives the check: beat the Golem, dismiss both of Terra's boxes, and the text appears about a second later, before the screen fades; it is gone after the next battle.</p>
-  <p>The text formatter <code>FUN_8001A068</code> has no gate of its own: it reads no flag, and its glyph emitter tests only that a primitive buffer exists, so the message draws on any machine that runs this code.</p>
+  <p>The text formatter <code>FUN_8001A068</code> has no switch of its own: it reads no flag, and its glyph emitter tests only that a primitive buffer exists, so the message draws on any machine that runs this code.</p>
   <h4>Open questions</h4>
   <ul>
     <li>The failed spawn is not captured. The recording shows that two requests fail and when, not which caller made them.</li>

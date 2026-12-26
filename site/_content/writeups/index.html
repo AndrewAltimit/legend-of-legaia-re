@@ -17,11 +17,11 @@
 
 <section class="doc-section" id="index">
   <h2>Investigations</h2>
-  <p>Two longer stories, each about one question. They can be read without any other page.</p>
+  <p>Two longer articles, each about one question. You do not need to read any other page first.</p>
   <div class="card-grid">
     <a class="card" href="gaza-orbit-softlock.html">
       <div class="card-title">The endless camera orbit</div>
-      <div class="card-body"><p>In the second fight with Gaza the battle can stop while the camera circles the party for ever. The article finds the cause, brings the freeze about on demand, and describes a fix that is in the browser ROM patcher.</p></div>
+      <div class="card-body"><p>In the second fight with Gaza the battle can stop while the camera circles the party for ever. The article explains the cause, shows how to trigger the freeze on demand, and describes a fix that is in the browser ROM patcher.</p></div>
     </a>
     <a class="card" href="spirit-fish.html">
       <div class="card-title">The Spirit fish gate</div>
@@ -36,7 +36,7 @@
   <div class="card-grid">
     <a class="card" href="disc-patching/index.html">
       <div class="card-title">Patching a sealed disc</div>
-      <div class="card-body"><p>How the randomizer changes a finished disc without the source code: from exchanging single numbers to adding a new screen. One technique per page, with a catalog of mods.</p></div>
+      <div class="card-body"><p>How the randomizer changes a finished disc without the source code. The techniques range from swapping single numbers to adding a new screen. Each page covers one technique, and there is a catalog of mods.</p></div>
     </a>
   </div>
 </section>
@@ -44,7 +44,7 @@
 <section class="doc-section" id="conventions">
   <h2>How to read these</h2>
   <ul>
-    <li>Each page begins with what happens and explains it in plain words. The addresses, dump files and measurements come afterwards, in the fold of a case or in tables at the end of an article.</li>
+    <li>Each page begins with what happens and explains it in plain words. The addresses, dump files and measurements come afterwards. On the glitch pages they are in the fold at the end of each case, and in the articles they are in tables at the end.</li>
     <li>Addresses are PlayStation virtual addresses. <code>0x8001xxxx</code> to <code>0x8007xxxx</code> is the executable, which is always loaded. <code>0x801CE818</code> and up is where the game loads an <a href="../reference/glossary.html#t-overlay">overlay</a>, the block of code for the current mode (field, battle, menu), so the same address there means different code in different modes.</li>
     <li>No Sony-owned bytes appear here or anywhere in the repo, only addresses, offsets, and the project&rsquo;s own from-scratch code.</li>
   </ul>

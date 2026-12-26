@@ -1,12 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../../index.html">home</a> &middot; <a href="../index.html">write-ups</a> &middot; <a href="index.html">disc patching</a> &middot; Tier B</div>
   <h1>Tier B - editing inside LZS</h1>
-  <p class="lede">A seed can give a Gimard different HP, a different drop, and give Vahn a cheaper swing with a weapon he is not built for. None of those values sits in the open: each is inside a compressed record the game inflates at load. Changing one is decompress, edit, recompress, write back - and the game ships no compressor, only a decompressor.</p>
+  <p class="lede">A seed can give a Gimard different HP or a different drop, and give Vahn a cheaper swing with a weapon he is not built for. Each of those values is inside a compressed record that the game unpacks when it loads. To change one, the patcher decompresses the record, edits it, recompresses it and writes it back. The game contains only a decompressor, so the project had to write the compressor.</p>
 </header>
 
 <div class="notice">
   <div class="notice-title">The technique in one box</div>
-  The project's own encoder for <a href="../../reference/glossary.html#t-lzs">LZS</a> (the game's compression scheme) produces streams the retail decoder accepts. Its output is slightly longer than Sony's, and that is fine: every monster occupies a fixed <code>0x14000</code>-byte slot with padding, so the re-packed stream lands in the same slot, zero-padded to the same size. Nothing downstream moves. Decoded output is trusted only after a structural check - a clean decompress proves nothing.
+  The project's own encoder for <a href="../../reference/glossary.html#t-lzs">LZS</a> (the game's compression scheme) produces streams the retail decoder accepts. Its output is slightly longer than Sony's. This does no harm, because every monster occupies a fixed <code>0x14000</code>-byte slot with padding: the re-packed stream goes into the same slot, zero-padded to the same size, and the data after it stays in place. Decoded output is trusted only after a structural check, because a decompression that finishes without an error proves nothing.
 </div>
 
 <section class="doc-section" id="what-for">
@@ -15,13 +15,13 @@
   <dl class="kv">
     <dt>Lets you change</dt><dd>A value inside a compressed record: a monster's drop and drop chance, its combat stats, a character's cost to swing each weapon class</dd>
     <dt>Needs first</dt><dd>An LZS encoder whose output the retail decoder accepts (the game ships only the decoder), a container with padding to absorb a stream of a different length, and a structural check on every decode</dd>
-    <dt>Beyond tier A</dt><dd><a href="a-static-tables.html">Tier A</a> overwrites a byte that sits uncompressed at a fixed offset. Here one changed byte re-encodes the whole stream, and the stream's length can change</dd>
+    <dt>Beyond tier A</dt><dd><a href="a-static-tables.html">Tier A</a> overwrites a byte that sits uncompressed at a fixed offset. Here changing one byte means re-encoding the whole stream, and the stream's length can change</dd>
   </dl>
 </section>
 
 <section class="doc-section" id="padback">
   <h2>Slot stride</h2>
-  <p>The spare space comes from the archive's fixed slot size. The project's packer is not a bit-exact clone of Sony's, so a re-packed stream does not come out at the original's length, and an edited record can compress to more bytes than the one it replaces. The fixed slot has enough padding to absorb a <em>longer</em> stream. The decoded record length never changes; the slot stride never changes; the edit stays a pure same-size overwrite.</p>
+  <p>The spare space comes from the archive's fixed slot size. The project's packer is not a bit-exact clone of Sony's, so a re-packed stream has a different length from the original, and an edited record can compress to more bytes than the one it replaces. The fixed slot has enough padding for a <em>longer</em> stream. The decoded record length and the slot stride never change, so the edit is still a same-size overwrite.</p>
   <figure class="overlay-strip">
     <svg viewBox="0 0 880 220" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two rows: the original slot holds a size word, Sony's LZS stream and padding; the re-packed slot holds the same size word, a stream shown slightly longer, and less padding, inside the same fixed 0x14000 stride">
       <title>Re-packing a monster slot, zero-padded back to its fixed stride</title>
@@ -55,12 +55,12 @@
       <text x="860" y="192" class="pb-addr" text-anchor="end">+0x14000</text>
       <text x="490" y="212" class="pb-lab" text-anchor="middle">fixed slot stride, identical in both rows</text>
     </svg>
-    <figcaption>A longer stream eats into the pad; the slot boundary does not move. Where an asset has <em>no</em> slack - a scene script - the lazy matching has to fit the original footprint exactly; see <a href="c-field-vm-operands.html#budget">tier C</a>.</figcaption>
+    <figcaption>A longer stream eats into the pad; the slot boundary does not move. A scene script has <em>no</em> slack, so there the recompressed stream has to fit the original footprint; see <a href="c-field-vm-operands.html#budget">tier C</a>.</figcaption>
   </figure>
 </section>
 
 <section class="doc-section" id="fields">
-  <h2>What moves</h2>
+  <h2>Fields that change</h2>
   <table class="layout">
     <thead><tr><th>Field</th><th>Inside</th><th>Offset</th><th>Mod</th></tr></thead>
     <tbody>
@@ -69,19 +69,19 @@
       <tr><td>Weapon-class arm cost</td><td>equipment section of the player battle files, PROT 0863..0865</td><td>swing record <code>+0x74</code></td><td><code>--weapon-specialty</code></td></tr>
     </tbody>
   </table>
-  <p>The weapon specialty edit changes data rather than code, because the game does not compare weapon classes at run time. It is a per-(character, weapon) disc byte, copied verbatim into the arts command gauge at battle load - which is exactly what makes it a data target. See <a href="../../subsystems/arts-command-gauge.html">arts command gauge</a>.</p>
-  <p>Drops and stats are independent passes over the same archive. Each works from the original decoded record and pads back to the same stride, so order does not matter and neither pass can shift the other's offsets.</p>
+  <p>The weapon specialty edit changes data rather than code, because the game does not compare weapon classes at run time. It is a per-(character, weapon) disc byte, copied verbatim into the arts command gauge at battle load - so it can be edited as data. See <a href="../../subsystems/arts-command-gauge.html">arts command gauge</a>.</p>
+  <p>Drops and stats are independent passes over the same archive. Each works from the original decoded record and pads back to the same stride, so they can run in either order and neither can shift the other's offsets.</p>
 </section>
 
 <section class="doc-section" id="at-a-glance">
   <h2>Facts and tests</h2>
   <dl class="kv">
-    <dt>Target</dt><dd>Values inside an LZS stream - chiefly the monster archive (entry 0867 of the <a href="../../reference/glossary.html#t-prot-dat">PROT</a> archive) and the player battle files (PROT 0863..0865)</dd>
+    <dt>Target</dt><dd>Values inside an LZS stream, chiefly the monster archive (entry 0867 of the <a href="../../reference/glossary.html#t-prot-dat">PROT</a> archive) and the player battle files (PROT 0863..0865)</dd>
     <dt>Enabler</dt><dd><code>psx_lzs::compress</code>: an LZSS matcher with one-step lazy matching; <code>decompress(compress(x)) == x</code> against the retail decoder</dd>
     <dt>Slot</dt><dd><code>[u32 decompressed_size][LZS stream][zero pad]</code>, fixed <code>0x14000</code> bytes per monster</dd>
     <dt>Edit class</dt><dd>In place at the slot level; <code>repack_slot</code> rejects the rare stream that would overflow</dd>
     <dt>Mods</dt><dd><code>--drops</code> &middot; <code>--monster-stats</code> &middot; <code>--weapon-specialty</code></dd>
-    <dt>Confidence</dt><dd><span class="tag tag-done">Confirmed</span> - round-trip oracles re-decode every patched slot</dd>
+    <dt>Confidence</dt><dd>tag-done">Confirmed</span> Round-trip oracles re-decode every patched slot</dd>
     <dt>Oracles</dt><dd><code>monster_drop_real.rs</code> &middot; <code>monster_stats_real.rs</code> &middot; <code>weapon_specialty_real.rs</code></dd>
   </dl>
 </section>
@@ -102,7 +102,7 @@
 <details class="disclosure">
   <summary>Details: "decompresses without error" is not a validity signal</summary>
   <div class="disclosure-body">
-    <p>The decoder's 4&nbsp;KB ring buffer initialises to zeros, so most random input decodes to plausible-looking output. A decoded record is trusted only after a magic or structural check - never because decompression succeeded. This shaped how every LZS edit in the patcher is validated, and it is why the extraction tools report "no plausible sections" on a non-container entry instead of emitting garbage.</p>
+    <p>The decoder's 4&nbsp;KB ring buffer initialises to zeros, so most random input decodes to plausible-looking output. A decoded record is trusted only after a magic or structural check, and every LZS edit in the patcher is validated this way. For the same reason the extraction tools report "no plausible sections" on a non-container entry instead of writing out garbage.</p>
   </div>
 </details>
 

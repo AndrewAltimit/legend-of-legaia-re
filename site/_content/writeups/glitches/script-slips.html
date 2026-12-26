@@ -25,7 +25,7 @@
 </dd>
 <dt>Why it happens</dt>
 <dd>
-<p>The two names are one thing translated twice, in two places that were never compared. Neither spelling of the title is established: each is used exactly once on the disc, and every other mention is the bare name.</p>
+<p>In both pairs one thing was translated twice, in two places that were never compared. Neither spelling of the title is the usual one: each is used once on the disc, and every other mention is the bare name.</p>
 <p>The bath scene is a pronoun error. In Japanese, Noa asks Vahn whether &ldquo;this person&rdquo; dislikes her, and Vahn can answer that the man is embarrassed. The Japanese answer has no subject, which is normal in that language. The English made the question &ldquo;You don&rsquo;t like me?&rdquo; and the answer &ldquo;I&rsquo;m too shy&rdquo;. It should be &ldquo;He&rsquo;s too shy&rdquo;.</p>
   <figure class="diagram" data-fold="none">
     <svg viewBox="0 0 800 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Four beats of the bath scene. Noa turns to Vahn; Noa asks Vahn a question; Vahn answers through the choice box; Noa turns to the researcher. In the Japanese script the question is about this person and the answer has no subject, meaning he is too shy. In the English script the question is You don't like me and the answer is I'm too shy, so the last beat no longer fits.">
@@ -83,11 +83,11 @@
     <dt>Reported as</dt><dd>&ldquo;Van Saryu&rdquo; against &ldquo;Bon Saryu&rdquo;, &ldquo;Moustache&rdquo; against &ldquo;Whiskers&rdquo;, and the bath scene in Usha's Research Center, where Noa turns to Vahn and the answer on offer reads &ldquo;I'm too shy&rdquo; where it should be &ldquo;He's too shy&rdquo; (community report)</dd>
     <dt>Cause</dt><dd>The English script renders one thing two ways; in the bath scene it turns a question and answer about the researcher into ones about Vahn</dd>
     <dt>Where</dt><dd>Scene text in PROT entries 146, 70 and 401; one monster name in PROT entry 867</dd>
-    <dt>Affects</dt><dd>Text only - no flag, item or branch changes</dd>
-    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - the two word pairs are read from the disc text; the bath scene is a pronoun error, settled against the Japanese disc</dd>
+    <dt>Affects</dt><dd>Text only; no flag, item or branch changes</dd>
+    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> The two word pairs are read from the disc text; the bath scene is a pronoun error, settled against the Japanese disc</dd>
   </dl>
   <h4>Van Saryu and Bon Saryu</h4>
-  <p>The lord of Ratayu has a title in front of his name exactly twice on the disc, spelled differently each time. Every other mention is the bare name. Neither spelling is the established one.</p>
+  <p>The lord of Ratayu has a title in front of his name twice on the disc, spelled differently each time. Every other mention is the bare name. Neither spelling is the established one.</p>
   <table>
     <thead><tr><th>Spelling</th><th>Where</th></tr></thead>
     <tbody>
@@ -97,7 +97,7 @@
   </table>
 
   <h4>Moustache and Whiskers</h4>
-  <p>Both words occur in one exchange and nowhere else: the audience with King Drake in <code>dolk2</code> (the variant MAN in PROT entry 70). Drake names the thing, and Noa repeats it back as a different word.</p>
+  <p>Both words occur in one exchange and nowhere else: the audience with King Drake in <code>dolk2</code> (the variant MAN in PROT entry 70). Drake uses one word, and Noa repeats it as a different one.</p>
   <table>
     <thead><tr><th>MAN offset</th><th>Speaker</th><th>Word</th></tr></thead>
     <tbody>
@@ -109,11 +109,11 @@
 
   <h4>The bath scene in Usha's Research Center</h4>
   <p>A researcher refuses to share the bath with Noa. Noa turns to Vahn and, in the Japanese script, asks him whether &ldquo;this person&rdquo; dislikes her; the player picks Vahn's answer, either that the man is embarrassed or that the bath is too small.</p>
-  <p>The English changed her question to &ldquo;You don't like me?&rdquo; and the first answer to &ldquo;I'm too shy&rdquo;, so it reads as if Vahn were the one refusing. The rest of the scene is translated straight, which is why Noa's next line - said while turning back to the researcher - and Gala's scolding no longer fit. <strong>The line should be &ldquo;He's too shy&rdquo;.</strong></p>
+  <p>The English changed her question to &ldquo;You don't like me?&rdquo; and the first answer to &ldquo;I'm too shy&rdquo;, so it reads as if Vahn were the one refusing. The rest of the scene is translated correctly, so Noa's next line, which she says while turning back to the researcher, and Gala's scolding no longer fit. <strong>The line should be &ldquo;He's too shy&rdquo;.</strong></p>
   <p>The scene is <code>P2[4]</code> of <code>doman</code> (the variant MAN in PROT entry 401): MAN offset <code>0x923E</code> on the USA disc, <code>0x9BC7</code> in the same entry of the Japanese disc (<code>SCPS_100.59</code>). It plays once: its header blocks it when system flag <code>0x3FB</code> is set, and the record ends by setting that flag (<code>53 FB</code> at <code>0x9BCB</code>).</p>
   <p>The structure is the same on both discs: the same nineteen face-turn ops in the same order, one choice box, the same rejoin, and no branch on who is in the party.</p>
   <table>
-    <thead><tr><th>Beat</th><th>USA</th><th>Japanese</th><th>What the script does</th></tr></thead>
+    <thead><tr><th>Moment</th><th>USA</th><th>Japanese</th><th>What the script does</th></tr></thead>
     <tbody>
       <tr><td>Noa turns to the player</td><td><code>+0x4F4</code></td><td><code>+0x562</code></td><td><code>CC 1F 85 0F 00 F8</code>: channel <code>0x1F</code> (Noa) faces channel <code>0xF8</code> (the player)</td></tr>
       <tr><td>The player turns to Noa</td><td><code>+0x516</code></td><td><code>+0x584</code></td><td><code>CC F8 85 0F 00 1F</code></td></tr>
@@ -124,11 +124,11 @@
       <tr><td>The researcher's own excuse</td><td><code>+0x8C3</code></td><td>-</td><td>in English, the same words as option 1, now from the right speaker</td></tr>
     </tbody>
   </table>
-  <p>At the choice Vahn is the speaker and Noa the listener, as in every choice box; the two face-turn ops just before the question are the evidence of who is addressed. From the English alone, the choice box appears to speak for the researcher.</p>
-  <p>It does not: the box is in the same place and belongs to the player on both discs, and only the pronouns are wrong. Reading the subjectless Japanese line as &ldquo;he&rdquo; is inference, but it is forced by the question it answers and by Noa's reply.</p>
+  <p>At the choice Vahn is the speaker and Noa the listener, as in every choice box. The two face-turn ops just before the question show who is addressed. From the English alone, the choice box appears to speak for the researcher.</p>
+  <p>It does not: the box is in the same place and belongs to the player on both discs, and only the pronouns are wrong. Reading the subjectless Japanese line as &ldquo;he&rdquo; is inference, but the question it answers and Noa's reply allow no other reading.</p>
   <p>Three other things in the English scene look odd and are not errors, because the Japanese script has them too: the researcher's lines carry no name tag; Noa calls the place a hot spring where Gala and the researcher call it a bath; and Gala's &ldquo;floating&rdquo; place renders a Japanese phrase for a building up in the air.</p>
 <h4>The port</h4>
-  <p>The port shows the same text. A dialogue box carries the scene script's own inline bytes (op <code>0x3F</code> hands them to <code>open_dialog</code>), a monster's battle name comes from its record, and the engine carries no correction table, so &ldquo;Van&rdquo; and &ldquo;Bon&rdquo;, &ldquo;moustache&rdquo; and &ldquo;Whiskers&rdquo;, and &ldquo;I'm too shy&rdquo; read as they do on the disc.</p>
+  <p>The port shows the same text. A dialogue box shows the scene script's own inline bytes (op <code>0x3F</code> passes them to <code>open_dialog</code>), a monster's battle name comes from its record, and the engine has no correction table, so &ldquo;Van&rdquo; and &ldquo;Bon&rdquo;, &ldquo;moustache&rdquo; and &ldquo;Whiskers&rdquo;, and &ldquo;I'm too shy&rdquo; read as they do on the disc.</p>
   <h4>Addresses</h4>
   <table>
     <thead><tr><th>Address</th><th>Image</th><th>What</th><th>Evidence</th></tr></thead>
@@ -141,7 +141,7 @@
       <tr><td>MAN offsets <code>0x9732</code>, <code>0x9754</code></td><td>PROT entry 401, USA</td><td>the two face-turn ops before the question</td><td>disc data</td></tr>
       <tr><td>MAN offset <code>0x97BB</code></td><td>PROT entry 401, USA</td><td>the two-option picker <code>27 32 00 D2 00</code>; Japanese <code>27 4C 00 FC 00</code> at record <code>+0x600</code></td><td>disc data</td></tr>
       <tr><td>MAN offset <code>0x9819</code></td><td>PROT entry 401, USA</td><td>Noa turns to the researcher after option 1</td><td>disc data</td></tr>
-      <tr><td><code>0x800857D7</code> mask <code>0x10</code></td><td>RAM</td><td>system flag <code>0x3FB</code>, the scene's one-shot latch</td><td>disassembly</td></tr>
+      <tr><td><code>0x800857D7</code> mask <code>0x10</code></td><td>RAM</td><td>system flag <code>0x3FB</code>, set once the scene has played</td><td>disassembly</td></tr>
       <tr><td>option 1 means &ldquo;he is too shy&rdquo;</td><td>-</td><td>the reading of the subjectless Japanese line</td><td>inference</td></tr>
     </tbody>
   </table>
