@@ -262,6 +262,8 @@ def run_film(pcm, a, exe, film):
     row["aligned"], moves = aligned(r, e)
     row["clipped"] = [int((abs(x) >= CLIPS_AT).sum()) for x in (theirs, ours)]
     row["recording"] = hashlib.sha1(retail.read_bytes()).hexdigest()[:12]
+    # The seconds behind the row, for the site's timelines (`film-timelines.py`).
+    (work / "seconds.json").write_text(json.dumps([[at, round(float(mad), 2)] for at, mad, *_ in table]) + "\n")
     lines = []
     if a.verbose:
         lines.append("    aligned: " + ", ".join(f"{at} s at {lag:+.2f} s" for at, lag in moves))

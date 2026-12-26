@@ -136,6 +136,21 @@ def pixels_like(film: Path, meta: dict, tick: int):
     return float((apart <= 1).mean())
 
 
+def drift_track(film: Path) -> list[tuple[int, int]]:
+    """`(vsync, port - retail)` over the action's paired vsyncs: `score`'s drift, a vsync at a time."""
+    try:
+        cam = [r for r in rows(film / "camera.csv") if r["tick"]]
+        r_meta = rows(film / "retail/meta.csv")
+    except (OSError, ValueError, KeyError):
+        return []
+    if not cam:
+        return []
+    start, base = int(cam[0]["vsync"]), int(cam[0]["tick"]) - int(cam[0]["vsync"])
+    stop = action_end([(int(r["vsync"]), key(r)) for r in r_meta if int(r["vsync"]) >= start])
+    return [(int(r["vsync"]), int(r["tick"]) - base - int(r["vsync"])) for r in cam
+            if stop is None or int(r["vsync"]) < stop]
+
+
 def score(film: Path, pictures: bool = False) -> dict | None:
     """One film's row, or `None` when it holds no pairing of both sides."""
     try:
