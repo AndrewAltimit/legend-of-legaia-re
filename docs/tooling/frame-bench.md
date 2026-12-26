@@ -453,6 +453,9 @@ shader, `--icd lvp` uses the CPU renderer, `--cpus` limits the processor, `--pat
 and `--path resume` take a `--save`, and a second run on one `--home` is a start with full
 caches, as after the launcher's preparing step. The page's half takes `--gl egl`, `vulkan`
 or `swiftshader`, `--cpu-throttle`, `--cache` for a second visit and `--no-prepare`.
+`--sync-draws` waits for the graphics process after each draw and lists the draws over
+30 ms: a driver that compiles at the draw is charged there and not to a later call.
+Its other figures are not a player's.
 
 Read the longest gap against the machine's load, and the music's hole against the
 recorder's own wait, which is printed beside it. The window's lines come from

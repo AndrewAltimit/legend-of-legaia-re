@@ -1109,7 +1109,7 @@ frame.
 The renderer is built before the logos (`prepareRenderer`), from the moment a disc is
 picked. A panel over the picture says so (`play-preparing`), with a bar that counts the
 finished programs and a note that the first visit is the long one. A driver compiles the scene programs for
-five to ten seconds on a first visit, and while it does the browser's graphics process
+several seconds on a first visit, and while it does the browser's graphics process
 does not respond. A title or a rules screen shown during that time freezes and ignores
 the pad, although the page's own thread is free. Nothing is built over a screen that
 takes presses.

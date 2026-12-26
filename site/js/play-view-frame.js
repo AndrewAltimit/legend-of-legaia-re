@@ -1694,7 +1694,16 @@
           ? buildWorldOrbitVp(c.width, c.height, this._ext, this.cam)
           : null;
         if (!vp) return;
-        if (!this._fogPass) this._fogPass = new window.LegaiaFogVolumePass(this.renderer.gl);
+        if (!this._fogPass) {
+          /* Built with the option on, or for a first bank: off is the default,
+           * and its program is a quarter second of a new game's load. */
+          const on = typeof rt.volumetric_fog !== 'function' || rt.volumetric_fog();
+          if (!on && !rt.play_fog_volume_header().length) {
+            this._fogDrew = false;
+            return;
+          }
+          this._fogPass = new window.LegaiaFogVolumePass(this.renderer.gl);
+        }
         /* A drawn fog lays a smooth term over the frame: PSX mode's 15-bit
          * readout stands down for it, as the window's does. */
         this._fogDrew = this._fogPass.draw(rt, vp, this._battle ? this._battle.scale : 4.0,

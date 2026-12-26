@@ -520,37 +520,40 @@ void main() {
   }
 
   /* One quad's corners (`q`, `[x, y]` x 6, two triangles) and, per
-   * triangle, whether its corners are all finite, whether it lies wholly
-   * off the clip square, and each edge's normal with the triangle's own
-   * projection on it (`axes`, four words an edge: nx, ny, lo, hi), in the
-   * f32 steps the native test takes. */
-  function screenQuad(q) {
-    const fin = [true, true], off = [false, false];
-    const axes = new Float64Array(24);
+   * triangle, whether its corners are all finite and whether it lies wholly
+   * off the clip square. `axes` holds each edge's normal with the triangle's
+   * own projection on it (four words an edge: nx, ny, lo, hi), in the f32
+   * steps the native test takes, worked out on an edge's first use (`known`):
+   * most pairs part on an early one. `upload` is the upload a kept record is
+   * of (`_quadOf`). */
+  function newScreenQuad() {
+    return { q: new Float64Array(12), fin: [true, true], off: [false, false],
+      axes: new Float64Array(24), known: 0, upload: 0 };
+  }
+  /* The rest of record `r` from its corners. */
+  function screenQuad(r) {
+    const q = r.q;
+    r.known = 0;
     for (let t = 0; t < 2; t++) {
       const o = t * 6;
-      for (let k = 0; k < 6; k++) if (!Number.isFinite(q[o + k])) fin[t] = false;
-      for (let c = 0; c < 2; c++) {
-        let hi = true, lo = true;
-        for (let k = 0; k < 3; k++) {
-          const v = q[o + k * 2 + c];
-          if (v < 1) hi = false;
-          if (v > -1) lo = false;
-        }
-        if (hi || lo) off[t] = true;
-      }
-      for (let e = 0; e < 3; e++) {
-        const f = e === 2 ? 0 : e + 1;
-        const nx = Math.fround(q[o + f * 2 + 1] - q[o + e * 2 + 1]);
-        const ny = Math.fround(q[o + e * 2] - q[o + f * 2]);
-        const at = (t * 3 + e) * 4;
-        axes[at] = nx;
-        axes[at + 1] = ny;
-        axes[at + 2] = screenSpanLo(q, o, nx, ny);
-        axes[at + 3] = screenSpanHi(q, o, nx, ny);
-      }
+      const x0 = q[o], y0 = q[o + 1], x1 = q[o + 2], y1 = q[o + 3], x2 = q[o + 4], y2 = q[o + 5];
+      r.fin[t] = Number.isFinite(x0) && Number.isFinite(y0) && Number.isFinite(x1)
+        && Number.isFinite(y1) && Number.isFinite(x2) && Number.isFinite(y2);
+      r.off[t] = (x0 >= 1 && x1 >= 1 && x2 >= 1) || (x0 <= -1 && x1 <= -1 && x2 <= -1)
+        || (y0 >= 1 && y1 >= 1 && y2 >= 1) || (y0 <= -1 && y1 <= -1 && y2 <= -1);
     }
-    return { q, fin, off, axes };
+    return r;
+  }
+  function screenAxis(r, t, e) {
+    const q = r.q, o = t * 6, f = e === 2 ? 0 : e + 1;
+    const nx = Math.fround(q[o + f * 2 + 1] - q[o + e * 2 + 1]);
+    const ny = Math.fround(q[o + e * 2] - q[o + f * 2]);
+    const at = (t * 3 + e) * 4;
+    r.axes[at] = nx;
+    r.axes[at + 1] = ny;
+    r.axes[at + 2] = screenSpanLo(q, o, nx, ny);
+    r.axes[at + 3] = screenSpanHi(q, o, nx, ny);
+    r.known |= 1 << (t * 3 + e);
   }
   function screenSpanLo(q, o, nx, ny) {
     let lo = Infinity;
@@ -577,6 +580,7 @@ void main() {
       const own = s ? b : a, ot = s ? j : i;
       const other = s ? a : b, oo = (s ? i : j) * 6;
       for (let e = 0; e < 3; e++) {
+        if (!(own.known & (1 << (ot * 3 + e)))) screenAxis(own, ot, e);
         const at = (ot * 3 + e) * 4;
         const nx = own.axes[at], ny = own.axes[at + 1];
         const lo = own.axes[at + 2], hi = own.axes[at + 3];
@@ -622,6 +626,10 @@ void main() {
        * (`PlayView._psxScreenVertices`): its corners sit on the GPU's sample
        * points, and `drawRuns` owes them the window's fill rule. */
       this.psxNative = false;
+      /* `_quadOf`'s records by place in the index list, each filled once an
+       * upload. */
+      this.quadPool = [];
+      this.uploads = 0;
       /* The upside-down copy `drawRuns` draws such a stream into
        * (webgl-psx-target.js). */
       this.flip = new window.LegaiaFrameFlip(gl);
@@ -713,6 +721,7 @@ void main() {
       const vb = (vertexBytes.byteOffset & 3) ? vertexBytes.slice() : vertexBytes;
       this.cpuPos = new Float32Array(vb.buffer, vb.byteOffset, vb.byteLength >> 2);
       this.cpuIdx = indices;
+      this.uploads++;
     }
 
     /* Draw runs `[from, to)` of the uploaded frame over whatever is already
@@ -862,14 +871,19 @@ void main() {
       const pos = this.cpuPos, idx = this.cpuIdx;
       const S = SCREEN_VERTEX_STRIDE >> 2;
       if (count !== 6 || !pos || !idx || start + 6 > idx.length) return null;
-      const q = new Float64Array(12);
+      const slot = start / 6;
+      const keep = Number.isInteger(slot);
+      const r = (keep && this.quadPool[slot]) || newScreenQuad();
+      if (keep && r.upload === this.uploads) return r;
       for (let k = 0; k < 6; k++) {
         const v = idx[start + k] * S;
         if (v + 1 >= pos.length) return null;
-        q[k * 2] = pos[v];
-        q[k * 2 + 1] = pos[v + 1];
+        r.q[k * 2] = pos[v];
+        r.q[k * 2 + 1] = pos[v + 1];
       }
-      return screenQuad(q);
+      r.upload = this.uploads;
+      if (keep) this.quadPool[slot] = r;
+      return screenQuad(r);
     }
 
     /* Whether run spans `a` and `b` (`{ a, b }`, `[a, b)` runs of the
