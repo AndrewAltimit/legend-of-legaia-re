@@ -158,11 +158,10 @@ path builds `ArrivalCatalog`, so a first picker row is not what either pays.
 
 `--title-wait ms` holds the New Game path on the title that long before its first press
 and prints the title's frame gaps over the wait: the median, the 99th percentile, the
-longest and how many ran past twice the median. `--title-prewarm` turns on the page's
-*Prepare graphics on the title* box first, so a run with and a run without it price the
-box: the hitch its idle-time build puts on the title against the New Game (and card
-load) entry it saves. Run both with `--vsync`: an uncapped title loop leaves the browser
-no idle time, so the build never runs.
+longest and how many ran past twice the median. `--title-prewarm` ticks the page's
+*Prepare graphics before the title* box, which an automated browser leaves off, so a run
+with and a run without it price the box: the wait before the logos against the New Game
+(and card load) entry it saves.
 
 The `second_fight` scene plays a first fight to its end, results included (party at level
 99, the confirm button held to a rhythm), then forces the fight the row times: the path
@@ -435,3 +434,23 @@ These are shapes that recur, not measurements:
 - [`renderer-port.md`](../subsystems/renderer-port.md#frame-profiler) - the stages and the profiler's own switches.
 - [`browser-host.md`](../subsystems/browser-host.md) - what the play page calls per frame.
 - [`shipped-bundle-freshness.md`](shipped-bundle-freshness.md) - which bundle a local site is serving.
+
+## Standing still at the start
+
+`scripts/ci/start-stall.py` and `scripts/ci/start-stall-web.mjs` drive one start as a
+player does - past the logos, New Game, presses on the rules screen, Begin, the opening -
+on a new profile, and print for each screen the longest time the picture stood still, how
+long each press took to be answered, the longest hole in the music and the time from Begin
+to the game. `--check` exits 1 when a screen that takes presses stands still for over
+150 ms or the music stops. They need the disc and skip without it.
+
+The window's half runs on an Xvfb screen and records a null sink. `--cold` salts every
+shader, `--icd lvp` uses the CPU renderer, `--cpus` limits the processor, `--path continue`
+and `--path resume` take a `--save`, and a second run on one `--home` is a start with full
+caches, as after the launcher's preparing step. The page's half takes `--gl egl`, `vulkan`
+or `swiftshader`, `--cpu-throttle`, `--cache` for a second visit and `--no-prepare`.
+
+Read the longest gap against the machine's load, and the music's hole against the
+recorder's own wait, which is printed beside it. The window's lines come from
+`LEGAIA_DIAG_STALL_TRACE=<file>`, one per redraw, written by a thread of their own: a write
+on the event loop waits for the disk's journal and shows as a stall every five seconds.

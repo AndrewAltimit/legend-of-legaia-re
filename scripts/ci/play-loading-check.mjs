@@ -30,7 +30,7 @@ function page() {
 
 /* The engine's half: one window, and the calls it was given. */
 function engine() {
-  const e = { state: 'idle', done: false, calls: [] };
+  const e = { state: 'idle', done: false, calls: [], held: [], cuts: 0 };
   e.rt = {
     play_load_frame() {
       if (e.state === 'leave') e.state = 'idle';
@@ -40,7 +40,7 @@ function engine() {
     play_load_done() { e.calls.push('done'); e.done = true; },
     play_load_fail() { e.calls.push('fail'); e.state = 'failed'; },
     play_load_dismiss() { e.state = 'idle'; },
-    play_load_hold_audio() {}, play_load_cut_audio() {}, play_load_progress() {},
+    play_load_hold_audio(ms) { e.held.push(ms); }, play_load_cut_audio() { e.cuts++; }, play_load_progress() {},
     play_load_draws_json: () => '{"open":false}',
     play_menu_font_dims: () => [1, 1], play_menu_font_rgba: () => [], play_menu_has_chrome: () => false,
   };
@@ -83,6 +83,20 @@ await replacedBy(() => { throw new Error('a replaced load runs no further step')
   assert.equal(await a, 'replaced');
   await tick(40);
   assert.deepEqual(e.calls, []);
+}
+
+/* A first load holds the page for seconds at a time: the music is queued that deep before
+ * each step, and what is left of it is cut as the window goes. */
+{
+  const { run, over } = page();
+  const e = engine();
+  e.begin();
+  const depths = [];
+  const step = () => { depths.push(Math.max(...e.held)); return tick(5); };
+  assert.equal(await run(e.rt, { over, cold: true, alive: () => true,
+    steps: [step, step, () => { e.rt.play_load_done(); }] }), 'done');
+  assert.ok(depths[0] >= 3000, `the first step runs on ${depths[0]} ms of music`);
+  assert.equal(e.cuts, 1);
 }
 
 console.log('[play-loading-check] ok');

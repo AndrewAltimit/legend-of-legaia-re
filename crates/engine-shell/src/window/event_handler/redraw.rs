@@ -656,6 +656,9 @@ impl PlayWindowApp {
         if self.pipelines_ready || self.scripted_run() {
             return false;
         }
+        if self.load.slow_driver || legaia_engine_render::frames_wait_for_warmup() {
+            legaia_engine_render::skip_other_look();
+        }
         let battle = self.session.frame_draw_mode() == SceneMode::Battle;
         let tier = loading_tier(&self.boot_ui, battle);
         let Some(((built, total), (all, all_total))) = self

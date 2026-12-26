@@ -223,6 +223,21 @@ mod tests {
     }
 
     #[test]
+    fn a_dropped_queue_fills_again_whatever_late_reports_say() {
+        let mut p = MixPump::new(RATE);
+        p.brace_to(3000);
+        let deep = p.take();
+        assert!(deep >= RATE * 3);
+        p.report(1000, 0, u64::MAX);
+        p.dropped();
+        assert_eq!(p.depth(), 0);
+        // Sent before the drop, read after it.
+        p.report(2000, 0, u64::MAX);
+        assert_eq!(p.depth(), 0);
+        assert_eq!(p.take(), START, "back to the usual depth");
+    }
+
+    #[test]
     fn a_suspended_output_asks_for_nothing_however_often_it_is_asked() {
         let mut p = MixPump::new(RATE);
         p.take();

@@ -3,7 +3,7 @@
 // player hears meanwhile: the page's half of start-stall.py.
 //
 //   scripts/ci/start-stall-web.mjs [--site site] [--gl swiftshader|egl] [--cpu-throttle n]
-//       [--title-wait ms] [--rules-wait ms] [--path new-game|continue] [--card file.mcr]
+//       [--title-wait ms] [--rules-wait ms] [--cache dir] [--no-prepare]
 //       [--gpu-delay ms] [--json out.json] [--check]
 //
 // Drives the page as a player's browser runs it (`navigator.webdriver` reads false, so the
@@ -17,6 +17,9 @@
 // plays it, in 10 ms steps. `--gpu-delay` makes the WebGL context's creation and each of the
 // scene programs take that much longer inside the GPU process's reply, which is what a slow
 // shader compiler does to the page; headless Linux has a fast one.
+//
+// `--cache` keeps the driver's shader cache there: a second run on it is a second visit.
+// `--no-prepare` unticks "Prepare graphics before the title".
 //
 // `--check` fails (exit 1) when a screen that looks interactive stands still for more than
 // MAX_GAP_MS or the title's music has a hole of more than MAX_HOLE_MS before it fades.
@@ -37,7 +40,6 @@ const site = path.resolve(arg('site', path.join(REPO, 'site')));
 const TITLE_WAIT = +arg('title-wait', 1500);
 const RULES_WAIT = +arg('rules-wait', 6000);
 const GPU_DELAY = +arg('gpu-delay', 0);
-const HOW = arg('path', 'new-game');
 
 /* The longest a screen that takes presses may stand still, and the longest hole in the music. */
 const MAX_GAP_MS = 150;
@@ -142,7 +144,9 @@ export async function run() {
   if (!disc || !fs.existsSync(disc)) { say('skipped: LEGAIA_DISC_BIN is not set'); return null; }
   if (!playBundle(site)) { say('skipped: no play bundle (scripts/ci/build-wasm.sh --only play)'); return null; }
   /* The driver's shader cache is a file per user: a new one makes the start a first one. */
-  const cache = fs.mkdtempSync(path.join(os.tmpdir(), 'legaia-stall-'));
+  const kept = arg('cache', '');
+  if (kept) fs.mkdirSync(kept, { recursive: true });
+  const cache = kept ? path.resolve(kept) : fs.mkdtempSync(path.join(os.tmpdir(), 'legaia-stall-'));
   process.env.__GL_SHADER_DISK_CACHE_PATH = cache;
   process.env.MESA_SHADER_CACHE_DIR = cache;
   const srv = await serveSite(site);
@@ -151,6 +155,7 @@ export async function run() {
     const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
     page.on('pageerror', (e) => say(`page error: ${e.message}`));
     await page.addInitScript(instrument, GPU_DELAY);
+    if (arg('no-prepare', false)) await page.addInitScript(() => { try { localStorage.setItem('legaia-play-prewarm-title', '0'); } catch (_) {} });
     await page.goto(`http://127.0.0.1:${srv.port}/play.html`);
     if (arg('cpu-throttle', 0)) {
       const cdp = await page.context().newCDPSession(page);
@@ -191,7 +196,7 @@ export async function run() {
   } finally {
     await browser.close();
     srv.stop();
-    fs.rmSync(cache, { recursive: true, force: true });
+    if (!kept) fs.rmSync(cache, { recursive: true, force: true });
   }
 }
 

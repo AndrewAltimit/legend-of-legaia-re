@@ -280,6 +280,13 @@ impl HeadlessPlayWindow {
         matches!(self.app.boot_ui, BootUiState::RunRules)
     }
 
+    /// What the rules screen shows in its key hint's place while it takes no
+    /// confirm (`legaia_engine_session::run_rules::show_gate_on_run_rules`).
+    pub fn rules_hint_held(&self) -> Option<&'static str> {
+        let world = &self.app.session.host.world;
+        world.run_rules.setup.as_deref()?.hint_held
+    }
+
     /// Whether the screen that is up takes presses yet.
     pub fn takes_presses(&self) -> bool {
         self.app.screen_gate.is_open()

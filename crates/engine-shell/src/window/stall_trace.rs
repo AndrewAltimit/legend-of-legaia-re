@@ -10,9 +10,11 @@
 use super::*;
 use std::io::Write;
 
-/// The open trace.
+/// The open trace. Its lines are written by a thread of their own: a write to
+/// a disk that is committing its journal blocks for hundreds of milliseconds,
+/// which on the event loop would be a stall of the trace's own making.
 pub(super) struct StallTrace {
-    out: std::io::BufWriter<std::fs::File>,
+    out: std::sync::mpsc::Sender<String>,
 }
 
 /// What a redraw starts from.
@@ -27,9 +29,18 @@ impl StallTrace {
     pub(super) fn from_env() -> Option<Self> {
         let path = std::env::var_os("LEGAIA_DIAG_STALL_TRACE")?;
         match std::fs::File::create(&path) {
-            Ok(f) => Some(Self {
-                out: std::io::BufWriter::new(f),
-            }),
+            Ok(mut f) => {
+                let (out, lines) = std::sync::mpsc::channel::<String>();
+                std::thread::Builder::new()
+                    .name("legaia-stall-trace".into())
+                    .spawn(move || {
+                        for line in lines {
+                            let _ = writeln!(f, "{line}");
+                        }
+                    })
+                    .ok()?;
+                Some(Self { out })
+            }
             Err(e) => {
                 log::warn!("stall trace: {}: {e}", path.display());
                 None
@@ -71,8 +82,7 @@ impl PlayWindowApp {
             "scene": self.session.host.scene.as_ref().map(|s| s.name.as_str()),
         });
         if let Some(t) = self.stall_trace.as_mut() {
-            let _ = writeln!(t.out, "{line}");
-            let _ = t.out.flush();
+            let _ = t.out.send(line.to_string());
         }
     }
 }

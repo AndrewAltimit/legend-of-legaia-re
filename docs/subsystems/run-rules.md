@@ -174,7 +174,7 @@ A player pressing Start or Cross repeatedly through the title must not begin a r
 
 The gate counts the ticks the host runs, not wall time. A frame runs at most four, so the presses the window system queued behind a frame that blocked for seconds still arrive at a closed gate. A button held across the change stays out until it is let go. On the page a tap or a click on the rules screen, *Begin* and *Back* included, is a press like any other. Scripted runs leave the gate open.
 
-The rules screen draws in 2D, so on a first start it waits only for the 2D pipelines (`loading_tier`); the scene's go on building behind it, and what is left of them shows on the loading window after *Begin*.
+The rules screen draws in 2D, so on a first start it waits only for the 2D pipelines (`loading_tier`); the scene's go on building behind it, and what is left of them shows on the loading window after *Begin*. While the gate keeps confirms out, the key hint stays off the screen; someone who keeps pressing reads there that the buttons have to be let go (`RulesSetupSeat::hint_held`).
 
 Its rows sit on tabs (`setup::SetupTab`), switched with L1 / R1:
 

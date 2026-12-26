@@ -40,7 +40,7 @@ pub use pipeline_probe::{ShaderWorkaround, run_pipeline_probe};
 use pipes::{Module, Pipe, PipeKeeper, Pipes};
 pub use pipes::{
     PipelineTier, frames_wait_for_warmup, hold_warmup, set_pipeline_cache_dir,
-    set_pipeline_cache_dir_unguarded, stop_pipeline_warmup,
+    set_pipeline_cache_dir_unguarded, skip_other_look, stop_pipeline_warmup,
 };
 pub mod post_fx;
 mod render;

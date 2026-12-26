@@ -126,6 +126,7 @@
     <li>It opens at once for a New Game. For any other entry it opens only when the load is expected to take half a second or longer; a shorter one opens nothing.</li>
     <li>It stays until the load is done and for at least half a second, then fades over the launch's 18-frame ramp. The launch's <code>0x5A</code> wait is skipped, as a button press skips it, so the opening starts sooner than behind retail's black.</li>
     <li>The title theme plays on under it and fades with it. The scene's own music waits until then, so one track sounds at a time.</li>
+    <li>The entered scene is drawn once behind the window before it goes, so a driver that compiles at a first draw does it there and not on the game's first frame.</li>
     <li>Presses made while it is up are dropped, and a button still held when it goes does nothing until it is released.</li>
     <li>If the load fails, the window says what did not load, and a press returns to the title.</li>
   </ul>

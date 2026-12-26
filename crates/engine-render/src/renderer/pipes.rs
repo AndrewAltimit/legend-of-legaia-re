@@ -187,6 +187,18 @@ pub fn hold_warmup(held: bool) {
     WARMUP_HELD.store(held, Ordering::Relaxed);
 }
 
+/// Whether the warm-up leaves out [`PipelineTier::OtherLook`]
+/// ([`skip_other_look`]).
+static SKIP_OTHER_LOOK: AtomicBool = AtomicBool::new(false);
+
+/// End the warm-up before the pipelines of the picture mode the window is not
+/// in. No loading screen counts those, so they build beside the game, which a
+/// driver whose frames stand still beside a compile cannot do unseen: there
+/// the first switch of the mode builds them.
+pub fn skip_other_look() {
+    SKIP_OTHER_LOOK.store(true, Ordering::Relaxed);
+}
+
 /// Whether this start keeps every frame out of the driver beside a compile
 /// ([`frame_lock`]): its pictures stand still for as long as each takes.
 pub fn frames_wait_for_warmup() -> bool {
@@ -884,6 +896,14 @@ impl Pipes {
                             let Some((tier, p)) = queue.next() else {
                                 return;
                             };
+                            if tier == PipelineTier::OtherLook
+                                && SKIP_OTHER_LOOK.load(Ordering::Relaxed)
+                            {
+                                if let Some(c) = &cache {
+                                    crate::profile::uncounted(|| c.save());
+                                }
+                                return;
+                            }
                             let built = Instant::now();
                             let _ = &*p;
                             // Kept at once when it took long: whichever way

@@ -29,7 +29,7 @@
 // `--title-wait ms` holds the New Game path (`--paths`) on the title that long before
 // its first press and reports the title's animation-frame gaps over the wait (the
 // longest, the 99th percentile, and how many ran past twice the median): the title's
-// stutter. `--title-prewarm` turns on the page's *Prepare graphics on the title* box
+// stutter. `--title-prewarm` turns on the page's *Prepare graphics before the title* box
 // first (stored in the page's localStorage), so the pair of runs prices the box: the
 // stutter it adds and the New Game entry it saves.
 //
@@ -744,7 +744,7 @@ async function playerPath(browser, port, kind, errors) {
           over_2x_median: gaps.filter((g) => g > 2 * median).length,
           prewarmed: !!document.getElementById('play-prewarm-title') && document.getElementById('play-prewarm-title').checked };
       }, +arg('title-wait'));
-      console.log(`${kind}: title over ${arg('title-wait')} ms${title.prewarmed ? ' (Prepare graphics on the title: on)' : ''}: `
+      console.log(`${kind}: title over ${arg('title-wait')} ms${title.prewarmed ? ' (Prepare graphics before the title: on)' : ''}: `
         + `${title.frames} frames, median ${title.median_ms.toFixed(1)} ms, p99 ${title.p99_ms.toFixed(1)}, `
         + `longest ${title.max_ms.toFixed(1)}, ${title.over_2x_median} past twice the median`);
     }

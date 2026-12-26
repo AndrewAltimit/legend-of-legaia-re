@@ -3,13 +3,19 @@
 hears meanwhile. The browser page's half is start-stall-web.mjs.
 
     scripts/ci/start-stall.py --bin target/release/legaia-engine [--cold] [--cpus N]
-        [--icd lvp] [--title-wait MS] [--rules-wait MS] [--from game|launcher] [--json out] [--check]
+        [--icd lvp] [--title-wait MS] [--rules-wait MS] [--path new-game|continue|resume]
+        [--save FILE] [--walk S] [--home DIR] [--json out] [--check]
 
 Opens the window on an Xvfb screen of its own, on new config, data and cache directories, and
 presses keys through the X server as a player does: past the logos, New Game, a direction every
 400 ms on the rules screen, Begin, six seconds of the opening. The window writes one line per
 redraw (LEGAIA_DIAG_STALL_TRACE), and the sound is recorded off a null sink of its own, so
 nothing plays on the machine's speakers.
+
+--path continue takes the title's Continue into a copy of the save file FILE (a `saves/slot_NN.bin`);
+resume starts on it as the launcher's Resume game does (`--resume-save`). --walk then walks left and
+right for S seconds, over whatever doors and battles that meets. A second run on the same --home,
+without --cold, is a start from the launcher after its "preparing graphics" step: its caches are full.
 
 --cold gives every shader a salt (LEGAIA_DIAG_PIPELINE_SALT), so neither the driver's cache nor
 the game's holds any of them. --icd names a Vulkan driver file (`lvp`: the CPU renderer).
@@ -25,9 +31,11 @@ import json
 import os
 import random
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 MAX_GAP_MS = 150
@@ -62,7 +70,7 @@ class Run:
     def __init__(self, a, work):
         self.a, self.work = a, work
         self.trace = os.path.join(work, "trace.jsonl")
-        self.wav = os.path.join(work, "sound.raw")
+        self.level = []
         self.procs, self.keys, self.marks = [], [], {}
         self.sink = None
 
@@ -81,8 +89,22 @@ class Run:
             say("no sound server: the music is not measured")
             return None
         self.rec = self.spawn(["parec", "-d", f"{name}.monitor", "--raw", "--format=s16le", "--channels=1",
-                               f"--rate={RATE}", "--latency-msec=20"], stdout=open(self.wav, "wb"))
+                               f"--rate={RATE}", "--latency-msec=20"], stdout=subprocess.PIPE)
+        threading.Thread(target=self.listen, daemon=True).start()
         return name
+
+    def listen(self):
+        """Every 10 ms of sound: when it arrived and its peak."""
+        step = RATE // 100 * 2
+        while block := self.rec.stdout.read(step):
+            pcm = array.array("h", block[: len(block) // 2 * 2])
+            self.level.append((now_ms(), max(map(abs, pcm), default=0)))
+
+    def shot(self, name):
+        if self.a.shots and shutil.which("ffmpeg"):
+            os.makedirs(self.a.shots, exist_ok=True)
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-video_size", "1280x800",
+                            "-i", self.env["DISPLAY"], "-frames:v", "1", f"{self.a.shots}/{name}.png"], check=False)
 
     def key(self, name, hold=0.06):
         self.keys.append((now_ms(), name))
@@ -124,19 +146,42 @@ class Run:
             env["PULSE_SINK"] = env["PIPEWIRE_NODE"] = sink
             env["PIPEWIRE_ALSA"] = json.dumps({"target.object": sink})
         self.env = env
-        argv = [a.bin, "play-window", "--disc", os.environ["LEGAIA_DISC_BIN"], "--boot-ui"] + a.extra
+        argv = [a.bin, "play-window", "--disc", os.environ["LEGAIA_DISC_BIN"]] + a.extra
+        argv += [] if a.path == "resume" else ["--boot-ui"]
         if a.cpus:
             argv = ["taskset", "-c", f"0-{a.cpus - 1}"] + argv
+        if a.save:
+            saves = os.path.join(self.work, "saves")
+            os.makedirs(saves)
+            copy = os.path.join(saves, "slot_00.bin")
+            shutil.copy(a.save, copy)
+            argv += ["--save-dir", saves] + (["--resume-save", copy] if a.path == "resume" else [])
         self.marks["start"] = now_ms()
         self.game = self.spawn(argv, env=env, stdout=open(f"{self.work}/log", "w"), stderr=subprocess.STDOUT)
-        self.wait_screen(("logos", "title"))
+        if a.path == "resume":
+            self.marks["picked"] = self.marks["begun"] = now_ms()
+        self.wait_screen(("logos", "title") if a.path != "resume" else ("game",))
         subprocess.run("xdotool search --name Legaia windowfocus", shell=True, env=env, capture_output=True, check=False)
+        if a.path == "resume":
+            return self.play()
         time.sleep(1.8)
         self.key("Return")
         self.wait_screen(("title",))
         time.sleep(a.title_wait / 1e3)
+        if a.path == "continue":
+            self.key("Down")
+            time.sleep(0.3)
         self.marks["picked"] = now_ms()
         self.key("Return")
+        if a.path == "continue":
+            # The slot, a few seconds of card check, the save, and Yes, which is above No.
+            for wait, key in ((1, "z"), (6, "z"), (1.5, "Up"), (0.4, "z")):
+                time.sleep(wait)
+                self.shot(f"continue-{key}{wait}")
+                self.marks["begun"] = now_ms()
+                self.key(key)
+            self.wait_screen(("loading", "game"), 10)
+            return self.play()
         self.wait_screen(("rules",))
         end = time.time() + a.rules_wait / 1e3
         n = 0
@@ -145,10 +190,23 @@ class Run:
             self.key("Up" if n % 2 else "Down")
             n += 1
         time.sleep(0.6)
+        self.shot("rules")
+        time.sleep(0.6)
         self.marks["begun"] = now_ms()
         self.key("Return")
+        time.sleep(0.2)
+        self.shot("loading")
+        self.play()
+
+    def play(self):
         self.wait_screen(("game",))
         time.sleep(6)
+        self.shot("game")
+        end = time.time() + self.a.walk
+        n = 0
+        while time.time() < end:
+            self.key("Left" if n % 2 else "Right", hold=1.6)
+            n += 1
         self.marks["end"] = now_ms()
 
     def close(self):
@@ -160,7 +218,12 @@ class Run:
             except subprocess.TimeoutExpired:
                 p.kill()
         if self.sink:
-            subprocess.run(["pactl", "unload-module", self.sink], check=False)
+            for _ in range(5):
+                if not subprocess.run(["pactl", "unload-module", self.sink], capture_output=True).returncode:
+                    break
+                time.sleep(1)
+            else:
+                say(f"the null sink is still loaded: pactl unload-module {self.sink}")
 
 
 def judge(run):
@@ -184,24 +247,17 @@ def judge(run):
             answers.append(hit and round(hit["t"] + hit["ms"] - t))
     game = next((f["t"] + f["ms"] for f in frames if f["t"] > m["begun"] and f["screen"] == "game"), None)
     out = {"gaps": gaps, "answers": answers, "begin_to_game": game and game - m["begun"]}
-    if run.sink and os.path.getsize(run.wav):
-        pcm = array.array("h", open(run.wav, "rb").read()[: os.path.getsize(run.wav) // 2 * 2])
-        step = RATE // 100
-        level = [max(map(abs, pcm[i:i + step])) for i in range(0, len(pcm) - step, step)]
-        # The recorder ran until `end` was marked, and hands over in real time.
-        t0 = run.stopped - len(level) * 10
+    if run.level:
         def hole(a, b):
-            best, since = (0, 0), None
-            for i, v in enumerate(level + [1 << 15]):
-                t = t0 + i * 10
-                if a <= t <= b and v <= 3:
-                    since = t if since is None else since
-                elif since is not None:
-                    best, since = max(best, (t - since, since - m["picked"])), None
-            return best
+            """The longest silence in a..b, and the longest wait for the recorder itself, which on a
+            busy machine is not the game's."""
+            heard = [a] + [t for t, v in run.level if a <= t <= b and v > 3] + [b]
+            came = [a] + [t for t, _ in run.level if a <= t <= b] + [b]
+            longest = lambda ts: max((y - x, x - m["picked"]) for x, y in zip(ts, ts[1:]))
+            return longest(heard) + (longest(came)[0],)
         out["music_hole"] = hole(m["picked"] - 1000, m["begun"])
         out["load_hole"] = hole(m["begun"], game or m["begun"])
-        out["level"] = level
+        out["level"] = run.level
     return out
 
 
@@ -214,7 +270,11 @@ def main():
     ap.add_argument("--title-wait", type=int, default=1500)
     ap.add_argument("--rules-wait", type=int, default=6000)
     ap.add_argument("--home", default="", help="keep the config, data and cache directories here")
+    ap.add_argument("--path", choices=("new-game", "continue", "resume"), default="new-game")
+    ap.add_argument("--save", default="")
+    ap.add_argument("--walk", type=float, default=0)
     ap.add_argument("--json", default="")
+    ap.add_argument("--shots", default="", help="keep a picture of each screen in this directory")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("extra", nargs="*", help="further play-window arguments, after --")
     a = ap.parse_args()
@@ -224,6 +284,10 @@ def main():
     if not (shutil.which("Xvfb") and shutil.which("xdotool")):
         say("skipped: Xvfb and xdotool are needed")
         return 0
+    if a.path != "new-game" and not a.save:
+        ap.error(f"--path {a.path} needs --save")
+    # A run stopped from outside still closes its game, its screen and its sink.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     work = tempfile.mkdtemp(prefix="legaia-stall-")
     run = Run(a, work)
     try:
@@ -240,14 +304,15 @@ def main():
     say(f"rules: presses answered after {', '.join(map(str, v['answers']))} ms")
     if "music_hole" in v:
         say(f"music: longest hole {v['music_hole'][0]:.0f} ms (at {v['music_hole'][1]:.0f}) from the title to Begin, "
-            f"{v['load_hole'][0]:.0f} ms (at {v['load_hole'][1]:.0f}) from Begin to the game's first frame")
+            f"{v['load_hole'][0]:.0f} ms (at {v['load_hole'][1]:.0f}) from Begin to the game's first frame; "
+            f"the recorder itself waited {v['music_hole'][2]:.0f} and {v['load_hole'][2]:.0f} ms at most")
     b = v["begin_to_game"]
     say(f"Begin to the game's first frame: {'never' if b is None else f'{b:.0f} ms'}")
     bad = [f"the {s} screen stood still for {v['gaps'][s]['longest']:.0f} ms"
            for s in INTERACTIVE if s in v["gaps"] and v["gaps"][s]["longest"] > MAX_GAP_MS]
     if None in v["answers"]:
         bad.append("a press on the rules screen was never answered")
-    if v.get("music_hole", (0,))[0] > MAX_HOLE_MS:
+    if v.get("music_hole", (0, 0, 0))[0] > max(MAX_HOLE_MS, v.get("music_hole", (0, 0, 0))[2] * 1.5):
         bad.append(f"the title's music stopped for {v['music_hole'][0]:.0f} ms")
     if v.get("load_hole", (0,))[0] > MAX_HOLE_MS + 400:
         bad.append(f"the loading screen's music stopped for {v['load_hole'][0]:.0f} ms")

@@ -561,6 +561,11 @@ are being counted in, and a moving mark otherwise.
   own music commands wait until then
   (`BootSession::begin_carried_load` / `release_carried_load`), so one track sounds
   at a time.
+- **Slow drivers.** The window draws the entered scene once into a target nobody sees
+  before it goes (`draw_scene_unseen`), so a driver that compiles at a pipeline's first
+  draw does it there and not on the game's first frame. Where frames have stood still for
+  500 ms in all beside the pipelines' building (`note_slow_frame`), that work stops while a
+  screen takes presses (`hold_warmup`), and the window waits for the battle's pipelines too.
 - **Input.** Every press made while it is up is dropped, and a button still held when
   it goes does nothing until it is released.
 - **Failure.** The window says what did not load, and a press returns to the title.

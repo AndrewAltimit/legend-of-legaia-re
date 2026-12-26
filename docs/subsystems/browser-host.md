@@ -1082,13 +1082,21 @@ between them (`site/js/play-loading.js`):
 6. one frame drawn under the window with no tick.
 
 The page fills the audio queue to half a second before the first step, and to twice the
-longest step so far before each later one (`play_load_hold_audio`, `MixPump::brace_to`). After the
-last one it lets the queue play down before the music fades, so the fade is heard when
-the window goes.
+longest step so far before each later one (`play_load_hold_audio`, `MixPump::brace_to`). A
+visit's first load holds the page for seconds in one step on some drivers, so it queues
+three seconds and more, a few at a time. When the window goes, what is left of the queue
+fades out and is dropped (`play_load_cut_audio`), and the game is heard from its first
+frame.
 
-The first entry of a visit also builds the renderer, which is most of its time. The
-page starts that work while a title screen reads no input: the first second of the New
-Game rules, the card check and the card load. A later entry on a machine that runs it
+The renderer is built before the logos (`prepareRenderer`), from the moment a disc is
+picked, with a line on the page that says so. A driver compiles the scene programs for
+five to ten seconds on a first visit, and while it does the browser's graphics process
+answers nothing: a title or a rules screen over that work stands still with the pad dead,
+though the page's own thread is free. Nothing is built over a screen that takes presses.
+The *Prepare graphics before the title* box (**on**) moves the work behind the loading
+window instead. A second visit finds the programs in the browser's cache.
+
+A later entry on a machine that runs it
 in under half a second is made in one call, with no window. So is every entry in an
 automated browser, unless the page is opened with `?load-window=1`.
 

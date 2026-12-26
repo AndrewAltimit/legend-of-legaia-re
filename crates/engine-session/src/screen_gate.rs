@@ -197,6 +197,22 @@ mod tests {
         assert!(g.tap());
     }
 
+    /// One early press waits unremarked; pressing on is told what it waits for.
+    #[test]
+    fn pressing_on_a_closed_gate_shows_as_mashing_until_it_opens() {
+        let mut g = closed(GateRule::Decision);
+        // What is down as the screen comes up is held, not pressed.
+        g.step(0, 1);
+        g.step(START, 1);
+        g.step(0, 4);
+        assert!(!g.is_mashed(), "one press");
+        g.step(START, 1);
+        g.step(0, 4);
+        assert!(g.is_mashed(), "a second");
+        g.step(0, MASHING_QUIET_TICKS);
+        assert!(g.is_open() && !g.is_mashed());
+    }
+
     #[test]
     fn mashing_never_confirms_a_decision_until_it_pauses() {
         for (down, up) in [(1, 1), (3, 5), (4, 14), (6, 22)] {

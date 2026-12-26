@@ -194,6 +194,11 @@ scripts/ci/cost-ratchet.py --write-baseline       # after a real change, with it
   </ul>
 </section>
 
+<section class="doc-section" id="standing-still" data-doc="standing-still-at-the-start">
+  <h2>Standing still at the start</h2>
+  <p><code>start-stall.py</code> (the window) and <code>start-stall-web.mjs</code> (the page) drive one start as a player does, on a new profile: past the logos, New Game, presses on the rules screen, Begin, the opening. For each screen they print the longest time the picture stood still, how long each press took to be answered, the longest hole in the music and the time from Begin to the game. <code>--check</code> fails when a screen that takes presses stands still for over 150&nbsp;ms or the music stops.</p>
+</section>
+
 <section class="doc-section" id="see-also" data-doc="see-also">
   <h2>See also</h2>
   <div class="see-also">
