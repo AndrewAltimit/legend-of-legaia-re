@@ -119,7 +119,7 @@ archive block at the offset in stat record `+0x04`; its texture / CLUT pool is a
 
 ### readef groups 19..21 and monster record `+0x1C`
 
-*Status:* resolved, with a negative answer: nothing names them. Evidence: `disassembly` + disc
+*Status:* resolved-negative; nothing names them. Evidence: `disassembly` + disc
 census
 
 Monster record `+0x1C` is the index of a readef animation group, and no shipped record selects
