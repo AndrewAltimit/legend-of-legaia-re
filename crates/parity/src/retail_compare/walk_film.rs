@@ -1934,9 +1934,8 @@ impl FilmDrive {
             menu.seat_menu_load(ends);
         }
         // Tick `t` runs the frame the recording's vsync `t` shows, so the
-        // word it starts on is the row before's, and so is the step it runs
-        // at: the pacer resolves the next frame's step as this one's work
-        // ends, so the frame's own row can carry that already.
+        // word it starts on is the row before's and the step it opens on
+        // is its own row's.
         if let Some(&r) = (t as usize)
             .checked_sub(2)
             .and_then(|i| self.film.rand.get(i))
@@ -1945,7 +1944,7 @@ impl FilmDrive {
         }
         session.host.world.seated_frame = self.film.frames.get(t as usize).copied().flatten();
         if let Some(&step) = (t as usize)
-            .checked_sub(2)
+            .checked_sub(1)
             .filter(|_| self.film.frames.is_empty())
             .and_then(|i| self.film.steps.get(i))
         {
