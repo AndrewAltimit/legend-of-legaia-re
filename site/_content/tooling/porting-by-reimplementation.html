@@ -21,7 +21,7 @@
         <tr><th scope="row">7. Keep iteration quick</th><td data-label="Its gate">The same output, at a counted cost</td><td data-label="What it sends back">Faster rounds of every other step</td></tr>
       </tbody>
     </table>
-    <figcaption>The seven steps, the checks that guard each, and where each one returns work. <a href="method-overview.html">The method from end to end</a> follows one round of the loop.</figcaption>
+    <figcaption>The seven steps, the checks that guard each, and where each one returns work. <a href="method-overview.html">Overview of the method</a> follows one round of the loop.</figcaption>
   </figure>
   <h3 id="returns">Returns to an earlier step</h3>
   <ul class="bullets">
@@ -370,8 +370,8 @@
   <p>The <code>readPixels</code> on the battle transition's first frame is expensive, and an asynchronous read would remove the wait. It would also deliver the captured frames later and so move the transition, so it was not used (<a href="frame-bench.html#shapes">what the numbers have shown</a>). The work that was deferred depends only on what the load captured, so its result is the same.</p>
 </section>
 
-<section class="doc-section" id="one-routine" data-doc="one-routine-end-to-end">
-  <h2>One routine, end to end</h2>
+<section class="doc-section" id="one-routine" data-doc="worked-example-porting-one-routine">
+  <h2>Worked example: porting one routine</h2>
   <p><code>FUN_80019B28</code> computes the heading from one point on the ground to another. It is small enough to follow through every step: four pieces of arithmetic in 138 instructions, the Rust that repeats them, and a test that runs the original routine from the disc on twenty thousand random pairs of points beside the port.</p>
   <p>The test found that the port's first arctangent table rounded where retail truncates, which made half of the headings one 4096th of a turn off. No picture would have shown that. Reading the callers then turned up a second defect, a caller that measured its angle from the wrong axis and whose unit test expected the wrong answer.</p>
   <p><a href="porting-by-reimplementation-example.html">The worked example</a> has the instructions, the Rust and the test.</p>
@@ -460,7 +460,7 @@
 <section class="doc-section" id="see-also" data-doc="see-also">
   <h2>See also</h2>
   <ul class="bullets">
-    <li><a href="method-overview.html">The method from end to end</a>: a short introduction that follows one round of the loop, up to a test on a real phone.</li>
+    <li><a href="method-overview.html">Overview of the method</a>: a short introduction that follows one round of the loop, up to a test on a real phone.</li>
     <li><a href="../subsystems/engine.html">Engine reimplementation</a>: the port itself, with crate layering, hosts, fidelity, legal posture and how it is verified.</li>
     <li><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/overview.md" target="_blank" rel="noopener">Overview</a>: the project in four parts, and the layers from the disc to its sub-assets.</li>
     <li><a href="retail-oracle-method.html">The retail-oracle method</a>: the measuring part, written for any game.</li>

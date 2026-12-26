@@ -124,10 +124,10 @@ const NAV = [
     /* Written for a general reader: how a game gets ported this way, not how
        this game works, so they sit with the guides and not the tools. */
     items: [
-      { href: 'tooling/method-overview.html', text: 'The method from end to end', key: 'tooling/method-overview' },
+      { href: 'tooling/method-overview.html', text: 'Overview of the method', key: 'tooling/method-overview' },
       { href: 'tooling/decomp-recomp-reimplementation.html', text: 'Decomp, recomp, reimplementation', key: 'tooling/decomp-recomp-reimplementation' },
       { href: 'tooling/porting-by-reimplementation.html', text: 'Porting by reimplementation', key: 'tooling/porting-by-reimplementation' },
-      { href: 'tooling/porting-by-reimplementation-example.html', text: 'Porting by reimplementation: one routine, end to end', key: 'tooling/porting-by-reimplementation-example', indent: true, kind: 'more' },
+      { href: 'tooling/porting-by-reimplementation-example.html', text: 'Worked example: porting one routine', key: 'tooling/porting-by-reimplementation-example', indent: true, kind: 'more' },
       { href: 'tooling/porting-by-reimplementation-checks.html', text: 'Porting by reimplementation: table of checks', key: 'tooling/porting-by-reimplementation-checks', indent: true, kind: 'ref' },
       { href: 'tooling/porting-by-reimplementation-mistakes.html', text: 'Porting by reimplementation: common mistakes', key: 'tooling/porting-by-reimplementation-mistakes', indent: true, kind: 'notes' },
       { href: 'tooling/reusing-for-other-ps1-games.html', text: 'Reusing for other PS1 games', key: 'tooling/reusing-for-other-ps1-games' },
@@ -215,7 +215,7 @@ const NAV = [
       { href: 'subsystems/battle-formulas-rounds.html', text: 'Battle formulas: rounds and rewards', key: 'subsystems/battle-formulas-rounds', indent: true, kind: 'more' },
       { href: 'subsystems/level-up.html', text: 'Level-up', key: 'subsystems/level-up' },
       { heading: 'Battle: spells and summons' },
-      { href: 'subsystems/cast-pipeline.html', text: 'A cast, end to end', key: 'subsystems/cast-pipeline' },
+      { href: 'subsystems/cast-pipeline.html', text: 'How a spell is cast', key: 'subsystems/cast-pipeline' },
       { href: 'subsystems/cast-module.html', text: 'Cast modules', key: 'subsystems/cast-module' },
       { href: 'subsystems/cast-module-damage.html', text: 'Cast modules: damage', key: 'subsystems/cast-module-damage', indent: true, kind: 'more' },
       { href: 'subsystems/cast-module-effects.html', text: 'Cast modules: hit colour, draws, clips', key: 'subsystems/cast-module-effects', indent: true, kind: 'more' },

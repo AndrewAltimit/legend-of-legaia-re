@@ -197,7 +197,7 @@ The original game is the reference for behaviour. The traced disassembly and the
 
 ### Three ways to port a PS1 game
 
-Static recompilation translates the game's machine code, so the whole game runs early and inherits its retail behaviour. Matching decompilation rewrites the executable as source and proves the result by rebuilding the same bytes. This project uses reimplementation: a new engine that loads the game's data, ships none of the original code, and is checked against retail by measurement. Part of that measurement runs the original routines off your disc, inside the test suite, beside the Rust that ports them ([one routine, end to end](docs/porting-by-reimplementation.md#one-routine-end-to-end)).
+Static recompilation translates the game's machine code, so the whole game runs early and inherits its retail behaviour. Matching decompilation rewrites the executable as source and proves the result by rebuilding the same bytes. This project uses reimplementation: a new engine that loads the game's data, ships none of the original code, and is checked against retail by measurement. Part of that measurement runs the original routines off your disc, inside the test suite, beside the Rust that ports them ([worked example: porting one routine](docs/porting-by-reimplementation.md#worked-example-porting-one-routine)).
 
 <p align="center">
   <picture>
@@ -208,7 +208,7 @@ Static recompilation translates the game's machine code, so the whole game runs 
 
 A reimplementation has no PS1 underneath, so the engine can render through wgpu, run in the browser and in VR, take mods as TOML expansion packs, and express each rule as readable Rust that cites its retail address. The cost is continuing work to match retail behaviour. Every routine the port depends on must be read accurately from the disassembly, but it does not need matching source, the original compiler or a byte match, and routines the port does not use can stay unread.
 
-- [The method from end to end](docs/tooling/method-overview.md) is the short introduction: one round from the disc's bytes to a port, the comparison with the original, and a test on a real phone ([on the site](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/method-overview.html)).
+- [Overview of the method](docs/tooling/method-overview.md) is the short introduction: one round from the disc's bytes to a port, the comparison with the original, and a test on a real phone ([on the site](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/method-overview.html)).
 - [Decomp, recomp, reimplementation](docs/decomp-recomp-reimplementation.md) compares this engine with a static recomp of the same game ([on the site](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/decomp-recomp-reimplementation.html)).
 - [Porting by reimplementation](docs/porting-by-reimplementation.md) compares the three routes and describes the method step by step ([on the site](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/porting-by-reimplementation.html)).
 - [The retail-oracle method](docs/tooling/retail-oracle-method.md) explains how fidelity is measured with retail save states, scored channels and ratchets. It applies to any of the three routes.

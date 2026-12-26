@@ -1,6 +1,6 @@
 <header class="page-header">
-  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; the method from end to end</div>
-  <h1>The method from end to end</h1>
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; overview of the method</div>
+  <h1>Overview of the method</h1>
   <p class="lede">The port is a new engine that loads the original game's data. It contains none of the original's code, so nothing makes it behave like the original by itself. Each behaviour has to be found in the original, written down, written again in Rust, and compared with the original. This page follows that work once from the disc to a phone and back. Each step links to the page that covers it in detail.</p>
   <p class="lede"><em>Retail</em> means the original game as it was sold. A <em>port</em> is a Rust function that does the job of one of retail's routines.</p>
 </header>
@@ -20,7 +20,7 @@
     </ol>
     <figcaption>Steps 1 to 4 make code from the original. The highlighted steps test that code against something other than the author's reading of it.</figcaption>
   </figure>
-  <p>A subsystem goes round this loop many times. One small routine serves as the example here. <code>FUN_80019B28</code> works out the direction from one point on the ground to another, and battle code calls it whenever a character turns to face someone. <a href="porting-by-reimplementation-example.html">One routine, end to end</a> gives it in full.</p>
+  <p>A subsystem goes round this loop many times. One small routine serves as the example here. <code>FUN_80019B28</code> works out the direction from one point on the ground to another, and battle code calls it whenever a character turns to face someone. <a href="porting-by-reimplementation-example.html">Worked example: porting one routine</a> gives it in full.</p>
 </section>
 
 <section class="doc-section" id="disc" data-doc="step-1-the-disc">
@@ -192,7 +192,7 @@
 <section class="doc-section" id="read-next" data-doc="where-to-read-next">
   <h2>Where to read next</h2>
   <ul class="bullets">
-    <li>To follow one routine through every step: <a href="porting-by-reimplementation-example.html">one routine, end to end</a>.</li>
+    <li>To follow one routine through every step: <a href="porting-by-reimplementation-example.html">worked example: porting one routine</a>.</li>
     <li>To see one comparison in detail: <a href="measuring-parity.html">measuring against retail</a>.</li>
     <li>To know what each check can and cannot show: <a href="verification-ladder.html">the verification ladder</a>.</li>
     <li>To use the method on another game: <a href="porting-by-reimplementation.html">porting by reimplementation</a> and <a href="retail-oracle-method.html">the retail-oracle method</a>.</li>

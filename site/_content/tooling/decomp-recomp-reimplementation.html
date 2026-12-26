@@ -244,7 +244,7 @@
 
 <section class="doc-section" id="quiet-defects" data-doc="three-defects-in-the-engine">
   <h2>Three defects in the engine</h2>
-  <p>Each of these defects left the game playable, and each was found in a different way. <a href="porting-by-reimplementation.html#one-routine">One routine, end to end</a> describes a fourth, found by the kernel differential. Addresses are from the disassembly; the visible effects are from captures and play.</p>
+  <p>Each of these defects left the game playable, and each was found in a different way. <a href="porting-by-reimplementation.html#one-routine">Worked example: porting one routine</a> describes a fourth, found by the kernel differential. Addresses are from the disassembly; the visible effects are from captures and play.</p>
   <h3 id="a-caster-facing-the-wrong-way">A caster facing the wrong way</h3>
   <p>Water Hazard is a monster spell whose presentation is the cast module in PROT 0956. Arm 0, the first branch of the module's state machine, turns the caster onto its target before the first cut. For a group target it measures the group's centroid (<code>jal 0x801DCEAC</code> at <code>0x801F73A0</code>) and takes the bearing to it plus a half turn (<code>0x801F73D4..0x801F73E4</code>). Every later shot is framed from that facing.</p>
   <p>The port passed the centroid to four other modules but not to this one, so the caster turned towards the victim's seat. It faced <code>2533</code> against retail's <code>2364</code>, which is 169 units of a 4096-unit turn (about fifteen degrees), and every shot of the cast was framed off by that much.</p>
@@ -341,7 +341,7 @@
   <h2>See also</h2>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
-    <a href="method-overview.html">The method from end to end</a>
+    <a href="method-overview.html">Overview of the method</a>
     <a href="porting-by-reimplementation.html">The method, step by step</a>
     <a href="retail-oracle-method.html">The retail-oracle method</a>
     <a href="reusing-for-other-ps1-games.html">Reusing for other PS1 games</a>

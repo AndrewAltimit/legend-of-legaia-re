@@ -185,8 +185,7 @@ lists every check with what it covers and what it does not.
 ## Three defects in the engine
 
 Each of these defects left the game playable, and each was found in a different
-way. [One routine, end to
-end](porting-by-reimplementation.md#one-routine-end-to-end) describes a fourth,
+way. [Worked example: porting one routine](porting-by-reimplementation.md#worked-example-porting-one-routine) describes a fourth,
 found by the kernel differential. Addresses are from the disassembly; the
 visible effects are from captures and play.
 

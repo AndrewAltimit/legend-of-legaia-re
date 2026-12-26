@@ -34,7 +34,7 @@ the engine extracts what it needs at runtime ([legal boundary](subsystems/engine
 - [Step 6: measure against a retail
   corpus](#step-6-measure-against-a-retail-corpus)
 - [Step 7: keep iteration quick](#step-7-keep-iteration-quick)
-- [One routine, end to end](#one-routine-end-to-end)
+- [Worked example: porting one routine](#worked-example-porting-one-routine)
 - [Checks and what each one covers](#checks-and-what-each-one-covers)
 - [Feedback between the steps](#feedback-between-the-steps)
 - [Evidence grades](#evidence-grades)
@@ -714,7 +714,7 @@ the numbers have shown](tooling/frame-bench.md#what-the-numbers-have-shown)).
 The work that was deferred depends only on what the load captured, so its result
 is the same.
 
-## One routine, end to end
+## Worked example: porting one routine
 
 This section follows one small routine through the method. `FUN_80019B28` in
 `SCUS_942.54` computes a 12-bit bearing: given two points on the ground plane it
@@ -1020,7 +1020,7 @@ corpus](reference/re-settled-threads/measurement-corpus.md#threads)).
 *A failing test may expect the defect.* A test written together with a port
 contains the port's reading of the original. When a fix makes it fail, compare
 the test with the disassembly before undoing the fix. The bearing's unit test
-expected the mirrored angle convention ([one routine](#one-routine-end-to-end)),
+expected the mirrored angle convention ([one routine](#worked-example-porting-one-routine)),
 and a byte-accounting test required a label that was true of the tool and false
 of the disc ([byte accounting](tooling/byte-accounting.md#tests)).
 
@@ -1129,7 +1129,7 @@ disproved readings on the first day, since they cost nothing to begin.
 
 ## See also
 
-- [The method from end to end](tooling/method-overview.md): a short
+- [Overview of the method](tooling/method-overview.md): a short
   introduction that follows one round of the loop, up to a test on a real phone.
 - [Engine reimplementation](subsystems/engine.md): the port itself, with crate
   layering, hosts, fidelity, legal posture and how it is verified.

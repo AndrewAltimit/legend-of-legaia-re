@@ -210,7 +210,7 @@
   </ul>
   <h3 id="time-pairing">Pairing frames</h3>
   <p>Frames are paired on the game's own clock and not on real time. The rows of a cast are grouped by one key: the <a href="../subsystems/battle-action.html">action state</a>, or inside a cast module the module's own phase byte. The two lists of keys are then aligned by longest common subsequence. A phase that one side skips therefore appears as a row with one side empty, and the rows after it stay aligned.</p>
-  <p>A retail screenshot shows the frame built two passes earlier, counted in the ends of the game's own vsync waits. Two things make simpler counts wrong. A pass that takes longer than its frame step keeps its image on screen for as long as it runs, and a pass's state can be in RAM a vsync before its frame counter changes. So a count of vsyncs or of frame-counter steps is not enough to place a screenshot. <a href="../subsystems/cast-pipeline.html">A cast, end to end</a> follows the same two clocks through the battle code.</p>
+  <p>A retail screenshot shows the frame built two passes earlier, counted in the ends of the game's own vsync waits. Two things make simpler counts wrong. A pass that takes longer than its frame step keeps its image on screen for as long as it runs, and a pass's state can be in RAM a vsync before its frame counter changes. So a count of vsyncs or of frame-counter steps is not enough to place a screenshot. <a href="../subsystems/cast-pipeline.html">How a spell is cast</a> follows the same two clocks through the battle code.</p>
   <h3 id="time-reading">Film scores</h3>
   <p>Two retail recordings of one cast are not byte-identical, so a difference smaller than that is noise. A film's block score is therefore only reported, before and after a change, against a committed table (<a href="cast-sequence-oracle-scores.html#image-table">the image table</a>).</p>
   <p>Values that can match exactly do have baselines. <code>film-strict.py</code> holds the Seru, enemy, arts, strike and item sets' identical pixels and frames (<a href="cast-sequence-oracle-scores.html#strict-score">the strict film score</a>). <code>film-cues.py</code> holds the sound cues of the committed film sets. A cue that stops playing fails there, although the picture hardly changes. A walk film's <code>rand()</code> words, and the battle-end, field sound and cutscene sets, have baselines too (<a href="verification-ladder.html#rung-5-ratcheted">films, level 5</a>).</p>
@@ -289,7 +289,7 @@
   <h2>See also</h2>
   <div class="see-also">
     <span class="see-also-label">Related</span>
-    <a href="method-overview.html">The method from end to end</a>
+    <a href="method-overview.html">Overview of the method</a>
     <a href="retail-kernel-differential.html">Retail kernel differential</a>
     <a href="retail-compare.html">Retail comparison corpus</a>
     <a href="cast-sequence-oracle.html">Cast-sequence oracle</a>

@@ -282,7 +282,7 @@ the subject is skipped, or a positive effect to assert
 when a fix turns a test red, read the test against the original's instructions
 before changing the code back: a test written beside a port encodes the port's
 reading, and it may be asserting the defect rather than the original
-([one routine, end to end](../porting-by-reimplementation.md#one-routine-end-to-end)).
+([worked example: porting one routine](../porting-by-reimplementation.md#worked-example-porting-one-routine)).
 
 Two smaller rules follow from the same idea. **No tool updates its own baseline**: a driver's `--propose` writes a candidate baseline to another path,
 and the committed file changes only in a reviewed edit. And **a merge can undo
@@ -325,7 +325,7 @@ Three rules make it a gate rather than a test suite:
 The differential is also the strongest provenance evidence this method has: a
 tag claiming a routine is checked by running that routine
 ([evidence from a differential](port-provenance.md#a-differential-is-evidence)).
-[One routine, end to end](../porting-by-reimplementation.md#one-routine-end-to-end)
+[Worked example: porting one routine](../porting-by-reimplementation.md#worked-example-porting-one-routine)
 walks a small one, the bearing `FUN_80019B28`, from its instructions to its
 Rust and its test, with the defect the test found.
 What it cannot see is when and with what the engine calls the kernel, which is

@@ -20,7 +20,7 @@ covers. *Retail* on this page means the original game as it was sold.
 A *ratchet* is a check that compares a measurement with a baseline committed in
 the repository and fails when the measurement gets worse.
 
-[The method from end to end](method-overview.md) shows where these checks sit in
+[Overview of the method](method-overview.md) shows where these checks sit in
 the work as a whole.
 
 ## Contents

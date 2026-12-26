@@ -38,7 +38,7 @@
     <figcaption>Gimard&rsquo;s summon, measured on one cast. The axis counts <strong>passes</strong>, calls of the module, one per battle frame; the bars are rounded to six passes. Battle frames vary in length, so the axis is not a clock.</figcaption>
   </figure>
   <p>Before pass 0, the <a href="battle-action.html">action state machine</a> has turned the caster to the target, loaded the module and hidden the party. From then on the module decides what happens: where the camera is, when effects and the voice start, how strong each hit is and whether it can kill. It returns &ldquo;busy&rdquo; from every call until the victim has settled. Then it returns zero, and the battle puts the party back and ends the action.</p>
-  <p>To edit, retarget or reimplement a special attack, start from its module. <a href="cast-pipeline.html">A cast, end to end</a> shows the part before and after this one, and the <a href="#worked-example-prot-0903-gimard">worked example</a> below goes through the phases in the figure.</p>
+  <p>To edit, retarget or reimplement a special attack, start from its module. <a href="cast-pipeline.html">How a spell is cast</a> shows the part before and after this one, and the <a href="#worked-example-prot-0903-gimard">worked example</a> below goes through the phases in the figure.</p>
   <h3 id="the-module-band">The 64 modules</h3>
   <p>The 64 modules fall into three runs of <a href="../reference/glossary.html#t-prot-dat">PROT</a> entries (numbered files of the disc archive), by who casts them and how the battle reaches them:</p>
   <div class="table-wrap">
@@ -512,7 +512,7 @@
   </ul>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
-    <a href="cast-pipeline.html">A cast, end to end</a>
+    <a href="cast-pipeline.html">How a spell is cast</a>
     <a href="battle-action.html">Action state machine</a>
     <a href="battle-formulas.html">Battle formulas</a>
     <a href="battle-stage-camera.html#near-colour-and-depth-cue">Stage and camera</a>

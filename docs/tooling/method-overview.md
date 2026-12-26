@@ -1,4 +1,4 @@
-# The method from end to end
+# Overview of the method
 
 The port is a new engine that loads the original game's data. It contains none
 of the original's code, so nothing makes it behave like the original by itself.
@@ -31,8 +31,7 @@ subsystem goes round many times.
 
 One small routine serves as the example. `FUN_80019B28` works out the direction
 from one point on the ground to another, and battle code calls it whenever a
-character turns to face someone. [One routine, end to
-end](../porting-by-reimplementation.md#one-routine-end-to-end) gives it in full.
+character turns to face someone. [Worked example: porting one routine](../porting-by-reimplementation.md#worked-example-porting-one-routine) gives it in full.
 
 ## Step 1: the disc
 
@@ -231,7 +230,7 @@ steps 1 and 5 find the parts that nobody has looked at.
 
 | To | Read |
 |---|---|
-| Follow one routine through every step | [One routine, end to end](../porting-by-reimplementation.md#one-routine-end-to-end) |
+| Follow one routine through every step | [Worked example: porting one routine](../porting-by-reimplementation.md#worked-example-porting-one-routine) |
 | See one comparison in detail | [Films](verification-ladder.md#rung-5-films) |
 | Know what each check can and cannot show | [The verification ladder](verification-ladder.md) |
 | Use the method on another game | [Porting by reimplementation](../porting-by-reimplementation.md), [the retail-oracle method](retail-oracle-method.md) |
