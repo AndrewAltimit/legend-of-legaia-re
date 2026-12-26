@@ -632,7 +632,7 @@ function exploreNavSections() {
   return EXPLORE_GROUPS.map(g => ({
     label: g.label,
     title: g.title,
-    /* A '#Name' key is a subhead row, rendered like a docs group heading. */
+    /* A '#Name' key opens a group, as a docs `{ heading }` row does. */
     items: g.keys.map(k => (k.startsWith('#') ? { heading: k.slice(1) } : byKey.get(k))).filter(Boolean),
   }));
 }
@@ -735,11 +735,7 @@ function buildSidebar(active, depth, zone) {
     tog.addEventListener('click', () => {
       sec.classList.toggle('collapsed');
       tog.setAttribute('aria-expanded', String(!sec.classList.contains('collapsed')));
-      try {
-        const persisted = JSON.parse(localStorage.getItem('sidebar-collapsed') || '{}');
-        persisted[section.label] = sec.classList.contains('collapsed');
-        localStorage.setItem('sidebar-collapsed', JSON.stringify(persisted));
-      } catch (e) {}
+      rememberFold(section.label, sec.classList.contains('collapsed'));
     });
     sec.appendChild(tog);
 
@@ -757,16 +753,13 @@ function buildSidebar(active, depth, zone) {
     for (const item of section.items) {
       if (!item.indent) family = null;
       if (item.heading) {
-        /* A group subhead inside a long section - not a link, not a page. */
+        /* A group inside a long section: its title folds the pages under it.
+           Nothing in this list may be plain text; it reads as a dead link. */
         const group = document.createElement('div');
         group.className = 'sidebar-group';
-        const h = document.createElement('div');
-        h.className = 'sidebar-subhead';
-        h.textContent = item.heading;
-        group.appendChild(h);
         parent = document.createElement('div');
         parent.className = 'sidebar-group-items';
-        group.appendChild(parent);
+        group.append(groupToggle(group, section.label + '/' + item.heading, item.heading), parent);
         nav.appendChild(group);
         continue;
       }
@@ -779,13 +772,6 @@ function buildSidebar(active, depth, zone) {
       if (item.indent) a.classList.add('nav-child');
       if (item.kind && family) {
         if (!family.list) openFamily(family, section, active);
-        if (!item.sub && family.kind !== item.kind) {
-          const k = document.createElement('div');
-          k.className = 'nav-kind';
-          k.textContent = KIND_TITLES[item.kind];
-          family.list.appendChild(k);
-          family.kind = item.kind;
-        }
         /* Under its subject the row drops the prefix; the full name stays the
            label everywhere it stands alone (search, prev / next, breadcrumb). */
         const own = shortLabel(item);
@@ -807,16 +793,12 @@ function buildSidebar(active, depth, zone) {
         parent.appendChild(a);
       }
       if (!item.indent) family = { row: a, item };
-      if (item.key === active && parent !== nav) parent.parentNode.classList.add('has-active');
+      if (item.key === active && parent !== nav) openActiveGroup(parent.parentNode);
     }
     sec.appendChild(nav);
 
     /* Restore collapsed state from localStorage (don't collapse the active section) */
-    let collapsed = COLLAPSED_BY_DEFAULT.has(section.label);
-    try {
-      const persisted = JSON.parse(localStorage.getItem('sidebar-collapsed') || '{}');
-      if (section.label in persisted) collapsed = !!persisted[section.label];
-    } catch (e) {}
+    const collapsed = foldOf(section.label, COLLAPSED_BY_DEFAULT.has(section.label));
     if (collapsed && !hasActive) {
       sec.classList.add('collapsed');
       tog.setAttribute('aria-expanded', 'false');
@@ -836,7 +818,45 @@ function buildSidebar(active, depth, zone) {
   return sidebar;
 }
 
-/* What a companion page is for (NAV `kind`), as the reader sees it. */
+/* Which sections and groups the reader folded, kept between pages. */
+function savedFolds() {
+  try { return JSON.parse(localStorage.getItem('sidebar-collapsed') || '{}'); } catch (e) { return {}; }
+}
+function foldOf(name, otherwise) {
+  const saved = savedFolds();
+  return name in saved ? !!saved[name] : otherwise;
+}
+function rememberFold(name, collapsed) {
+  try { localStorage.setItem('sidebar-collapsed', JSON.stringify(Object.assign(savedFolds(), { [name]: collapsed }))); } catch (e) {}
+}
+
+/* The title of a group of pages: a button that folds them. */
+function groupToggle(group, name, title) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'sidebar-subhead';
+  btn.innerHTML = '<span class="arrow" aria-hidden="true">▾</span>';
+  btn.append(title);
+  const set = (collapsed) => {
+    group.classList.toggle('collapsed', collapsed);
+    btn.setAttribute('aria-expanded', String(!collapsed));
+  };
+  set(foldOf(name, false));
+  btn.addEventListener('click', () => {
+    set(!group.classList.contains('collapsed'));
+    rememberFold(name, group.classList.contains('collapsed'));
+  });
+  return btn;
+}
+
+/* The group that holds the page being read is open, whatever was saved. */
+function openActiveGroup(group) {
+  group.classList.add('has-active');
+  group.classList.remove('collapsed');
+  group.querySelector('.sidebar-subhead').setAttribute('aria-expanded', 'true');
+}
+
+/* What a companion page is for (NAV `kind`), as the series box says it. */
 const KIND_TITLES = { more: 'In depth', ref: 'Reference', notes: 'Case notes' };
 
 /* "Cast modules: damage" -> "damage", for a list already headed by the subject.

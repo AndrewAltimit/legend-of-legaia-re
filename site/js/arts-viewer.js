@@ -582,7 +582,7 @@
     if (ids.battle && window.BattleStage) {
       els.battleStage = new window.BattleStage({
         frame: $(ids.battle), root: $(ids.stageRoot), toggle: $(ids.stageToggle),
-        boot: $(ids.battleBoot), poster: $(ids.battlePoster),
+        poster: $(ids.battlePoster),
         storageKey: 'legaia-stage-view:arts',
       });
     }

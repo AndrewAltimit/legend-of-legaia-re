@@ -17,11 +17,11 @@
  * site (rom-cache.js), so it starts only after the page's disc has loaded.
  * If the frame has not produced an engine after BOOT_TIMEOUT_MS the page
  * gives up, says why and falls back to the model view rather than leaving a
- * blank pane.
+ * blank pane. Until then the frame shows the play page's own loading screen.
  *
  *   const stage = new BattleStage({
- *     frame: iframeEl, root: rootEl, toggle: toggleEl, boot: bootEl,
- *     poster: posterEl, storageKey: 'legaia-stage-view:magic',
+ *     frame: iframeEl, root: rootEl, toggle: toggleEl, poster: posterEl,
+ *     storageKey: 'legaia-stage-view:magic',
  *     onViewChange: (view) => { ... },
  *   });
  *   stage.request({ cast: '0x9e', target: '3' });   // the selection's launch
@@ -40,12 +40,11 @@
   const DEFAULT_VIEW = 'scene';
 
   class BattleStage {
-    /* `o`: { frame, root, toggle, boot, poster, storageKey, onViewChange } */
+    /* `o`: { frame, root, toggle, poster, storageKey, onViewChange } */
     constructor(o) {
       this.frame = o.frame;
       this.root = o.root;
       this.toggle = o.toggle;
-      this.boot = o.boot || null;
       this.poster = o.poster || null;
       this.storageKey = o.storageKey;
       this.onViewChange = o.onViewChange || null;
@@ -136,7 +135,6 @@
       this.booted = false;
       this.bootStart = performance.now();
       this.frame.hidden = false;
-      this._setBoot(true);
       this.frame.src = 'play.html?' + q.toString();
       clearInterval(this._poll);
       this._poll = setInterval(() => this._pollBoot(), BOOT_POLL_MS);
@@ -151,7 +149,6 @@
       if (ready) {
         clearInterval(this._poll);
         this.booted = true;
-        this._setBoot(false);
         try { this.frame.focus(); } catch (e) { /* iframe policy */ }
         /* A selection made during the boot wins over the one in the URL. */
         const w = this.frame.contentWindow;
@@ -188,19 +185,10 @@
       this.booted = false;
       this.frame.removeAttribute('src');
       this.frame.hidden = true;
-      this._setBoot(false);
     }
 
     _showPoster() { if (this.poster && this.isScene) this.poster.hidden = false; }
     _hidePoster() { if (this.poster) this.poster.hidden = true; }
-
-    _setBoot(on) {
-      if (!this.boot) return;
-      this.boot.hidden = !on;
-      if (on) this._setBootMessage('Starting the battle engine… the first start reads your disc from the browser cache.');
-    }
-
-    _setBootMessage(text) { if (this.boot) this.boot.textContent = text; }
 
     _applyView() {
       this.root.setAttribute('data-view', this.view);

@@ -149,7 +149,6 @@ body.arts-live .art-card[data-art]:hover { outline: 1px solid #8C88EC; }
     <div class="battle-stage" data-stage-view="scene">
       <div class="battle-stage-poster" id="arts-battle-poster">Pick an art below to watch it in battle.</div>
       <iframe id="arts-battle" hidden allow="autoplay; fullscreen" title="The selected art in a battle"></iframe>
-      <div class="battle-stage-boot" id="arts-battle-boot" hidden></div>
     </div>
     <div class="arts-now" id="arts-now"></div>
     <div class="arts-note" id="arts-note"></div>
@@ -364,7 +363,7 @@ body.arts-live .art-card[data-art]:hover { outline: 1px solid #8C88EC; }
         trail: 'arts-trail-toggle', glb: 'arts-glb-btn', actions: 'arts-actions',
         battle: 'arts-battle', battleAgain: 'arts-battle-again',
         stageRoot: 'arts-stage', stageToggle: 'arts-stage-toggle',
-        battleBoot: 'arts-battle-boot', battlePoster: 'arts-battle-poster',
+        battlePoster: 'arts-battle-poster',
       })
     : null;
   // Smooth (interpolated) playback, default on; off = retail stepping.

@@ -126,7 +126,6 @@ body.magic-live .magic-status-idle { display: none; }
     <div class="battle-stage" data-stage-view="scene">
       <div class="battle-stage-poster" id="magic-battle-poster">Pick a spell below to watch it cast in battle.</div>
       <iframe id="magic-battle" hidden allow="autoplay; fullscreen" title="The selected cast in a battle"></iframe>
-      <div class="battle-stage-boot" id="magic-battle-boot" hidden></div>
     </div>
     <div class="magic-now" id="magic-now"></div>
     <div class="magic-note" id="magic-note"></div>
@@ -239,7 +238,7 @@ body.magic-live .magic-status-idle { display: none; }
     gallery: 'magic-gallery', grid: 'magic-grid',
     battle: 'magic-battle', battleAgain: 'magic-battle-again',
     stageRoot: 'magic-stage', stageToggle: 'magic-stage-toggle',
-    battleBoot: 'magic-battle-boot', battlePoster: 'magic-battle-poster',
+    battlePoster: 'magic-battle-poster',
   });
   if (window.MeshView && MeshView.attachSmoothToggle) {
     MeshView.attachSmoothToggle(document.getElementById('magic-smooth-toggle'));

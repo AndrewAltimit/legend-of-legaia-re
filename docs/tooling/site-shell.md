@@ -51,13 +51,15 @@ Three fields shape what a reader sees:
 - **`label` is a key, `title` is the text.** `label` keys `READING_ZONES`, the
   persisted collapse state and the search index, so it never changes; `title`
   is the reader-facing name (`subsystems` reads "How the game works").
-- **`{ heading: '...' }` rows are group subheads.** They render as
-  `.sidebar-subhead` inside a long section and are not pages: every walker of
+- **`{ heading: '...' }` rows open a group.** They render as a
+  `.sidebar-subhead` button inside a long section and are not pages: every walker of
   `NAV` items skips a row with no `key`, which is what keeps them out of
-  prev / next and the explore groups. The sidebar wraps each subhead and the
-  items up to the next one in a `.sidebar-group`: the subhead is drawn as an
-  underlined accent label and the items hang off a guide rail
-  (`.sidebar-group-items`), so a grouped section reads as a tree.
+  prev / next and the explore groups. The sidebar wraps each title and the
+  items up to the next one in a `.sidebar-group`: the title folds and opens the
+  items, which hang off a guide rail (`.sidebar-group-items`). The fold is kept
+  between pages, and the group of the current page is always open.
+- **Every row of the sidebar does something when clicked.** A plain text label
+  in a list of links reads as a link that is broken, so the sidebar has none.
 - **Long sections open collapsed.** `COLLAPSED_BY_DEFAULT` names the reference
   sections; one opens when it holds the current page or the reader opened it
   before. All of them expanded at once is a list that buries the short section a
@@ -73,7 +75,7 @@ each. Items inside a group run from overview to detail.
 A **companion page** is indented under the page it extends and carries a `kind`
 that says how it is meant to be used:
 
-| `kind` | Shown as | For |
+| `kind` | In the series box | For |
 |---|---|---|
 | `more` | In depth | Explains one part of the subject; read after the main page. |
 | `ref` | Reference | Tables to look something up in. |
@@ -107,7 +109,7 @@ it, companions included; `check-site-links.py` checks that. All of them use
 `ul.subject-list`.
 
 The explore sidebar is built from `EXPLORE_GROUPS` rather than from `NAV`
-sections. A `'#Name'` entry in a group's `keys` is a subhead row there, the
+sections. A `'#Name'` entry in a group's `keys` opens a group there, the
 explore counterpart of a `{ heading }` row.
 
 Two things the shell derives from `NAV` instead of trusting the page:

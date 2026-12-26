@@ -2113,9 +2113,11 @@ div.play-vis-head { cursor: default; }
    * save, as Back to title does, so the browser asks first - the page's
    * twin of the native window's two-press Esc. Only while a game runs (not
    * on the title or before a disc), and never under automation, whose
-   * navigations a prompt would hold. */
+   * navigations a prompt would hold. A page that frames this one (an art, a
+   * spell, a minigame, a preview) has no save to lose, so it never asks. */
+  const framed = ownPage.get('embed') === '1' || ownPage.get('xwpreview') === '1';
   window.addEventListener('beforeunload', (e) => {
-    if (navigator.webdriver || !runtime || cancelBootTitle || !view) return;
+    if (framed || navigator.webdriver || !runtime || cancelBootTitle || !view) return;
     const running = !!view.raf || !!(view.vr && view.vr.isActive());
     if (!running) return;
     e.preventDefault();
