@@ -195,8 +195,19 @@ impl FieldHostImpl<'_> {
             } else {
                 match field_step_routed(self, ctx, bc, pc) {
                     FieldStepResult::Advance { next_pc } => next_pc,
-                    FieldStepResult::Yield { .. }
-                    | FieldStepResult::Halt { .. }
+                    // A walk (`41 00 01`) or a budgeted turn (`38 80 3C`)
+                    // seats itself on the actor's `+0x94` and hands back the
+                    // PC past the op, so the slice runs on, and the walk
+                    // kernel takes the leg from the actor's next tick, as at
+                    // the scene's own load (`World::step_field_channels`).
+                    // REF: FUN_801DE840 (0x801DEE90..0x801DEF1C), FUN_8003774C
+                    FieldStepResult::Yield { resume_pc } => {
+                        if let Some(slot) = placement_slot(man_file, own) {
+                            self.world.arm_reseat_leg(slot, bc, pc);
+                        }
+                        resume_pc
+                    }
+                    FieldStepResult::Halt { .. }
                     | FieldStepResult::Pending { .. }
                     | FieldStepResult::Unknown { .. } => break,
                 }
@@ -231,9 +242,17 @@ impl FieldHostImpl<'_> {
         let Some(pc0) = apply_script_table_teleport(&man_file, &man, ctx) else {
             return;
         };
+        // The seat ends whatever leg the actor was in; the section may arm
+        // one of its own behind it.
+        let slot = placement_slot(&man_file, ctx.script_id);
+        if let Some(slot) = slot {
+            self.world.npcs.motions.remove(&slot);
+            self.world.npcs.glide_legs.remove(&slot);
+            self.world.npcs.rotate_legs.remove(&slot);
+        }
         self.rerun_spawn_section(&man_file, &man, ctx, pc0);
         // `sb zero,0x8b(s5)` in the arm's tail (`0x801E2874`).
-        if let Some(slot) = placement_slot(&man_file, ctx.script_id) {
+        if let Some(slot) = slot {
             self.world.restart_ambient_wait(slot);
         }
     }

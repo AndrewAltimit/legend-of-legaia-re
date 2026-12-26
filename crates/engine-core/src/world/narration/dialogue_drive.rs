@@ -2481,6 +2481,28 @@ impl World {
         );
     }
 
+    /// The leg a re-run spawn section's `37` / `41` / `38` at `pc` leaves on
+    /// placement `slot` (op `4C C3`): armed only, for the actor's next tick
+    /// to step off the seat the section has just written.
+    pub(crate) fn arm_reseat_leg(&mut self, slot: u8, bc: &[u8], pc: usize) {
+        use crate::world::narration::field_channels::{compass_walk_operands, rotate_operands};
+        if let Some((body0, body1, rate)) = compass_walk_operands(bc, pc) {
+            self.npcs.glide_legs.insert(
+                slot,
+                legaia_engine_field::cutscene_timeline::TimelineNpcGlide {
+                    slot,
+                    state: legaia_engine_motion_vm::motion_vm::MotionState::default(),
+                    body0,
+                    body1,
+                    rate,
+                    frames: 0,
+                },
+            );
+        } else if let Some((op0, op1)) = rotate_operands(bc, pc) {
+            self.arm_npc_rotate_leg(slot, op0, op1);
+        }
+    }
+
     /// Capture alignment: stand placement `flat`'s actor (`+0x50`) on a
     /// budgeted op-`0x38` turn with `spent` frames of it already run
     /// (`+0x54`), under its halt bit, as a retail state saved mid-turn holds
