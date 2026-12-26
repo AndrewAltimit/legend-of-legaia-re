@@ -228,10 +228,9 @@ unwalked content and a 131172-byte hole came out as one 135096-byte `ascii_text`
 run at 0.23 bits/byte.
 
 There is a fourth asymmetry, and it inflates `work_bytes` rather than misnaming
-a run. `ascii_text` counts NUL as printable, because a string pool is mostly
-short strings separated by terminators - but so is a mostly-empty region with a
-handful of strings in it, and `zero_pad` will not take it because a single
-non-zero byte disqualifies the run. The gap between the two tests is real
+a run. `ascii_text` counts NUL as printable, because a string pool is mostly short strings
+separated by terminators. A mostly empty region with a few strings in it also passes the test,
+and `zero_pad` rejects such a region because of its non-zero bytes. The gap between the two tests is real
 residue that is almost all padding: of the overlay entry `0899`'s `ascii_text`
 residue, the runs that are at least 90 % NUL are the large majority by bytes,
 and the one dense string pool is a small minority. So read an `ascii_text` run
@@ -545,7 +544,7 @@ linked image's uninitialised data region rides into RAM with its code as
 zero fill. Those bytes are not a format nobody has walked; they are the buffers
 the image writes at runtime.
 
-Shape cannot establish that, because zero fill looks the same whoever wrote it.
+The bytes alone cannot show this, because all zero fill looks the same.
 The claim rests on the image's own code instead, and the walker
 (`claim_uninitialised_data`) applies two rules:
 
@@ -565,8 +564,8 @@ address, one site.
 The pair scan walks forward from each `lui` for sixteen instructions and
 abandons the window the moment something redefines the register. Forward matters:
 the STR overlay hands its VLC unpacker the destination in a `jal` delay slot
-(`801cf214 jal 0x801f1a00` / `801cf218 _addiu a0,a0,0xa00`), which a backward-only
-scan from the second instruction never sees.
+(`801cf214 jal 0x801f1a00` / `801cf218 _addiu a0,a0,0xa00`), which a backward scan from the
+second instruction does not find.
 
 Like the slot fill above, this moves only the *structural* share. The bytes were
 already `zero_pad`, which `work_bytes` never counted; what changes is that the
@@ -579,8 +578,8 @@ it.
 
 PROT `0970` carried the disc's largest single unclaimed run, 131172 bytes of
 zeros between the overlay's initialised data and the unpacker at the top of the
-image. Every boundary inside it is an address the overlay's own code forms, and
-the six regions sum to the run exactly:
+image. Every boundary inside it is an address that the overlay's code forms, and the six
+regions fill the run with nothing left over:
 
 | VA | bytes | what addresses it |
 |---|---:|---|
@@ -619,9 +618,8 @@ the destination plus that length lands on the unpacker's own entry.
 
 ### Rosters in developer modules
 
-PROT `0974`, the `OTHER3` dev module, read as 10904 bytes of `ascii_text` in two
-runs - which invites the verdict "a text blob nobody claims" and is wrong about
-the shape. Three quarters of the entry is a fixed-stride table, and the stride
+PROT `0974`, the `OTHER3` dev module, was classified as 10904 bytes of `ascii_text` in two
+runs, which looks like a block of unclaimed text. In fact it is mostly a table. Three quarters of the entry is a fixed-stride table, and the stride
 is in the drawing loop's index arithmetic rather than in the bytes: `(i << 5) + i`
 then `<< 2` is `i * 0x84`, the base comes from `801cee00 addiu s3,v0,-0x10c0`,
 and the reciprocal divide at `801cee2c`..`801cee54` wraps the cursor `mod 81`,
@@ -719,10 +717,10 @@ scan cannot find; unlike the cast band, this module calls it with an internal
 ### Strings
 
 An overlay's rodata string pool has no header and no count, so no walker can
-reach it the way a container walker reaches a record. What makes a byte run a
-string *of this image* is that the image's own code computes its address - the
-same `lui`-pair test ([`formed_addresses`](../../crates/disc-audit/src/byte_account/code_scan.rs))
-the uninitialised-data claim rests on - and what bounds it is its own NUL. The
+reach it the way a container walker reaches a record. A byte run counts as a string *of this
+image* when the image's code computes its address, using the same `lui`-pair test
+([`formed_addresses`](../../crates/disc-audit/src/byte_account/code_scan.rs)) as for
+uninitialised data, and it ends at its NUL. The
 walker claims a NUL-terminated run at every formed address when three quarters
 of its bytes are printable ASCII, and follows one level of indirection: where a
 formed address holds two or more in-image words that each point at such a
@@ -1215,21 +1213,20 @@ bytes - and that is the instrument being strict, not worse.
 Every `scene_asset_table` bundle on the disc carried exactly one residue run,
 between about 30 bytes and 2 KB, and together they were the largest class on
 the worklist - 77420 bytes of it, half `high_entropy`, the rest `mixed` or
-`low_entropy`. None of it is a format. Each run starts where the last
-descriptor's LZS stream stops being consumed (`decompress_tracked`'s end - not
+`low_entropy`. None of it is a format. Each run starts where the last descriptor's LZS stream
+ends (`decompress_tracked`'s end - not
 the last descriptor's *offset*, and no descriptor points into it) and runs to
 the entry's end, always inside its last sector. The loader transfers the whole
 sector extent and the walk never reads past the stream, so no consumer reads
 those bytes.
 
 They are an earlier entry's bytes. The packer used one buffer for all of
-`PROT.DAT`, in extraction order, and never cleared it, so file offset `k` of an
-entry's slack holds the byte that the nearest earlier entry whose extent
-reaches `k` holds at `k`. That prediction has no free parameter - the donor is
+`PROT.DAT`, in extraction order, and never cleared it. File offset `k` of an entry's slack
+therefore has the same byte as offset `k` of the nearest earlier entry that is longer than `k`. That prediction has no free parameter - the donor is
 fixed by TOC order and entry lengths, not chosen as the best-matching sibling -
 and it reproduces every byte of the slack in all 90 bundles (80337 bytes). The
-first bundle, `0004`, has no earlier entry long enough, and its slack is zero,
-the buffer as first allocated. The donors are ordinary neighbours: PROT `0013`'s
+first bundle, `0004`, has no earlier entry long enough, and its slack is all zeros because the
+buffer still had its initial contents. The donors are ordinary neighbours: PROT `0013`'s
 slack is PROT `0005`'s bytes, `0061`'s is `0053`'s.
 
 The claim is
@@ -1446,10 +1443,10 @@ read the per-class verdict column before starting work on a row.
 
 | Family | What the bytes are | What was missing |
 |---|---|---|
-| `lzs_container`, 18 entries | The descriptor bundle [`scene-bundles.md`](../formats/scene-bundles.md) specifies, at counts the *detector's* window excludes - retail bounds the count nowhere. | A walker bound to the class. |
-| `pochi_filler`, 266 entries | One 1927-byte dev fill file plus 121 bytes of the mastering buffer's previous contents ([`pochi.md`](../formats/pochi.md)). | A shape rule. The fill is text-shaped and its line is 52 bytes long, so `repeated_fill`'s period-1/2/4/8/16 test never fires and 266 sectors of filler ranked as work. |
-| `other5` / `other6`, 2 entries | Four `320x64` 16bpp band uploads to VRAM `(384, 0)` ([`ringside-still.md`](../formats/ringside-still.md)). | A walker. The rectangle was already recovered from the consumer's immediates. |
-| `vab_multi_bank`, 1 entry | 206 VAB banks on a sector index the entry's own head carries, each a two-chunk stream ([`vab.md`](../formats/vab.md#the-multi-bank-archive-monstersnd)). | A walker. The detector already read the count and the sector table - it just never claimed anything with them. |
+| `lzs_container`, 18 entries | The descriptor bundle [`scene-bundles.md`](../formats/scene-bundles.md) specifies, with counts outside the range that the *detector* accepts. Retail sets no limit on the count. | A walker for the class. |
+| `pochi_filler`, 266 entries | One 1927-byte dev fill file plus 121 bytes of the mastering buffer's previous contents ([`pochi.md`](../formats/pochi.md)). | A shape rule. The fill is text-shaped and its line is 52 bytes long, so `repeated_fill`'s period-1/2/4/8/16 test never matches it, and 266 sectors of filler were ranked as work. |
+| `other5` / `other6`, 2 entries | Four `320x64` 16bpp band uploads to VRAM `(384, 0)` ([`ringside-still.md`](../formats/ringside-still.md)). | A walker. The rectangle was already known from the constants in the code that uploads it. |
+| `vab_multi_bank`, 1 entry | 206 VAB banks, listed in a sector index at the start of the entry, each a two-chunk stream ([`vab.md`](../formats/vab.md#the-multi-bank-archive-monstersnd)). | A walker. The detector already read the count and the sector table, but made no claims from them. |
 | `init_pak`, 1 entry | The boot overlay's four publisher-logo TIMs, at offsets `legaia_ui_formats::init_pak` already knew. | Nothing about the format: a **dispatch** rule dropped the walker. See below. |
 
 <a id="two-ways-the-headline-number-lies-both-visible-in-the-sweep"></a>
@@ -1467,14 +1464,14 @@ the rollup's own ordering does.
 A high percentage that walked nothing. Entry `0891` (`vab_multi_bank`) used to
 account for almost all of its bytes and structurally for none of them: every
 claim came from the magic sweep over the residue, which is evidence that VAG
-bodies are *there* and nothing more. That is the shape the `scan` tier exists to
-expose, and it was the largest instance on the disc - 206 banks' worth of VAG
-bodies found by magic while the container's own index table went unread. The
+bodies are *there* and nothing more. The `scan` tier marks this case. This was the largest
+example on the disc: the VAG bodies of 206 banks were found by their magic bytes, while the
+container's index table was not read. The
 entry is walked now (the index is 206 sector spans;
 [`vab.md`](../formats/vab.md#the-multi-bank-archive-monstersnd)), so the lesson
 has to be read off the tier rather than off that entry: quote `structural`, or
-carry `scan_bytes` beside the accounted share, because the two numbers can
-differ by five points of the whole disc without the headline saying so.
+carry `scan_bytes` beside the accounted share, because the two numbers can differ by five
+points of the whole disc, and the accounted share alone does not show it.
 
 <a id="the-figure-counts-a-parsers-claims-not-a-hosts-reads"></a>
 
