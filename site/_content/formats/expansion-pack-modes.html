@@ -1,12 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; <a href="expansion-pack.html">expansion packs</a> &middot; cards and game modes</div>
   <h1>Expansion packs: cards and game modes</h1>
-  <p class="lede">A pack can bring trading cards, and its own poker tables, card duels, golf courses, races, prop-hunt arenas and party nights. The engine has the rules of each game. The pack supplies the numbers, the layout and the opponents, in two files: <code>cards.toml</code> and <code>modes.toml</code>.</p>
+  <p class="lede">A pack can bring trading cards, and its own poker tables, card duels, golf courses, races, prop-hunt arenas and party nights. The rules of each game are in the engine. The pack sets the numbers, the layout and the opponents in two files, <code>cards.toml</code> and <code>modes.toml</code>.</p>
 </header>
 
 <section class="doc-section" id="example">
   <h2>Two cards and a booster</h2>
-  <p>A card has a number on each of its four sides. In a Grid Duel two cards meet edge to edge, and the higher number captures. This invented file defines two cards, a booster that holds them, and a rule that hands the booster out:</p>
+  <p>A card has a number on each of its four sides. In a Grid Duel, cards are placed next to each other, and the higher of the two numbers that touch captures the other card. This invented file defines two cards, a booster that contains them, and a rule that gives the booster to the player:</p>
 <pre><code>[[cards]]
 id = "reed-frog"
 name = "Reed Frog"
@@ -53,18 +53,18 @@ chance_percent = 50</code></pre>
 
 <section class="doc-section" id="cards-toml">
   <h2><code>cards.toml</code></h2>
-  <p>Trading cards, the boosters they come in, the dealers that sell them and the rules that hand them out.</p>
-  <p>Card, booster and dealer ids are the section's own (cards keep hyphenated ids such as <code>mist-wisp</code>, which save files key on), so the section checks them itself rather than declaring pack-wide ids. It references <code>formation</code> and <code>boss</code>, and records each card's art and each monster reward source as a disc coordinate.</p>
+  <p>This file defines trading cards, the boosters that contain them, the dealers that sell them and the rules that give them to the player.</p>
+  <p>Card, booster and dealer ids belong to this section only, so the section checks them and does not declare pack-wide ids. (Cards keep hyphenated ids such as <code>mist-wisp</code>, because save files use them.) The section references <code>formation</code> and <code>boss</code>, and stores each card's art and each monster reward source as a disc coordinate.</p>
   <p>The section has four arrays of tables and two top-level keys:</p>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>[[cards]]</code></td><td data-label="type">array of tables</td><td data-label="default"><code>[]</code></td><td>The cards.</td></tr>
       <tr><td><code>[sell_prices]</code></td><td data-label="type">table of integers</td><td data-label="default">built-in table</td><td>Gold per sold card by rarity (<code>common</code>, <code>uncommon</code>, <code>rare</code>, <code>legendary</code>); a card's own <code>sell</code> overrides.</td></tr>
-      <tr><td><code>starter</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>Card ids handed over once, the first time the collection opens: a duel deck to begin with.</td></tr>
-      <tr><td><code>[[boosters]]</code></td><td data-label="type">array of tables</td><td data-label="default"><code>[]</code></td><td>The booster sets cards come in.</td></tr>
+      <tr><td><code>starter</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>Card ids given once, the first time the collection opens, as a first duel deck.</td></tr>
+      <tr><td><code>[[boosters]]</code></td><td data-label="type">array of tables</td><td data-label="default"><code>[]</code></td><td>The booster sets.</td></tr>
       <tr><td><code>[[dealers]]</code></td><td data-label="type">array of tables</td><td data-label="default"><code>[]</code></td><td>The card shops a map can open.</td></tr>
-      <tr><td><code>[[rewards]]</code></td><td data-label="type">array of tables</td><td data-label="default"><code>[]</code></td><td>The rules that hand a booster or a card out on a win.</td></tr>
+      <tr><td><code>[[rewards]]</code></td><td data-label="type">array of tables</td><td data-label="default"><code>[]</code></td><td>The rules that give a booster or a card for a win.</td></tr>
     </tbody>
   </table>
 
@@ -72,14 +72,14 @@ chance_percent = 50</code></pre>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>id</code></td><td data-label="type">string</td><td data-label="default">required</td><td>The id the collection and save files key on; an empty or repeated id is an error.</td></tr>
+      <tr><td><code>id</code></td><td data-label="type">string</td><td data-label="default">required</td><td>The id used by the collection and save files; an empty or repeated id is an error.</td></tr>
       <tr><td><code>name</code></td><td data-label="type">string</td><td data-label="default"><code>""</code></td><td>Display name.</td></tr>
       <tr><td><code>flavor</code></td><td data-label="type">string</td><td data-label="default"><code>""</code></td><td>Flavour text.</td></tr>
       <tr><td><code>rarity</code></td><td data-label="type">string</td><td data-label="default"><code>"common"</code></td><td><code>common</code>, <code>uncommon</code>, <code>rare</code> or <code>legendary</code>.</td></tr>
       <tr><td><code>element</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>Optional: <code>fire</code>, <code>water</code>, <code>wind</code>, <code>earth</code>, <code>thunder</code>, <code>light</code> or <code>dark</code>.</td></tr>
       <tr><td><code>sides</code></td><td data-label="type">4 integers</td><td data-label="default">required</td><td><code>[top, right, bottom, left]</code>, each <code>1..=10</code>.</td></tr>
       <tr><td><code>art</code></td><td data-label="type"><code>DiscRef</code></td><td data-label="default">unset</td><td>What the card face shows; a monster is drawn as the card's portrait.</td></tr>
-      <tr><td><code>sell</code></td><td data-label="type">integer</td><td data-label="default">unset</td><td>Gold paid when sold; unset, the section's price for the card's rarity.</td></tr>
+      <tr><td><code>sell</code></td><td data-label="type">integer</td><td data-label="default">unset</td><td>Gold paid when sold; if unset, the section's price for the card's rarity.</td></tr>
     </tbody>
   </table>
 
@@ -101,7 +101,7 @@ chance_percent = 50</code></pre>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>id</code></td><td data-label="type">string</td><td data-label="default">required</td><td>The id a map's <code>card_dealer</code> event names; an empty or repeated id is an error.</td></tr>
+      <tr><td><code>id</code></td><td data-label="type">string</td><td data-label="default">required</td><td>The id used by a map's <code>card_dealer</code> event; an empty or repeated id is an error.</td></tr>
       <tr><td><code>name</code></td><td data-label="type">string</td><td data-label="default"><code>"Card Dealer"</code></td><td>Display name.</td></tr>
       <tr><td><code>stock</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>Booster ids on sale; empty means every priced booster.</td></tr>
       <tr><td><code>buys_cards</code></td><td data-label="type">bool</td><td data-label="default"><code>true</code></td><td>Whether the dealer buys single cards.</td></tr>
@@ -113,8 +113,8 @@ chance_percent = 50</code></pre>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>source</code></td><td data-label="type">inline table</td><td data-label="default">required</td><td>Which win rolls the rule (table below).</td></tr>
-      <tr><td><code>booster</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>A booster id to grant; a rule names a booster, a card, or both.</td></tr>
+      <tr><td><code>source</code></td><td data-label="type">inline table</td><td data-label="default">required</td><td>The win that triggers the roll (table below).</td></tr>
+      <tr><td><code>booster</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>A booster id to grant; a rule has a booster, a card, or both.</td></tr>
       <tr><td><code>card</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>A card id to grant.</td></tr>
       <tr><td><code>chance_percent</code></td><td data-label="type">integer</td><td data-label="default"><code>100</code></td><td>The chance of each roll, <code>0..=100</code>.</td></tr>
       <tr><td><code>count</code></td><td data-label="type">integer</td><td data-label="default"><code>1</code></td><td>The number of rolls.</td></tr>
@@ -124,7 +124,7 @@ chance_percent = 50</code></pre>
   <table>
     <thead><tr><th>Reward source</th><th>Rolls when</th></tr></thead>
     <tbody>
-      <tr><td><code>{ kind = "monster", id = N }</code></td><td>A won fight seated retail monster <code>N</code>, once per seat - any fight while the pack is active, retail fights included. A pack monster fights on its retail base, so its base id is the key.</td></tr>
+      <tr><td><code>{ kind = "monster", id = N }</code></td><td>Retail monster <code>N</code> was in a won fight. The rule is rolled once for each such monster, in any fight while the pack is active, including retail fights. For a pack monster, use the id of its retail base.</td></tr>
       <tr><td><code>{ kind = "formation", id = F }</code></td><td>The pack formation <code>F</code> was won.</td></tr>
       <tr><td><code>{ kind = "boss", id = B }</code></td><td>The pack boss <code>B</code> was beaten.</td></tr>
       <tr><td><code>{ kind = "mode", id = M }</code></td><td>The player won mode instance <code>M</code> (<code>modes.toml</code>).</td></tr>
@@ -134,7 +134,7 @@ chance_percent = 50</code></pre>
   <ul class="bullets">
     <li>a repeated or empty id;</li>
     <li>a side outside <code>1..=10</code>;</li>
-    <li>a booster pool, starter, reward or dealer stock naming a card or booster that does not exist;</li>
+    <li>a booster pool, starter, reward or dealer stock with a card or booster that does not exist;</li>
     <li>a booster whose weights are all zero;</li>
     <li>a reward with neither a booster nor a card;</li>
     <li>a chance over 100;</li>
@@ -145,18 +145,18 @@ chance_percent = 50</code></pre>
 
 <section class="doc-section" id="modes-toml">
   <h2><code>modes.toml</code></h2>
-  <p>Instances of the port's own game modes: a pack picks the numbers and the layout, and the rules are in <code>legaia_engine_modes</code> (<a href="../subsystems/expansion-modes.html">game modes</a>).</p>
+  <p>Instances of the port's own game modes: a pack sets the numbers and the layout, and the rules are in <code>legaia_engine_modes</code> (<a href="../subsystems/expansion-modes.html">game modes</a>).</p>
   <p>The section is six arrays of tables, one per mode: <code>[[poker]]</code>, <code>[[card_duels]]</code>, <code>[[golf]]</code>, <code>[[races]]</code>, <code>[[prop_hunt]]</code> and <code>[[party_nights]]</code>. Every instance starts with the same three keys:</p>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>id</code></td><td data-label="type">string</td><td data-label="default"><code>""</code></td><td>The instance id: the key a <code>cards.toml</code> reward source of <code>kind = "mode"</code> names.</td></tr>
+      <tr><td><code>id</code></td><td data-label="type">string</td><td data-label="default"><code>""</code></td><td>The instance id, used by a <code>cards.toml</code> reward source of <code>kind = "mode"</code>.</td></tr>
       <tr><td><code>name</code></td><td data-label="type">string</td><td data-label="default"><code>""</code></td><td>Display name.</td></tr>
-      <tr><td><code>location</code></td><td data-label="type"><code>DiscRef</code></td><td data-label="default">unset</td><td>Where the mode is staged, for a mode that is staged somewhere (<code>[[card_duels]]</code> has no <code>location</code>).</td></tr>
+      <tr><td><code>location</code></td><td data-label="type"><code>DiscRef</code></td><td data-label="default">unset</td><td>Where the mode takes place, for modes that have a place (<code>[[card_duels]]</code> has no <code>location</code>).</td></tr>
     </tbody>
   </table>
 
-  <h3 id="which-mode">Which mode is which</h3>
+  <h3 id="which-mode">The six modes</h3>
   <div class="table-wrap">
   <table class="data-table compact stack">
     <thead><tr><th>Table</th><th>What the player does</th></tr></thead>
@@ -181,8 +181,8 @@ chance_percent = 50</code></pre>
       <tr><td><code>currency</code></td><td data-label="type">string</td><td data-label="default"><code>"gold"</code></td><td><code>gold</code> or <code>coins</code>: what the chips are worth.</td></tr>
       <tr><td><code>chip_value</code></td><td data-label="type">integer</td><td data-label="default"><code>1</code></td><td>Currency units per chip.</td></tr>
       <tr><td><code>ai_tier</code></td><td data-label="type">string</td><td data-label="default"><code>"regular"</code></td><td><code>novice</code>, <code>regular</code> or <code>expert</code>.</td></tr>
-      <tr><td><code>max_hands</code></td><td data-label="type">integer</td><td data-label="default">unset</td><td>Stop after this many hands; unset, play until one seat holds every chip or the player busts.</td></tr>
-      <tr><td><code>blind_double_every</code></td><td data-label="type">integer</td><td data-label="default">unset</td><td>Double the blinds every this many hands.</td></tr>
+      <tr><td><code>max_hands</code></td><td data-label="type">integer</td><td data-label="default">unset</td><td>Stop after this many hands; if unset, play until one seat has every chip or the player has none.</td></tr>
+      <tr><td><code>blind_double_every</code></td><td data-label="type">integer</td><td data-label="default">unset</td><td>The number of hands after which the blinds double.</td></tr>
       <tr><td><code>map</code>, <code>spawn</code>, <code>[poker.table]</code></td><td data-label="type"></td><td data-label="default"></td><td>A table on a pack map (<a href="#modes-tables">tables on a map</a>).</td></tr>
     </tbody>
   </table>
@@ -193,7 +193,7 @@ chance_percent = 50</code></pre>
     <tbody>
       <tr><td><code>deck</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>The opponent's five <code>cards.toml</code> ids.</td></tr>
       <tr><td><code>ai_tier</code></td><td data-label="type">string</td><td data-label="default"><code>"regular"</code></td><td><code>novice</code>, <code>regular</code> or <code>expert</code>.</td></tr>
-      <tr><td><code>elemental_cells</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Grid cells carry elements that strengthen matching cards.</td></tr>
+      <tr><td><code>elemental_cells</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Grid cells have elements that strengthen matching cards.</td></tr>
       <tr><td><code>chain</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Captured cards capture onward once.</td></tr>
       <tr><td><code>stakes</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>The winner takes one card from the loser's deck.</td></tr>
       <tr><td><code>win_booster</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>A booster granted to the player on a win.</td></tr>
@@ -202,14 +202,14 @@ chance_percent = 50</code></pre>
   </table>
 
   <h3 id="modes-golf"><code>[[golf]]</code>: a mini-golf course</h3>
-  <p>A course is a list of holes. Each <code>[[golf.holes]]</code> entry is a tile grid of its own, or a region of the course's map (<a href="#modes-on-a-map">modes on a map</a>):</p>
+  <p>A course is a list of holes. Each <code>[[golf.holes]]</code> entry is a separate tile grid, or a region of the course's map (<a href="#modes-on-a-map">modes on a map</a>):</p>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>par</code></td><td data-label="type">integer</td><td data-label="default"><code>3</code></td><td>The hole's par.</td></tr>
       <tr><td><code>rows</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>Tile strings, one string per tile row (legend below).</td></tr>
       <tr><td><code>heights</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>Digit strings of the same shape as <code>rows</code>: a height per tile.</td></tr>
-      <tr><td><code>max_strokes</code></td><td data-label="type">integer</td><td data-label="default"><code>0</code></td><td>Strokes before a player picks up; <code>0</code> means <code>par + 5</code>.</td></tr>
+      <tr><td><code>max_strokes</code></td><td data-label="type">integer</td><td data-label="default"><code>0</code></td><td>Maximum number of strokes for a player; <code>0</code> means <code>par + 5</code>.</td></tr>
     </tbody>
   </table>
   <p>A golf hole's tile legend is one character per tile:</p>
@@ -236,24 +236,24 @@ chance_percent = 50</code></pre>
       <tr><td><code>laps</code></td><td data-label="type">integer</td><td data-label="default"><code>3</code></td><td>Laps of a circuit.</td></tr>
       <tr><td><code>points</code></td><td data-label="type">list of <code>[x, y]</code></td><td data-label="default"><code>[]</code></td><td>The centerline in world units, in driving order.</td></tr>
       <tr><td><code>half_width</code></td><td data-label="type">integer</td><td data-label="default"><code>64</code></td><td>Half the track's width.</td></tr>
-      <tr><td><code>boost_segments</code></td><td data-label="type">integer list</td><td data-label="default"><code>[]</code></td><td>Indices of the centerline segments that carry a boost pad.</td></tr>
+      <tr><td><code>boost_segments</code></td><td data-label="type">integer list</td><td data-label="default"><code>[]</code></td><td>Indices of the centerline segments that have a boost pad.</td></tr>
       <tr><td><code>pickups</code></td><td data-label="type">list of tables</td><td data-label="default"><code>[]</code></td><td>The power-ups on and beside the course (<a href="#courses-and-power-ups">power-ups</a>).</td></tr>
       <tr><td><code>racers</code></td><td data-label="type">integer</td><td data-label="default"><code>4</code></td><td>Racers on the course, <code>1..=8</code>.</td></tr>
       <tr><td><code>ai_tier</code></td><td data-label="type">string</td><td data-label="default"><code>"regular"</code></td><td><code>novice</code>, <code>regular</code> or <code>expert</code>.</td></tr>
-      <tr><td><code>rivals</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>The AI racers' names in seat order; stock names past the list.</td></tr>
+      <tr><td><code>rivals</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>The AI racers' names in seat order; racers without an entry get default names.</td></tr>
       <tr><td><code>map</code>, <code>scene</code>, <code>spawn</code>, <code>waypoints</code>, <code>bodies</code></td><td data-label="type"></td><td data-label="default"></td><td>A race on a pack map or across an overworld (<a href="#modes-on-a-map">modes on a map</a>).</td></tr>
     </tbody>
   </table>
 
   <h3 id="courses-and-power-ups">Courses and power-ups</h3>
-  <p>A race's <code>course</code> is a <code>circuit</code>, a closed loop run for <code>laps</code>, or a <code>sprint</code>, run once from the first point to the last. Every point is a checkpoint gate the racers pass in order, and a sprint's last point is its finish line.</p>
-  <p><code>pickups</code> are the power-ups lying on and beside the course (<a href="../subsystems/expansion-modes.html#power-ups">racing power-ups</a>). Each is an inline table:</p>
+  <p>A race's <code>course</code> is a <code>circuit</code>, a closed loop run for <code>laps</code>, or a <code>sprint</code>, run once from the first point to the last. Every point is a checkpoint, which the racers pass in order. A sprint's last point is its finish line.</p>
+  <p><code>pickups</code> are the power-ups on and beside the course (<a href="../subsystems/expansion-modes.html#power-ups">racing power-ups</a>). Each is an inline table:</p>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>kind</code></td><td data-label="type">string</td><td data-label="default"><code>"boost"</code></td><td><code>boost</code>, <code>hop</code>, <code>shield</code> or <code>slow</code>.</td></tr>
-      <tr><td><code>at</code></td><td data-label="type"><code>[x, y]</code></td><td data-label="default"><code>[0, 0]</code></td><td>Where it lies: a tile <code>[column, row]</code> (its centre) on a map or overworld race, world units on a board race.</td></tr>
-      <tr><td><code>respawn</code></td><td data-label="type">integer</td><td data-label="default"><code>0</code></td><td>Frames until it comes back once taken; <code>0</code> means 600.</td></tr>
+      <tr><td><code>at</code></td><td data-label="type"><code>[x, y]</code></td><td data-label="default"><code>[0, 0]</code></td><td>Its position: a tile <code>[column, row]</code> (its centre) on a map or overworld race, world units on a board race.</td></tr>
+      <tr><td><code>respawn</code></td><td data-label="type">integer</td><td data-label="default"><code>0</code></td><td>Frames until it appears again after it is taken; <code>0</code> means 600.</td></tr>
     </tbody>
   </table>
 <pre><code>[[races]]
@@ -274,8 +274,8 @@ pickups = [{ kind = "hop", at = [96, 30] }, { kind = "boost", at = [80, 37] }]</
   <p>It warns on:</p>
   <ul class="bullets">
     <li><code>points</code> given beside <code>waypoints</code>;</li>
-    <li><code>bodies</code> on an overworld race (it has no map NPCs; its rivals draw as stand-ins);</li>
-    <li>a pickup farther from the course than a hop reaches (twice the half-width);</li>
+    <li><code>bodies</code> on an overworld race (it has no map NPCs, and its rivals are drawn with placeholder models);</li>
+    <li>a pickup farther from the course than a hop can reach (twice the half-width);</li>
     <li>a party round's <code>laps</code> on a sprint.</li>
   </ul>
 
@@ -290,27 +290,27 @@ pickups = [{ kind = "hop", at = [96, 30] }, { kind = "boost", at = [80, 37] }]</
       <tr><td><code>rounds</code></td><td data-label="type">integer</td><td data-label="default"><code>3</code></td><td>Rounds played.</td></tr>
       <tr><td><code>hunters</code></td><td data-label="type">integer</td><td data-label="default"><code>1</code></td><td>Hunters per round.</td></tr>
       <tr><td><code>players</code></td><td data-label="type">integer</td><td data-label="default"><code>4</code></td><td>Players in the arena.</td></tr>
-      <tr><td><code>hide_frames</code></td><td data-label="type">integer</td><td data-label="default"><code>1800</code></td><td>Frames the hiders get before the hunters are released.</td></tr>
+      <tr><td><code>hide_frames</code></td><td data-label="type">integer</td><td data-label="default"><code>1800</code></td><td>Frames the hiders have before the hunters start.</td></tr>
       <tr><td><code>round_frames</code></td><td data-label="type">integer</td><td data-label="default"><code>10800</code></td><td>Frames the hunt lasts.</td></tr>
       <tr><td><code>hunter_health</code></td><td data-label="type">integer</td><td data-label="default"><code>100</code></td><td>A hunter's health.</td></tr>
-      <tr><td><code>miss_penalty</code></td><td data-label="type">integer</td><td data-label="default"><code>10</code></td><td>Health a hunter loses inspecting a decoy.</td></tr>
+      <tr><td><code>miss_penalty</code></td><td data-label="type">integer</td><td data-label="default"><code>10</code></td><td>Health a hunter loses by inspecting a decoy.</td></tr>
       <tr><td><code>ai_tier</code></td><td data-label="type">string</td><td data-label="default"><code>"regular"</code></td><td><code>novice</code>, <code>regular</code> or <code>expert</code>.</td></tr>
     </tbody>
   </table>
 
   <h3 id="modes-party-nights"><code>[[party_nights]]</code>: a playlist of short rounds</h3>
-  <p>A party night chains short rounds of the other instances into one points table; its rules are on <a href="../subsystems/expansion-modes.html#party-night">game modes</a>.</p>
+  <p>A party night is a series of short rounds of the other instances with one points table; its rules are on <a href="../subsystems/expansion-modes.html#party-night">game modes</a>.</p>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>order</code></td><td data-label="type">string</td><td data-label="default"><code>"fixed"</code></td><td><code>fixed</code> or <code>shuffle</code>: the rounds in file order, or shuffled.</td></tr>
       <tr><td><code>points</code></td><td data-label="type">integer list</td><td data-label="default"><code>[10, 6, 4, 2]</code></td><td>Points by placement, first place first.</td></tr>
-      <tr><td><code>last_place_picks</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>The player in last place picks which remaining round comes next.</td></tr>
+      <tr><td><code>last_place_picks</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>The player in last place chooses the next round from the remaining ones.</td></tr>
       <tr><td><code>double_final</code></td><td data-label="type">bool</td><td data-label="default"><code>true</code></td><td>The last round scores double.</td></tr>
-      <tr><td><code>players</code></td><td data-label="type">integer</td><td data-label="default"><code>4</code></td><td>The seats of a night played alone.</td></tr>
+      <tr><td><code>players</code></td><td data-label="type">integer</td><td data-label="default"><code>4</code></td><td>The number of seats when the night is played alone.</td></tr>
       <tr><td><code>rivals</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>The AI rivals' names.</td></tr>
       <tr><td><code>ai_tier</code></td><td data-label="type">string</td><td data-label="default"><code>"regular"</code></td><td><code>novice</code>, <code>regular</code> or <code>expert</code>.</td></tr>
-      <tr><td><code>podium</code></td><td data-label="type">table</td><td data-label="default">unset</td><td>Where a night played alone ends, in the world (below).</td></tr>
+      <tr><td><code>podium</code></td><td data-label="type">table</td><td data-label="default">unset</td><td>The place in the world where a night played alone ends (below).</td></tr>
       <tr><td><code>[[party_nights.rounds]]</code></td><td data-label="type">array of tables</td><td data-label="default"><code>[]</code></td><td>The rounds (below).</td></tr>
       <tr><td><code>[[party_nights.prizes]]</code></td><td data-label="type">array of tables</td><td data-label="default"><code>[]</code></td><td>What each final place wins (below).</td></tr>
     </tbody>
@@ -321,26 +321,26 @@ pickups = [{ kind = "hop", at = [96, 30] }, { kind = "boost", at = [80, 37] }]</
     <tbody>
       <tr><td><code>map</code></td><td data-label="type">string</td><td data-label="default"><code>""</code></td><td>A pack map.</td></tr>
       <tr><td><code>tile</code></td><td data-label="type"><code>[column, row]</code></td><td data-label="default"><code>[0, 0]</code></td><td>The first-place block's tile.</td></tr>
-      <tr><td><code>facing</code></td><td data-label="type">integer</td><td data-label="default"><code>0</code></td><td>The compass sector the podium faces, <code>0..8</code>.</td></tr>
+      <tr><td><code>facing</code></td><td data-label="type">integer</td><td data-label="default"><code>0</code></td><td>The compass sector toward which the podium faces, <code>0..8</code>.</td></tr>
       <tr><td><code>bodies</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>Map NPCs that play the rivals, in rival order.</td></tr>
     </tbody>
   </table>
-  <p>Each <code>[[party_nights.rounds]]</code> entry is one instance, cut short. A knob applies to one kind of instance only:</p>
+  <p>Each <code>[[party_nights.rounds]]</code> entry is a shortened version of one instance. Each of these settings applies to one kind of instance only:</p>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>mode</code></td><td data-label="type">string</td><td data-label="default"><code>""</code></td><td>An instance id.</td></tr>
       <tr><td><code>name</code></td><td data-label="type">string</td><td data-label="default"><code>""</code></td><td>The round's title; the instance's name when empty.</td></tr>
       <tr><td><code>hands</code></td><td data-label="type">integer</td><td data-label="default">unset</td><td>Poker: hands dealt.</td></tr>
-      <tr><td><code>stack</code></td><td data-label="type">integer</td><td data-label="default">unset</td><td>Poker: the stack every seat starts with.</td></tr>
+      <tr><td><code>stack</code></td><td data-label="type">integer</td><td data-label="default">unset</td><td>Poker: the number of chips every seat starts with.</td></tr>
       <tr><td><code>holes</code></td><td data-label="type">integer list</td><td data-label="default"><code>[]</code></td><td>Golf: the holes played, 1-based; every hole when empty.</td></tr>
       <tr><td><code>laps</code></td><td data-label="type">integer</td><td data-label="default">unset</td><td>Race: laps.</td></tr>
       <tr><td><code>rounds</code></td><td data-label="type">integer</td><td data-label="default">unset</td><td>Prop hunt: rounds.</td></tr>
       <tr><td><code>double</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>The round scores double.</td></tr>
-      <tr><td><code>wager</code></td><td data-label="type">integer</td><td data-label="default"><code>0</code></td><td>The percentage of their points every player stakes on the round, <code>0..=50</code>.</td></tr>
+      <tr><td><code>wager</code></td><td data-label="type">integer</td><td data-label="default"><code>0</code></td><td>The percentage of their points that every player bets on the round, <code>0..=50</code>.</td></tr>
     </tbody>
   </table>
-  <p>Each <code>[[party_nights.prizes]]</code> entry is what one final place wins:</p>
+  <p>Each <code>[[party_nights.prizes]]</code> entry is the prize for one final place:</p>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -355,66 +355,66 @@ pickups = [{ kind = "hop", at = [96, 30] }, { kind = "boost", at = [80, 37] }]</
 
 <section class="doc-section" id="on-a-map">
   <h2>Modes on a pack map</h2>
-  <p>Any of golf, races, card duels and poker can be played inside a map of the pack, among its NPCs, in place of a board of its own.</p>
+  <p>Golf, races, card duels and poker can be played inside a map of the pack, among its NPCs, instead of on a separate board.</p>
   <h3 id="modes-on-a-map">Golf and races on a map</h3>
-  <p>A golf course or a race may name a pack map, and is then played in the 3D field scene that map builds. A race may instead name a kingdom overworld (<code>scene</code>) and run across it (<a href="../subsystems/expansion-modes.html#in-world-golf-and-racing">in-world golf and racing</a>).</p>
+  <p>A golf course or a race may have a <code>map</code>, and is then played in the 3D field scene of that pack map. A race may instead have a kingdom overworld (<code>scene</code>) and run across it (<a href="../subsystems/expansion-modes.html#in-world-golf-and-racing">in-world golf and racing</a>).</p>
   <table class="keys">
     <thead><tr><th>Key</th><th>On</th><th>Type</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>map</code></td><td data-label="on"><code>[[golf]]</code>, <code>[[races]]</code></td><td data-label="type">string</td><td>The <code>maps/&lt;id&gt;.toml</code> stem the instance is played on.</td></tr>
-      <tr><td><code>spawn</code></td><td data-label="on"><code>[[golf]]</code>, <code>[[races]]</code></td><td data-label="type">string</td><td>The map spawn the host enters at; the map's first when empty.</td></tr>
+      <tr><td><code>map</code></td><td data-label="on"><code>[[golf]]</code>, <code>[[races]]</code></td><td data-label="type">string</td><td>The id of the map (the <code>&lt;id&gt;</code> in <code>maps/&lt;id&gt;.toml</code>) on which the instance is played.</td></tr>
+      <tr><td><code>spawn</code></td><td data-label="on"><code>[[golf]]</code>, <code>[[races]]</code></td><td data-label="type">string</td><td>The map spawn at which the host enters; the map's first when empty.</td></tr>
       <tr><td><code>surfaces</code></td><td data-label="on"><code>[[golf]]</code></td><td data-label="type">table</td><td>Map legend character -&gt; <code>fairway</code>, <code>rough</code>, <code>sand</code>, <code>water</code>, <code>wall</code> or <code>out</code>.</td></tr>
       <tr><td><code>tee</code>, <code>cup</code></td><td data-label="on"><code>[[golf.holes]]</code></td><td data-label="type"><code>[column, row]</code></td><td>Map tiles of the tee and the cup; both required on a map course.</td></tr>
-      <tr><td><code>area</code></td><td data-label="on"><code>[[golf.holes]]</code></td><td data-label="type">4 integers</td><td>Inclusive map-tile rectangle <code>[col0, row0, col1, row1]</code> the hole plays in; the whole map when left out.</td></tr>
-      <tr><td><code>scene</code></td><td data-label="on"><code>[[races]]</code></td><td data-label="type">string</td><td>A kingdom overworld (<code>map01</code>, <code>map02</code>, <code>map03</code>) the race runs across, over its own ground; exclusive with <code>map</code>.</td></tr>
-      <tr><td><code>waypoints</code></td><td data-label="on"><code>[[races]]</code></td><td data-label="type">list of <code>[column, row]</code></td><td>The centerline as map tiles (on an overworld, its 128-unit tiles), in driving order - a circuit closes back on the first; replaces <code>points</code>.</td></tr>
+      <tr><td><code>area</code></td><td data-label="on"><code>[[golf.holes]]</code></td><td data-label="type">4 integers</td><td>Inclusive map-tile rectangle <code>[col0, row0, col1, row1]</code> of the hole; the whole map when left out.</td></tr>
+      <tr><td><code>scene</code></td><td data-label="on"><code>[[races]]</code></td><td data-label="type">string</td><td>A kingdom overworld (<code>map01</code>, <code>map02</code>, <code>map03</code>) for the race; cannot be used together with <code>map</code>.</td></tr>
+      <tr><td><code>waypoints</code></td><td data-label="on"><code>[[races]]</code></td><td data-label="type">list of <code>[column, row]</code></td><td>The centerline as map tiles (on an overworld, its 128-unit tiles), in driving order. A circuit returns to the first tile. Replaces <code>points</code>.</td></tr>
       <tr><td><code>bodies</code></td><td data-label="on"><code>[[golf]]</code>, <code>[[races]]</code></td><td data-label="type">string list</td><td>Map NPC ids (<code>[[npcs]]</code> of the map) that play the other seats, in seat order with the player's skipped.</td></tr>
     </tbody>
   </table>
   <ul class="bullets">
     <li>A map hole needs no <code>rows</code>. Its walls, void and heights are the map's tiles.</li>
-    <li>Unlisted legend characters: a legend character missing from <code>surfaces</code> plays as the surface its style's <code>label</code> names (rough; sand or bunker; water or pond; lava, chasm or pit as out of bounds), else as fairway.</li>
+    <li>Unlisted legend characters: a legend character missing from <code>surfaces</code> has the surface given by its style's <code>label</code> (rough; sand or bunker; water or pond; lava, chasm or pit as out of bounds), or else is fairway.</li>
     <li>Race units: a map race's <code>half_width</code> is in race units, two field world units each.</li>
     <li>Sample: the <code>links</code> test pack, <code>crates/engine-modes/tests/fixtures/links/</code>.</li>
   </ul>
 
   <h3 id="modes-tables">Card and poker tables on a map</h3>
-  <p>A Grid Duel may name a pack map and a table on it, and is then played on a board laid on that table in the 3D field scene (<a href="../subsystems/expansion-modes-tables.html#grid-duel-at-a-table">Grid Duel at a table</a>). <code>map</code> and <code>spawn</code> work as for golf and races; <code>[card_duels.table]</code> places the table:</p>
+  <p>A Grid Duel may have a pack map and a table on it, and is then played on a board on that table in the 3D field scene (<a href="../subsystems/expansion-modes-tables.html#grid-duel-at-a-table">Grid Duel at a table</a>). <code>map</code> and <code>spawn</code> work as for golf and races; <code>[card_duels.table]</code> places the table:</p>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>tile</code></td><td data-label="type"><code>[column, row]</code></td><td data-label="default"><code>[0, 0]</code></td><td>Map tile the board is centred over.</td></tr>
+      <tr><td><code>tile</code></td><td data-label="type"><code>[column, row]</code></td><td data-label="default"><code>[0, 0]</code></td><td>Map tile at the centre of the board.</td></tr>
       <tr><td><code>offset</code></td><td data-label="type"><code>[x, y, z]</code></td><td data-label="default"><code>[0, 0, 0]</code></td><td>World units from the tile centre, y up; <code>y</code> raises the whole table.</td></tr>
-      <tr><td><code>facing</code></td><td data-label="type">integer</td><td data-label="default"><code>0</code></td><td>Compass sector <code>0..8</code> (an NPC's facing table) the player looks across the board in.</td></tr>
+      <tr><td><code>facing</code></td><td data-label="type">integer</td><td data-label="default"><code>0</code></td><td>Compass sector <code>0..8</code> (as for an NPC's facing) in which the player looks across the board.</td></tr>
       <tr><td><code>height</code></td><td data-label="type">integer</td><td data-label="default"><code>64</code></td><td>The table top above the floor, world units.</td></tr>
       <tr><td><code>board</code></td><td data-label="type">integer</td><td data-label="default"><code>132</code></td><td>The board's width, world units; its depth is 1.36 times that.</td></tr>
-      <tr><td><code>seat_distance</code></td><td data-label="type">integer</td><td data-label="default"><code>120</code></td><td>Each seat's distance from the board's centre. With <code>draw_table</code> it is pushed out to clear the drawn table's edge (<code>DuelTableFrame::from_duel</code>), so no body stands in the top.</td></tr>
-      <tr><td><code>draw_table</code></td><td data-label="type">bool</td><td data-label="default"><code>true</code></td><td>Draw the built-in wooden table under the board; off when a prop of the map is the table.</td></tr>
-      <tr><td><code>hide</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>Prop ids of the map (<code>[[props]] id</code>) whose draw goes while the duel is seated and comes back when the seat closes: the decor table the built-in one stands in for (<a href="../subsystems/expansion-modes-tables.html#grid-duel-at-a-table">hidden props</a>).</td></tr>
+      <tr><td><code>seat_distance</code></td><td data-label="type">integer</td><td data-label="default"><code>120</code></td><td>Each seat's distance from the board's centre. With <code>draw_table</code> it is increased if necessary (<code>DuelTableFrame::from_duel</code>), so that no character stands inside the drawn table.</td></tr>
+      <tr><td><code>draw_table</code></td><td data-label="type">bool</td><td data-label="default"><code>true</code></td><td>Draw the built-in wooden table under the board; set it to off when a prop of the map is the table.</td></tr>
+      <tr><td><code>hide</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>Prop ids of the map (<code>[[props]] id</code>) that are hidden during the duel, for example a decorative table that the built-in one replaces (<a href="../subsystems/expansion-modes-tables.html#grid-duel-at-a-table">hidden props</a>).</td></tr>
       <tr><td><code>opponent</code></td><td data-label="type">inline table</td><td data-label="default">unset</td><td>The map NPC across the board (<a href="#modes-seat-npc">seat NPC keys</a>).</td></tr>
-      <tr><td><code>spectators</code></td><td data-label="type">list of tables</td><td data-label="default"><code>[]</code></td><td>NPCs of the same shape that watch from where they stand: each turns to the board, cheers for the player and slumps against them; a spectator never sits.</td></tr>
-      <tr><td><code>chair_height</code></td><td data-label="type">integer</td><td data-label="default"><code>34</code></td><td>The seat of the chair a seated NPC sits on, world units above the floor.</td></tr>
-      <tr><td><code>surface</code></td><td data-label="type">inline table</td><td data-label="default">unset</td><td><code>{ tpage, clut, uv = [u, v, w, h] }</code>: a texture of the base scene's VRAM the board's cells sample instead of the built-in felt.</td></tr>
+      <tr><td><code>spectators</code></td><td data-label="type">list of tables</td><td data-label="default"><code>[]</code></td><td>NPCs with the same keys that watch from their own positions. Each turns to the board, cheers when the player does well and slumps when the player does badly. A spectator never sits.</td></tr>
+      <tr><td><code>chair_height</code></td><td data-label="type">integer</td><td data-label="default"><code>34</code></td><td>The height of a seated NPC's chair seat, world units above the floor.</td></tr>
+      <tr><td><code>surface</code></td><td data-label="type">inline table</td><td data-label="default">unset</td><td><code>{ tpage, clut, uv = [u, v, w, h] }</code>: a texture in the base scene's VRAM for the board's cells, used instead of the built-in felt.</td></tr>
       <tr><td><code>sfx</code></td><td data-label="type">inline table</td><td data-label="default">menu cues</td><td><code>{ deal, place, flip, win, lose }</code>: sounds, each a retail cue (<code>{ kind = "sfx", id = N }</code>) or a pack sound (<code>{ kind = "sound", id = "..." }</code>).</td></tr>
     </tbody>
   </table>
-  <p>A poker table names a map and a table the same way (<code>map</code>, <code>spawn</code>, <code>[poker.table]</code>). It takes the duel table's <code>tile</code>, <code>offset</code>, <code>facing</code>, <code>height</code> (64), <code>draw_table</code> (true), <code>hide</code>, <code>surface</code> and <code>sfx</code> with the same meaning, and these of its own:</p>
+  <p>A poker table has a map and a table in the same way (<code>map</code>, <code>spawn</code>, <code>[poker.table]</code>). It has the duel table's <code>tile</code>, <code>offset</code>, <code>facing</code>, <code>height</code> (64), <code>draw_table</code> (true), <code>hide</code>, <code>surface</code> and <code>sfx</code> with the same meaning, and these additional keys:</p>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>radius</code></td><td data-label="type">integer</td><td data-label="default"><code>130</code></td><td>The felt's half depth toward the player, world units; its half width is 1.35 times that.</td></tr>
-      <tr><td><code>players</code></td><td data-label="type">list of tables</td><td data-label="default"><code>[]</code></td><td>The other seats' NPCs (<a href="#modes-seat-npc">seat NPC keys</a>), in seat order with the player's seat skipped; a seat with none stays empty.</td></tr>
+      <tr><td><code>players</code></td><td data-label="type">list of tables</td><td data-label="default"><code>[]</code></td><td>The other seats' NPCs (<a href="#modes-seat-npc">seat NPC keys</a>), in seat order with the player's seat skipped; a seat without one stays empty.</td></tr>
       <tr><td><code>chair_height</code></td><td data-label="type">integer</td><td data-label="default"><code>34</code></td><td>As for a duel table.</td></tr>
       <tr><td><code>spectators</code></td><td data-label="type">list of tables</td><td data-label="default"><code>[]</code></td><td>NPCs watching from their tiles; they cheer when the player wins a pot.</td></tr>
       <tr><td><code>sfx</code></td><td data-label="type">inline table</td><td data-label="default">menu cues</td><td>Plays <code>deal</code> per card, <code>place</code> for chips pushed out, <code>flip</code> per board card, <code>win</code> / <code>lose</code> for a pot.</td></tr>
     </tbody>
   </table>
-  <p id="modes-seat-npc">An <code>opponent</code>, a <code>players</code> entry and a <code>spectators</code> entry share one shape. Each clip is a clip id of the NPC, and a clip left out keeps the NPC's idle:</p>
+  <p id="modes-seat-npc">An <code>opponent</code>, a <code>players</code> entry and a <code>spectators</code> entry have the same keys. Each clip is a clip id of the NPC; if a clip is left out, the NPC keeps its idle clip:</p>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>npc</code></td><td data-label="type">string</td><td>The map NPC.</td></tr>
-      <tr><td><code>name</code></td><td data-label="type">string</td><td>The name the banners and results card give it.</td></tr>
+      <tr><td><code>name</code></td><td data-label="type">string</td><td>Its name in the banners and on the results card.</td></tr>
       <tr><td><code>think</code></td><td data-label="type">integer</td><td>The clip it plays while thinking.</td></tr>
       <tr><td><code>cheer</code></td><td data-label="type">integer</td><td>The clip it plays on a win or a big capture.</td></tr>
       <tr><td><code>slump</code></td><td data-label="type">integer</td><td>The clip it plays on a loss.</td></tr>
@@ -424,31 +424,31 @@ pickups = [{ kind = "hop", at = [96, 30] }, { kind = "boost", at = [80, 37] }]</
   </table>
   <aside class="callout callout-warn">
     <p class="callout-title">A table prop should not be standable</p>
-    <p>A table prop of the map should not be standable (<code>top</code>): the board sits <code>height</code> above the floor the sampler answers at the table's centre. Sample: the <code>duel_table</code> test pack, <code>crates/engine-modes/tests/fixtures/duel_table/</code>.</p>
+    <p>A table prop of the map should not be standable (<code>top</code>): the board is <code>height</code> above the floor height that the sampler returns at the table's centre. Sample: the <code>duel_table</code> test pack, <code>crates/engine-modes/tests/fixtures/duel_table/</code>.</p>
   </aside>
 
   <h3 id="seated-npcs">Seated NPCs</h3>
-  <p>A table NPC with <code>sit</code> sits. The stage draws a wooden chair at its seat (seat, legs, a back on the side away from the table, in the table's wood), and the NPC plays the <code>sit</code> clip in place of its idle while the game is seated. It goes back to its own clip and tile when the seat closes.</p>
+  <p>A table NPC with <code>sit</code> sits down. A wooden chair is drawn at its seat (seat, legs, and a back on the side away from the table, in the table's wood), and the NPC plays the <code>sit</code> clip in place of its idle clip during the game. Afterwards it returns to its own clip and tile.</p>
   <ul class="bullets">
     <li>The chair is drawn by the game mode. Like the built-in table, it needs no prop on the map, and it is shown only while someone sits on it.</li>
-    <li><code>sit</code> must be a seated clip. It is a clip id of the NPC's borrowed placement (the <code>clip</code> numbering) that the posture table (<a href="expansion-pack-map-objects.html#npcs">map NPCs</a>) lists as <code>seated</code>; the validator warns on any other, and on <code>sit</code> given to a spectator.</li>
-    <li>Reactions follow the pose: a reaction clip still plays over <code>sit</code>, so a seated NPC's <code>think</code> / <code>cheer</code> / <code>slump</code> / <code>fold</code> / <code>all_in</code> should be seated clips too, or left out; a standing NPC's should be standing clips.</li>
-    <li>What the validator warns on. A reaction clip the posture table measures in the other pose (or as a walk), and one the NPC's model does not play.</li>
-    <li>The posture table looks only at the head, so it does not notice a clip that throws the limbs about. Check reactions by eye in the close-up at the end of a duel, which frames the opponent.</li>
-    <li>The party leader stands at the player's side: the party's field bank has no seated clip, and no scene bank a pack map borrows from has one for its rig.</li>
+    <li><code>sit</code> must be a seated clip. It is a clip id of the NPC's retail placement (the <code>clip</code> numbering) that the posture table (<a href="expansion-pack-map-objects.html#npcs">map NPCs</a>) lists as <code>seated</code>; the validator warns on any other, and on <code>sit</code> given to a spectator.</li>
+    <li>Reactions must match the pose: a reaction clip still plays over <code>sit</code>, so a seated NPC's <code>think</code> / <code>cheer</code> / <code>slump</code> / <code>fold</code> / <code>all_in</code> should be seated clips too, or left out; a standing NPC's should be standing clips.</li>
+    <li>Validator warnings. The validator warns about a reaction clip that the posture table lists with the other pose (or as a walk), and about one that the NPC's model does not play.</li>
+    <li>The posture table looks only at the head, so it does not detect a clip with badly placed limbs. Check reactions by eye in the close-up of the opponent at the end of a duel.</li>
+    <li>The party leader stands at the player's side: the party's field bank has no seated clip, and no scene bank that a pack map can use has one for the party's rig.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="checks">
-  <h2>What is checked when</h2>
+  <h2>Validation</h2>
   <span id="modes-checked-when"></span>
-  <p>The validator checks three parts of the section and nothing else of it:</p>
+  <p>The validator checks only three parts of the section:</p>
   <ul class="bullets">
-    <li>The party nights: ids, each round naming an instance and only the knobs its kind takes, hole numbers, the wager range, the prizes' boosters and cards.</li>
-    <li>The duel tables: the <code>map</code> exists, the <code>tile</code> is on it, the <code>facing</code> is a compass sector, every NPC seated is one of the map's.</li>
+    <li>The party nights: ids, that each round has a valid instance and only the settings for its kind, hole numbers, the wager range, the prizes' boosters and cards.</li>
+    <li>The duel tables: the <code>map</code> exists, the <code>tile</code> is on it, the <code>facing</code> is a compass sector, every seated NPC is one of the map's.</li>
     <li>The races: the rules under <a href="#courses-and-power-ups">courses and power-ups</a>.</li>
   </ul>
-  <p>An instance is built when it is entered (<code>legaia_engine_modes::active</code>). One whose data cannot make a session (a hole with no tee, a duel deck naming an unknown card) is refused there, and the mode picker shows the reason as its last entry error.</p>
+  <p>An instance is built when it is entered (<code>legaia_engine_modes::active</code>). An instance with unusable data (a hole with no tee, a duel deck with an unknown card) is refused at that point, and the mode picker shows the reason as its last entry error.</p>
 </section>
 
 <section class="doc-section" id="see-also">

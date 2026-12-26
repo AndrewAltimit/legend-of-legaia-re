@@ -221,13 +221,13 @@ Scripted scenes: step lists (walks, turns, clips, camera moves, fades, lines wit
 
 ### cards.toml
 
-Trading cards, the boosters they come in, the dealers that sell them and the rules that hand them out. Card, booster and dealer ids are the section's own (cards keep hyphenated ids such as `mist-wisp`, which save files key on), so the section checks them itself rather than declaring pack-wide ids; it references `formation` and `boss`, and records each card's art and each monster reward source as a disc coordinate.
+This file defines trading cards, the boosters that contain them, the dealers that sell them and the rules that give them to the player. Card, booster and dealer ids belong to this section only (cards keep hyphenated ids such as `mist-wisp`, because save files use them), so the section checks them and does not declare pack-wide ids; it references `formation` and `boss`, and records each card's art and each monster reward source as a disc coordinate.
 
 | Key | Meaning |
 |---|---|
 | `[[cards]]` | `id`, `name`, `flavor`, `rarity` (`common` / `uncommon` / `rare` / `legendary`), optional `element`, `sides = [top, right, bottom, left]` (each `1..=10`), `art` (a `DiscRef`; a monster is drawn as the card's portrait), optional `sell` (gold) |
 | `[sell_prices]` | Gold per sold card by rarity; a card's own `sell` overrides; omitted, a built-in table |
-| `starter` | Card ids handed over once, the first time the collection opens: a duel deck to begin with |
+| `starter` | Card ids given once, the first time the collection opens, as a first duel deck |
 | `[[boosters]]` | `id`, `name`, `cards_per_pack`, `pool` (card ids; empty = every card), `weights` by rarity, `guaranteed` (the last slot's minimum rarity), `price` (a booster with no price is never sold) |
 | `[[dealers]]` | `id`, `name`, `stock` (booster ids; empty = every priced booster), `buys_cards` (default true), `sell_percent` of a card's sell value (default 100) |
 | `[[rewards]]` | `source`, then `booster` and / or `card`, `chance_percent` (default 100) and `count` (rolls, default 1) |
@@ -236,16 +236,16 @@ A reward `source` is one of:
 
 | Source | Rolls when |
 |---|---|
-| `{ kind = "monster", id = N }` | A won fight seated retail monster `N`, once per seat - any fight while the pack is active, retail fights included. A pack monster fights on its retail base, so its base id is the key |
+| `{ kind = "monster", id = N }` | Retail monster `N` was in a won fight. The rule is rolled once for each such monster, in any fight while the pack is active, including retail fights. A pack monster fights on its retail base, so its base id is the key |
 | `{ kind = "formation", id = F }` | The pack formation `F` was won |
 | `{ kind = "boss", id = B }` | The pack boss `B` was beaten |
 | `{ kind = "mode", id = M }` | The player won mode instance `M` (`modes.toml`) |
 
-The validator rejects a repeated or empty id, a side outside `1..=10`, a booster pool, starter, reward or dealer stock naming a card or booster that does not exist, a booster whose weights are all zero, a reward with neither a booster nor a card, a chance over 100 and a mode source no `modes.toml` instance has; it warns on a dealer stocking an unpriced booster and on a dealer paying over the sell value. The runtime is in [`expansion-modes.md`](../subsystems/expansion-modes.md#trading-cards).
+The validator rejects a repeated or empty id, a side outside `1..=10`, a booster pool, starter, reward or dealer stock with a card or booster that does not exist, a booster whose weights are all zero, a reward with neither a booster nor a card, a chance over 100 and a mode source no `modes.toml` instance has; it warns on a dealer stocking an unpriced booster and on a dealer paying over the sell value. The runtime is in [`expansion-modes.md`](../subsystems/expansion-modes.md#trading-cards).
 
 ### modes.toml
 
-Instances of the port's own game modes: a pack picks the numbers and the layout, and the rules live in `legaia_engine_modes` ([`expansion-modes.md`](../subsystems/expansion-modes.md)). Each instance has an `id` (the key a `cards.toml` reward source of `kind = "mode"` names), a display `name` and, where the mode is staged somewhere, an optional `location` (`DiscRef`).
+Instances of the port's own game modes: a pack sets the numbers and the layout, and the rules are in `legaia_engine_modes` ([`expansion-modes.md`](../subsystems/expansion-modes.md)). Each instance has an `id` (used by a `cards.toml` reward source of `kind = "mode"`), a display `name` and, where the mode is staged somewhere, an optional `location` (`DiscRef`).
 
 | Table | Keys (defaults) |
 |---|---|
@@ -261,30 +261,30 @@ Instances of the port's own game modes: a pack picks the numbers and the layout,
 
 A golf hole's tile legend is one character per tile: `.` fairway, `,` rough, `s` sand, `w` water, `#` wall, space out of bounds, `T` tee, `O` cup, and `^` `v` `<` `>` fairway sloping downhill that way.
 
-The validator checks the party nights (ids, each round naming an instance and only the knobs its kind takes, hole numbers, wager range, the prizes' boosters and cards), the duel tables (the `map` exists, the `tile` is on it, the `facing` is a compass sector, every NPC seated is one of the map's) and the races (below), and nothing else of the section; the rules of a night are in [expansion-modes.md](../subsystems/expansion-modes.md#party-night). An instance is built when it is entered (`legaia_engine_modes::active`): one whose data cannot make a session (a hole with no tee, a duel deck naming an unknown card) is refused there, and the mode picker shows the reason as its last entry error.
+The validator checks the party nights (ids, that each round has a valid instance and only the settings for its kind, hole numbers, wager range, the prizes' boosters and cards), the duel tables (the `map` exists, the `tile` is on it, the `facing` is a compass sector, every NPC seated is one of the map's) and the races (below), and nothing else of the section; the rules of a night are in [expansion-modes.md](../subsystems/expansion-modes.md#party-night). An instance is built when it is entered (`legaia_engine_modes::active`): an instance with unusable data (a hole with no tee, a duel deck with an unknown card) is refused at that point, and the mode picker shows the reason as its last entry error.
 
-A golf course or a race may name a pack map, and is then played in the 3D field scene that map builds; a race may instead name a kingdom overworld (`scene`) and run across it ([in-world golf and racing](../subsystems/expansion-modes.md#in-world-golf-and-racing)):
+A golf course or a race may have a `map`, and is then played in the 3D field scene of that pack map; a race may instead have a kingdom overworld (`scene`) and run across it ([in-world golf and racing](../subsystems/expansion-modes.md#in-world-golf-and-racing)):
 
 | Key | On | Meaning |
 |---|---|---|
-| `map` | `[[golf]]`, `[[races]]` | The `maps/<id>.toml` stem the instance is played on |
-| `spawn` | `[[golf]]`, `[[races]]` | The map spawn the host enters at; the map's first when empty |
+| `map` | `[[golf]]`, `[[races]]` | The id of the map (the `<id>` in `maps/<id>.toml`) on which the instance is played |
+| `spawn` | `[[golf]]`, `[[races]]` | The map spawn at which the host enters; the map's first when empty |
 | `surfaces` | `[[golf]]` | Map legend character -> `fairway`, `rough`, `sand`, `water`, `wall` or `out` |
 | `tee`, `cup` | `[[golf.holes]]` | Map tiles `[column, row]` of the tee and the cup; both required on a map course |
-| `area` | `[[golf.holes]]` | Inclusive map-tile rectangle `[col0, row0, col1, row1]` the hole plays in; the whole map when left out |
-| `scene` | `[[races]]` | A kingdom overworld (`map01`, `map02`, `map03`) the race runs across, over its own ground; exclusive with `map` |
-| `waypoints` | `[[races]]` | The centerline as map tiles (on an overworld, its 128-unit tiles), in driving order - a circuit closes back on the first; replaces `points` |
+| `area` | `[[golf.holes]]` | Inclusive map-tile rectangle `[col0, row0, col1, row1]` of the hole; the whole map when left out |
+| `scene` | `[[races]]` | A kingdom overworld (`map01`, `map02`, `map03`) for the race; cannot be used together with `map` |
+| `waypoints` | `[[races]]` | The centerline as map tiles (on an overworld, its 128-unit tiles), in driving order. A circuit returns to the first tile. Replaces `points` |
 | `bodies` | `[[golf]]`, `[[races]]` | Map NPC ids (`[[npcs]]` of the map) that play the other seats, in seat order with the player's skipped |
 
 #### Courses and power-ups
 
-A race's `course` is a `circuit`, a closed loop run for `laps`, or a `sprint`, run once from the first point to the last; every point is a checkpoint gate the racers pass in order, and a sprint's last is its finish line. `pickups` are the power-ups lying on and beside the course ([racing](../subsystems/expansion-modes.md#power-ups)):
+A race's `course` is a `circuit`, a closed loop run for `laps`, or a `sprint`, run once from the first point to the last; every point is a checkpoint, which the racers pass in order, and a sprint's last is its finish line. `pickups` are the power-ups on and beside the course ([racing](../subsystems/expansion-modes.md#power-ups)):
 
 | Key (default) | Meaning |
 |---|---|
 | `kind` (`boost`) | `boost`, `hop`, `shield` or `slow` |
-| `at` | Where it lies: a tile `[column, row]` (its centre) on a map or overworld race, world units on a board race |
-| `respawn` (0 = 600) | Frames until it comes back once taken |
+| `at` | Its position: a tile `[column, row]` (its centre) on a map or overworld race, world units on a board race |
+| `respawn` (0 = 600) | Frames until it appears again after it is taken |
 
 ```toml
 [[races]]
@@ -296,27 +296,27 @@ waypoints = [[91, 20], [94, 28], [98, 31], [92, 36], [70, 40]]
 pickups = [{ kind = "hop", at = [96, 30] }, { kind = "boost", at = [80, 37] }]
 ```
 
-The validator checks each race: `map` and `scene` are not both set, a `scene` is a kingdom overworld, a circuit has at least three points and a sprint two, no two consecutive points coincide, `half_width` is at least 20, `racers` is `1..=8`, every boost segment exists, and every waypoint and pickup is on its map. It warns on `points` given beside `waypoints`, `bodies` on an overworld race (it has no map NPCs; its rivals draw as stand-ins), a pickup farther from the course than a hop reaches (twice the half-width), and a party round's `laps` on a sprint.
+The validator checks each race: `map` and `scene` are not both set, a `scene` is a kingdom overworld, a circuit has at least three points and a sprint two, no two consecutive points coincide, `half_width` is at least 20, `racers` is `1..=8`, every boost segment exists, and every waypoint and pickup is on its map. It warns on `points` given beside `waypoints`, `bodies` on an overworld race (it has no map NPCs; its rivals are drawn with placeholder models), a pickup farther from the course than a hop can reach (twice the half-width), and a party round's `laps` on a sprint.
 
-A Grid Duel may name a pack map and a table on it, and is then played on a board laid on that table in the 3D field scene ([Grid Duel at a table](../subsystems/expansion-modes.md#grid-duel-at-a-table)). `map` and `spawn` work as above; `[card_duels.table]` places the table:
+A Grid Duel may have a pack map and a table on it, and is then played on a board on that table in the 3D field scene ([Grid Duel at a table](../subsystems/expansion-modes.md#grid-duel-at-a-table)). `map` and `spawn` work as above; `[card_duels.table]` places the table:
 
 | Key (default) | Meaning |
 |---|---|
-| `tile` | Map tile `[column, row]` the board is centred over |
+| `tile` | Map tile `[column, row]` at the centre of the board |
 | `offset` (`[0, 0, 0]`) | World units from the tile centre, `[x, y, z]`, y up; `y` raises the whole table |
-| `facing` (0) | Compass sector `0..8` (an NPC's facing table) the player looks across the board in |
+| `facing` (0) | Compass sector `0..8` (as for an NPC's facing) in which the player looks across the board |
 | `height` (64) | The table top above the floor, world units |
 | `board` (132) | The board's width, world units; its depth is 1.36 times that |
-| `seat_distance` (120) | Each seat's distance from the board's centre; with `draw_table` it is pushed out to clear the drawn table's edge (`DuelTableFrame::from_duel`), so no body stands in the top |
-| `draw_table` (true) | Draw the built-in wooden table under the board; off when a prop of the map is the table |
-| `hide` (`[]`) | Prop ids of the map (`[[props]] id`) whose draw goes while the duel is seated, back when the seat closes: the decor table the built-in one stands in for ([Hidden props](../subsystems/expansion-modes.md#hidden-props)) |
-| `opponent` | `{ npc, name, think, cheer, slump, sit }`: the map NPC across the board, the name the banners and results card give it, and the clips it plays while thinking, on a win or a big capture, and on a loss; with `sit` it sits in a chair at its seat ([Seated NPCs](#seated-npcs)) |
-| `spectators` | The same shape for NPCs that watch from where they stand: each turns to the board, cheers for the player and slumps against them; a spectator never sits |
-| `chair_height` (34) | The seat of the chair a seated NPC sits on, world units above the floor |
-| `surface` | `{ tpage, clut, uv = [u, v, w, h] }`: a texture of the base scene's VRAM the board's cells sample instead of the built-in felt |
+| `seat_distance` (120) | Each seat's distance from the board's centre; with `draw_table` it is increased if necessary (`DuelTableFrame::from_duel`), so that no character stands inside the drawn table |
+| `draw_table` (true) | Draw the built-in wooden table under the board; set it to off when a prop of the map is the table |
+| `hide` (`[]`) | Prop ids of the map (`[[props]] id`) that are hidden during the duel, for example a decorative table that the built-in one replaces ([Hidden props](../subsystems/expansion-modes.md#hidden-props)) |
+| `opponent` | `{ npc, name, think, cheer, slump, sit }`: the map NPC across the board, its name in the banners and on the results card, and the clips it plays while thinking, on a win or a big capture, and on a loss; with `sit` it sits in a chair at its seat ([Seated NPCs](#seated-npcs)) |
+| `spectators` | The same keys, for NPCs that watch from their own positions. Each turns to the board, cheers when the player does well and slumps when the player does badly. A spectator never sits |
+| `chair_height` (34) | The height of a seated NPC's chair seat, world units above the floor |
+| `surface` | `{ tpage, clut, uv = [u, v, w, h] }`: a texture in the base scene's VRAM for the board's cells, used instead of the built-in felt |
 | `sfx` | `{ deal, place, flip, win, lose }`: sounds, each a retail cue (`{ kind = "sfx", id = N }`) or a pack sound (`{ kind = "sound", id = "..." }`); menu cues by default |
 
-A poker table names a map and a table the same way (`map`, `spawn`, `[poker.table]`):
+A poker table has a map and a table in the same way (`map`, `spawn`, `[poker.table]`):
 
 | Key (default) | Meaning |
 |---|---|
@@ -328,13 +328,13 @@ A poker table names a map and a table the same way (`map`, `spawn`, `[poker.tabl
 
 #### Seated NPCs
 
-A table NPC with `sit` sits: the stage draws a wooden chair at its seat (seat, legs, a back on the side away from the table, in the table's wood) and the NPC plays the `sit` clip in place of its idle while the game is seated, back to its own clip and tile when the seat closes. The chair is part of the stage, like the built-in table, so it needs no prop on the map and stands only while someone sits on it. `sit` is a clip id of the NPC's borrowed placement (the `clip` numbering) that the [posture table](expansion-pack-maps.md#npc-clip-postures) lists as `seated`; the validator warns on any other, and on `sit` given to a spectator.
+A table NPC with `sit` sits down: a wooden chair is drawn at its seat (seat, legs, a back on the side away from the table, in the table's wood) and the NPC plays the `sit` clip in place of its idle while the game is seated, back to its own clip and tile when the seat closes. The chair is part of the stage, like the built-in table, so it needs no prop on the map and stands only while someone sits on it. `sit` is a clip id of the NPC's retail placement (the `clip` numbering) that the [posture table](expansion-pack-maps.md#npc-clip-postures) lists as `seated`; the validator warns on any other, and on `sit` given to a spectator.
 
-A reaction clip still plays over `sit`, so a seated NPC's `think` / `cheer` / `slump` / `fold` / `all_in` should be seated clips too, or left out; a standing NPC's should be standing clips. The validator warns on a reaction clip the posture table measures in the other pose (or as a walk), and on one the NPC's model does not play. The posture table cannot see a clip that flings the limbs while keeping the head, so a reaction is picked from the table's close-up: the duel's reaction shot frames the opponent at the end. The party leader stands at the player's side: the party's field bank has no seated clip, and no scene bank a pack map borrows from has one for its rig.
+A reaction clip still plays over `sit`, so a seated NPC's `think` / `cheer` / `slump` / `fold` / `all_in` should be seated clips too, or left out; a standing NPC's should be standing clips. The validator warns about a reaction clip that the posture table lists with the other pose (or as a walk), and about one that the NPC's model does not play. The posture table cannot see a clip that flings the limbs while keeping the head, so a reaction is picked from the table's close-up: the duel's reaction shot frames the opponent at the end. The party leader stands at the player's side: the party's field bank has no seated clip, and no scene bank that a pack map can use has one for the party's rig.
 
-A table prop of the map should not be standable (`top`): the board sits `height` above the floor the sampler answers at the table's centre. Sample: the `duel_table` test pack, `crates/engine-modes/tests/fixtures/duel_table/`.
+A table prop of the map should not be standable (`top`): the board is `height` above the floor height that the sampler returns at the table's centre. Sample: the `duel_table` test pack, `crates/engine-modes/tests/fixtures/duel_table/`.
 
-A map hole needs no `rows`: its walls, void and heights are the map's tiles. A legend character missing from `surfaces` plays as the surface its style's `label` names (rough; sand or bunker; water or pond; lava, chasm or pit as out of bounds), else as fairway. A map race's `half_width` is in race units, two field world units each. Sample: the `links` test pack, `crates/engine-modes/tests/fixtures/links/`.
+A map hole needs no `rows`: its walls, void and heights are the map's tiles. A legend character missing from `surfaces` has the surface given by its style's `label` (rough; sand or bunker; water or pond; lava, chasm or pit as out of bounds), or else is fairway. A map race's `half_width` is in race units, two field world units each. Sample: the `links` test pack, `crates/engine-modes/tests/fixtures/links/`.
 
 ### items.toml
 

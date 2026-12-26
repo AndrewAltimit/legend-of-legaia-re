@@ -22,7 +22,7 @@ Sample: [`packs/sample/maps/genesis_1f.toml`](../../packs/sample/maps/genesis_1f
 |---|---|
 | `name` | Display name. |
 | `size` | Optional `[width, height]` in tiles; must match `tiles.rows`. |
-| `base` | `scene` (a `DiscRef::Scene`), `geometry` (`"none"` or `"keep"`) and `scenery` (seat the base scene's animated props, [Disc animation clips](#disc-animation-clips)). |
+| `base` | `scene` (a `DiscRef::Scene`), `geometry` (`"none"` or `"keep"`) and `scenery` (include the base scene's animated props, [Disc animation clips](#disc-animation-clips)). |
 | `floor_heights` | Up to 16 tier heights, world units, up positive. If empty, the base scene's heights are used. |
 | `tiles` | `origin`, `rows`, `legend` - the painter's grid, below. |
 | `props` | Placed meshes from the base scene's geometry pack; a prop with a `top` is standable. |
@@ -37,7 +37,7 @@ Sample: [`packs/sample/maps/genesis_1f.toml`](../../packs/sample/maps/genesis_1f
 | `decor`, `scatter`, `edges` | Decorations: any number of meshes a tile, placed one by one, by seeded brush, or along wall edges ([Decorations](#decorations)). |
 | `lighting` | Enhanced-lighting mood and placed lamps ([Lights](#lights)). |
 | `materials` | Animated texture words: palette cycling, hue cycling, texel scrolling ([Animated materials](#animated-materials)). |
-| `ground_motion` | Living ground: tiles whose floor geometry swells, breathes or ripples on ladder rungs of their own ([Living ground](#living-ground)). |
+| `ground_motion` | Living ground: tiles whose floor geometry swells, breathes or ripples, with their own entries in the floor-height table ([Living ground](#living-ground)). |
 | `fog` | The retail field fog pool over tile regions ([Fog](#fog)). |
 | `decals` | Flat textured floor polygons, one by one or by brush ([Decals](#decals)). |
 | `emitters` | Particle emitters ([Particles](#particles)). |
@@ -47,15 +47,15 @@ Sample: [`packs/sample/maps/genesis_1f.toml`](../../packs/sample/maps/genesis_1f
 | `ceiling` | A ceiling over the floor and the chains hung items hang from ([Ceiling](#ceiling)). |
 
 Every coordinate in a map is a **map-local tile** `[column, row]`, counted
-from the first character of the first row: column grows with world `+X`, row
+from the first character of the first row: the column increases with world `+X`, the row
 with world `+Z`. A rectangle is inclusive, `[col0, row0, col1, row1]`.
 
 ## The tile layer
 
 `rows` is a list of strings, one character per tile; `legend` maps each
-character to a style. A space is void (no floor, every quarter wall) unless the
-legend names it; a row shorter than the widest is padded with void. This pair
-is the whole tile format, so a 2D painter reads and writes it 1:1: the painter's
+character to a style. A space is void (no floor, every quarter wall) unless it is in the
+legend; a row shorter than the widest is padded with void. These two keys are the
+whole tile format, so a 2D painter can read and write it directly: the painter's
 palette is the legend and its canvas is the rows.
 
 A style is:
@@ -73,13 +73,12 @@ A style is:
   sub-cells: `tl` low X / low Z, `tr` high X / low Z, `bl` low X / high Z, `br`
   high X / high Z - top-left to bottom-right in the painter's view.
 - `height` is a tier, an index into `floor_heights`.
-- `ground` is what draws on the floor: a `texture` (one `32 x 32` cell of the
+- `ground` is what is drawn on the floor: a `texture` (one `32 x 32` cell of the
   `8 x 8` atlas on texture page `tpage` through palette `clut`, all in the base
   scene's VRAM), a `base_cell` (the ground texture of one of the base scene's
   own cells, in its field-grid coordinates), or a `mesh` (a base-pack mesh
   stamped on the tile as a decoration cell). No `ground` draws nothing.
-- `wall` is what stands on the tile so a modder can see it
-  ([Visible walls](#visible-walls)). It draws only: collision stays `walls`.
+- `wall` is a visible object on the tile ([Visible walls](#visible-walls)). It draws only: collision stays `walls`.
 
 <a id="tiers-are-corner-heights"></a>
 
@@ -102,8 +101,8 @@ synthetic field layer laid over it. The base scene's VRAM, its geometry pack
 and its sound load as they would for the retail scene, which is what draws the
 map. Its MAN does not: no entry script, NPCs, object binds, shops or encounter
 table of the base scene's run. With `geometry = "keep"` the base scene's own
-placed objects, decoration cells and ground draw under the map (a retail room
-re-purposed with new walls and zones); with `"none"` only the map's own ground
+placed objects, decoration cells and ground draw under the map (a retail room with new
+walls and zones); with `"none"` only the map's own ground
 and props draw.
 
 ### A kept room's floor
@@ -113,12 +112,12 @@ floors' bases `teien`, `taiku2`, `korb3` and `chitei2` hold tier `0` on every
 tile): their stairs, daises and terraces stand on cells flagged `0x800` whose kind-2 trigger records give the step
 ([`field-locomotion/collision-grid.md`](../subsystems/field-locomotion/collision-grid.md#floor-height-two-models)).
 The step is built into the room's own meshes, so walking in a kept room
-(`geometry = "keep"`) is correct only with these records. The image keeps them: the base map's kind-2 records whose tile lies on the pack map go into
+(`geometry = "keep"`) is correct only with these records. The image keeps them: the base map's kind-2 records whose tile is on the pack map go into
 the image's trigger block, the copied cells keep their `0x800` bit (a pack
 record written over one keeps it), and the floor sampler steps the player
 up the retail stair as it does in the retail room.
 
-The same step lifts what stands on the tile. A prop, a decoration, a
+The step also raises the objects on the tile. A prop, a decoration, a
 scattered mesh and a decal on a flagged tile stand on its tier height plus
 the record's step at their own position
 (`legaia_engine_scene::expansion_map::KeptFloor`), so `offset[1] = 0` is
@@ -131,7 +130,7 @@ height at its centre and `kept_steps` lists the room's records.
 The engine bakes the tile layer into a `.MAP`-shaped image in the layout of
 [`field-map.md`](field-map.md) and seats it on the scene; every `.MAP` reader
 (collision grid, floor sampler, placements, decoration cells, ground) parses it
-unchanged. The image is the modder's layout run through the documented format.
+unchanged. The image is the modder's layout in the documented format.
 
 | Region | What the map writes |
 |---|---|
@@ -144,7 +143,7 @@ unchanged. The image is the modder's layout run through the documented format.
 The one-row shift of the wall nibble is the wall probe's `+2` Z bias
 ([`field-locomotion/collision.md`](../subsystems/field-locomotion/collision.md#wall-probes)): the
 probe reads a point's wall bits from the grid row below the one with its floor nibble, so a wall painted on tile row `r` is stored in byte row `r + 1`.
-That is why the map keeps one free grid row below it (`origin` row plus height
+For this reason the map keeps one free grid row below it (`origin` row plus height
 must stay under 127).
 
 The draw flags are derived from the record flags as on a retail map.
@@ -186,16 +185,15 @@ hangs = false                               # hung or wall-mounted: not on anyth
 | `{ object = N }` | Mesh `N` of the base scene's geometry pack. |
 | `{ scene = "town01", object = N }` | Mesh `N` of any field scene's geometry pack ([Meshes from other scenes](#meshes-from-other-scenes)). |
 | `{ tmd = { kind = "tmd", prot = P, index = N } }` | Mesh `N` of the geometry pack in PROT entry `P`, in any scene's block. |
-| `{ asset = "models/x.glb", colors = 256 }` | A glTF model the pack carries ([Model assets](#model-assets)). |
+| `{ asset = "models/x.glb", colors = 256 }` | A glTF model in the pack ([Model assets](#model-assets)). |
 
-`scale` folds into the prop's model matrix after its rotation, where a
-retail placed object's render scale lands.
+`scale` is applied to the prop's model matrix after its rotation, like the render scale of
+a retail placed object.
 
-`animate` is a list of procedural animators and `light` a light the prop
-carries ([Animated props](#animated-props), [Lights](#lights)). A cell
-names one record, so a prop whose tile's cell already draws a mesh - a kept
-retail cell, a wall, a mesh ground - anchors its record on the nearest tile
-within three whose cell draws none, its offset carrying the draw back to
+`animate` is a list of procedural animators and `light` a light attached to the prop ([Animated props](#animated-props), [Lights](#lights)). A cell refers to one
+record. If the cell of the prop's tile already draws a mesh (a kept retail cell, a wall, a
+mesh ground), the prop's record is put on the nearest tile within three whose cell draws
+none, with an offset that moves the drawing back to
 where it was placed (`FieldImage::prop_anchors`); the mesh keeps drawing.
 Only with no free tile in reach does the prop replace it, and the entry
 logs the tiles that happened to. Its solid tile is always its own.
@@ -204,8 +202,8 @@ The prop's record has the ground texture of its anchor tile: the tile style's te
 on a kept map whose style has none, the texture that the cell's retail record already
 drew. A prop on a kept floor therefore leaves no hole. The builder never writes records
 `1..=3`, so that its record layout stays the same as in all maps built so far. Retail
-draws a placed record with these ids like any other. A prop's `offset[1]` is from the floor the player walks on its
-tile: its tier, plus in a kept room the retail floor step there
+draws a placed record with these ids like any other. A prop's `offset[1]` is measured from
+the floor on which the player walks: its tier, plus in a kept room the retail floor step there
 ([A kept room's floor](#a-kept-rooms-floor)). `0` stands the mesh's origin
 on the floor.
 
@@ -241,8 +239,8 @@ the top. The tier grid is untouched: a
 top is not a corner height, so it neither slopes into its neighbours nor
 bends the ground mesh around it, which is why it is a separate surface
 rather than a raised tier ([Tiers are corner heights](#tiers-and-corner-heights)).
-The prop's mesh draws on the tile's floor as before; matching `top` to the
-mesh's visible height is the modder's call.
+The prop's mesh is still drawn on the tile's floor. The modder has to choose a `top` that
+matches the mesh's visible height.
 
 | Mover | On a standable prop |
 |---|---|
@@ -256,21 +254,20 @@ To put a prop or a `[[decor]]` on another object, use `on = "<id>"` with the id 
 or a decoration of the same map. Its lowest point is then on the support's top (a
 standable prop's `top`, or else the highest point of the support's mesh), and `offset[1]`
 raises it from there. You can therefore put a cup on a table without knowing the height of
-the table's mesh. A support may itself rest
-on another. The engine resolves it when the map loads, from the meshes'
+the table's mesh. A support can be on another support. The engine resolves it when the map loads, from the meshes'
 vertices ([`map_rest::rest_on`](../../crates/expansion-format/src/map_rest.rs)),
 and builds and runs the map from the resolved offsets; an `on` naming no item,
 or resting an item on itself, is a validation error.
 
 The placement is also checked
-([`map_rest::rest_issues`](../../crates/expansion-format/src/map_rest.rs)). An
-item whose base is more than `10` units over the highest ground under its
-footprint must be on the top of a support its footprint is over: a prop or
+([`map_rest::rest_issues`](../../crates/expansion-format/src/map_rest.rs)). An item whose
+base is more than `10` units above the highest ground under its footprint must be on the
+top of a support that is under its footprint: a prop or
 decoration (the floor-plane hull of its mesh, or a standable top's
 footprint), or a tile whose whole area is a wall box (a counter, a ledge).
-The support is the one holding the most of the item's footprint (of those
-holding as much, the one whose top is nearest its base), not the one under
-its origin, so a mesh built off its origin is judged where it draws.
+The support is the one that covers the largest part of the item's footprint; if several
+cover the same part, it is the one whose top is nearest to the item's base. The item's
+origin is not used, because some meshes are not centred on it.
 Otherwise it is reported:
 
 | Report | Means |
@@ -281,8 +278,7 @@ Otherwise it is reported:
 
 The base is the mesh's lowest point, except on a flat card - a picture
 drawn on one upright plane, a flame or a sprite tree, whose floor-plane
-hull has no area. Its lowest vertex says little about where the picture
-stands (`rugi`'s torch card, object 15, reaches 64 units below its origin,
+hull has no area. Its lowest vertex does not show where the picture appears to stand (`rugi`'s torch card, object 15, reaches 64 units below its origin,
 under the floor of any tile it is set on), so a card is read from its
 origin when it spans the origin, else from its nearer end
 ([`map_rest::visual_base`](../../crates/expansion-format/src/map_rest.rs)).
@@ -292,12 +288,11 @@ judged the same way, and each brush mesh or run is reported once, at its
 worst placement, with how many placements rest badly
 (`scatter[2].meshes[0] ("grass"), 14 placements, the worst floats ...`).
 A brush has no `on`. To fix it, change its `y`, or set `hangs = true` on the brush or the
-run (for sconces on the walls). Brush
-placements are judged, never supports.
+run (for sconces on the walls). Brush placements are checked but cannot be supports.
 
-A mesh's origin is not always its base: a retail mesh can be built standing
-well above its origin (a plant pot whose lowest vertex is `91` units up), so
-the check measures the vertices rather than trusting `offset[1]`. That needs
+A mesh's origin is not always its base: a retail mesh can be well above its origin (a
+plant pot whose lowest vertex is `91` units up), so the check measures the vertices and
+does not use `offset[1]`. That needs
 the meshes, so it runs where they are: the engine logs each report when it
 prepares the map (`expansion: map '<id>': rest: ...`), the disc-gated
 `expansion_rest_sample_disc` test lists the sample pack's, and the
@@ -305,10 +300,10 @@ validator warns with a resolver that measures meshes
 (`DiscResolver::mesh_shape`, which the workbench's disc catalog implements
 off each scene's geometry pack); without one it does not check this. An item or
 support whose mesh is not measured (a model asset in the workbench) is not checked either.
-[`map_rest::rest_report`](../../crates/expansion-format/src/map_rest.rs) is
-the editor's side of the same reading: each prop's and decoration's
-resolved height, base and top, and the surfaces under its footprint, most
-held first, with the `offset[1]` that rests it on each.
+[`map_rest::rest_report`](../../crates/expansion-format/src/map_rest.rs) gives the same
+information to the editor: each prop's and decoration's resolved height, base and top, and
+the surfaces under its footprint, the one with the largest overlap first, each with the
+`offset[1]` that puts the item on it.
 
 ## NPCs
 
@@ -342,8 +337,7 @@ idle clip, another record of the same bundle (id = record + 1).
 
 If the clips are left out, they come from the placement's own motion stream, if that
 installs a default-move record (op `0x17` `[move, anim]`,
-`legaia_scene_formats::man_motion::placement_default_move`): the actor
-rests in `move` and walks in `anim`, so `clip` takes the first and a
+`legaia_scene_formats::man_motion::placement_default_move`): the actor stands in `move` and walks in `anim`, so `clip` takes the first and a
 patrolling NPC's `walk_clip` the second
 (`expansion_map::fill_borrowed_npc_clips`, at entry). The placement's clip
 byte is not always the rest clip - Rim Elm's old man (`town01` placement
@@ -353,16 +347,16 @@ time in place and a patrol glides in its idle pose. A placement whose
 stream installs nothing keeps its clip byte.
 A placement's mesh is its model byte's entry of its scene's model pool and
 its clips are records of that scene's ANM bundle. A party member or save
-point (model byte `0xF0` and up) is always loaded, in the global pool, in any scene. Townsfolk of another scene than the base are carried in
-(`expansion_map::detail::NpcBank`): each model joins the map's pool right
-after the base scene's own models, its textures copied into free VRAM the
-way a [foreign mesh's](#meshes-from-other-scenes) are, and the borrowed
+point (model byte `0xF0` and up) is always loaded, in the global pool, in any scene. Townsfolk
+of another scene than the base are loaded with the map (`expansion_map::detail::NpcBank`):
+each model is added to the map's pool after the base scene's own models, and its textures
+are copied into free VRAM like those of a [foreign mesh's](#meshes-from-other-scenes), and the borrowed
 scene's ANM bundle stands in for the base scene's
 (`npc_catalog::scene_anm_bundle`), so the clip ids a pack writes for them
-are that scene's own. One bundle poses a map's townsfolk, so they come
-from one scene - the base, or one other - and a map borrowing from another
-scene cannot also keep the base scene's animated props (`base.scenery`);
-entry refuses either mix. The Thornwood's hermit is Rim Elm's old man; its base scene, the
+are that scene's own. A map uses one ANM bundle for all its townsfolk, so they must all
+come from the base scene or all from one other scene. With townsfolk from another scene, a
+map cannot also keep the base scene's animated props (`base.scenery`). Entry refuses a map
+with either combination. The Thornwood's hermit is Rim Elm's old man; its base scene, the
 West Voz Forest, has no townsfolk of its own.
 
 At entry the engine reads each NPC's placement off the disc
@@ -375,7 +369,7 @@ MAN, so nothing else uses these slots. From then on, the NPC is handled like a r
 | Draw | The live-scene placement list (`npc_catalog::live_scene_placements`, `catalog_live_scene_npcs`) both hosts build their NPC meshes and clips from, posed by the base scene's ANM bundle. |
 | Collision | Its anchor in `World::npcs.positions`: the moving-actor box (`FUN_801CFC40`'s branch for moving actors, ±40 units) blocks the player as a village NPC does. |
 | Talk | The facing probe (`FUN_801CF9F4`'s port) selects it when the player presses Cross; `World::trigger_field_interact` turns it to the player and passes the talk to the map. |
-| Patrol | A loop of scripted walk legs through the motion VM (`World::start_field_npc_motion`): tile, each waypoint, back, each leg cueing `walk_clip` the way a `4C 51` walk cues its move clip. A leg strolls at base step 4 (`PACK_PATROL_SPEED`), the pace most of `town01`'s wandering townsfolk walk at by their own walk-kernel operands: a pack map runs no MAN to give the leg one. At each stop the NPC returns to `clip` and waits `pause` ticks (`ActiveMap::patrol_tick`). A leg starts only while no dialogue is open. |
+| Patrol | A loop of scripted walk legs through the motion VM (`World::start_field_npc_motion`): tile, each waypoint, back, each leg cueing `walk_clip` in the same way as a `4C 51` walk starts its move clip. A leg is walked at base step 4 (`PACK_PATROL_SPEED`), the speed of most of `town01`'s wandering townsfolk. In retail the speed comes from the MAN, which a pack map does not run. At each stop the NPC returns to `clip` and waits `pause` ticks (`ActiveMap::patrol_tick`). A leg starts only while no dialogue is open. |
 
 Talking to an NPC raises the quest event `Talked(id)`
 (`World::expansion_talked`), so a quest naming the NPC as `giver` or in a
@@ -389,20 +383,20 @@ a `cards.toml` `[[dealers]]` id the dealer's counter
 (`World::open_card_dealer`, the `card_dealer` trigger's path); an id that is
 both opens the item shop. It says its `line` only when the counter cannot
 open.
-While its `requires` gate is shut the NPC says nothing and opens no shop
-(the talk still counts as `Talked(id)`); once its `after` gate holds it says
+While its `requires` condition is not met the NPC says nothing and opens no shop (the talk
+still counts as `Talked(id)`); once its `after` condition is true it says
 `line_after` in place of `line` (`ActiveMap::talk_gated`). An NPC with a
 `cutscene` plays that `cutscenes.toml` cutscene in place of its line
-([`expansion-pack-cutscenes.md`](expansion-pack-cutscenes.md)). One whose
-`present` gate is shut is off the map for the visit - parked on retail's
-off-map hide box (`World::expansion_hide_absent_npcs`) - until a cutscene's
-`show` step brings it on.
+([`expansion-pack-cutscenes.md`](expansion-pack-cutscenes.md)). One whose `present`
+condition is not met is not on the map for this visit (it is at the off-map position
+retail uses for hidden actors, `World::expansion_hide_absent_npcs`), unless a cutscene's
+`show` step shows it.
 
 ### NPC clip postures
 
-A clip id does not indicate the pose it plays. A borrowed placement's ANM bundle holds
-standing idles, gestures, walk cycles and seated poses side by side, and a seated clip on a
-bare tile draws an NPC sitting on air (the `koin1` slot players' own clip is one). The posture
+A clip id does not indicate the pose it plays. A placement's ANM bundle can contain
+standing idles, gestures, walk cycles and sitting poses, and an NPC with a sitting clip on
+an empty tile seems to sit in the air (the `koin1` slot players' own clip is an example). The posture
 table
 ([`legaia_expansion_format::npc_postures`](../../crates/expansion-format/src/npc_postures.rs),
 `crates/expansion-format/data/npc_postures.toml`) lists, for each placement of the scenes
@@ -415,9 +409,8 @@ applies each clip frame by frame to the placement's mesh, as both hosts draw it,
 three measurements from the vertices: the clip's
 mean height, how far its lowest point rises above the model's standing
 floor, and how far the lower body travels from frame 0. The model's
-standing height and floor are the upper quartile over its clips: a bundle
-mixes clips authored for other rigs of the same bone count, whose origins
-sit at other heights, so the reference is the model's own clips rather
+standing height and floor are the upper quartile over its clips: a bundle also contains
+clips made for other rigs with the same bone count, whose origins are at other heights, so the reference is the model's own clips rather
 than the actor origin.
 
 A clip made for another rig with the same bone count puts this model's parts at that rig's
@@ -432,8 +425,8 @@ table. Clips made for other rigs measure 0.45 and up. The check covers only the 
 clip with a correct head but badly placed limbs, or with the body flat in the floor, still
 passes. Clips that look wrong in this way in a front render of the posed model are listed in
 `npc_posture::EXCLUDED` and left out of the table: koin1 clip 56 on every
-placement (it lays the townsmen flat), and the limb-flinging clips of
-koin1 placements 4 and 14. A screenshot of the NPC is the final word.
+placement (the townsmen lie flat), and the clips with badly placed limbs of
+koin1 placements 4 and 14. If in doubt, look at a screenshot of the NPC.
 
 | Pose | Rule |
 |---|---|
@@ -469,15 +462,16 @@ geometry pack after the pack's own meshes, so box `k` is pack mesh
 `geometry_len + k`, where `geometry_len` is the pack's length as the field
 load's descriptor walk registers it
 (`scene_resources::field_geometry_pack`). Each wall tile is a decoration cell with that
-mesh, and both hosts draw it like any other decoration cell. A scene whose geometry the descriptor walk cannot
-enumerate has no length to append to, and a box on it is refused at entry.
+mesh, and both hosts draw it like any other decoration cell. If a scene's geometry cannot
+be listed from its descriptors, the pack length is unknown and no box can be appended. A
+box on such a scene is refused at entry.
 A tile has one cell mesh, so a style cannot have both a `mesh` ground and a `wall`.
 
 A wall cell draws at the mean of its four corner tiles' floor heights, as
-every decoration cell does, so a box on the edge between two floors would
-stand clear of the lower one. The box reaches on down to its cell's lowest
-corner (`wall_box_tmd_from`), which is what lets a wall take the tier of
-the floor on its north or west side: tiers are corner heights
+every decoration cell does, so a box on the edge between two floors would leave a gap
+above the lower one. The box therefore extends down to its cell's lowest corner
+(`wall_box_tmd_from`). For this reason a wall should have the tier of the floor on its
+north or west side: tiers are corner heights
 ([Tiers are corner heights](#tiers-and-corner-heights)), so a wall on
 another tier than that floor would tilt the floor's last row up or down
 into it, while the wall's own cell can slope unseen under its box. A wall
@@ -576,22 +570,21 @@ any with `repeat = true`. A save resumed on the map plays none. While a cutscene
 map's zones and exits do nothing (`ActiveMap::observe`).
 | `{ kind = "sound", sound = S }` | plays a retail cue or a pack sound (`World::expansion_play_sound`; [audio](expansion-pack-audio.md#map-sound-triggers)) |
 
-`once = true` fires a trigger once **ever**: firing raises the pack flag
+`once = true` fires a trigger once **ever**: firing sets the pack flag
 `map.<map id>.<trigger id>` (`map.<map id>.<index>` for a trigger with no id),
 which is saved with the pack's progress, and a trigger whose flag is set does not fire on
 later visits. Quests can read the flag like any other.
 
-`press = true` makes a trigger something the player examines rather than
-a tile that fires on entry: walking onto it fires nothing, and the action
+`press = true` is for a trigger that the player examines: walking onto it fires nothing, and the action
 button fires it while the player stands on it or faces it from the next tile
 (`ActiveMap::press_gated`, asked by the field interaction probe once no NPC
 or prop answers the press, `World::expansion_press_triggers`). Objects (a
-brazier, a bell, a notice board) and quest givers that are not NPCs want
-it; walk-on triggers are for what has to happen as the player arrives, and
-a line the player did not ask for reads best as a `toast`.
+brazier, a bell, a notice board) and quest givers that are not NPCs should use it. Use
+walk-on triggers for events that must happen when the player arrives. A line that the
+player did not ask for is best shown as a `toast`.
 
-A trigger with a `requires` gate fires only while it holds; a shut trigger
-fires nothing and spends no `once`, so it fires on the first entry after it
+A trigger with a `requires` gate fires only while the condition is true. A shut trigger
+does not fire and does not use up its `once`, so it fires on the first entry after it
 opens.
 
 ### Rest points
@@ -599,11 +592,10 @@ opens.
 `kind = "rest"` restores every roster member's HP and MP to full
 (`World::revive_party_full`, the game-over Retry's restore) for `cost` gold.
 If the party has less gold than `cost`, a toast says so and nothing changes. With
-`save = true` the save screen follows: the rest arms the menu press a
-retail save point's op `0x49` sub-op `1` arms (`World::record_op49_park`),
-which each host answers by opening the pause menu on the card screen, as it
-does for a save point in a retail scene. `World::expansion_rest` holds the
-rule.
+`save = true` the save screen follows: the rest makes the same request as a retail save
+point's op `0x49` sub-op `1` (`World::record_op49_park`), and each host then opens the
+pause menu on the card screen, as it does for a save point in a retail scene. The rule is
+in `World::expansion_rest`.
 
 ### Gates
 
@@ -666,9 +658,8 @@ retail walk-on trigger dispatcher
 arrival `tile` is in the same space, so a map's exit can lead to a tile next to its own
 entrance.
 
-An entrance fires the way a zone does: on a step onto its rectangle from
-outside it, while the gate holds, in a plain field tick the player walks
-freely (no pack map, no scene change parked, no dialogue or cutscene holding
+An entrance fires like a zone: when the player steps onto its rectangle from outside it
+and the condition is true. The player must be walking freely in the field (no pack map, no scene change parked, no dialogue or cutscene holding
 the player). At any other time the last tile is not kept, so arriving on an entrance
 (through a door, after a battle, after a Load) does not fire it. A shut entrance stays
 shut until the player steps off and back on after it opens.
@@ -677,8 +668,8 @@ shut until the player steps off and back on after it opens.
 
 Pick a rectangle the scene's walk reaches and that no retail trigger shares:
 a retail door's walk-on tile fires its own record on the same step. The
-validator checks the scene coordinate, the tile range, the spawn and the
-quests `requires` names; it cannot see the scene's walls without the disc.
+validator checks the scene coordinate, the tile range, the spawn and the quests in
+`requires`. Without the disc it cannot check the scene's walls.
 
 The pause menu's **Travel** page (the Journal, Select on the root list)
 enters a pack map the party has been to on this save directly, and also lists a map not
@@ -746,9 +737,8 @@ no RNG - and its result is the same as what the entry would build, so an entry f
 cache is bit-identical to one without it
 (`crates/engine-scene-host/tests/expansion_map_preload_disc.rs`). Since a
 prepared map is a function of the disc, the map's definition and the pack's
-assets alone, a new version of the pack - a hot reload - keeps every
-prepared map whose definition it leaves equal, when its assets are equal
-too; the rest of the cache goes, as does every preparation under way. An
+assets alone, a new version of the pack - a hot reload - keeps every prepared map whose
+definition and assets are unchanged; the rest of the cache goes, as does every preparation under way. An
 edit to one map of a pack therefore re-prepares that map and nothing else.
 Retail scene entry is untouched.
 
@@ -763,7 +753,7 @@ two builds within a byte budget). The browser page keeps each static
 environment mesh it uploaded under the mesh's content key
 (`LegaiaRuntime::field_mesh_key`: the TMD's bytes and the VRAM it samples)
 and uses it again in the next scene build.
-Every one of these hands back what a fresh derivation makes; the play page's
+Each of these returns the same result as a new computation; the play page's
 `isles_map_entry_cost` measurement (`crates/web-play`) hashes everything an
 Isles map's build makes, before and after a hot reload, and asserts the two
 equal.
@@ -818,16 +808,15 @@ geometry packs the sample pack borrows from (`town01`, `vell`, `rugi`,
 | `tris` | Triangles it draws. |
 | `note` | What it looks like and where it can be used: an interior wall open at the back, a black occluder block that is not a prop, a card visible from one side only. |
 
-The numbers are measured off the disc and the labels are hand-written from a
-contact sheet: `legaia-engine mesh-catalog --scene <s> --catalog <file>
+The numbers are measured from the disc and the labels are written by hand from a contact
+sheet: `legaia-engine mesh-catalog --scene <s> --catalog <file>
 --sheet-dir <dir>` measures each scene's pack (`legaia_engine_export::mesh_catalog`),
 merges the measurements into the file keeping every label already there,
 and draws a numbered sheet of the meshes (a red corner marks a `solid` one)
 to read new labels from. The sheet draws disc meshes and stays local; the
 file holds labels and numbers only. A disc-gated test checks the committed
-sizes against the disc. It sits beside the [posture table](#npc-clip-postures):
-that one says what a borrowed NPC's clips are, this one what a borrowed
-mesh is.
+sizes against the disc. The [posture table](#npc-clip-postures) gives the same kind of
+information for the clips of a borrowed NPC.
 
 ## Model assets
 
@@ -864,8 +853,7 @@ strip.
 
 A tile can have one prop but any number of decorations. Decorations do not block the
 player, unless they are marked `solid` (`[[decor]]`, a `[[scatter]]` brush, an `[[edges]]`
-run): a solid decoration closes its mesh's footprint as a solid prop does
-([Solid props](#solid-props)) - an orchard, a fence line, a market stall
+run): a solid decoration blocks the area of its mesh, as a solid prop does ([Solid props](#solid-props)) - an orchard, a fence line, a market stall
 the player walks round. When the map loads, all decorations of a tile are combined
 ("baked") with the tile's own cell mesh (if any) into one mesh
 ([`tmd_ops::bake`](../../crates/engine-scene/src/expansion_map/tmd_ops.rs)). Both hosts
@@ -953,8 +941,7 @@ A forest scattered on the thicket that walls a path in stands its trees on
 the camera's side of the path as well, and from the follow camera - which
 stands on a map's `-Z` side (rows shrinking, the top of the painter's
 grid) looking toward `+Z` - those
-trunks and canopies cover the path and the player. A brush's `clearance`
-keeps them off:
+trunks and canopies cover the path and the player. A brush's `clearance` prevents this:
 
 ```toml
 [[scatter]]
@@ -1003,8 +990,9 @@ A decal is a flat textured polygon in the floor plane - a crack, a moss
 patch, a stain, a rune - built when the map loads
 (`expansion_map::decal_tmd`) and baked into its tile's cell like any decoration, with both
 windings so that it is visible from both sides. A rectangle shows the whole span of cells;
-a polygon shows the span's inscribed circle. Its texture is in the base scene's VRAM. A decal also caps a mesh: the Atrium's pillars
-carry octagonal stone decals at their tops.
+a polygon shows the span's inscribed circle. Its texture is in the base scene's VRAM. A
+decal can also cover the top of a mesh: the Atrium's pillars have octagonal stone decals
+on top.
 
 The Sky Gardens Tower's pillars are an example of why: their top faces are
 authored as untextured `G4` primitives with colour `[0, 0, 0]` (the tower's
@@ -1026,9 +1014,8 @@ animate = [
 
 Each animator is a pure function of `World::frame`
 ([`legaia_engine_expansion::map_detail::pose`](../../crates/engine-expansion/src/map_detail.rs));
-`phase` is a fraction of the period. A prop's animators compose in list
-order. The pose reaches both hosts through the placed-draw tables they
-already fold in every frame - `World::object_draw_turn_matrices` (turn about
+`phase` is a fraction of the period. A prop's animators are applied in list order. Both
+hosts read the pose from the placed-draw tables that they already apply in every frame - `World::object_draw_turn_matrices` (turn about
 the draw's origin) and `World::object_draw_displacements` (move) - under a
 record key of the prop's own (`expansion_map::PROP_RECORD_BASE + n`, past
 every retail bind record), which the hosts give the prop's draw from
@@ -1047,10 +1034,9 @@ hosts (the base scene's ANM bundle, the hosts' clip players):
   (or `clip`) on its tile, has no entry in the NPC position table, so nothing collides
   with it and the player cannot talk to it, and needs no line (`World::install_expansion_npcs`). Its
   model comes from the base scene, like that of any pack NPC.
-- `base = { ..., scenery = true }`: every placement of the base scene's MAN
-  that neither talks nor leads anywhere and carries a clip is seated as
-  scenery where its MAN header places it
-  (`expansion_map::base_scenery`), in placement slots after the map's own
+- `base = { ..., scenery = true }`: every placement of the base scene's MAN that has a
+  clip but does not talk or lead anywhere is added as scenery at the position in its MAN
+  header (`expansion_map::base_scenery`), in placement slots after the map's own
   NPCs. Without this, a kept retail room has no movement, because a pack map does not run
   the MAN. Spawn scripts do not run either, so a prop that a retail script moves stays at
   its header position, facing sector 0.
@@ -1074,13 +1060,10 @@ light = { color = [255, 150, 70], radius = 560, height = 0, flicker = 0.25, peri
 
 `mood` replaces the base scene's mood while the time of day is `Auto`; a time chosen by
 the player (`F8`) takes precedence. A lamp sits at its tile
-centre plus `offset` above the floor; a prop's light rides the prop's
-animated move. `flicker` is the depth of a flame-like waver
-(`map_detail::flicker_gain`), deterministic per lamp. `breathe` is the depth
-of a slow, even swell and fade every `breathe_period` frames (default
-`240`; `map_detail::breathe_gain`): a living glow rather than a flame. Each
-light starts at its own place in the breath, so a row of them ripples
-instead of pulsing together. A light may carry both; the two strengths
+centre plus `offset` above the floor; a prop's light moves with the animated prop. `flicker` is the depth of an irregular, flame-like change in brightness (`map_detail::flicker_gain`), deterministic per lamp. `breathe`
+is the depth of a slow, regular change in brightness every `breathe_period` frames (default
+`240`; `map_detail::breathe_gain`): a living glow rather than a flame. Each light starts
+at its own point in the cycle, so the lights in a row do not pulse together. A light may carry both; the two strengths
 multiply.
 
 ```toml
@@ -1096,7 +1079,7 @@ lamp.
 
 With enhanced lighting off the map renders retail-faithful: baked texel
 colours through the depth cue, no light at all. Placed lamps then draw
-nothing; a torch's flame still reads because its glow is in the art. An
+nothing; a torch's flame is still visible because its glow is in the texture. An
 emitter marked `with_lighting = true` ([Particles](#particles)) belongs to the same layer
 and also draws nothing.
 
@@ -1143,13 +1126,12 @@ before they upload VRAM again), from a copy of the original words. Every primiti
 boxes, the base scene's own meshes. `cycle` rotates palette entries
 (water, lava, conveyor lights); `hsv` runs the entries through the retail
 mode-3 HSV cell kernel (`FUN_80019D50`'s port,
-`engine-field::clut_cell_fx::apply_hsv_cell`); `tint` recolours entries once and holds them: a
+`engine-field::clut_cell_fx::apply_hsv_cell`); `tint` recolours entries once and keeps them: a
 static hue turn and brightness shift through the same kernel, then a
-per-channel multiply (`psx_tim::tint::tint_bgr555`), so a kept room's
-art takes the map's mood; `scroll` rotates an atlas
-cell's texels by whole texels, wrapping, at any page depth - texture
-flowing over still geometry; a floor that itself moves is a
-[ground motion](#living-ground). The words are in the base scene's VRAM, unless the
+per-channel multiply (`psx_tim::tint::tint_bgr555`), so a kept room's textures match the
+map's mood; `scroll` rotates an atlas
+cell's texels by whole texels, wrapping, at any page depth, for a texture that flows over
+fixed geometry; for a floor whose geometry moves, use a [ground motion](#living-ground). The words are in the base scene's VRAM, unless the
 material has `from`:
 
 ```toml
@@ -1201,10 +1183,9 @@ bend whole meshes, its flesh walls among them.)
 
 A ground motion uses the same mechanism, set per legend character
 ([`legaia_expansion_format::ground_motion`](../../crates/expansion-format/src/ground_motion.rs)).
-The map's own tiers keep their rungs; each motion takes **free rungs** of
-the sixteen, one per phase step for every tier its characters stand on,
-from the top of the ladder down, each resting at the height of the tier it
-stands in for (`MapDef::floor_ladder` fills them). The field image writes
+The map's own tiers keep their rungs; each motion uses **free rungs** of the sixteen, one
+per phase step for every tier on which its characters occur, from the top of the ladder
+down, each with the rest height of the tier it stands in for (`MapDef::floor_ladder` fills them). The field image writes
 each moving tile's collision nibble as its phase rung, and every tick the
 world sets the rungs to rest height plus the wave
 (`ActiveMap::ground_motion_ladder`, in `World::tick_field_timer_actors`
@@ -1228,9 +1209,8 @@ The ground moves as in retail. This has three effects:
 
 - Walk height moves with it. The party stands on the drawn surface and moves with it. A
   walkable floor should move only a little (the validator warns above 24 units).
-- The edge tilts: a ground vertex takes its corner tile's rung, so a
-  still tile beside a moving one leans toward it over its own width rather
-  than tearing from it.
+- The edge tilts: a ground vertex has the height of its corner tile, so a still tile next
+  to a moving one slopes toward it over its own width, and no gap opens between them.
 - Placed props stand still: a prop's height is set once at spawn, as a
   retail placed object's is; decorations on a moving tile move with it.
 
@@ -1239,9 +1219,8 @@ have ground motion. A map that uses its base scene's ladder has no rest heights 
 around. The validator reports an error for both, and also when the ladder has too few free
 entries for the phase steps.
 
-Genesis Tower's Atrium dais pulses out from the Warden's Stone
-(`ripple`); the Ember Stair's lava moats, runs and slag trough heave
-(`swell`). For a texture that flows over fixed geometry (the terrain's water, a
+Genesis Tower's Atrium dais ripples outward from the Warden's Stone (`ripple`); the Ember
+Stair's lava moats, runs and slag trough rise and fall (`swell`). For a texture that flows over fixed geometry (the terrain's water, a
 waterfall), use a `scroll` material. Retail's own water works this way (the CLUT-walk table and the render-mode-4 rect
 scroller, [`field-ambient-fx.md`](../subsystems/field-ambient-fx.md)).
 
@@ -1286,36 +1265,33 @@ rather than a sheet hung in nothing. `shade` darkens both the
 `texel * colour / 128` way; an [animated material](#animated-materials) on the ground's
 cell also animates the drop, for example a lava floor far below a stair.
 
-It is drawn, never walked: the tiles it covers are walls already (void
-tiles and everything off the map). It goes in through the decoration-cell
-path ([`expansion_map::surround`](../../crates/engine-scene/src/expansion_map/surround.rs)):
-a cell that already draws something - a kept retail cell, a wall, a
-decoration - keeps it, and one shared record serves every cell of the
+It is only drawn; nobody can walk on it, because the tiles it covers are walls already (void
+tiles and everything off the map). It is added as decoration cells
+([`expansion_map::surround`](../../crates/engine-scene/src/expansion_map/surround.rs)): a
+cell that already draws something (a kept retail cell, a wall, a decoration) keeps it, and one shared record serves every cell of the
 same bordered sides and floor height (a cell is drawn at its corners' mean tier height, so
 the mesh contains the rest of the drop). This uses only a few of the map's object records. A terrain draws its own `skirt` instead, and the
 validator warns if a terrain map has a surround.
 
-A pack map's ground cells carry the depth-sort bit `0x8000`
-([`CELL_GROUND_DEPTH_SORTED`](../../crates/scene-formats/src/field_objects.rs)),
-which few retail floors do. A cell without it goes into the ground pass's
+A pack map's ground cells have the depth-sort bit `0x8000` set
+([`CELL_GROUND_DEPTH_SORTED`](../../crates/scene-formats/src/field_objects.rs)), unlike
+most retail floors. A cell without it goes into the ground pass's
 far bucket and draws under every other primitive whatever its depth -
 harmless when nothing lies below the floor, but from the follow camera the
 drop past the map's far edge projects onto the floor rows in front of that
 edge, and a far-bucket floor let the drop and its faces paint over them.
-Sorted by its own depth, the floor covers what lies under it.
+When the floor is sorted by its own depth, it covers what is under it.
 
-An interior's far walls stop where the follow camera still looks: past
-their tops it frames the clear colour, a black sky over a room that has
-none. `backdrop` stands a wall round the drop, `distance` tiles past the
+The far walls of an interior can end inside the follow camera's view, and a black area is
+then visible above them. `backdrop` puts a wall around the drop, `distance` tiles past the
 map's rectangle along each of its `sides` (`n` is `-Z`, `e` `+X`, `s` `+Z`,
 `w` `-X`), rising from the drop to `height` above tier `0` and facing the
-map: the tower's outer wall behind the room's own. The follow camera
-stands on the map's `-Z` side, so the default `"esw"` leaves that side open
-rather than walling the camera out. Its faces draw at `shade` and darken
-over their top two fifths to `fade` (`0`, black, by default), so a top in
-view fades into the dark instead of ending on a line. The faces ride the
-surround's own cells, one record for each shape, and are drawn, never
-walked. The validator holds `height` to `1..=4096`, `distance` to
+map: the tower's outer wall behind the room's own. The follow camera is on the map's `-Z`
+side, so the default `"esw"` leaves that side open and the wall does not block the
+camera's view. Its faces draw at `shade` and darken
+over their top two fifths to `fade` (`0`, black, by default), so a visible top fades into
+the dark instead of ending in a hard line. The faces are part of the surround's cells, one
+record for each shape, and are only drawn. The validator holds `height` to `1..=4096`, `distance` to
 `1..=reach` and `sides` to those four letters.
 
 ## Ceiling
@@ -1344,8 +1320,7 @@ rectangle at `height`, in pieces of 4 x 4 tiles
 wound to face down. Back faces are not drawn in the field, so the underside is visible
 only to a camera below it. The follow camera looks down on a room
 from above its walls (the tower floors' eye stands 700 to 1700 units up),
-so it never sees the underside and is never walled out by it, whatever the
-distance preset; and the camera-occlusion gate leaves out any flat face
+so it never shows the underside and is never blocked by it, at any distance preset; and the camera-occlusion gate leaves out any flat face
 seen only from beneath
 ([`FieldOccluders`](../../crates/engine-scene/src/field_occlusion.rs)), so
 a ceiling between the eye and the player does not arm the fade. Usually `height` is above
@@ -1382,14 +1357,14 @@ Each particle is a camera-facing sprite, drawn in the same field screen-effect s
 retail fog sheets (`HostView::fog_prims`, which both hosts call), projected by the same
 field view (`World::expansion_particle_quads`). Its whole life is a pure
 function of the emitter's seed, its index and `World::frame`
-(`map_detail::Emitter::particle`): no state, no random stream, so particles
-draw the same on both hosts and in every run, and a replay never sees them.
+(`map_detail::Emitter::particle`): it has no state and uses no random stream, so particles
+are the same on both hosts and in every run, and a replay never sees them.
 The kinds are presets of the other fields - embers rise and fade, sparkles
 hang and twinkle, dust drifts, leaves fall and sway, drips fall, smoke
 swells - any of which the file overrides. An emitter `with_lighting`
-belongs to the enhanced-lighting layer, the motes round a glowing lamp: the
-hosts pass their enhanced-lighting switch to the pass
-(`HostView::fog_prims`), and with it off the emitter draws nothing.
+belongs to the enhanced-lighting layer (for example the motes around a glowing lamp). When
+the host's enhanced-lighting switch is off, the emitter draws nothing
+(`HostView::fog_prims`).
 
 The sprites are the engine's own: four `16 x 16` 4bpp shapes (a soft dot, a
 spark, a leaf, a drop) drawn at load into free VRAM
@@ -1425,22 +1400,22 @@ lighting on (`HostView::beam_prims`, called beside `fog_prims` with each
 host's lighting toggle), and with it off no beam is drawn, so the faithful frame is
 unchanged.
 
-The shaft is a camera-facing ribbon round its axis, through the field
-screen-effect pass: a grid of additive (ABR 1) Gouraud quads whose corners
-carry the falloff - dark at both edges, and along the length the
+The shaft is a camera-facing ribbon around its axis, drawn in the field screen-effect
+step: a grid of additive (ABR 1) Gouraud quads, with the falloff in the corner colours -
+dark at both edges, and along the length the
 `profile`: `fall` fades in below the top and softens a little toward the
 foot, `rise` is brightest at the foot and fades out upward. Each corner has the scene
 depth of its axis point, so a wall or a pillar in front
-of the beam hides it. A `fall` beam with `pool` lays a soft diamond of
-light on the floor round its foot. The motes are the
+of the beam hides it. A `fall` beam with `pool` draws a soft diamond of light on the floor
+around its foot. The motes are the
 [particle sheet](#particles)'s soft dot, additive; a map with beams loads
 the sheet whether or not it has emitters. A beam costs a few dozen screen
 quads and no VRAM of its own, so several on one map cost little.
 
 A beam has no state: the lean, the breath and every mote are pure
 functions of the definition and `World::frame` (`BeamDef::shaft`,
-`BeamDef::mote`), the same on both hosts and without effect on a replay. A
-negative `offset[1]` sinks the foot below the floor: with
+`BeamDef::mote`), the same on both hosts and without effect on a replay. A negative
+`offset[1]` puts the foot below the floor: with
 `profile = "rise"` in a pit it is a glow far below. The follow camera looks into a pit at
 an angle, so the near rim hides the deep part below it. A glow is easiest to see with its
 foot a few hundred units down, toward the pit's far side, and with a long rising shaft. The validator holds
@@ -1454,8 +1429,8 @@ foot a few hundred units down, toward the pit's far side, and with a long rising
 A void tile inside the map is a wall for every mover and draws the
 [surround](#surround)'s drop, so a walkway over a pit is walkway tiles
 with void tiles beside them: collision stops the player at the edge and
-the walk height is the walkway's own tier. Two fields make the drop read
-as what it is:
+the walk height is the walkway's own tier. Two fields make the drop look like a pit or
+like water:
 
 ```toml
 [surround]
@@ -1474,10 +1449,10 @@ fade = 4
 `fade` shades the edge faces from `shade` at their top to `fade` at the
 drop and draws the drop's ground at it, so a pit's walls go down into the
 dark; without it the faces and ground keep the flat `shade` they always
-had, byte for byte. A region gives the void tiles inside its rectangle a
-drop of their own - the first region holding a tile wins, and tiles in
-none take the surround's - so one map carries a deep shaft beside a
-walkway and a shallow edge elsewhere. A region's records are shared like
+had, byte for byte. A region gives the void tiles inside its rectangle a separate drop. If
+a tile is in several regions, the first one applies; a tile in no region has the
+surround's drop. One map can therefore have a deep shaft next to a walkway and a shallow
+edge elsewhere. A region's records are shared like
 the surround's: one per shape.
 
 For water around a jetty or a platform on stilts, use a shallow region: a `depth` a
@@ -1559,7 +1534,7 @@ gives them: a prop's record carries the surface under it in its `+0x02`
 lift, a decoration bakes it into its vertices, NPCs, lamps and emitters
 sample the floor at run time. A standable top is still used where it is higher.
 
-Steepness is collision: every `64 x 64` sub-cell whose heights span more
+Steep ground blocks movement: every `64 x 64` sub-cell whose heights span more
 than `max_step` is a wall quarter, and so is one whose centre lies more
 than `water.wade` under the water (`MapDef::terrain_walls`, OR-ed into the
 style's own quarters) - unless a standable prop's top at or above
@@ -1576,9 +1551,9 @@ The terrain is drawn as decoration cells, like other decorations on both hosts
 map tile gets a mesh of its quads (an edge tile also includes the skirt beyond it), baked
 with the tile's decorations into its cell, so neither host needs new drawing code. A tile's style draws no flat ground; its `wall`
 or `mesh` ground is lifted onto the tile's lowest corner and baked in
-too. On a map with more tiles than free records, the cells are chunked as
-any decorated map's are; a cell whose anchor holds a placed prop anchors
-on another of its tiles, so the ground under a prop still draws.
+too. On a map with more tiles than free records, the cells are grouped as on any decorated
+map; if a cell's anchor tile has a placed prop, another of its tiles is the anchor, so the
+ground under a prop is still drawn.
 
 | Layer | What draws |
 |---|---|
@@ -1590,16 +1565,16 @@ on another of its tiles, so the ground under a prop still draws.
 Materials: a material paints the tile characters in `chars` with one
 of its `cells` (atlas cells of the base scene's VRAM, as a `texture`
 ground names them; cells may mix palettes), picked per tile; a tile whose
-character no material names paints with its style's `ground` texture. A
-quad takes the material with the highest weight at its centre - the four
-nearest tile centres' materials, bilinear - after a noise of `blend`
-width, so a boundary is a dithered, organic edge about a tile wide rather
-than the tile grid's step. Each tile turns and mirrors its cell one of
-eight ways (`rotate`, on by default) against visible repeats.
+character no material names paints with its style's `ground` texture. A quad has the
+material with the highest weight at its centre (bilinear between the four nearest tile
+centres' materials, plus noise of `blend` width), so a boundary is an irregular, dithered
+edge about a tile wide rather
+than the tile grid's step. Each tile turns and mirrors its cell in one of eight ways
+(`rotate`, on by default) to hide repeats.
 
-Soft boundaries: where the runner-up material's weight is within
-`soften` (default `0.3`) of the winner's, the triangle also carries the
-runner-up's cell half-blended over it (`0.5B + 0.5F`, through an STP copy
+Soft boundaries: where the weight of the second material is within `soften` (default
+`0.3`) of the first's, the triangle also has the second material's cell half-blended over
+it (`0.5B + 0.5F`, through an STP copy
 of its palette). The overlay uses the ground's own vertices, so it is emitted before the
 ground. For two coplanar primitives the earlier one is drawn on top, as with retail's
 ordering table, and the hosts' depth-tested drawing of coplanar faces follows the same
@@ -1609,31 +1584,29 @@ steeper than `cliff.slope` (rise over run) has the cliff material.
 
 Depth: `abyss = { from = -60, to = -700, shade = 0.06 }` darkens
 the ground below `from` toward the brightness factor `shade` at `to` and
-below (`AbyssDef::factor`, a smoothstep over the vertex colours), so a
-sculpted pit's walls fade into the dark as they go down rather than
-holding the brightness of the floor above. A glow far below is a
-`rise` [light beam](#light-beams) whose foot sits on the pit's floor.
+below (`AbyssDef::factor`, a smoothstep over the vertex colours), so a pit's walls fade into the dark as they go down rather than
+holding the brightness of the floor above. For a glow far below, use a `rise`
+[light beam](#light-beams) with its foot on the pit's floor.
 The validator holds `to` below `from` and `shade` to `0..=1`.
 
 Boundary detail: a quad is `32` units across (at `resolution = 4`), so a material boundary
 has steps of `32` units, whatever the noise is.
 With `detail = 2` or `4`, a quad whose triangles or corners have different materials is
 divided into `detail x detail` sub-quads. Each triangle chooses its material at its own
-centroid (`TerrainSurface::fine`), so the boundary has steps of `16` or `8` units. The sub-quads lie on the quad's own two
-triangles - split as the quad is, heights and vertex colours interpolated
-over the triangle they fall in - so the surface, and the floor the player
+centroid (`TerrainSurface::fine`), so the boundary has steps of `16` or `8` units. The
+sub-quads are on the quad's own two triangles (split like the quad, with heights and
+vertex colours interpolated over the triangle that contains them), so the surface, and the floor the player
 walks, are unchanged; only boundary quads pay the extra triangles. A
-sub-quad samples only a few texels, and the hosts drop a prim whose texels
-are all zero words (their test for an unwritten page), so a quad any of
-whose sub-prims would read that way against the map's VRAM draws whole
-(`MeshLibrary::terrain_vram`).
+sub-quad samples only a few texels, and the hosts do not draw a primitive whose texels are
+all zero words (their test for an unwritten page). If this would happen to any
+sub-primitive of a quad in the map's VRAM, the quad is not divided (`MeshLibrary::terrain_vram`).
 
 `detail_reach` limits the area in which boundaries are drawn in full to that many tiles
 (Chebyshev distance) from the walkable floor (tiles neither void nor fully walled). For a
 skirt quad, the distance beyond the map's edge is added. Outside this area a quad keeps
-its own two triangles' materials, with no subdivision and no soft overlay. A forest's thicket or a cliff band is ground seen only
-from afar and through what stands on it, where the finer boundary is
-triangles nobody sees; `0` (the default) draws every boundary in full.
+its own two triangles' materials, with no subdivision and no soft overlay. The ground of a
+forest's thicket or of a cliff is seen only from far away and is mostly covered, so a
+finer boundary there would not be visible; `0` (the default) draws every boundary in full.
 
 Textures from another scene: a material, the `cliff` or the `water` can use atlas cells
 from another retail scene's VRAM with `from = "<scene>"`:
@@ -1652,7 +1625,7 @@ then uses the copies (`MeshLibrary::terrain`); a cell or palette that two materi
 is copied once. It works like the `from` of animated materials. A map whose base scene has
 few palettes can use it to get the ones it needs.
 
-Vertex colours carry what a blend would: each vertex's colour is the
+Vertex colours make the transitions smoother: each vertex's colour is the
 material tints (`tint`, `128` = the texel as is) blended by the same
 weights, times a low-frequency brightness noise (`variation`), times the
 baked sun (`sun`, `shading`), so a slope that faces away from the sun is darker even with
@@ -1669,9 +1642,8 @@ black away from the line. Its four depth bands get brighter one after the other,
 first, every `surf` frames (`terrain::surf_level`, written by
 `World::step_expansion_materials`), so a wave seems to move toward the beach.
 
-Decals on a terrain drape over it: the polygon is cut into pieces
-about `32` units across and each vertex stands on the ground under it
-(`expansion_map::decal_tmd_draped`), relative to the ground at the decal's
+Decals on a terrain follow its surface: the polygon is cut into pieces about `32` units
+across, and each vertex is put on the ground under it (`expansion_map::decal_tmd_draped`), relative to the ground at the decal's
 centre where the bake stands it, so a decal on a slope follows the slope.
 Off a terrain a decal is one flat polygon, as before.
 
@@ -1685,8 +1657,8 @@ One map is one field grid: at most `120 x 120` tiles of `128` world units
 (`MAX_MAP_TILES`; the grid is `128` a side and the map keeps a margin row below it). That
 is about 15,000 units a side, larger than any retail room. Two limits apply to its
 contents: `508` object records (`4..=511`; ground textures,
-walls, props and decorated cells share them; decorations fall back to
-baked cells when they run out) and the VRAM the base scene leaves free for
+walls, props and decorated cells share them; when they run out, decorations are combined
+into baked cells) and the VRAM the base scene leaves free for
 foreign meshes and model textures. A world larger than one grid needs several maps
 connected by `exits` with `to = { kind = "map" }`; a map exit enters at
 once, with no streaming.
