@@ -36,8 +36,8 @@ drive answered sooner (`DriveHold`) count in neither. A pair inside a screen fad
 
 A pair that is one pass off looks like an engine fault, so each pair is checked in two ways.
 
-- The battle frame driver draws `rand()` at the head of every pass, so two passes that ended on
-  one seed word are the same pass of the same fight (`same_word`). On a forced run the opening
+- The battle frame driver draws `rand()` at the start of every pass, so two passes that end
+  with the same seed word are the same pass of the same fight (`same_word`). On a forced run the opening
   words agree by construction, and the check covers only the pass's own draws.
 - The engine's two passes either side are scored too (`near`). Where one beats the pair by `.02`
   of `exact`, the pair is marked `shift`, which means a clock offset.
@@ -54,8 +54,8 @@ a free run, look at the first split, because every later pass starts from anothe
 is a fault, even if the picture matches.
 
 `--rand-force` opens every pass of a film on retail's word, in every state and not the module
-bands alone (`--rand-track`). The differences that remain come from drawing and timing, and the free score less the
-forced one is the effect of the random stream. Make the free run as well, because forcing hides a
+bands alone (`--rand-track`). The differences that remain come from drawing and timing, and
+the difference between the scores with and without it is the effect of the random stream. Make the free run as well, because forcing hides a
 wrong draw count from every later pass.
 
 A `--physical` film starts between two passes, and its recording's first row can already read the

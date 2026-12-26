@@ -1,16 +1,16 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; free-running comparison</div>
   <h1>Free-running comparison</h1>
-  <p class="lede">One pad stream, played on the original game and on the port for several minutes from a cold start, with no save state restored and nothing lined up again after a single alignment at the start. The report says where the two runs first differ and how far their clocks drift apart afterwards. Where the <a href="gate-replay.html">gate replay</a> realigns the two sides at every change of state, here a difference in timing carries into everything after it.</p>
+  <p class="lede">The free-running comparison plays one pad stream on the original game and on the port for several minutes from a cold start. The two sides are aligned once, at the start, and never again. The report shows where the two runs first differ and how far their clocks drift apart afterwards. The <a href="gate-replay.html">gate replay</a> realigns the two sides at every change of state. Here, a difference in timing affects everything after it.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Question</dt><dd>Played from the same start with the same hands on the pad and never corrected, how long do the port and retail stay together, and what parts them first?</dd>
-    <dt>Engine side</dt><dd>The <a href="full-game-ladder.html">full-game ladder</a>'s continuous run in the retail-faithful configuration on PCSX-Redux CD timing, with one <code>LEGAIA_DIAG_TICK_DIGEST</code> line a tick (<code>crates/engine-session/src/host_trace.rs</code>)</dd>
+    <dt>Question</dt><dd>With the same start and the same button presses, how long do the port and retail stay together, and what is the first difference?</dd>
+    <dt>Engine side</dt><dd>The <a href="full-game-ladder.html">full-game ladder</a>'s continuous run in the retail-faithful configuration on PCSX-Redux CD timing, with one <code>LEGAIA_DIAG_TICK_DIGEST</code> line per tick (<code>crates/engine-session/src/host_trace.rs</code>)</dd>
     <dt>Retail side</dt><dd><code>scripts/pcsx-redux/autorun_free_run.lua</code> under PCSX-Redux, booted cold: New Game, or Continue from a memory card</dd>
-    <dt>Report</dt><dd><code>scripts/ci/free-run.py</code> runs both sides, pairs them tick for vsync and prints the report; <code>scripts/ci/free-run-baseline.json</code> holds the numbers a gate would assert</dd>
+    <dt>Report</dt><dd><code>scripts/ci/free-run.py</code> runs both sides, pairs each tick with a vsync and prints the report; <code>scripts/ci/free-run-baseline.json</code> contains the numbers that a gate would check</dd>
     <dt>Output</dt><dd><code>captures/free-run/&lt;stretch&gt;/</code>. It is read from retail RAM and stays out of the repository</dd>
   </dl>
 <pre><code>cargo test -p legaia-engine-shell --profile release-test --test integration --no-run
@@ -21,15 +21,15 @@ scripts/ci/free-run.py rikuroa --run-engine --run-retail</code></pre>
 <section class="doc-section" id="what-a-run-does" data-doc="what-a-run-does">
   <h2>What a run does</h2>
   <ol>
-    <li>The engine plays the ladder's continuous run with every fidelity toggle at retail's value, retail's quantised pad decode and no shortcut placements, seeded with retail's <code>rand()</code> word at the start. Its pad hand decides each press from the engine's own state, and the digest records the word pressed on each tick.</li>
-    <li>The script cuts the digest at the anchor and writes the pad word as rows of vsyncs counted from it, one vsync ahead of the engine tick. Two rules change what retail gets: a press shorter than two vsyncs is held for two, since retail samples the pad once a game frame; and a Start pressed in the field goes to retail as Triangle, because Start is the port's own pause-menu key and retail's menu accept tests Triangle (<code>_DAT_800846D8</code>, <code>FUN_801D01B0</code>).</li>
-    <li>PCSX-Redux boots the disc cold, presses through the title to the start and from the anchor on holds each row's word until the next. It presses nothing else.</li>
-    <li>Engine tick <em>k</em> after the anchor is compared with retail vsync <em>k</em> after it. A tick is one digest line: the name entry ticks the session without moving its frame counter.</li>
+    <li>The engine plays the ladder's continuous run with every fidelity toggle at retail's value, retail's quantised pad decode and no shortcut placements, seeded with retail's <code>rand()</code> word at the start. Its automated player (the <em>hand</em>) decides each press from the engine's state, and the digest records the pad word on each tick.</li>
+    <li>The script starts the digest at the anchor, the moment where the two sides are aligned. It writes the pad word as rows of vsyncs counted from there, one vsync ahead of the engine tick. Two rules change what retail gets: a press shorter than two vsyncs is held for two, since retail samples the pad once a game frame; and a Start pressed in the field goes to retail as Triangle, because Start is the port's own pause-menu key and retail's menu accept tests Triangle (<code>_DAT_800846D8</code>, <code>FUN_801D01B0</code>).</li>
+    <li>PCSX-Redux boots the disc cold, presses through the title to the start, and from the anchor on keeps each row's word until the next. It presses nothing else.</li>
+    <li>Engine tick <em>k</em> after the anchor is compared with retail vsync <em>k</em> after it. A tick is one digest line and not one step of the frame counter, because the counter does not advance during the name entry.</li>
   </ol>
 </section>
 
 <section class="doc-section" id="starts" data-doc="starts-and-the-one-alignment">
-  <h2>Starts and the one alignment</h2>
+  <h2>Starting points and alignment</h2>
   <div class="table-wrap"><table>
     <thead><tr><th>Start</th><th>Retail</th><th>Engine</th><th>Anchor</th></tr></thead>
     <tbody>
@@ -37,7 +37,7 @@ scripts/ci/free-run.py rikuroa --run-engine --run-retail</code></pre>
       <tr><td>Continue</td><td>The title's Continue and the card's first save, from a copy of the card</td><td>Seeded from the same card save</td><td>Retail's first field-run vsync in the save's scene; the engine's first tick</td></tr>
     </tbody>
   </table></div>
-  <p>The engine's <code>rand()</code> seed is retail's word at the anchor. A New Game has only one: nothing seeds the generator, so it holds <code>0x24040001</code> from power-on, the title and its attract movie draw nothing, and the opening's scene load makes twelve draws to <code>0xD6A3F4F5</code>. The engine's New Game starts from the same word.</p>
+  <p>The engine's <code>rand()</code> seed is retail's word at the anchor. For a New Game this word is always the same. Nothing seeds the generator, so it has the value <code>0x24040001</code> from power-on. The title and its attract movie make no draws, and the opening's scene load makes twelve, which gives <code>0xD6A3F4F5</code>. The engine's New Game starts from the same word.</p>
 </section>
 
 <section class="doc-section" id="stretches" data-doc="the-stretches">
@@ -58,22 +58,22 @@ scripts/ci/free-run.py rikuroa --run-engine --run-retail</code></pre>
   <ul>
     <li><strong>First divergence</strong>, per channel: game mode, scene name, set-flag count, engaged bit, a page waiting for a press, the battle's command flow and action state, the player's position, the field camera's five words, the <code>rand()</code> word and its draw count.</li>
     <li><strong>Lockstep</strong>: the first tick on which mode, scene, position or <code>rand()</code> differs. It is normally a few ticks, because one pass placed a vsync apart already moves the position.</li>
-    <li><strong>Camera lag</strong>: each retail camera change paired with the nearest engine tick that holds the same five words. A flat lag means the same frames, shifted; a step marks the beat that cost it. <code>camera within N</code> is where the lag leaves an 8-vsync slack for good.</li>
+    <li><strong>Camera lag</strong>: each retail camera change paired with the nearest engine tick that holds the same five words. A constant lag means that the frames are the same but shifted. A sudden change in the lag shows which event caused it. <code>camera within N</code> is the point after which the lag stays above 8 vsyncs.</li>
     <li><strong>Events</strong>: changes of scene, mode, flags, engaged bit, page and battle flow, paired by value and ordinal.</li>
   </ul>
-  <p>The scene name is not a timing channel: retail writes it when a change is requested and fades out under it, the engine when the change commits.</p>
+  <p>Do not use the scene name to compare timing. Retail writes it when a scene change is requested, before the fade-out, and the engine writes it when the change happens.</p>
 </section>
 
 <section class="doc-section" id="proves" data-doc="what-it-proves-and-what-it-does-not">
-  <h2>What it proves and what it does not</h2>
-  <p>A run shows that the two sides make the same states in the same order on the same pad stream up to the first divergence, with no help from a save state; where, in vsyncs, the clocks part and what each beat adds; and whether the two draw the same <code>rand()</code> values in the same frames.</p>
+  <h2>What a run shows</h2>
+  <p>A run shows that the two sides make the same states in the same order on the same pad stream up to the first divergence, without using a save state. It also shows at which vsync the clocks separate and what each event adds, and whether the two sides draw the same <code>rand()</code> values in the same frames.</p>
   <aside class="callout callout-limit">
     <p class="callout-title">What it does not show</p>
     <ul>
-      <li><strong>Pictures.</strong> The engine side draws nothing. Retail screenshots can be kept, but no engine frame is scored against them; the retail comparison and the films carry the image channel.</li>
-      <li><strong>Anything after the first long drift.</strong> The pad is open-loop. Once retail runs a beat a few vsyncs off, a press meant for a page or a menu lands before or after it and the runs no longer play the same game.</li>
+      <li><strong>Pictures.</strong> The engine side draws nothing. Retail screenshots can be kept, but no engine frame is scored against them; the retail comparison and the films compare pictures.</li>
+      <li><strong>Anything after the first long drift.</strong> The presses do not adapt to what happens. Once retail is a few vsyncs early or late, a press meant for a page or a menu comes before or after it, and the two runs no longer play the same game.</li>
       <li><strong>Console timing.</strong> Retail is PCSX-Redux on its recompiler, and the engine runs that emulator's CD timing.</li>
-      <li><strong>Input the hand did not make,</strong> and the boot itself: the title and a card load's own vsyncs come before the anchor.</li>
+      <li><strong>Input that the automated player did not make,</strong> and the boot: the title and a card load's own vsyncs come before the anchor.</li>
     </ul>
   </aside>
 </section>
@@ -83,26 +83,26 @@ scripts/ci/free-run.py rikuroa --run-engine --run-retail</code></pre>
   <p>The prologue plays with no input, so it tests the engine's script and load timing alone.</p>
   <ul>
     <li><strong>The first placement.</strong> <code>opdeene</code>'s entry script moves the player twice on its first frames; retail makes the second move six vsyncs after the first, the engine three. The camera then runs a vsync or two apart for the rest of the scene, 1313 game frames on both sides.</li>
-    <li><strong>The field init's side-band read.</strong> <code>opdeene</code> to <code>opstati</code> and <code>opstati</code> to <code>opurud</code> hold the load for 131 and 130 vsyncs on PCSX-Redux. Each entry parks both sound slots, so the init's poll finds them level after one pass and reads nothing (<code>0x801D72D4..0x801D7320</code>, <code>0x800244C0..0x800244F0</code>). The port charged the side-band read on every door; it now drops it when the entry parked the slot.</li>
-    <li><strong>The crawl under a changing frame step (open).</strong> The narration roller <code>FUN_80037174</code> runs once a game frame and adds the step it finds. <code>opstati</code>'s second block opens at step 3 and scrolls under step 2; the port's roller keeps its opening step, climbs a pixel every six vsyncs where retail climbs every four, and runs the scene 950 game frames against 732. A roller that takes each pass's step gives 732, but it moves every later beat of the ladder's continuous run, whose default stream then stalls in Uru, so it is held back.</li>
+    <li><strong>The field init's side-band read.</strong> <code>opdeene</code> to <code>opstati</code> and <code>opstati</code> to <code>opurud</code> hold the load for 131 and 130 vsyncs on PCSX-Redux. Each entry parks both sound slots, so the init's poll finds after one pass that there is nothing to do, and reads nothing (<code>0x801D72D4..0x801D7320</code>, <code>0x800244C0..0x800244F0</code>). The port used to add the time of the side-band read at every door. It now leaves it out when the entry parked the slot.</li>
+    <li><strong>The crawl under a changing frame step (open).</strong> The routine that scrolls the narration, <code>FUN_80037174</code>, runs once per game frame and adds the current frame step. <code>opstati</code>'s second block starts at step 3 and then scrolls at step 2. The port keeps the step from the start, so its text moves up a pixel every six vsyncs instead of every four, and the scene takes 950 game frames instead of 732. Using each pass's step gives 732, but it changes the timing of everything later in the ladder's continuous run, whose default stream then stalls in Uru. The fix has therefore not been made.</li>
   </ul>
-  <p>The camera stays within 8 vsyncs of retail through <code>opdeene</code> and <code>opstati</code>, about 103 seconds, and the run reaches Rim Elm 263 vsyncs late. With the crawl's step fixed it stays within to <code>opurud</code>'s narration and arrives 77 vsyncs early: 26 in that narration and 45 in its load into <code>map01</code>, where retail reads the new track and a side-band bank (229 vsyncs) and the port prices a door that keeps its music (184). Either way the presses reach the name entry off its prompt, and the runs part.</p>
+  <p>The camera stays within 8 vsyncs of retail through <code>opdeene</code> and <code>opstati</code>, about 103 seconds, and the run reaches Rim Elm 263 vsyncs late. With the crawl's step fixed, the camera stays within 8 vsyncs until <code>opurud</code>'s narration, and the run arrives 77 vsyncs early. Of these, 26 come from that narration and 45 from its load into <code>map01</code>, where retail reads the new track and a side-band bank (229 vsyncs) and the port uses the time of a door that keeps its music (184). In both cases the presses reach the name entry at the wrong moment, and the runs separate.</p>
 </section>
 
 <section class="doc-section" id="card-load" data-doc="the-card-load-run">
   <h2>The card-load run</h2>
-  <p>The run loads the card's first save in Mt. Rikuroa; the hand opens the pause menu almost at once, then climbs. Mode, position and <code>rand()</code> agree for the first 87 ticks: the first frame's 79 draws and the field's 3524 draws after them land on the same vsyncs on both sides, and both open the menu on the same press.</p>
+  <p>The run loads the card's first save in Mt. Rikuroa; the automated player opens the pause menu almost at once, then climbs. Mode, position and <code>rand()</code> agree for the first 87 ticks. The first frame's 79 draws and the field's 3524 draws after them happen on the same vsyncs on both sides, and both open the menu on the same press.</p>
   <ul>
-    <li><strong>Tick 88.</strong> Retail runs one more field frame before the menu takes over (79 more draws); the engine's field stops on the press.</li>
-    <li><strong>Tick 274.</strong> Both close the menu within a vsync. The hand's next menu press, on the engine's first field tick after the close, reopens it on the engine; retail, a vsync into its own return, ignores it.</li>
-    <li><strong>Vsync 568.</strong> From here the camera lags 10 to 30 vsyncs, and the runs part for good at the first fight only one side rolls.</li>
+    <li><strong>Tick 88.</strong> Retail runs one more field frame before the menu takes over (79 more draws); the engine's field stops at once when the button is pressed.</li>
+    <li><strong>Tick 274.</strong> Both close the menu within a vsync of each other. The next menu press comes on the engine's first field tick after the close and opens the menu again on the engine. Retail is still returning to the field at that vsync and ignores the press.</li>
+    <li><strong>Vsync 568.</strong> From here the camera lags 10 to 30 vsyncs, and the runs separate for good at the first random fight that happens on only one side.</li>
   </ul>
-  <p>The set-flag count differs by one from the first tick in both starts: one flag retail holds and the engine's start does not, not yet named.</p>
+  <p>The set-flag count differs by one from the first tick in both starts: one flag is set on retail and not at the engine's start. It has not been identified yet.</p>
 </section>
 
 <section class="doc-section" id="gate" data-doc="becoming-a-gate">
   <h2>Becoming a gate</h2>
-  <p><code>--check</code> compares a run's summary with the committed baseline and fails when the lockstep or the camera's within-slack span falls below its row. A run needs the disc, the save library and about eight minutes of emulator time a stretch, so for now it reports only, like the <a href="walk-film.html">walk film</a>.</p>
+  <p><code>--check</code> compares a run's summary with the committed baseline and fails when the lockstep, or the time that the camera stays within 8 vsyncs, falls below its row. A run needs the disc, the save library and about eight minutes of emulator time a stretch, so for now it reports only, like the <a href="walk-film.html">walk film</a>.</p>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="-">

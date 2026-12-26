@@ -495,7 +495,7 @@ A speedup is accepted when the output is unchanged:
 The `readPixels` on the battle transition's first frame is expensive, and an
 asynchronous read would remove the wait. It was not used, because it would also
 deliver the captured frames later and so move the transition ([what the numbers
-have shown](tooling/frame-bench.md#what-the-numbers-have-shown)). The work that
+have shown](tooling/frame-bench.md#findings-about-cost)). The work that
 was deferred depends only on what the load captured, so its result is the same.
 
 <a id="the-feedback-loops"></a>

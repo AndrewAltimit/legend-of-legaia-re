@@ -29,7 +29,7 @@ the report. A `--sfx-callers` recording's dispatcher rows at `id >= 0x100` and i
 rows (`clip`: `FUN_8003D53C` called from anywhere but the dispatcher) are compared with the
 engine's `xa.csv`. The starter's rows carry an art's shout, whose selector `FUN_8004C140` starts
 the clip itself (from `0x8004C464`) and bypasses the dispatcher. A recording older than the `clip`
-rows counts only the dispatcher's clips, and an engine shout reads as an extra against it.
+rows counts only the dispatcher's clips, and an engine shout is then counted as extra.
 
 ### Engine
 
@@ -210,7 +210,7 @@ Both are retail only.
 ### Repeated cues with the same id
 
 The ring is sampled once a vsync. A cue pushed into a slot that held the same id one frame earlier
-reads as one cue, because the ager clears the slot and the frame body refills it between two
+is counted as one cue, because the ager clears the slot and the frame body refills it between two
 samples. Neither the frame counter nor the countdown separates the two, because samples fall both
 inside a frame's body and in its vsync wait. Check a lone extra whose id was in a slot the frame
 before against `sfxcall.csv` before treating it as an engine fault.

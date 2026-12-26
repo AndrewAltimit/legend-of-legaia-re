@@ -20,10 +20,9 @@ scripts/ci/frame-bench.py --exe new --base-exe old --repeat 5 # the two builds a
 ```
 
 The driver builds `legaia-engine` with `engine-shell`'s `bench-alloc` feature and
-runs `play-window` tick-locked: one sim tick per drawn frame whatever the wall
-clock did, so every run walks the same frames and only the time varies. The audio
-director runs over a device-less output. It prints the fastest of `--repeat` runs
-with the spread between them, which says how far to trust a row on a busy box.
+runs `play-window` tick-locked: one sim tick per drawn frame. The audio director runs without
+an output device. The script prints the fastest of `--repeat` runs and the spread between them.
+A large spread on a busy machine means that the row is not reliable.
 Paired with `--base-exe`, the two builds alternate run by run so a busy box hits both
 alike, and the table sets them side by side; both have to carry `bench-alloc`, or
 allocations read zero.
@@ -49,7 +48,8 @@ the frame pass itself costs from one and a half times to twice what it does by d
 720 lines instead of 1080 takes the whole frame to about a third.
 
 The stages are the [frame profiler's](../subsystems/renderer-port.md#frame-profiler).
-The worst frame's own stage breakdown goes to stderr beside each row, which shows the cause of a hitch.
+The worst frame's own stage breakdown goes to stderr beside each row, which shows the cause of
+a slow frame.
 
 `LEGAIA_PROFILE_ALLOC_SITES=1` on a `bench-alloc` binary samples allocation call
 stacks past the skip and prints the heaviest at the end, as `[alloc-site]` lines.
@@ -68,9 +68,9 @@ scripts/ci/frame-bench.py --entry --entry-scenes town01,koin1
 window and no GPU, one `[entry] <scene> <step> <ms>` line per step. The first round
 enters through the scene picker and carries the once-per-process caches; the
 second, labelled `scene+`, is what a door back into the scene costs. With a base
-build the two binaries alternate run by run, so a busy box hits both alike. What a
-window adds past these steps (surface, pipelines, mesh upload, draw lists) is the
-frame table's startup row.
+build the two binaries alternate run by run, so a busy box hits both alike. The further steps
+that a window needs (surface, pipelines, mesh upload, draw lists) are in the frame table's
+startup row.
 
 ## Browser
 
@@ -97,9 +97,9 @@ rasteriser, where the page's cost is swamped by the fragment work.
 
 ### Cost outside the frame function
 
-Each scene row carries these beside it, so one run answers where a weak device pays:
+Each scene row also has these values, which show where a weak device spends its time:
 
-| Row | Reads | Read it as |
+| Row | Reads | Meaning |
 |---|---|---|
 | `gpu span` | `EXT_disjoint_timer_query_webgl2` around the frame function | An upper bound on GPU work (below) |
 | `cadence` | gaps between frame-function starts, and how many ran over 33 ms | What the display got; see `--vsync` |
@@ -133,8 +133,8 @@ function, by function.
 **A dry-frame row can read something here, and the run checks that.** The headless page's
 `AudioContext` runs and plays at the device rate. A context that did not run would read
 zero dry frames whatever the page did, so each row names the context's state, and the
-run ends with a self-check: a 1000 ms stall on the main thread has to read dry frames, or
-the output says the row proves nothing. The output counts dry frames only once its first
+run ends with a self-check: a 1000 ms stall on the main thread must cause missed audio frames.
+If it does not, the output says that the row is not valid. The output counts dry frames only once its first
 block has played, and its reports stack up behind a stall, so the row reads them after a
 short wait. A real battle edge goes dry under `--cpu-throttle` and under SwiftShader.
 
@@ -192,14 +192,14 @@ print as call trees (`--trees n`). Read it with `--vsync`.
 scale with the CPU. It does not show what a device does: it leaves the GPU process, the
 compositor and the worklet as they were. With `--gl swiftshader` it is the pessimistic end
 of what a desktop can stand in for. Read it with `--vsync`: uncapped, the page queues GPU
-work until a backpressure block of over a second, and frame-function p99 and dry audio read
-that queue, which no capped page builds.
+work until it blocks for over a second, and that raises the frame-function p99 and the missed
+audio frames. This does not happen in normal use.
 
 `--uncheck id,id` clears those option boxes once the disc is up (`--check id,id` sets them:
 `--check play-retail-mode,play-psx-render` times the PlayStation look), `--no-msaa` asks for a
 context without MSAA, and `--canvas-scale s` draws the GL canvas at `s` of its size. With
-`--gl swiftshader --vsync` they read what one rung of quality costs on a GPU that is short of
-it; the shape holds for a software rasteriser, and a tiler may rank them differently.
+`--gl swiftshader --vsync` they show what one quality level costs on a GPU that is too slow
+for it; the shape holds for a software rasteriser, and a tiler may rank them differently.
 `--auto-quality` leaves the page's [quality step-down](../subsystems/browser-host.md#the-quality-step-down-play-quality-ladderjs)
 armed; otherwise a slow run would read whatever rung the page had stepped to by then, so it is
 off by default. A row says when the page stepped during it.
@@ -253,11 +253,11 @@ python scripts/ci/machine-bench.py --disc game.bin --extracted extracted \
     --exe new/legaia-engine.exe --base-exe old/legaia-engine.exe --site new-site --base-site old-site
 ```
 
-[`scripts/ci/machine-bench.py`](../../scripts/ci/machine-bench.py) runs one machine's base
-against tip with no Rust or wasm toolchain: two release binaries and two built sites are its
-inputs. It runs the native frame and entry tables, then the page's rows at a display's pace,
-uncapped and under CPU throttle, the two sides alternating, and zips the logs, JSON and a
-description of the machine for sending back. The archive holds times and counts, with no
+[`scripts/ci/machine-bench.py`](../../scripts/ci/machine-bench.py) compares two versions on
+one machine without a Rust or wasm toolchain. Its inputs are two release binaries and two built
+sites. It runs the native frame and entry tables, then the page's rows at the display's rate,
+without a frame limit and under CPU throttle, the two sides alternating. It puts the logs, JSON
+and a description of the machine in a zip file that can be sent back. The archive holds times and counts, with no
 screenshots and no disc bytes. A step that fails is recorded, and the rest still run.
 
 It runs on Linux and Windows. On Windows the page's `--gl egl` means ANGLE's Direct3D
@@ -282,8 +282,8 @@ scripts/ci/movie-timeline-web.mjs --route attract --append out.jsonl         # t
 scripts/ci/movie-timeline-web.mjs --read-delay 9000 --watch 13000            # walk the install timeout
 ```
 
-It is one start per run, because the claim it tests is intermittent: the distribution is
-the caller's, over a run count, with each run under the display lock. `--evict` drops the
+Each run measures one start, because slow starts happen only sometimes. Run it many times to
+see the distribution. Each run takes the display lock. `--evict` drops the
 disc from the OS page cache (`posix_fadvise`, no privilege). `--ctx-suspend` stands in for
 an output slow to start, since the driver's browser has no autoplay gate. `--read-delay`
 holds only the movie's own read, in flight, `--no-fill` and `--no-fill-wait` matter only to
@@ -299,13 +299,14 @@ scripts/ci/cost-ratchet.py --write-baseline       # after a real change, with it
 scripts/ci/cost-ratchet.py --check --lane         # a worktree with no site/wasm: native counts only
 ```
 
-Times flake and counts should not, so this ratchets counts, each from a tick-locked run
-that walks the same frames every time. It is the `cost-ratchet` gate in
-[`full-gate.py`](build-and-test-speed.md#the-full-gate). A rise past a count's room fails;
-raising the baseline is a loosening, which
-[`check-baseline-loosening.py`](ratchet-integrity.md) sends to the ledger with its reason.
+Times vary from run to run and counts should not, so this ratchet uses counts. Each comes from
+a tick-locked run that draws the same frames every time. It is the `cost-ratchet` gate in
+[`full-gate.py`](build-and-test-speed.md#the-full-gate). It fails when a count rises by more
+than its allowance;
+raising the baseline needs an entry with a reason in the ledger, which
+[`check-baseline-loosening.py`](ratchet-integrity.md) checks.
 
-| Count | Read from | Spread over ten runs of one tree | Room |
+| Count | Read from | Spread over ten runs of one tree | Allowance |
 |---|---|---|---|
 | Bundle gzip bytes | The shipped wasm, tool and play bundles | None | 0.5% |
 | Browser GL draws per frame | [`frame-hash-web.mjs --counts`](frame-hash.md) | None | None |
@@ -314,21 +315,22 @@ raising the baseline is a loosening, which
 | Native allocations per frame | The same, on a `bench-alloc` binary | Under 0.05% | 0.5% |
 | Native KB allocated per frame | The same | Under 0.05% | 0.5% |
 
-A count takes the room of its kind: the `tolerance` row named by the key's last part, or the
-longest row that part ends on after a `_`, so `bundle/play_gzip_bytes` is a `gzip_bytes`. A
-count no row covers fails the gate instead of running at no room.
+The allowance depends on the kind of count. It is the `tolerance` row with the name of the
+key's last part, or the longest row name that this part ends with after a `_`, so
+`bundle/play_gzip_bytes` is a `gzip_bytes`. A count without a matching row fails the gate.
 
-None of the room covers a wobble. It is the size of rise not worth a ledger entry: every
+The allowance is not for random variation. It is the size of rise that does not need a ledger
+entry: every
 feature moves the bundle, and a field added to a per-frame JSON answer moves its bytes. A draw
 always gets an entry. The browser counts cover the frame alone, because the page's own timers
-(the memory card's write-back, the XA banks landing) fire when they fire, between frames, and
-counted across them the bytes moved by a few dozen a run.
+(the memory card's write-back, the XA banks landing) run between frames at varying times, and
+when they were counted the bytes varied by a few dozen per run.
 
 The native counts leave out pipeline and shader-module builds (`profile::uncounted`). The
 pipeline warm-up threads compile every pipeline over a run's first seconds, and how many of
-those compiles fall past the skip depends on how fast those threads and the frames run: counted,
-one binary's allocations per frame on a scene swung by more than half between runs on a busy
-box, and a loaded gate read that swing as a regression. A build is a one-time cost, which the
+those compiles fall past the skip depends on how fast those threads and the frames run: when
+they were counted, one binary's allocations per frame on a scene varied by more than half
+between runs on a busy machine, and the gate reported a regression. A build is a one-time cost, which the
 frame times still carry.
 
 `--lane` is for a worktree that has no `site/wasm`, where a branch is worked before the
@@ -347,9 +349,9 @@ browser parts.
 one or the other. wgpu's buffer tracker grows its lists past a size step, and how many buffers
 are alive by the first frame depends on the warm-up threads. The baseline holds the higher.
 
-The native counts hold only between binaries of one file name. The same bytes copied to another
-name count a hundred or more allocations a frame more on the overworld, well past the room, and
-not the same number twice: the program's name reaches something outside the engine's code that
+Native counts can be compared only between binaries with the same file name. The same binary
+under another name makes a hundred or more extra allocations per frame on the overworld, well
+over the allowance, and the number varies: the program's name reaches something outside the engine's code that
 allocates through the same counter. The gate always runs a private copy named `legaia-engine`; a hand comparison of
 two builds puts each in its own directory under that name.
 
@@ -357,16 +359,16 @@ The bundle is read only off the shipped build: a `--fast` bundle is a `[skip]`, 
 is not a pass. Browser allocations are not ratcheted, since they would need a second
 `bench-alloc` bundle built per gate, and native allocations cover the same kernels.
 
-## What the numbers have shown
+## Findings about cost
 
-These are shapes that recur, not measurements:
+These patterns have appeared more than once:
 
-- **Posed bodies.** A posed body re-parses its TMD every frame. Both hosts' posed builders walk
-  every primitive, which is why a primitive's corner streams are held inline
-  (`legaia_prims::Corners`) rather than as four heap lists each.
-- **A per-tick copy can live in one host only.** An owned read of a whole PROT
-  entry (`entry_bytes_extended`) in a browser export's tick path is invisible on
-  the native window, which holds its own copy. `entry_bytes` hands out the
+- **Posed bodies.** A posed body re-parses its TMD every frame. The code that builds posed
+  bodies on both hosts reads every primitive. A primitive's corner streams are therefore stored
+  inline (`legaia_prims::Corners`) and not as four heap lists.
+- **A per-tick copy can be in one host only.** If a browser export copies a whole PROT entry
+  (`entry_bytes_extended`) on every tick, the native window does not show it, because it has its
+  own copy. `entry_bytes` hands out the
   index's shared one. The per-export table is what shows the difference.
 - **A list per primitive is the usual churn.** The heaviest counts were small
   collections built in an inner loop: a group's primitives collected only to be
@@ -389,40 +391,41 @@ These are shapes that recur, not measurements:
   frustum writes no depth to that layer, so both hosts test each mesh's box per
   light. See [`renderer-port.md`](../subsystems/renderer-port.md#frame-profiler).
 
-- **A first entry pays for what a scene never reads.** The 64 cast modules parse on
+- **A first entry should not load what the scene does not use.** The 64 cast modules parse on
   a module's first read (`CastEffectPool`), the fog ground on the first tick with
   the toggle up (`FogVolume::set_ground_source`), and a scene load asks for an
   entry's class without the byte statistics a report carries
   (`categorize::classify_class`). Each deferred value is a pure function of what the
   load captured, so its reader gets what it would have had.
-- **Whole-disc copies cost at the wasm boundary.** A wasm memory never shrinks. The
-  page's image stays on its side of the boundary and `load_disc_spans` copies across
-  only the files the runtime keeps.
-- **A page need not read what it may never play.** The image is the largest read on
-  the way in, and two thirds of it is movies and XA, which reach the page behind the
-  engine ([the disc image](../subsystems/browser-host.md#the-disc-image)).
-- **The scene picker's first pick walks every scene.** `ArrivalCatalog::build` reads
+- **Whole-disc copies cost at the wasm boundary.** A wasm memory never shrinks. The disc image
+  therefore stays in the page, and `load_disc_spans` copies only the files that the runtime
+  keeps.
+- **Movies and XA audio can load later.** The disc image is the largest read at the start, and
+  two thirds of it is movies and XA. The page loads these after the engine has started
+  ([the disc image](../subsystems/browser-host.md#the-disc-image)).
+- **The scene picker's first pick reads every scene.** `ArrivalCatalog::build` reads
   each scene's MAN and `.MAP` to find its doors, once per process. It skips blocks with
   no `.MAP` and stops at a block's bundle (`Scene::load_through_bundle`), since
   classifying the rest was most of the walk and held those bytes in the index cache. A
   door, a New Game and a card load do not build it.
-- **The capture frame's cost is the GPU, not the bytes.** `readPixels` on the battle
-  transition's arming frame waits for that frame to finish, and the wait does not
-  shrink with the size of the read. An asynchronous read would land the capture frames
-  later, which moves the transition. The landing reads only the pixels the rects sample
+- **The capture frame waits for the GPU.** `readPixels` on the battle
+  transition's arming frame waits for that frame to finish, and a smaller read does not
+  shorten the wait. An asynchronous read would deliver the capture some frames later, which would
+  change the timing of the transition. The landing reads only the pixels the rects sample
   (`blit_bottom_up_rgba_into_vram`).
-- **The worst battle-edge frame is the hand-over, not the capture.** Where the transition
-  hands over, one frame runs the fight's first tick and builds and uploads its whole render.
+- **The slowest frame at the start of a battle is the end of the transition.** In that frame
+  the engine runs the fight's first tick and builds and uploads everything it draws.
   What it read off the disc is gone from it: decoding the party's battle files and building
   the stage were the two largest items, a pure function of a small key each, so a memo holds
   them across fights and the transition's frames fill it ahead of a first fight
   ([the prewarm](../subsystems/browser-host.md#battle-edge-prewarm)). The prewarm's stage step
   is then the transition's longest frame.
-- **A first fight's hand-over pays for cold code.** The same frame in a second fight, doing
-  the same work, is a fraction of the first's: the code it runs has not run before, in wasm or
+- **The first fight also runs code for the first time.** The same frame in a second fight,
+  doing the same work, takes a fraction of the time: the code it runs has not run before, in wasm or
   JS, and no memo reaches that.
-- **An uncapped row's entry can be the GPU's queue.** With the frame limit off the main thread
-  outruns the GPU, so the first `bufferData` after a heavy row blocks until the queue drains.
+- **Without a frame limit, scene entry can include waiting for the GPU.** With the limit off,
+  the main thread gets ahead of the GPU, so the first `bufferData` after a heavy row blocks until
+  the GPU's queue is empty.
   A `second_fight` entry after `summon_cast` shows it: `bufferData` holds the time, the wasm
   export `enter_field` does not move, and with `--vsync` it is gone. Read an entry with the
   limit on before calling it a cost.
@@ -435,7 +438,7 @@ These are shapes that recur, not measurements:
 - [`browser-host.md`](../subsystems/browser-host.md) - what the play page calls per frame.
 - [`shipped-bundle-freshness.md`](shipped-bundle-freshness.md) - which bundle a local site is serving.
 
-## Standing still at the start
+## Pauses when starting the game
 
 `scripts/ci/start-stall.py` and `scripts/ci/start-stall-web.mjs` drive one start as a
 player does - past the logos, New Game, presses on the rules screen, Begin, the opening -

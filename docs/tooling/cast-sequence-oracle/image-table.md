@@ -2,8 +2,7 @@
 
 Part of [the cast-sequence oracle](../cast-sequence-oracle.md): the per-film image table and how a low part is read.
 
-The image score of a film is reported and does not fail a commit. [`film-image-table.tsv`](../../../scripts/ci/film-image-table.tsv) holds the last
-blessed per-film table of the four sets, and
+The image score of a film is reported and does not fail a commit. [`film-image-table.tsv`](../../../scripts/ci/film-image-table.tsv) contains the last approved per-film table of the four sets, and
 [`film-images.py`](../../../scripts/ci/film-images.py) compares a new run with
 it:
 

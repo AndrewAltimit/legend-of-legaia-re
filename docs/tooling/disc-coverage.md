@@ -58,7 +58,7 @@ That gap has its own measurement now, and it is a third denominator rather than
 a refinement of this one: [`byte-accounting.md`](byte-accounting.md) reports,
 per entry, which bytes a parser here actually claims, and
 `scripts/ci/byte-account-coverage.py --check` ratchets the whole-disc and
-per-class figures the way this page's gate ratchets the code figure. Read the
+per-class figures as this page's gate does for the code figure. Read the
 two together: an entry can be recognised here and ratcheted there at a
 structural share far below 100%, and the second number is the one that says how
 much of it anything has walked.
@@ -116,8 +116,7 @@ So when reading the per-class table:
 
 - A **statistical** class name is the absence of a finding, never a finding.
   `mostly_zeros` means "sparse and unclaimed", not "empty".
-- The placeholder column is only as trustworthy as the detectors that ran
-  before the fallback. A format with no detector is invisible to it in exactly
+- The placeholder column depends on the detectors that ran first. A format with no detector is invisible to it in exactly
   the way an uncited subsystem is invisible to `port-catalog.py`.
 - Entries of an **identical, exact size** are the cheapest lead in the table: a
   size that repeats across a hundred entries is a fixed-layout format, whatever
@@ -174,7 +173,7 @@ Every Ghidra dump header carries an entry address and a byte length:
 size=7904 bytes, 1976 instructions
 ```
 
-so the dumped functions are real intervals over an image's address space. The
+so each dumped function covers a known interval of an image's address space. The
 script merges them, subtracts them from the image's extent, and is left with the
 genuinely un-dumped remainder.
 
@@ -267,12 +266,11 @@ at, so a new row is unmeasured until someone states its length.
 
 ### The inherited tail
 
-`content_bytes` is a **sector** extent, and the packer that laid the disc wrote
-each overlay into a buffer it did not clear first. A module shorter than that
-buffer therefore flushes its own bytes and then whatever the previous, longer
-module left behind - inside `content_bytes`, at the file offsets that module
-occupies. Counting the residue puts one module's code in another module's
-denominator, and no dump of the shorter module can ever close it.
+`content_bytes` is a **sector** extent, and the packer that built the disc wrote each overlay
+into a buffer that it did not clear first. If a module is shorter than an earlier one, its
+entry contains its own bytes and then the end of the earlier module, at the same file offsets
+and inside `content_bytes`. Counting those bytes would add one module's code to another
+module's total, and no dump of the shorter module could ever cover them.
 
 The run is found by byte equality rather than inferred. Images are compared at
 the same file offset: where another image reproduces this image's bytes from
@@ -283,31 +281,28 @@ own code and the sweep asks its at-VA question of its own code. The rule lives
 in
 [`scripts/ghidra-analysis/inherited_tail.py`](../../scripts/ghidra-analysis/inherited_tail.py).
 
-Three guards, the last of them in place of two restrictions that would lose
-real residue:
+Three conditions apply:
 
-- **A minimum length.** At `MIN_TAIL_BYTES` the match is sixteen instructions
-  long *and* runs to the end of the file, which no shared library routine does
-  unless it is the last thing linked.
-- A donor long enough to have written those offsets. A *strictly longer*
-  image is one unconditionally. An **equal-extent** image can be one too -
-  `content_bytes` is the PROT entry's sector extent, so two modules that round
-  to the same number of sectors read as equal length while one really does hold
-  more content - and it is admitted only where the bytes settle which of the
-  two owns the shared suffix: the donor's structural own-content end must lie
-  **above** the shared start and the recipient's must not.
+- **A minimum length.** At `MIN_TAIL_BYTES` the match is sixteen instructions long *and*
+  continues to the end of the file. A shared library routine does that only if it is the last
+  thing linked.
+- A donor long enough to have written those offsets. A *strictly longer* image always
+  qualifies. An image of **equal extent** can also be the source, because `content_bytes` is a
+  size in sectors: two modules with the same number of sectors can have different amounts of
+  content. It is accepted only when the bytes show which of the two owns the shared end. The
+  structural end of the donor's own content must be **above** the start of the shared bytes, and
+  the recipient's must not be.
 - **No link-base restriction.** The mastering buffer is indexed by file offset,
-  so the donor's load address is irrelevant, and the loudest cases in the whole
-  set are cross-base: PROT 0904 / 0912 / 0917 / 0918 / 0922 end in PROT 0899's
+  so the donor's load address does not matter. The largest cases are between images with
+  different bases: PROT 0904 / 0912 / 0917 / 0918 / 0922 end in PROT 0899's
   menu code, and `gameover` in `world_map_render`'s.
 
-The "structural own-content end" is a parser's answer, not a statistic: for a
-slot-B module it is the top of the spawn-record chain, otherwise the end of the
+The "structural own-content end" comes from a parser. For a slot-B module it is the top of the spawn-record chain, otherwise the end of the
 frame-matched code partition
 ([`slot_b_band.content_end`](../../scripts/ghidra-analysis/slot_b_band.py), the
-host-side mirror of `legaia_overlay_images::slot_b_module::content_end`). It is
-deliberately *not* the frame partition alone, because a donor's whole function
-can sit in the tail and frame-match there: PROT 0949's code partition reaches
+host-side mirror of `legaia_overlay_images::slot_b_module::content_end`). The frame partition
+alone is *not* enough, because the tail can contain a whole function of the donor, which also
+matches there: PROT 0949's code partition reaches
 file `0x1B8C` while its own content stops at `0x1828`, and the body at
 `0x801F8504` in between is PROT 0948's stager.
 
@@ -401,12 +396,12 @@ three ways:
 
 | | Share | Why it had no dump |
 |---|---|---|
-| **no reference of any form, anywhere** | about three quarters | Ghidra creates functions from the call graph. A routine nothing references gets no function record, so it gets no dump, so nothing cites it, so it is invisible to any citation-denominated instrument - including a dump worklist derived from one. |
+| **no reference of any form, anywhere** | about three quarters | Ghidra creates functions from the call graph. A routine that nothing references gets no function record, no dump and no citation, so a tool that counts citations cannot see it, and neither can a dump worklist made from one. |
 | referenced from `SCUS_942.54` | about a fifth | mostly reached through the entry-stub / init path, or from a body whose own analysis was incomplete. |
-| referenced only from an overlay | three | the routine is live, and the call comes from an image the SCUS-only analysis never sees - the standing "zero static callers is not dead" trap, showing up here as a coverage gap. |
+| referenced only from an overlay | three | the routine is in use, and its caller is in an image that an analysis of the executable alone does not see. |
 
-The first row is the point. The bytes find the class the citation graph
-structurally cannot, and they find it as a *majority* of what was left. A
+The first row is the point. Counting bytes finds routines that counting citations cannot, and
+they were the *majority* of what was left. A
 worklist built from the project's citations cannot list a routine that is not
 cited. A worklist built from an image's own bytes can.
 
@@ -424,8 +419,8 @@ material the game does not call.
 
 Subtracting the dumps leaves a remainder, and the obvious reading - "these are
 the routines nobody has looked at" - is right for most of the bytes and wrong for
-the tail. The report therefore classifies each code gap by *shape*, and only one
-shape is work:
+the tail. The report classifies each code gap by *shape*, and only the first of them needs
+work:
 
 | Shape | What it is | In the code denominator |
 |---|---|---|
@@ -437,7 +432,7 @@ shape is work:
 | `spawn_record_band` | one bounded spawn record of a slot-B module image | no |
 | `no_exit` | 1024 bytes or more with no `jr ra` in them | no |
 | `no_boundary` | neither delimiter word: no `addiu $sp, $sp, -F` and no `jr ra`, at any length | no |
-| `return_tail` | a `jr ra` (+ `nop`) the preceding routine's analysed body stops short of | no |
+| `return_tail` | a `jr ra` (+ `nop`) that belongs to the preceding routine but is missing from its analysed body | no |
 | `bios_thunk_slot` | the delay slot of a `jr $t2` PSX BIOS-call thunk | no |
 | `psyq_lib_stamp` | an 8-byte `Ps` + id + word record: the PSY-Q librarian's version stamp between link modules | no |
 | `constant_table` | every word one repeated non-`nop` constant: a data table resident in the text segment | no |
@@ -732,7 +727,7 @@ merges:
 | Kind | Classes | Why it is excluded |
 |---|---|---|
 | **answer** | `pointer_stub`, `nofunc_record`, `data_window`, `not_a_dump` | the corpus recording a result, not a dump. Not defective, and not work. |
-| **defect** | `zero_insns`, `gapped_stream`, `no_extent`, `empty_dump` | a dump that cannot evidence its own extent. |
+| **defect** | `zero_insns`, `gapped_stream`, `no_extent`, `empty_dump` | a dump that does not show its own extent. |
 
 Four fifths of the excluded files are answers. A pointer stub is the corpus doing
 the *right* thing with a mid-function address - the alternative is a file whose
@@ -758,8 +753,8 @@ address alone - the same address belongs to the battle overlay, the menu
 overlay and the field overlay at different moments. Attributing by address alone
 counts a dump for every image whose span contains it.
 
-Rather than publish a number that quietly double-counts, each overlay row
-carries the share of its coverage that could not be placed. Above 50% the *upper
+To avoid counting bytes twice, each overlay row shows the share of its coverage that could not
+be assigned to one image. Above 50% the *upper
 bound* is replaced by not meaningful, and such rows are excluded from the
 `code` ratchet - a figure that moves with attribution rather than with real
 coverage would produce failures nobody can act on.
@@ -820,17 +815,17 @@ overlay's gaps behind a sibling's dumps.
 
 The address ambiguity is resolved where the bytes can resolve it.
 `scripts/ghidra-analysis/attribute-dump-extents.py` disassembles each extracted
-image at its `static-overlays.toml` base and asks which images actually hold a
-dump's bytes at the VA it prints. Its verdict per extent is committed as
+image at its `static-overlays.toml` base and checks which images have a dump's bytes at the VA
+it prints. Its verdict per extent is committed as
 `scripts/ghidra-analysis/dump-extent-attribution.csv`, which `disc-coverage.py`
 reads and applies:
 
 | Verdict | Meaning | What the gate does |
 |---|---|---|
-| `unique` | one image holds those bytes there | credit only that image |
-| `identical` | several hold byte-identical code there | credit each of them |
+| `unique` | one image has those bytes there | credit only that image |
+| `identical` | several have byte-identical code there | credit each of them |
 | `divergent` | several dumps at one extent, each placed in a different image | credit each of them - see below |
-| `misbased` | the bytes live at another VA entirely | credit nobody |
+| `misbased` | the bytes are at a different VA | credit nobody |
 | `gapped` / `data` | not a coherent function body at that VA | credit nobody |
 | `no_holder` / `unresolved` | every measured image's own content was compared at that VA and none reproduces the window | credit nobody - see [a mismatch needs no length](#a-mismatch-needs-no-length) |
 | `no_disassembly` | the dump carries C and no instruction stream | credit nobody: nothing at its entry corroborates its base |
@@ -855,8 +850,8 @@ is. Read as residue it withheld `battle_action`'s largest un-credited run,
 `0x801DABA4..0x801DB124`, from that overlay's own floor and kept 1408 bytes it
 has a dump of on the worklist.
 
-The key is `(entry, bytes)` - the extent, not the dump filename - so the file
-does not rot when a dump lands, is renamed, or is re-dumped at the same address.
+The key is `(entry, bytes)` - the extent, not the dump filename - so the file stays valid when
+a dump is added, renamed, or made again at the same address.
 
 Two consequences worth stating plainly, the second of which never goes away:
 
@@ -884,7 +879,7 @@ The residue is not one thing, and it is mostly not repaired by re-dumping: the
 numbers do not support that. Three shapes remain, and each needs a different
 move:
 
-| Shape | What would close it |
+| Shape | How to resolve it |
 |---|---|
 | a below-floor window that several images reproduce at that VA | a longer dump of the same routine, or nothing: the candidates are known, the owner is not. |
 | bytes in no extracted image at any VA | an **extraction**, not a dump. Most were dumped from live RAM captures of overlays never statically extracted, or from runtime-mutated memory. |
@@ -1001,8 +996,8 @@ of `lwc2`/`swc2` on both sides places all five of those leaves plus one
 
 ### The signature floor
 
-The sweep asks two questions of a dump's opening window and they have opposite
-sensitivities to its length:
+The sweep makes two checks on a dump's first instructions, which need different window
+lengths:
 
 - **at a VA**: does *this* image's own content reproduce this window at *this*
   address? A fixed-offset test between a handful of candidates.
@@ -1052,8 +1047,7 @@ The failure is not theoretical and it is not confined to all-zero windows:
 - a 24-instruction window whose only non-`nop` word was a lone `0x00000004`
   inside a run of zeros resolved as a **`unique`** attribution, crediting one
   image with a 20 KB extent that is over nine-tenths zero fill;
-- an all-`nop` window resolved as `identical` across two images that agreed
-  about nothing except being empty.
+- an all-`nop` window matched two images as `identical` only because both were empty there.
 
 The guard sits *below* the link-time-table check on purpose. That check is
 evidence from outside the window - PROT 0898 naming a VA as one image's entry -
@@ -1098,9 +1092,8 @@ says which is which on the page rather than leaving a reader to reconcile them:
 - **dumps** is per dump *file*. With attribution present it counts only the dump
   files whose bytes the CSV places in this image, or that it left as residue.
 - **VA-ambiguous** is per distinct extent. One extent can back dozens of dump
-  files - the mis-based print batches are the extreme case - and weighting the
-  ambiguity by how often the same bytes happened to be dumped measures the
-  corpus rather than the image.
+  files - the mis-based print batches are the extreme case - and counting how often the same
+  bytes were dumped would say nothing about the image.
 
 Per distinct extent is also the key the CSV is written on, so the report and the
 artifact can be read directly against each other. Reading the same ambiguity per
@@ -1258,14 +1251,13 @@ and before taking a baseline:
 Both inputs - the dump corpus and the `extracted/` tree - are gitignored, so a
 clone without disc data has nothing to measure. The script exits 0 and reports
 SKIPPED in that case, following the same skip-and-pass convention as the
-`LEGAIA_DISC_BIN` tests. CI therefore passes without disc data, and the ratchet
-only has teeth on a machine that has the disc.
+`LEGAIA_DISC_BIN` tests. CI therefore passes without disc data, and the check is effective
+only on a machine that has the disc.
 
 `--check` compares against `scripts/ci/disc-coverage-baseline.json`, which is
 committed. Coverage may only go up, within a tolerance of half a percentage
-point. If a dump is legitimately removed, re-run with `--update-baseline` and
-say why in the commit message - the baseline moving down is a claim that needs a
-reason.
+point. If a dump is legitimately removed, re-run with `--update-baseline` and give the reason
+in the commit message.
 
 The baseline has three sections. `code` holds the upper bounds that are
 defensible (the rows not marked "not meaningful"); `code_floor` holds every
@@ -1429,9 +1421,8 @@ never hidden by the compact form.
 ### Per-image port status
 
 The four tiles are whole-project figures, and three of them saturate: once the
-worklist is empty they read 100% whatever is left. The homepage's per-image
-table answers the question that still moves - for each runtime code image
-(`SCUS_942.54` and every overlay in `crates/asset/data/static-overlays.toml`),
+worklist is empty they read 100% whatever is left. The homepage's per-image table shows, for
+each code image (`SCUS_942.54` and every overlay in `crates/asset/data/static-overlays.toml`),
 how much of *that image's* code is ported. It is rendered from
 `scripts/ci/image-port-status.json`, written by the same refresh
 (`update-progress-metrics.py`; `--images-only` writes just this file).
@@ -1482,8 +1473,8 @@ What one row counts:
   catalog's worklist, and a VA-aliased one is excused there for every image at
   once.
 - **Code identified** - `covered_attributed / code_denominator`, the image's
-  code bytes inside a placed dump. A function list cannot see a routine nobody
-  dumped, so the table prints this beside every percentage.
+  code bytes inside a placed dump. A list of functions does not include a routine that nobody
+  has dumped, so every card shows this share beside the percentage.
 
 A row is fully ported when nothing is open, no code byte is un-dumped, and
 at least 99% of the code bytes sit in a placed dump. The 1% admits the

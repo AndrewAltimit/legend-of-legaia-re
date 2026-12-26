@@ -29,10 +29,11 @@ holds numbers only.
 1. The engine plays the ladder's continuous run in the retail-faithful configuration
    (`LEGAIA_FGL_PIN_RETAIL`, `LEGAIA_FGL_RETAIL_DECODE`, no shortcut placements) on
    PCSX-Redux's CD timing (`LEGAIA_FIELD_CD_TIMING` / `LEGAIA_BATTLE_CD_TIMING`), seeded with
-   retail's `rand()` word at the start. Its pad hand decides every press from the engine's own
-   state; the digest records the word it pressed on each tick.
-2. The script cuts the digest at the anchor and writes the pad word as anchor-relative vsync
-   rows, one vsync ahead of the engine tick (`--lead`). Two rules change what retail gets, and
+   retail's `rand()` word at the start. Its automated player (the *hand*) decides every press
+   from the engine's state; the digest records the word it pressed on each tick.
+2. The script starts the digest at the anchor, the moment where the two sides are aligned, and
+   writes the pad word as rows of vsyncs counted from there, one vsync ahead of the engine tick
+   (`--lead`). Two rules change what retail gets, and
    nothing else does:
    - A press shorter than two vsyncs is held for two (`--min-press`), since retail samples the
      pad once a game frame and a one-vsync press can fall between two samples; a pulse that
@@ -41,14 +42,14 @@ holds numbers only.
      key (`MENU_BUTTONS`); retail's accept tests the menu mask `_DAT_800846D8`, which holds
      Triangle (`FUN_801D01B0`), and ignores Start.
 3. PCSX-Redux boots the disc cold, presses through the title to the start, and from the anchor
-   holds the pad word of each row until the next. It presses nothing else.
+   on keeps each row's pad word until the next. It presses nothing else.
 4. The script pairs engine tick `k` after the anchor with retail vsync `k` after the anchor and
    compares them.
 
 A tick is one digest line, not the session's frame counter: the name entry ticks the session
 without advancing its frame number.
 
-## Starts and the one alignment
+## Starting points and alignment
 
 | Start | Retail | Engine | Anchor on both sides |
 |---|---|---|---|
@@ -104,10 +105,10 @@ The report has four parts.
   by value and ordinal. Its lag reads like the camera's but on coarser events. A value changed on
   one side only pairs with a later change of the other's and reads as a large lag.
 
-The scene name is not a timing channel. Retail writes it when a scene change is requested and
-fades out under it; the engine writes it when the change commits.
+The scene name is not a timing channel. Retail writes it when a scene change is requested,
+before the fade-out; the engine writes it when the change commits.
 
-## What it proves and what it does not
+## What a run shows
 
 A run shows, for the stretch played:
 
@@ -120,10 +121,10 @@ It does not show:
 
 - **Pictures.** The engine side is the headless ladder session, which draws nothing. Retail
   screenshots can be kept (`--shots`), but no engine frame is scored against them; the
-  [retail comparison](retail-compare.md) and the films carry the image channel.
-- **Anything after the first long drift.** The pad is open-loop. Once retail runs a beat a few
-  vsyncs off the engine, a press meant for a page or a menu lands before or after it, and the
-  two runs no longer play the same game. Later rows say nothing about the engine.
+  [retail comparison](retail-compare.md) and the films compare pictures.
+- **Anything after the first long drift.** The pad is open-loop. Once retail is a few vsyncs
+  earlier or later than the engine, a press meant for a page or a menu comes before or after it,
+  and the two runs no longer play the same game. Later rows say nothing about the engine.
 - **Console timing.** Retail is PCSX-Redux on its recompiler; the engine runs on that
   emulator's CD timing. A console or Mednafen drive seeks and would give other load lengths.
 - **Input the engine's hand did not make.** The stretch is what the ladder's pad hand plays. A

@@ -988,8 +988,8 @@ uploaded arrays (1.5 s), beside 0.8 s of engine map entry.
 folder) go through `import_bundle`, which runs the
 [import gates](../formats/expansion-pack.md#sharing-and-trust) before
 anything is parsed; a refusal names its gate and what it means ("It needs a
-newer engine than this one", "Packs are data only: ..."), and the session
-keeps the pack it had. A folder drop is walked with the File and Directory
+newer engine than this one", "Packs are data only: ..."), and the pack you had open stays
+open. A folder drop is walked with the File and Directory
 Entries API and loads like **Open folder**; a dropped disc image is pointed at
 the disc picker.
 
