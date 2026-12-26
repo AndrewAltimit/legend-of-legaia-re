@@ -18,13 +18,13 @@
 
 <section class="doc-section" id="overview">
   <h2>Type byte</h2>
-  <p>Legaia's containers do not label their contents with a per-format magic word the way a PNG or a ZIP does. The container that carries an asset - a streaming chunk or a descriptor table - stores a one-byte code next to its size, and the code alone decides what happens next:</p>
+  <p>Legaia's containers do not label their contents with a per-format magic word the way a PNG or a ZIP does. The container that carries an asset - a streaming chunk or a descriptor table - stores a one-byte code next to its size, and that code decides:</p>
   <ul class="bullets">
     <li>which buffer is allocated,</li>
     <li>whether the bytes are copied or LZS-decompressed,</li>
-    <li>and which subsystem is told "your data has arrived".</li>
+    <li>and which subsystem is notified that its data is loaded.</li>
   </ul>
-  <p>The code space is a dozen values, fixed in the executable, so the same table serves every scene, battle and menu on the disc.</p>
+  <p>There are about a dozen codes, fixed in the executable, and every scene, battle and menu on the disc uses the same table.</p>
   <figure class="overlay-strip">
     <svg viewBox="0 0 880 200" width="100%" style="max-width: 880px; height: auto;" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Flow: a packed type-and-size word enters the dispatcher, which either copies or LZS-decodes the bytes, hands them to the per-type handler, and returns one bit per type">
       <style>
@@ -69,7 +69,7 @@
       <text x="828" y="92" class="at-lab" text-anchor="middle">return</text>
       <text x="828" y="110" class="at-sub" text-anchor="middle">1 bit each</text>
     </svg>
-    <figcaption>One call per asset: the packed word selects the buffer and the handler; the <code>copy_only</code> argument selects copy versus <a href="lzs.html">LZS</a> decode; the caller ORs the returned bits into a "what was in this stream" summary.</figcaption>
+    <figcaption>One call per asset: the packed word selects the buffer and the handler; the <code>copy_only</code> argument selects copy versus <a href="lzs.html">LZS</a> decode; the caller ORs the returned bits into a summary of what the stream contained.</figcaption>
   </figure>
 </section>
 
@@ -103,7 +103,7 @@
       <tr><td><code>0x02</code></td><td><code>TMD</code></td><td>a pack of meshes</td><td>Mesh installer <code>FUN_80026B4C</code> called per submesh. <a href="tmd.html">TMD</a></td><td><code>0x02</code></td></tr>
       <tr><td><code>0x03</code></td><td><code>MAN</code></td><td>scene script + tables</td><td>Raw load</td><td><code>0x04</code></td></tr>
       <tr><td><code>0x04</code></td><td><code>MES</code></td><td>an empty 40-byte section on every scene bundle; dialog lives in the MAN</td><td><a href="mes.html">MES</a></td><td><code>0x08</code></td></tr>
-      <tr><td><code>0x05</code></td><td><code>MOVE</code></td><td>animation bundle</td><td>Raw load. Carries the per-scene NPC / prop <a href="anm.html">ANM</a> bundle despite the label</td><td><code>0x10</code></td></tr>
+      <tr><td><code>0x05</code></td><td><code>MOVE</code></td><td>animation bundle</td><td>Raw load. Contains the per-scene NPC / prop <a href="anm.html">ANM</a> bundle despite the label</td><td><code>0x10</code></td></tr>
       <tr><td><code>0x06</code></td><td><code>ANM</code></td><td>CLUT-walk table</td><td>Not an ANM clip source - the palette-cycling table for water and kingdom scenes</td><td><code>0x20</code></td></tr>
       <tr><td><code>0x07</code></td><td><code>VDF</code></td><td>vertex-deformation pack</td><td>Morph-delta pack, post-processed per sub-entry</td><td><code>0x40</code></td></tr>
       <tr><td><code>0x08</code></td><td><code>SIN</code></td><td>-</td><td>Raw load</td><td><code>0</code></td></tr>
@@ -116,19 +116,19 @@
   </table>
   <p>Three rows return <code>0</code> where a bit might be expected:</p>
   <ul class="bullets">
-    <li><code>TIM</code>: the arm never touches the accumulator; only <code>TIM_LIST</code> raises bit 0.</li>
-    <li><code>SIN</code>: <code>0x80</code> is the bit its failed allocation raises in the error word <code>_DAT_8007B828</code>, not a return.</li>
+    <li><code>TIM</code>: its case never changes the accumulator; only <code>TIM_LIST</code> sets bit 0.</li>
+    <li><code>SIN</code>: <code>0x80</code> is the bit a failed allocation sets in the error word <code>_DAT_8007B828</code>, not a return.</li>
     <li><code>TMD2</code>: <code>0</code> on success, or the asset-error bit.</li>
   </ul>
-  <p>The <code>asset_dispatch</code> differential (<code>crates/retail-exec/tests/asset_dispatch.rs</code>) holds every row of the table to the retail routine, in both storage modes.</p>
+  <p>The <code>asset_dispatch</code> differential (<code>crates/retail-exec/tests/asset_dispatch.rs</code>) checks every row of the table against the retail routine, in both storage modes.</p>
   <details class="disclosure">
     <summary>Type-byte details: the MOVE / ANM label swap, and VDF</summary>
     <div class="disclosure-body">
       <ul class="bullets">
-        <li><code>0x05 MOVE</code> is the type of the per-scene NPC / prop ANM bundle on disc: a canonical ANM container with <code>marker_1 = 0x080C</code> records (<a href="anm.html#scene-bundle">ANM</a>). Its arm allocates with the <code>move_malloc_err</code> string into <code>_DAT_8007B888</code> (store at <code>0x8001F3A8</code>), the buffer the clip driver <code>FUN_800204F8</code> binds clips from (<code>0x8002055C</code>). The <code>anm_malloc_err</code> string belongs to case 6.</li>
-        <li><code>0x06 ANM</code> carries the CLUT-walk <code>MoveImage</code> walker table despite its <code>anm_malloc_err</code> label: case 6 installs it at <code>DAT_8007B7C8</code>, <code>FUN_80024CFC</code> spawns one walker actor per entry (state <code>0xB</code>), and <code>FUN_8001ADA4</code> case <code>0xB</code> steps it. Populated in 12 bundles - the 3 kingdoms plus 9 water / waterfall field scenes - and a 4-byte <code>count = 0</code> placeholder everywhere else. See <a href="../subsystems/field-ambient-fx.html">field ambient FX</a>; parser <code>legaia_scene_formats::clut_walk::from_scene_bundle</code>.</li>
+        <li><code>0x05 MOVE</code> is the type of the per-scene NPC / prop ANM bundle on disc: a canonical ANM container with <code>marker_1 = 0x080C</code> records (<a href="anm.html#scene-bundle">ANM</a>). Its case allocates with the <code>move_malloc_err</code> string into <code>_DAT_8007B888</code> (store at <code>0x8001F3A8</code>), the buffer the clip driver <code>FUN_800204F8</code> binds clips from (<code>0x8002055C</code>). The <code>anm_malloc_err</code> string belongs to case 6.</li>
+        <li><code>0x06 ANM</code> contains the CLUT-walk <code>MoveImage</code> walker table despite its <code>anm_malloc_err</code> label: case 6 installs it at <code>DAT_8007B7C8</code>, <code>FUN_80024CFC</code> spawns one walker actor per entry (state <code>0xB</code>), and <code>FUN_8001ADA4</code> case <code>0xB</code> steps it. Populated in 12 bundles - the 3 kingdoms plus 9 water / waterfall field scenes - and a 4-byte <code>count = 0</code> placeholder everywhere else. See <a href="../subsystems/field-ambient-fx.html">field ambient FX</a>; parser <code>legaia_scene_formats::clut_walk::from_scene_bundle</code>.</li>
         <li><code>0x07 VDF</code> is installed at <code>DAT_8007B7DC</code> and post-processed by <code>FUN_8001FBCC</code> per sub-entry (pointer table <code>0x80083E58</code>). Populated in 61 scene bundles; parser <code>legaia_scene_formats::scene_vdf</code>.</li>
-        <li>The VDF record table is not rewound by an install. Its counter <code>_DAT_8007B7EC</code> runs on, so a scene that stages two <code>VDF</code> buffers (<code>edbalden</code>: a bundle slot, then a stream chunk) ends with both buffers' records in the table at <code>0x80083E58</code>. A reader indexes the buffer at <code>DAT_8007B7DC</code>, which is the last one installed.</li>
+        <li>Installing a VDF does not reset the VDF record table. Its counter <code>_DAT_8007B7EC</code> keeps increasing, so a scene that stages two <code>VDF</code> buffers (<code>edbalden</code>: a bundle slot, then a stream chunk) ends with both buffers' records in the table at <code>0x80083E58</code>. A reader indexes the buffer at <code>DAT_8007B7DC</code>, which is the last one installed.</li>
       </ul>
     </div>
   </details>
@@ -143,14 +143,14 @@
   </div>
   <h3 id="why-flag-types-exist">FLAG types</h3>
   <p>The FLAG cases let the dispatcher accept chunks whose type byte falls outside the data-bearing range without aborting the streaming walk. The walker still skips the data bytes (<code>advance = 4 + (size &amp; ~3)</code>), but the dispatcher never reads them.</p>
-  <p>FLAG chunks are <strong>stream-level out-of-band markers</strong>: any code that calls <code>FUN_8002541C</code> and looks at the returned bitfield can detect "this stream contained a <code>0x14</code>-typed marker" without the marker carrying a parsed asset.</p>
+  <p>FLAG chunks are <strong>stream-level out-of-band markers</strong>: any code that calls <code>FUN_8002541C</code> and looks at the returned bitfield can detect "this stream contained a <code>0x14</code>-typed marker" even though the marker contains no asset to parse.</p>
   <p>The descriptor walker's markers are consumed by the field init. It shifts the status word right by 8 and hands the result to <code>FUN_8002541C</code> as its stream mode (<code>801d6bf8</code>: <code>sra s1, s4, 0x8</code>, then <code>jal 0x8002541c</code>). So a <code>0x14</code> marker means "stream <code>&lt;scene&gt;.pac</code>" and <code>0x0A</code> means "stream <code>tim.dat</code>" (<a href="field-pack.html#flag-descriptor-is-the-mode">field-pack &sect; the Flag descriptor is the mode argument</a>).</p>
   <p>Nothing reads past a stream's terminator: the <a href="data-field.html#trailer-data">DATA_FIELD trailer</a> is last-sector fill.</p>
 </section>
 
 <section class="doc-section" id="assettype-rust-enum">
   <h2>In the port</h2>
-  <p><code>legaia_container_formats::AssetType</code> mirrors the table one variant per type byte, with <code>Flag(u8)</code> for the three markers and <code>Unknown(u8)</code> for everything else - the same silent no-op the retail dispatcher performs (below).</p>
+  <p><code>legaia_container_formats::AssetType</code> mirrors the table one variant per type byte, with <code>Flag(u8)</code> for the three markers and <code>Unknown(u8)</code> for everything else. An unknown type does nothing, as in the retail dispatcher (below).</p>
 <pre><code>pub enum AssetType {
     Tim,        // 0
     TimList,    // 1
@@ -179,19 +179,19 @@
       <tr><td>In-overlay DATA_FIELD walk</td><td><code>0x801D4DA8</code></td><td>PROT 0976, the Baka Fighter minigame overlay (<code>baka_fighter</code>). It re-implements the same walk with the same <code>advance = 4 + (size &amp; ~3)</code> step, passes <code>copy_only = 1</code>, and discards the return value &mdash; so the flag bitfield above is a property of the two SCUS callers only.</td></tr>
     </tbody>
   </table>
-  <p>The third <code>jal</code> is a byte fact, because the target is encoded absolutely: it sits at file offset <code>0x6590</code>, inside 0976's own <code>content_bytes</code>. The printed address <code>0x801D4DA8</code> depends on that image's <code>static</code>-graded load base.</p>
+  <p>The third <code>jal</code> can be read directly from the bytes, because the target is encoded absolutely. It is at file offset <code>0x6590</code>, inside 0976's own <code>content_bytes</code>. The printed address <code>0x801D4DA8</code> depends on that image's <code>static</code>-graded load base.</p>
 </section>
 
 <section class="doc-section" id="unknown-type-bytes">
   <h2>Unrecognised type bytes</h2>
-  <p>242 of the 256 possible bytes are unrecognised: the seven in-range gaps <code>0x0C</code>, <code>0x0D</code>, <code>0x0E</code>, <code>0x10</code>&ndash;<code>0x13</code>, and everything from <code>0x15</code> up. The range check sends the high ones to <code>0x8001F660</code>, and the jump table sends the seven gaps to exactly the same address:</p>
+  <p>242 of the 256 possible bytes are unrecognised: the seven in-range gaps <code>0x0C</code>, <code>0x0D</code>, <code>0x0E</code>, <code>0x10</code>&ndash;<code>0x13</code>, and everything from <code>0x15</code> up. The range check sends the high ones to <code>0x8001F660</code>, and the jump table sends the seven gaps to the same address:</p>
 <pre><code>8001F0B4  sltiu $v0, $v1, 0x15      ; type &lt; 0x15 ?
 8001F0B8  beqz  $v0, 0x8001f660     ; no  -&gt; 0x8001F660
 8001F0C0  addiu $v0, $v0, 0x638     ; jump table @ 0x80010638, 21 entries
 8001F0D4  jr    $v0</code></pre>
   <p>That address is the function's return tail, so an unknown type does nothing. The accumulator register <code>$s4</code> is zeroed on entry (at <code>0x8001F084</code>) and nothing on an unrecognised path writes it, so the call <strong>returns 0 having done nothing</strong>: no allocation, no decompression (<code>jal 0x8001A55C</code>), no copy (<code>jal 0x8001A8B0</code>), no registration.</p>
-  <p>It also raises no error, unlike the allocation-failure paths, which set the error word and print. It is a silent no-op.</p>
-  <p>The three FLAG arms differ only in writing <code>$s4</code> before falling into the same tail - <code>0xA00</code> at <code>0x8001F574</code>, <code>0xF00</code> at <code>0x8001F60C</code>, <code>0x1400</code> at <code>0x8001F658</code>, so their return values are <code>type &lt;&lt; 8</code>.</p>
+  <p>It also raises no error, whereas the allocation-failure paths set the error word and print a message.</p>
+  <p>The three FLAG cases differ only in writing <code>$s4</code> before falling into the same tail - <code>0xA00</code> at <code>0x8001F574</code>, <code>0xF00</code> at <code>0x8001F60C</code>, <code>0x1400</code> at <code>0x8001F658</code>, so their return values are <code>type &lt;&lt; 8</code>.</p>
   <p>The table is never patched. A reference sweep over the jump table's own address range <code>[0x80010638, 0x8001068C)</code> across 84 images finds one hit, the <code>lui</code> at <code>0x8001F0BC</code> that indexes it. There is no store into it and no second index site, so nothing installs a handler into the empty slots at runtime.</p>
 </section>
 

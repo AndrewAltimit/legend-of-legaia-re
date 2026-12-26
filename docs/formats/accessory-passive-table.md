@@ -6,15 +6,15 @@ AP / encounter / loot / escape modifiers. It completes the item-data triple:
 the [item property table](item-table.md) (`DAT_80074368`) routes an id's `+1`
 subtype byte either to the [equip stat-bonus table](equipment-table.md)
 (`kind == 1`) or to the [item-effect descriptor table](item-effect-table.md)
-(`kind == 2`), and the **passive effect** rides those same two records as a
-third field.
+(`kind == 2`), and the index of the **passive effect** is stored as a third field in those
+same two records.
 
 There is **no separate per-accessory effect record**. The static side is a
 64-slot passive-effect index space (`0x00..=0x3F`): one index = one
 effect, and an equipped item's index becomes a **bit position** in the
 per-character ability bitfield. The accessory's index is the descriptor's
-`+3` byte; the `0x41` (`'A'`) that consumable rows carry there is this
-index's **no-passive sentinel**, not a marker. Likewise the equip record's
+`+3` byte; consumable rows have `0x41` (`'A'`) there, which is the **no-passive
+sentinel**. Likewise the equip record's
 `+5` byte is the equipment-side index slot, carrying the sentinel `0x40` on
 every retail row.
 
@@ -37,20 +37,20 @@ From the stat aggregator `FUN_80042558` (event-driven, not per-frame, static
 0x80042D8C  k < 3 -> next record (+0x414)                  // no active-member test
 ```
 
-The loop has no party-membership test: a record that has left the party is
-still rebuilt and still feeds the global mask, so a party-wide passive on an
-absent member's accessory stays in force.
+The loop has no party-membership test: the record of a member who has left the party is
+still rebuilt and still ORed into the global mask, so a party-wide passive on an absent
+member's accessory stays active.
 
 - `char +0xF4..+0x103` is the per-character 4×u32 **ability bitfield** (the
   word the MP-cost ability bits `0x10`/`0x20` = indices `0x04`/`0x05` live
   in - see `engine-battle-vm::battle_formulas::mp_cost_after_ability_bits`).
 - The aggregator then ORs all three records' bitfields into the **global**
-  4×u32 mask at `DAT_80074358..0x80074368` (bit-tested by `FUN_800431D0`),
-  which is how the party-wide passives are consumed.
+  4×u32 mask at `DAT_80074358..0x80074368` (bit-tested by `FUN_800431D0`). Party-wide
+  passives are read from this mask.
 - Index `>= 0x40` grants nothing. Retail data: every equip-bonus row carries
-  `+5 = 0x40` (no equipment grants a passive; the `kind == 1` arm is latent)
-  and every consumable descriptor carries `+3 = 0x41`. Only accessory and
-  quest-item descriptor rows carry live indices.
+  `+5 = 0x40` (no equipment grants a passive, so the `kind == 1` path has no effect)
+  and every consumable descriptor carries `+3 = 0x41`. Only accessory and quest-item
+  descriptor rows contain usable indices.
 
 The same gate (`descriptor +3`, `< 0x40`) is read by the menu overlay's Goods
 detail panel `FUN_801D0F1C` (`ghidra/scripts/funcs/overlay_menu_801d0f1c.txt`)
@@ -92,13 +92,13 @@ Party-wide scope is set on exactly indices `0x30..=0x37` and `0x3B..=0x3F`
 
 ## Status-guard clear masks
 
-Seven of the indices are **status guards**, and the routine that applies them
-is what pins the battle status-flag bit map. `FUN_8004CE2C`
+Seven of the indices are **status guards**, and the meaning of each battle status-flag bit
+is known from the routine that applies them. `FUN_8004CE2C`
 (`ghidra/scripts/funcs/8004ce2c.txt`, `0x8004CEF4..0x8004CFF8`) reads the
 wearer's ability bitfield word at char `+0xF4` once per guard and, for each
 set bit, ANDs a fixed mask into the battle actor's status word `+0x16E` -
 mirroring the result into the display record's `+0x6F6` in the same
-instruction pair. The mask is the guard's meaning expressed in bits:
+instruction pair. Each mask clears the status bits the guard protects against:
 
 | Index | Name | AND mask | Bits cleared | Ailment |
 |---:|---|---|---|---|
@@ -110,14 +110,14 @@ instruction pair. The mask is the guard's meaning expressed in bits:
 | `0x1B` | Numb Guard | `0xFBFF` | `0x0400` | Numb |
 | `0x1C` | Master Guard | `0xE380` | `0x1C7F` | every ailment |
 
-Master Guard's mask is the definition of "ailment": `0x1C7F` is the union of
-the six above plus `0x0800`, the one condition with no guard of its own.
+Master Guard's mask, `0x1C7F`, is the union of the six above plus `0x0800`, a condition
+that has no guard of its own. The game treats these bits as the ailments.
 Notably it does not clear `0x0380`, the AI-delegation group Rage
-(`0x2D`) sets. This is a passive, so a full cure does not remove it.
+(`0x2D`) sets. Rage is a passive, so a full cure does not remove it.
 
 The `0x2A` Maximum AP row lands in the same routine's second word
 (`+0xF8` bit `0x400`, index 42) and writes `0x64` to the actor's `+0x170`
-gauge on every battle frame for a living wearer, which is how that offset is pinned as the 0..100 AP gauge. Port: `World::tick_battle_passive_sweep`.
+gauge on every battle frame for a living wearer, which identifies that offset as the 0..100 AP gauge. Port: `World::tick_battle_passive_sweep`.
 
 Bit assignments, priorities and the HUD element each drives are in
 [`save-record.md`](save-record.md#0x12e-is-the-battle-status-word) and
@@ -232,21 +232,21 @@ elemental guards in the battle damage path; encounter rate in the field step
 roll; loot in the battle-end reward resolver `FUN_8004E568`). The two escape
 bits are consumer-pinned in the run roll `FUN_801E791C` (battle-action state
 `0x64`): `0x34` Escape Boost scales the party's escape roll x1.5 and `0x37`
-Great Escape forces the roll compare to a tie (assured escape - still blocked
-by the scripted no-escape flag `ctx+0x287`, hence "non-boss"); both fold only
-from *living* wearers. See
+Great Escape forces the roll compare to a tie (the escape succeeds unless the scripted
+no-escape flag `ctx+0x287` is set, as in boss fights); both count only for *living*
+wearers. See
 [battle-action](../subsystems/battle-action-helpers.md#the-escape-roll-fun_801e791c).
 
 ### Talisman spell grants (same function)
 
-A separate arm of `FUN_80042558` watches the equip slots for specific **item
+A separate branch of `FUN_80042558` checks the equip slots for specific **item
 ids** (not passive indices) and grants/revokes battle spells: the five
 Talismans `0x72..=0x76` grant the summon spells `0x9A/0x9B/0x9C/0x9D/0x99`
 (Palma / Mule / Horn / Jedo / Juggernaut), and the top-tier Ra-Seru weapons
 `0x09/0x11/0x19` grant `0x9E/0x9F/0xA0`. The spell-slot list is maintained at
 `char +0x13D` via `FUN_800432BC` / `FUN_80042DBC`. So a Talisman is "guard
-passive by index + summon by id" - the curated `summon_seru` class is this
-arm, not a passive index. Port: `legaia_save::CharacterRecord::sync_equipment_summons`.
+passive by index + summon by id" - the curated `summon_seru` class refers to this branch
+and not to a passive index. Port: `legaia_save::CharacterRecord::sync_equipment_summons`.
 
 ## Provenance + parser
 
@@ -263,7 +263,7 @@ curated accessory effect class against its decoded index. CLI:
 
 ## Engine consumers
 
-The from-scratch engine consumes the table through
+The engine reads the table through
 `legaia_engine_battle::accessory_passives::AccessoryPassives` (item id →
 passive index + party-wide scope flags, built from the same parse at boot).
 `World::refresh_party_ability_bits` is the port of the aggregator's bitfield
@@ -271,18 +271,17 @@ pass: each party member's record `+0xF4` field is rebuilt from the eight
 equipment slots, all members OR into the engine's global-mask mirror
 (`World::party.party_ability_mask`, bit-tested by `World::party_has_ability` - the
 `FUN_800431D0` port), and the record's word 0 feeds the one MP-cost kernel
-(`spells::caster_mp_cost`, over `MpCostModifier::from_ability_flags`), so an
-equipped MP-saver halves / quarter-shaves the cast cost on the field Magic
-screen and in battle alike - retail runs both through `FUN_80035394`
+(`spells::caster_mp_cost`, over `MpCostModifier::from_ability_flags`), so an equipped
+MP-saver cuts the cast cost by a half or a quarter both on the field Magic screen and in
+battle. Retail runs both through `FUN_80035394`
 ([battle-formulas.md](../subsystems/battle-formulas.md#field-casts-pay-the-same-discounted-price)). The percent stat boosts apply inside
 `compute_battle_stats_with_passives` (percent of the **base** stat window,
-truncating division, retail clamp block) and the max-HP boost lands on the
-live battle actor in `World::seed_party_battle_stats`. The global mask is
-derived state - it sits outside the save block's live-state window - so a
-load (`World::load_full`, both play hosts' card and LGSF paths) re-derives it
-from the loaded equipment rather than leaving it empty until the next battle
-entry; the field's readers of it (the encounter-rate modifiers, the
-passive-ability badge column) see the loaded accessories at once. Disc-gated coverage:
+truncating division, retail clamp block) and the max-HP boost is applied to the live
+battle actor in `World::seed_party_battle_stats`. The global mask is not part of the saved
+data (it is outside the save block's live-state window), so a load (`World::load_full`, both play hosts' card and LGSF paths) rebuilds
+it from the loaded equipment. Without this it would be empty until the next battle entry.
+The field code that reads it (the encounter-rate modifiers, the passive-ability badge
+column) uses the loaded accessories immediately. Disc-gated coverage:
 `engine-core/tests/accessory_passives_disc.rs`.
 
 ## See also

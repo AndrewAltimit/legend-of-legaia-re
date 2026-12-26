@@ -1,24 +1,24 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; asset descriptor format</div>
   <h1>Asset descriptor format <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">The asset descriptor is the table of contents of a compressed scene bundle. It holds a count followed by <code>(type_size, data_offset)</code> pairs, each giving the type, size and position of one asset in the loaded buffer. The game walks this table when it loads a town or dungeon.</p>
+  <p class="lede">The asset descriptor is the table of contents of a compressed scene bundle. It is a count followed by <code>(type_size, data_offset)</code> pairs, each giving the type, size and position of one asset in the loaded buffer. The game walks this table when it loads a town or dungeon.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>In the game</dt><dd>Every field scene load - the town overlay's init walks one of these to install the scene's assets.</dd>
-    <dt>Where</dt><dd>In RAM, at the head of a decoded buffer; PROT 0874 (<code>player.lzs</code>, extraction-index space) is the three-descriptor instance the <a href="character-mesh.html">character mesh pack</a> is read through.</dd>
+    <dt>In the game</dt><dd>Read at every field scene load: the town overlay's init reads one of these tables to install the scene's assets.</dd>
+    <dt>Where</dt><dd>In RAM, at the head of a decoded buffer; PROT 0874 (<code>player.lzs</code>, extraction-index space) is the three-descriptor table that contains the <a href="character-mesh.html">character mesh pack</a>.</dd>
     <dt>Magic</dt><dd>None - a leading <code>u32 count</code> and a header word, then the pairs.</dd>
     <dt>Retail reader</dt><dd>The descriptor walker, reached from the town overlay's init (<a href="#how-we-know">evidence</a>).</dd>
     <dt>Parser</dt><dd><code>legaia_container_formats::parse_player_lzs</code> (<code>crates/container-formats/src/lib.rs</code>).</dd>
-    <dt>Confidence</dt><dd>Confirmed - walker disassembled, overlay caller traced, and the second header word measured across every carrier on the disc.</dd>
+    <dt>Confidence</dt><dd>Confirmed - walker disassembled, overlay caller traced, and the second header word measured in every table on the disc.</dd>
   </dl>
 </section>
 
 <section class="doc-section" id="layout">
   <h2>Layout</h2>
-  <p>Two header words, then a flat array of 8-byte pairs. <code>data_offset</code> is byte-relative to the buffer start; <code>type_size</code> packs the <a href="asset-type.html">asset-type byte</a> (the 8-bit tag saying TIM / TMD / MES / &hellip;) in its high byte with the payload's <strong>decompressed</strong> size in the low 24 bits. Each payload is an <a href="lzs.html">LZS</a> stream when the container is a <code>player.lzs</code>-style chain.</p>
+  <p>Two header words, then a flat array of 8-byte pairs. <code>data_offset</code> is byte-relative to the buffer start; <code>type_size</code> packs the <a href="asset-type.html">asset-type byte</a> (the 8-bit tag for TIM / TMD / MES / …) in its high byte with the payload's <strong>decompressed</strong> size in the low 24 bits. Each payload is an <a href="lzs.html">LZS</a> stream when the container is a <code>player.lzs</code>-style chain.</p>
   <div class="byte-map" role="img" aria-label="Descriptor header: count at +0x00, total size at +0x04, then type_size and data_offset pairs from +0x08">
     <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x00</span><span class="bm-name">count</span><span class="bm-size">u32</span></div>
     <div class="bm-cell bm-dim" style="--w:4"><span class="bm-off">+0x04</span><span class="bm-name">total_decompressed_size</span><span class="bm-size">u32 &middot; never read</span></div>
@@ -41,13 +41,13 @@
     </tbody>
   </table>
   <p>Every field is Confirmed. The first asset's bytes start at <code>+0x08 + count&times;8</code>, which is descriptor 0's <code>data_offset</code>.</p>
-  <p>Nothing bounds the count, so a detector anchors on descriptor 0: its <code>data_offset</code> equals <code>8 + count*8</code>.</p>
+  <p>The count has no fixed limit, so a detector should check descriptor 0: its <code>data_offset</code> equals <code>8 + count*8</code>.</p>
 </section>
 
 <section class="doc-section" id="total-size">
   <h2>Second header word</h2>
-  <p>The word at <code>+0x04</code> is the container's <strong>total decompressed size</strong>: the sum of every descriptor's <code>size</code> field. Across the 105 carriers on the disc the identity holds 105 times out of 105, and in all 105 the sum is <em>larger</em> than the PROT entry that carries it, so it cannot be a file size or a sector count. It is where the last asset ends once the container has been unpacked into the runtime buffer, not a position inside the entry.</p>
-  <p>The 105 carriers come from a structural sweep of all 1233 extracted PROT entries for this shape: <code>count</code> in <code>1..=64</code>, descriptor 0's <code>data_offset == 8 + count*8</code>, every type byte <code>&lt;= 0x14</code>, and every offset inside the entry. By count they split as:</p>
+  <p>The word at <code>+0x04</code> is the container's <strong>total decompressed size</strong>: the sum of every descriptor's <code>size</code> field. This is true of all 105 tables on the disc (105 of 105). In all 105 the sum is <em>larger</em> than the PROT entry containing the table, so it cannot be a file size or a sector count. It gives the end of the last asset after the container has been unpacked into the runtime buffer, so it is not a position inside the entry.</p>
+  <p>The 105 tables come from a structural sweep of all 1233 extracted PROT entries for this shape: <code>count</code> in <code>1..=64</code>, descriptor 0's <code>data_offset == 8 + count*8</code>, every type byte <code>&lt;= 0x14</code>, and every offset inside the entry. By count they split as:</p>
   <div class="table-wrap"><table class="narrow">
     <thead><tr><th><code>count</code></th><th>7</th><th>4</th><th>6</th><th>5</th><th>3</th><th>1</th></tr></thead>
     <tbody><tr><td>Carriers</td><td class="num">80</td><td class="num">10</td><td class="num">8</td><td class="num">4</td><td class="num">2</td><td class="num">1</td></tr></tbody>
@@ -61,7 +61,7 @@
   </ul>
   <aside class="callout callout-warn">
     <p class="callout-title">Changing the second word</p>
-    <p>The word is an authoring total, so an editor that rewrites a descriptor's size has to keep it consistent; the Rust side checks it with <code>SceneAssetTable::total_size_is_consistent</code>.</p>
+    <p>The word was a total for the authoring tools, so an editor that rewrites a descriptor's size has to keep it consistent; the Rust side checks it with <code>SceneAssetTable::total_size_is_consistent</code>.</p>
   </aside>
   <p>The same word under its <code>scene_asset_table</code> name, with the per-descriptor semantics, is on <a href="scene-bundles.html#header-total-decompressed-size">scene bundles</a>.</p>
 </section>
@@ -69,10 +69,10 @@
 <section class="doc-section" id="where-it-appears">
   <h2>Uses on the disc</h2>
   <ul class="bullets">
-    <li>On the disc, at the top level. A structural sweep of all 1233 PROT entries (the numbered slots of <code>PROT.DAT</code>, the disc's main asset archive) finds 105 entries wearing this header at offset 0 - the scene bundles, the <code>player.lzs</code>-style character and effect containers, and the minigame art container. The same corpus is what <a href="scene-bundles.html#scene-asset-table-count-prefixed-asset-bundle">scene bundles</a> classes as <code>scene_asset_table</code> plus the <code>lzs_container</code> shapes.
-      <br>An earlier reading of &quot;zero hits&quot; came from a detector that demanded a fixed descriptor count; the count word varies (80 carriers use 7, the rest 1, 3, 4, 5 or 6).</li>
-    <li>Reached only through an overlay. The executable's static call graph never touches the walker - it looks like dead code until the town overlay's init is followed (<a href="#how-we-know">evidence</a>). This "zero static callers but alive via overlay" pattern recurs across the whole codebase; treat a zero-xref result as "needs an overlay sweep", never as "dead".</li>
-    <li>Installs the party's field meshes. The same walk registers PROT 0874 &sect;0's five TMDs into the model slots the <a href="character-mesh.html">field-form character meshes</a> draw from.</li>
+    <li>On the disc, at the top level. A structural sweep of all 1233 PROT entries (the numbered slots of <code>PROT.DAT</code>, the disc's main asset archive) finds 105 entries with this header at offset 0: the scene bundles, the <code>player.lzs</code>-style character and effect containers, and the minigame art container. The same corpus is what <a href="scene-bundles.html#scene-asset-table-count-prefixed-asset-bundle">scene bundles</a> classes as <code>scene_asset_table</code> plus the <code>lzs_container</code> shapes.
+      <br>A detector that requires a fixed descriptor count misses most of them, because the count varies (80 tables use 7, the rest 1, 3, 4, 5 or 6).</li>
+    <li>Reached only through an overlay. The executable's static call graph has no call to the walker, so it looks like dead code. The call is in the town overlay's init (<a href="#how-we-know">evidence</a>). Many other routines are called only from overlays, so a routine with no static callers needs a search of the overlays before it can be called dead.</li>
+    <li>Installs the party's field meshes. The same walk registers PROT 0874 §0's five TMDs in the model slots used to draw the <a href="character-mesh.html">field-form character meshes</a>.</li>
   </ul>
   <p class="hint">The Rust parser is named <code>parse_player_lzs</code> after the container it was first read through; the format itself is not player-specific. <code>walk_descriptor_pairs</code> sits beside it in <code>crates/container-formats/src/lib.rs</code>.</p>
 </section>
