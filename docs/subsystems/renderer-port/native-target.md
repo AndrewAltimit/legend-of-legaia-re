@@ -54,8 +54,7 @@ a window, its shape with the stage at the nearest whole step (`1706 x 960` for
 whole window:
 
 - `Renderer::surface_size` is the layout, so hosts place text, sprites and
-  the scene viewport as on a window of that size. `window_to_frame` takes the
-  pointer back through the same map.
+  the scene viewport as on a window of that size. `window_to_frame` converts the pointer position back through the same mapping.
 - The 3D viewport is converted to window pixels and the 3D passes rasterise
   there, at full resolution.
 - The 2D quads are magnified by the odd fraction (1.125 here). Each carries
@@ -133,8 +132,7 @@ lower again; that settles flat edges only
 At stage scale 1 PSX mode rasterises the GPU's way, which no fragment trick
 at a window-sized target could. The snapped vertices move half a stage pixel
 down and right (`psx_native_centre`, PSX mode's `psx_params.z = 2`), so the
-host's pixel centre is the integer point the GPU tests a pixel at, and the
-host's top-left rule there is the GPU's fill rule: coverage is whole stage
+host's pixel centre is the integer point the GPU tests a pixel at, and at that point the host's top-left rule matches the GPU's fill rule: coverage is whole stage
 pixels, each owned by one primitive, and a sliver thinner than a pixel lands
 on the pixels the GPU gives it. The UV interpolated at that point is the GPU's,
 and the texel is that UV plus half a texel on both axes (`psx_texel_uv`) - the
@@ -155,8 +153,7 @@ engine. `Renderer::set_psx_texel_rule(PsxTexelRule::PcsxRedux)` samples that
 rule instead; it is an instrument, not a player mode
 ([retail-compare](../../tooling/retail-compare.md#the-image-channel)).
 
-That GPU's rows also cover other pixels than the console's. It walks each
-edge in 16.16 from the corner's whole `x` and fills `[left >> 16, (right >>
+That GPU's rows also cover other pixels than the console's. It steps along each edge in 16.16 fixed point from the corner's whole `x` and fills `[left >> 16, (right >>
 16) - 1]` on every row (`src/gpu/soft/soft.cc`, the `drawPoly*` row loops:
 `xmin = m_leftX >> 16`, `xmax = (m_rightX >> 16) - 1`), so pixel `j` is drawn
 when `left < j + 1 <= right` - the console's test at the integer point
@@ -165,13 +162,12 @@ corner's own column) covers the same pixels either way; a slanted edge's row
 starts and ends one pixel further left. Its rows are the console's
 (`m_yMin = y1`, `m_yMax = y3 - 1`). Under the rule the snapped vertex moves a
 hair under half a stage pixel left instead of half a pixel right
-(`psx_native_centre_rule`), which puts the host's pixel centre on that point.
+(`psx_native_centre_rule`), so the host's pixel centre is at that point.
 The span also starts from the left edge's own `U` / `V` and steps a whole
 pixel per pixel (`posX = m_leftU`, `posX += difX`), so pixel `j` takes the
 value at `j + fract(left)`: the fragment finds its row's left edge back along
 the row from its barycentric weights (`PCSX_SPAN_PROBE`) and samples there,
-stopping `PSX_ROW_EDGE_MARGIN` inside the triangle, so a left-edge pixel
-reads the edge's own texel. `koin3_disco_king_points_box` shows it: a dance-hall
+stopping `PSX_ROW_EDGE_MARGIN` inside the triangle, so a left-edge pixel reads the texel at the edge. `koin3_disco_king_points_box` shows it: a dance-hall
 beam's left edge maps the bright first row of its strip texture
 (`V = 0x40`), which the capture draws as a solid one-pixel line one column
 left of where the console's rule puts the beam's first pixel.
@@ -190,7 +186,7 @@ object effect is raised (the table renderer `FUN_8002735C`) and a shattered one
 the worked case: its triangle `(-18, 175)`, `(-12, 135)`, `(0, 117)` shows its one
 pixel on column `0`. Every other polygon
 path - flat, Gouraud, textured or not, semi-transparent or not, the 15-bit
-pages, the outline-walked `POLY_FT4` - fills `(right >> 16) - 1`; sprites and
+pages, the `POLY_FT4` drawn by its outline - fills `(right >> 16) - 1`; sprites and
 fills are whole rectangles.
 
 No sample point draws that row, nor the pixel a truncated edge quotient adds where
@@ -254,8 +250,7 @@ halves overlap a hair, and at a quad's tip (a battle ground cell's right corner)
 the second half's host triangle offers the pixel the first half's walk paints. Its
 fragment then has the first half's corners but its own plane, and extrapolated to the
 corner that plane does not hold it read the texel beside retail's. A split quad
-therefore stages its four corner UVs (`quad_split_known`, the normal lane the
-outline-walked `POLY_FT4` uses), and such a fragment takes them whole. A fragment whose
+therefore stages its four corner UVs (`quad_split_known`, the normal lane the `POLY_FT4` drawn by its outline uses), and such a fragment takes them whole. A fragment whose
 plane does not read them back keeps its plane's, which a draw whose vertex stage moves
 its UVs needs.
 `battle_target_cursor_rugi_slippery_retail` reads `14` differing pixels with it.
@@ -348,7 +343,7 @@ far shot (state `0x2E`, the camera's `TR.z` `13715`) holds the stage's grass
 panel as a `POLY_FT4` with corners `(-1024, -146)`, `(1023, 147)`, `(291, 66)`
 and `(636, 46)` in both buffers' tables. Raster by triangles, the table draws
 the panel's top edge from the first corner to the second with sky above it,
-which is the port's frame to the pixel; the capture's walk fills `0 -> 3 -> 1 ->
+which matches the port's frame to the pixel; the capture's walk fills `0 -> 3 -> 1 ->
 2` and the grass covers the top tenth of the screen. Under the rule each corner
 of a flat quad stands in for the one whose slot it takes in the walk's outline,
 wound as the packet's first triangle is (`quad_walk_outline_corner`), so the
@@ -357,7 +352,7 @@ The console draws neither: its first triangle spans `2047` columns and the
 polygon-size limit skips it. The stand-in runs in battle frames only. On the
 field it lifts `map03_field_door_hop` (`1.000`) but opens black holes
 in `concend_field_door_hop` and `vozz_field_card_boot` that the captures do not
-show, on passes that test the per-face winding; how the walk meets the field's
+show, in passes that test the winding of each face; how the walk meets the field's
 winding test is not read yet.
 
 A walk-ground cell takes the stand-in on every frame. Its emitter judges the whole cell and not a
@@ -370,11 +365,9 @@ and `map01_tree_revival_cutscene` `.9917` and `.9664`. This is PCSX-Redux's rast
 capture instrument follows; the console's two triangles are what the play hosts draw. Grade
 `capture`.
 
-The screen overlay's flat textured quads follow the walk too: lightning, effect
-ribbons and the other packets a cast builds in screen space. Their vertices cover the
-packet's box and the fragment keeps the walk's pixels (`FLAG_WALK_BOXED`,
-`overlay_walked`). A twisted segment of a bolt, drawn as two triangles, blends twice
-where they overlap and not at all where neither reaches. The films of Ozma's `0xA0`
+The rule also applies to the screen overlay's flat textured quads: lightning, effect
+ribbons and the other packets a cast builds in screen space. Their vertices cover the packet's bounding box, and the fragment stage keeps only the pixels in the walk (`FLAG_WALK_BOXED`,
+`overlay_walked`). A twisted segment of a bolt, drawn as two triangles, blends twice where they overlap and leaves gaps where neither reaches. The films of Ozma's `0xA0`
 and Viguro's `0x87` read `exact` `.9999` and `1.0000` by the walk, `.9996` and
 `.9997` by triangles. Grade `capture`.
 
@@ -399,8 +392,7 @@ bit alone (`gt4_half_edge_on`). With the loose test on every flat quad,
 Hurricane Kick's close-up held a sliver of some `700` pixels that retail drops. Super Tempest's ghost frame at vsync `755` differed from retail's in
 `284` pixels without the box and in `7` with it, and Multi Cutter's panel matches.
 
-Taking the row itself puts a fragment on its triangle's top edge exactly on
-that edge, whose `V` is the corner's own value. The host's interpolation lands
+With this rule, a fragment on a triangle's top edge samples exactly on that edge, where `V` equals the corner's value. The host's interpolation lands
 a hair either side of it, and truncated, the outside value reads the texel row
 above the primitive's UVs. On the battle ground grid that row lies outside the
 tile's `(192..=255)²` window: VRAM zeros, CLUT index `0` (`0x0220`), which the
@@ -423,8 +415,7 @@ same bias taken below the boundary reads sixteen of eighteen moved states
 worse.
 
 The clean frame truncates its UV past the same bias. There a primitive whose
-corners share one `V` (an effect beam sampling a two-texel strip) puts every
-fragment on the tie, and the page's `uv * w / w` landed a hair under it where
+corners share one `V` (an effect beam sampling a two-texel strip) puts every fragment exactly on a texel boundary, and the page's `uv * w / w` landed a hair under it where
 the window's `linear` varying holds the corners' value: the page read the row
 above on part of the primitive ([host drift](../../tooling/host-drift/open-differences.md#a-texel-tie-in-the-clean-frame)).
 
@@ -432,8 +423,7 @@ The composited screen primitives take the same pixel centre and texel bias
 on the native target: a sprite drawn one texel per pixel samples the same
 texels either way, and a scaled quad - an ending vignette's photo shrunk to
 a corner - samples the GPU's.
-Under the PCSX-Redux rule they take no half-texel bias. That emulator walks a
-flat `POLY_FT4` whole from the left edge's `U` / `V` at the first column and
+Under the PCSX-Redux rule they take no half-texel bias. That emulator rasterises a flat `POLY_FT4` as one shape, starting from the left edge's `U` / `V` at the first column and
 the row's own `V` (`SoftRenderer::drawPoly4TEx4`, `posX = m_leftU`), and splits
 a `POLY_GT4` into triangles that read the texel at the pixel centre along the
 row (the 3D pass's rule); `screen_prim::FLAG_GOURAUD` tells the two apart. A
@@ -448,8 +438,7 @@ one.
 
 Where along the row it is interpolated is the PCSX-Redux rule's, as the
 texel's is. That GPU's row loops start the Gouraud `R` / `G` / `B` from the
-left edge's own values beside `U` / `V` (`cR1 = m_leftR`, `cR1 += difR`), so
-pixel `j` takes the colour at `j + fract(left)` too, and under the rule the
+left edge's own values beside `U` / `V` (`cR1 = m_leftR`, `cR1 += difR`), so pixel `j` also takes the colour at `j + fract(left)`, and under the rule the
 fragment's packet colour moves back along its row by the texel's distance
 (`pcsx_span_colour`, `pcsx_span_back`). On a steep ramp the host's own
 centre is a whole step of colour further right. Rogue Flame's rays are the

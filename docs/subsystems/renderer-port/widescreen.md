@@ -365,10 +365,8 @@ past their ends, and in the gap between Rim Elm's wall and its sheet.
 it borders:
 
 - A sheet is flat, fills its own rectangle, measures at least `512` units a
-  side, and lies off the grid within eight cells of it. A room's floor lies on
-  the grid and is never taken for one.
-- Every other copy is mirrored, so the shading baked into the sheet meets
-  itself at each seam. A mirrored copy draws with the reflected `NCLIP` side.
+  side, and lies off the grid within eight cells of it. A room's floor lies on the grid, so it is never treated as one.
+- Every other copy is mirrored, so the baked shading matches at each seam. A mirrored copy draws with the reflected `NCLIP` side.
 - The copies draw in a far layer behind the whole frame, so they cover the clear
   colour and nothing the map draws.
 - They end at water. A flat translucent sheet past one end of the ground (Rim

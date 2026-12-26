@@ -55,7 +55,7 @@ quad under the player on `273`, so the quad covers them.
 
 The three rules hold against a state's table: on `koin1_field_route_walk` every
 `0x7F84` quad of the floor sheet sits at the bucket of its farthest corner, and the
-terrain's `0x7DC3` wall quads at their mean, ten buckets behind the sheet's rule.
+terrain's `0x7DC3` wall quads at their mean, ten buckets behind the bucket the sheet's rule gives.
 The mean alone, with no record flags and no ground exception, hides floors and
 cabinets. With them `concend_field_door_hop` reads `1.000` (`.942` per pixel), where
 the sky's quads link among the far ridge's and cover them. `ropeway_field_route_walk`
@@ -203,8 +203,7 @@ billboard projection `FUN_800195A8` returned (`jal 0x8003D2C4` at `0x801E20D8` /
 ahead of its exit's camera cut, so the pass that cuts to a new framing links its
 ribbons at the old one's depth. Ozma's (`0xA0`) arm-7 exit is the case: a
 `--ribbon-trace` recording projects that pass's eight calls through arm 7's view
-(TR `(0, 4936, 3092)`), and the table the first arm-8 frame draws holds those
-ribbons at entries `342..=570`, behind the close-up's shell (`174..=455`), so no
+(TR `(0, 4936, 3092)`), and the ordering table of the first arm-8 frame has those ribbons at entries `342..=570`, behind the close-up's shell (`174..=455`), so no
 bolt shows on it. The port keeps each built ribbon's link depth beside its packets
 (`BattleState::cast_ribbon_links`, `flight_ribbon_links`, the view depth through the
 dealing view) and both hosts test the packets there. The depth tested is one float step under the

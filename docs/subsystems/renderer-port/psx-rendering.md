@@ -92,7 +92,7 @@ There are two approximations, and neither has a shipped carrier. The run is keye
 
 <a id="the-gpu-carries-its-draw-mode"></a>
 
-## Carried draw mode
+## Draw mode of untextured primitives
 
 The GPU keeps one draw mode across the packet stream, and a packet that does not set a field draws with what the stream left in it. The register holds the texture page, ABR, colour depth and the dither bit:
 

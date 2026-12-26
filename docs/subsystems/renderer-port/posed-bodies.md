@@ -4,9 +4,7 @@
 
 Part of [the port's wgpu renderer](../renderer-port.md): battle bodies and other battle placements on the GTE's integer path.
 
-In PSX mode both hosts place every vertex of a posed field body (the placed
-NPCs and the player) where
-retail's integer pipeline puts it, not where the `f32` skin and model matrix
+In PSX mode both hosts place every vertex of a posed field body (the placed NPCs and the player) at the position retail's integer pipeline computes, not where the `f32` skin and model matrix
 do. The actor draw walk `FUN_8001ADA4` runs `MVMVA` (`sf = 1`) of the actor's
 world position through the camera matrix into its eye-space translation
 `+0x2C..+0x34`; the posed arm `FUN_8001B964` multiplies the camera matrix
@@ -19,7 +17,7 @@ value, and at a close-up's depth the sum is about half a stage pixel on every
 edge of a character. Port: `legaia_render_kernels::gte::field_actor_bones`
 (the per-object `RT` / `TR`) and `ActorGtePlace`, which hands each eye-space
 point back through the inverse of the frame's camera view so the body draws
-through the camera alone. The window places through its posed builders' hook
+through the camera alone. The window applies the placement through a hook in its posed-mesh builders
 (`tmd_to_vram_mesh_posed_with` / `tmd_to_color_mesh_posed_with`); the play
 page asks `play_npc_exact_positions` / `player_exact_positions` over its
 object-local mesh and draws the answer under the frame flip alone
@@ -51,14 +49,12 @@ Measured on `town0e_epilogue_mei_closeup` against the packets on the state's
 own ordering tables (`LEGAIA_DIAG_DRAW_TRIS` beside `mednafen-state
 display-list --json`): with the `f32` skin Mei's corners sat about half a
 stage pixel right of retail's, while the floor's in the same frame matched
-across to `0.1`; placed through the GTE, every corner's `x` lands on retail's
-integer and all but one `y`. The image score reads `.998`, against
+across to `0.1`; placed through the GTE, every corner's `x` equals retail's integer, as does every `y` but one. The image score reads `.998`, against
 `.968` with the `f32` skin. Across the corpus, against the same binary under
 `LEGAIA_DIAG_FLOAT_ACTORS=1`, the close-ups gain most (`vozz_ozma_hatching_crawl`
 `1` against `.978`, `urudre2_king_nebular_dialog` `.996` against `.980`) and the
 largest loss is `.006` (`conc3_ceremony_mist_monsters`, whose soldier stands
-between the two ordering tables' turn phases either way). The overworld's player takes the same
-placement through the walk camera (`FieldCameraFrame::field_view` re-expresses
+between the two ordering tables' turn phases either way). The overworld's player is placed the same way through the walk camera (`FieldCameraFrame::field_view` re-expresses
 its frame as a field view under the same `6x` base matrix), and so do the
 dance floor's bodies: the dancers are field actors the walk draws through
 `FUN_8001B964`, and `DanceCastScene::pose` places each body whose clip
@@ -66,8 +62,7 @@ resolves through the venue camera when a host hands it an `ActorGtePlace`
 (`DanceCastSurface::frame_placed`, called by the window and by the page's
 `play_mg_dance_scene_frame_placed`). `LEGAIA_DIAG_FLOAT_DANCE=1` /
 `window.__psxFloatDance = true` are the dance's probes. The five retail
-dance stills rise (`minigame_dance_retail_dancing` `.989`); the
-overworld stills hold.
+dance stills rise (`minigame_dance_retail_dancing` `.989`); the overworld stills are unchanged.
 
 Battle bodies take the same placement. The battle draw pass `FUN_80048A08`
 runs the same chain under the battle's `4x` base matrix: the camera matrix
@@ -76,8 +71,7 @@ into the body's `RotMatrix` (`FUN_8005B3A8`), the render scale
 with the body's eye-space translation as `TR`, then the Z, Y, X turns.
 `ActorGtePlace::battle` places through the drawn camera
 (`World::battle_draw_pose`) and hands the points back in the battle's
-world-scaled render frame, so a placed body draws through the battle camera
-without the world scale the other actor draws compose on. Both halves of a
+world-scaled render frame, so a placed body is drawn through the battle camera without the world scale that the other actor draws apply. Both halves of a
 body take it (the window's posed override and `battle_body_color_mesh_placed`;
 the page's `play_battle_actor_exact_positions` over either rig); a shattering
 body, which reads its mesh space, stays on the `f32` skin; the after-image
@@ -88,8 +82,7 @@ model both hosts compose): on the `f32` skin Meta's clipped creature cost the
 `0x9E` film's arm 7 `.996` to `.991`. The window stages that clip on a placed
 body; the page asks `play_battle_actor_placed_floor_clips` on a frame that
 clips a body and stages it on a body it placed. `LEGAIA_DIAG_FLOAT_BATTLE=1` /
-`window.__psxFloatBattle = true` are the probes. Across the corpus the
-battle stills move the most where a body fills the frame
+`window.__psxFloatBattle = true` are the probes. Across the corpus the battle stills change most where a body fills the frame
 (`battle_nilboa_rock_lizard_earthquake_mid_cast` `.979` to `1`,
 `rikuroa_caruban_pre_fire_breath` `1.000`); the largest fall is
 `.006` (`battle_deene_ironman_jagged_earth_mid_cast`).
@@ -183,7 +176,7 @@ is a probe of the float read only. In a battle on the native window it moves a
 kind only once `LEGAIA_DIAG_FX_EYE` has taken that kind off the eye points: by
 default, `LEGAIA_DIAG_FX_PIXELS=ring` films the four films above identical to the
 default. It still acts on the field's parts (`fieldparts`), which have no eye
-path, and the page reads no environment. On the float read a pixel's middle is
+path, and the page does not read environment variables. On the float read a pixel's middle is
 the wrong aim near the eye: the stage floors the eye point it reads back, and
 under `H = 256` a pixel at depth `330` spans `1.3` eye units, so a point at the
 pixel's middle can floor under the pixel's edge. Under `LEGAIA_DIAG_FX_EYE=0` the
