@@ -2,22 +2,22 @@
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; world export</div>
   <h1>World export: a scene as textured <code>.glb</code> files and a manifest</h1>
   <p class="lede"><code>legaia-engine export-glb</code> turns any field, town or world-map scene into textured <code>.glb</code> files (binary glTF, the interchange format most 3D tools import) plus a JSON manifest. The output is sized and organised for building the scene as a private VRChat world, and also opens in Blender, Godot, three.js and other tools that read glTF.</p>
-  <p class="lede">This page is the reference for what the command writes. The step-by-step build is the <a href="../guides/vrchat-world.html">VRChat world guide</a>. The output is decoded from your own disc: it stays local and is never redistributed.</p>
+  <p class="lede">This page is the reference for what the command writes. The step-by-step build is the <a href="../guides/vrchat-world.html">VRChat world guide</a>. The output is decoded from your own disc, so it stays on your computer and must not be redistributed.</p>
 </header>
 
 <section class="doc-section" id="invocation" data-doc="invocation">
   <h2>Running it</h2>
-  <p>One command, four modes:</p>
+  <p>The command has four modes:</p>
 <pre><code>legaia-engine export-glb --scene town01 --out glb-export       # one scene
 legaia-engine export-glb --all-scenes --out glb-export         # everything
 legaia-engine export-glb --items --out glb-export              # every equipment item
 legaia-engine export-glb --party --out glb-export              # Vahn, Noa, Gala field forms</code></pre>
   <p>It reads <code>extracted/</code> (the folder the extraction tool writes) or a disc image given with <code>--disc &lt;image.bin&gt;</code>. The options:</p>
   <dl class="kv">
-    <dt><code>--scale</code></dt><dd>glTF metres per PSX unit. The default is 1/128: one 128-unit walk tile is one metre, which reads right against a headset's real player scale.</dd>
+    <dt><code>--scale</code></dt><dd>glTF metres per PSX unit. The default is 1/128: one 128-unit walk tile is one metre, which looks right in a headset at a real player's size.</dd>
     <dt><code>--include-sky</code></dt><dd>Keeps the sky shells the site viewers hide.</dd>
-    <dt><code>--no-npcs</code>, <code>--no-props</code></dt><dd>Drop those families.</dd>
-    <dt><code>--all-scenes</code></dt><dd>Skips cutscene labels, reports each scene's yield and continues past failures.</dd>
+    <dt><code>--no-npcs</code>, <code>--no-props</code></dt><dd>Leave out the NPCs or the props.</dd>
+    <dt><code>--all-scenes</code></dt><dd>Skips cutscene labels, reports what each scene produced, and continues after a failure.</dd>
   </dl>
 </section>
 
@@ -29,49 +29,49 @@ legaia-engine export-glb --party --out glb-export              # Vahn, Noa, Gala
 ├── props/*.glb       animated placed props (windmills, doors)
 ├── music/bgm_*.wav   the scene's entry BGM as a seamless loop
 └── manifest.json     transforms, labels and conventions</code></pre>
-  <p>Everything is composed by the same code the site's browser viewers render with, so the export matches the on-screen pages. Two words recur below: a <a href="../reference/glossary.html#t-placement"><em>placement</em></a> is a record that puts one object or character in the scene, and a <em>clip</em> is one animation it can play.</p>
+  <p>The export uses the same code as the site's browser viewers, so it looks like the scenes on those pages. Two words are used below: a <a href="../reference/glossary.html#t-placement"><em>placement</em></a> is a record that puts one object or character in the scene, and a <em>clip</em> is one animation it can play.</p>
   <h3 id="world-glb">The world file</h3>
-  <p><code>&lt;scene&gt;.glb</code> is the field-scene page's assembly as one mesh:</p>
+  <p><code>&lt;scene&gt;.glb</code> is the scene as the field-scene page shows it, in one mesh:</p>
   <ul class="bullets">
-    <li><strong>Geometry.</strong> The ground heightfield, terrain tiles and placed objects at their resolved <code>.MAP</code> transforms, with clip-bound placements posed at frame 0.</li>
+    <li><strong>Geometry.</strong> The ground heightfield, terrain tiles and placed objects at their resolved <code>.MAP</code> transforms, with animated placements posed at frame 0 of their clip.</li>
     <li><strong>Texture.</strong> One texture atlas derived from the scene's video memory (<a href="../reference/glossary.html#t-vram">VRAM</a>), with nearest sampling.</li>
     <li><strong>Colour.</strong> The packet colours on <code>COLOR_0</code>, linearised so a linear-colour-space importer reproduces retail's <code>texel &times; colour / 128</code>.</li>
-    <li><strong>Transparency.</strong> PSX transparency as a cutout mask. Semi-transparent primitives split into one blend material per PSX blend rate, named <code>legaia_semi_abr&lt;N&gt;</code>. Core glTF has only alpha blending, so the <em>name</em> is the contract an importer restores the real blend from, and the Unity kit maps the additive rates to an additive shader. The character, NPC, prop, party and monster <code>.glb</code>s split their semi-transparent primitives the same way, so a slime's shell exports see-through over the ball inside.</li>
+    <li><strong>Transparency.</strong> PSX transparency as a cutout mask. Semi-transparent primitives split into one blend material per PSX blend rate, named <code>legaia_semi_abr&lt;N&gt;</code>. Core glTF has only alpha blending, so an importer has to use the material <em>name</em> to restore the real blend. The Unity kit maps the additive rates to an additive shader. The character, NPC, prop, party and monster <code>.glb</code>s split their semi-transparent primitives the same way, so a slime's shell is see-through over the ball inside.</li>
   </ul>
-  <h3 id="scene-extras">The files beside it</h3>
+  <h3 id="scene-extras">The other files</h3>
   <ul class="bullets">
     <li><strong>NPCs</strong> - each catalogued placement's mesh with its spawn clip first and every matching scene clip as a named animation; spawn transforms live in the manifest.</li>
-    <li><strong>Animated props</strong> - each distinct (mesh, clip) pair whose clip has more than one frame, object-local, with every placement in the manifest. The world keeps their frame-0 twins, so these are opt-in upgrades.</li>
-    <li><strong>Ambient vertex morphs</strong> - in the scenes where the engine's scene-entry pulse runs (the <code>jou</code> family and Rim Elm's shoreline), one morph target per envelope lane and a looping weights animation of exactly one period: the wave sheet washes in and out in any glTF player.</li>
-    <li><strong>Music</strong> - the scene's first BGM rendered through the engine's SPU and sequencer, only the detected loop region, so a looping audio source repeats it seamlessly.</li>
+    <li><strong>Animated props</strong> - each distinct (mesh, clip) pair whose clip has more than one frame, object-local, with every placement in the manifest. The world file also contains each of them, standing still at frame 0, so using the animated files is optional.</li>
+    <li><strong>Ambient vertex morphs</strong> - in the scenes where the engine's scene-entry pulse runs (the <code>jou</code> family and Rim Elm's shoreline), one morph target per envelope lane and a looping weights animation of one period. The waves move in and out in any glTF player.</li>
+    <li><strong>Music</strong> - the scene's first BGM, rendered through the engine's SPU and sequencer. The file contains only the detected loop region, so a looping audio source repeats it without a gap.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="items-party" data-doc="--items-every-equipment-item,--party-the-partys-field-forms">
   <h2>Equipment items and the party</h2>
-  <p>Two further modes export things that belong to no one scene.</p>
+  <p>Two more modes export things that do not belong to a scene.</p>
   <h3 id="items-mode"><code>--items</code>: every equipment item</h3>
   <p>Exports every equippable record of the four player battle files: weapons, Ra-Seru, armour, headgear, footwear. Each item is written as two files:</p>
   <ul class="bullets">
     <li><code>*_alone.glb</code>, the item cut out with its grip repaired (a grabbable pickup, a Blender prop);</li>
-    <li><code>*_with_limb.glb</code>, the exact cut with its host limb.</li>
+    <li><code>*_with_limb.glb</code>, the exact cut together with the limb it is attached to.</li>
   </ul>
-  <p>Both carry the character's battle action clips and the weapon's swings. It is the same code as the <a href="../characters.html">characters page</a>'s equipment viewer, and the manifest repeats each record's tags, which tell a heuristic cut from a curated one. Item files are in raw PSX units.</p>
+  <p>Both carry the character's battle action clips and the weapon's swings. It is the same code as the <a href="../characters.html">characters page</a>'s equipment viewer, and the manifest repeats each record's tags, which show whether a cut was made by a heuristic or by hand. Item files are in raw PSX units.</p>
   <h3 id="party-mode"><code>--party</code>: the party's field forms</h3>
-  <p>Exports Vahn, Noa and Gala as they walk the towns: each field mesh textured from its field pages, with the 7-clip locomotion bank as named takes (<code>Idle</code> first, <code>Walk</code> second). The files and the manifest's roster have the same shape as a scene's villagers, so a builder places a party member the way it places any NPC.</p>
+  <p>Exports Vahn, Noa and Gala as they walk the towns: each field mesh textured from its field pages, with the 7-clip locomotion bank as named takes (<code>Idle</code> first, <code>Walk</code> second). The files and the manifest's roster have the same format as a scene's villagers, so a builder places a party member like any NPC.</p>
 </section>
 
 <section class="doc-section" id="manifest" data-doc="manifest">
-  <h2>The manifest and its frame</h2>
-  <p><code>manifest.json</code> is what a builder script reads to put everything back where the game has it. It carries the scale and axis conventions, a suggested spawn (the median of the placed objects, which is the village centre and not the map's), and the placement arrays:</p>
+  <h2>The manifest and its coordinates</h2>
+  <p>A builder script reads <code>manifest.json</code> to put everything where the game has it. It contains the scale and axis conventions, a suggested spawn (the median of the placed objects, which is the centre of the village and not of the map), and the placement arrays:</p>
   <div class="table-wrap">
   <table class="compact">
-    <thead><tr><th>Array</th><th>Holds</th></tr></thead>
+    <thead><tr><th>Array</th><th>Contents</th></tr></thead>
     <tbody>
-      <tr><td><code>npcs[]</code></td><td>file, kind (talk / door / prop), the dialog's first line, position on the retail floor sampler, clips. The position is where retail's spawn prologue actually puts the actor under fresh-game flags, not the raw placement tile.</td></tr>
+      <tr><td><code>npcs[]</code></td><td>file, kind (talk / door / prop), the dialog's first line, position with the floor height from the retail sampler, clips. The position is where retail's spawn prologue puts the actor in a new game, not the tile in the placement header.</td></tr>
       <tr><td><code>doors[]</code></td><td>portal placements with their target map</td></tr>
-      <tr><td><code>animated_props[]</code></td><td>file, frame count, whether retail leaves the clip free-running (the windmill) or holds it for a script (a door), each instance's position and rotation, and door tags</td></tr>
-      <tr><td><code>teleports[]</code></td><td>retail's intra-scene doorways, both families, as trigger boxes with a floor-sampled destination and arrival facing: a house interior is an unused corner of the same map</td></tr>
+      <tr><td><code>animated_props[]</code></td><td>file, frame count, whether the clip runs all the time in retail (the windmill) or waits for a script (a door), each instance's position and rotation, and door tags</td></tr>
+      <tr><td><code>teleports[]</code></td><td>retail's doorways within a scene, of both kinds, as trigger boxes with a destination on the floor and an arrival facing. In the game, a house interior is an unused corner of the same map</td></tr>
       <tr><td><code>scene_portals[]</code></td><td>town exits and overworld entrances: trigger box, target scene, arrival point in the target's frame</td></tr>
       <tr><td><code>music</code>, <code>world_anim</code></td><td>the BGM loop and the baked morph clip</td></tr>
     </tbody>
@@ -97,7 +97,7 @@ legaia-engine export-glb --party --out glb-export              # Vahn, Noa, Gala
       <path class="dg-edge" d="M710 100 L660 140" marker-end="url(#vw-ah)"/><text class="dg-sub" x="640" y="156">Z toward the viewer</text>
       <text class="dg-sub" x="440" y="190">a rotation, not a mirror: winding is reversed so retail's front faces stay front-facing</text>
     </svg>
-    <figcaption>Both frames are right-handed, so one rotation is the whole conversion: stand at the eye retail's camera uses, look where it looks, and a glTF viewer draws what retail draws. The world glb, the NPC and prop files and every number in the manifest share this frame (<code>conventions.world_frame: "psx_rx180"</code>), and placement rotations carry all three authored angles, so a leaning plank keeps its tilt.</figcaption>
+    <figcaption>Both frames are right-handed, so the conversion is a single rotation. A glTF viewer whose camera is at the position of retail's camera, with the same direction, draws the same picture as retail. The world glb, the NPC and prop files and every number in the manifest use this frame (<code>conventions.world_frame: "psx_rx180"</code>). Placement rotations include all three authored angles, so a leaning plank keeps its tilt.</figcaption>
   </figure>
   <div class="dg-alt-narrow">
     <dl class="kv terms">
@@ -106,11 +106,11 @@ legaia-engine export-glb --party --out glb-export              # Vahn, Noa, Gala
       <dt>Export (glTF)</dt><dd>X right, Y up, Z toward the viewer.</dd>
       <dt>Winding</dt><dd>It is a rotation, not a mirror. Triangle winding is reversed, because a PSX front face runs clockwise on the Y-down screen and glTF's front face runs counter-clockwise, so retail's front faces stay front-facing.</dd>
     </dl>
-    <p class="caption">Both frames are right-handed, so one rotation is the whole conversion: stand at the eye retail's camera uses, look where it looks, and a glTF viewer draws what retail draws. The world glb, the NPC and prop files and every number in the manifest share this frame (<code>conventions.world_frame: "psx_rx180"</code>).</p>
+    <p class="caption">Both frames are right-handed, so the conversion is a single rotation. A glTF viewer whose camera is at the position of retail's camera, with the same direction, draws the same picture as retail. The world glb, the NPC and prop files and every number in the manifest use this frame (<code>conventions.world_frame: "psx_rx180"</code>).</p>
   </div>
   <ul class="bullets">
-    <li><strong>Winding.</strong> Retail's field front face runs clockwise on its Y-down screen; glTF's runs counter-clockwise, so the bake reverses every triangle and a viewer that culls by winding keeps what retail's cull keeps. Materials stay double-sided anyway: retail's camera never walks round a building, and a VR player does.</li>
-    <li><strong>The landmark test.</strong> Handedness is settled by looking, not by counting reflections: render the raw glb from a retail state's own camera, and the picture must match retail's frame better than its left-right flip.</li>
+    <li><strong>Winding.</strong> Retail's field front face runs clockwise on its Y-down screen; glTF's runs counter-clockwise, so the export reverses every triangle. A viewer that culls by winding then shows the same faces as retail. Materials are double-sided anyway, because retail's camera never goes behind a building and a VR player can.</li>
+    <li><strong>Landmark test.</strong> To check that an export is not mirrored, render the raw glb from the camera of a retail save state. The picture must match retail's frame better than the frame's left-right flip.</li>
   </ul>
 </section>
 
@@ -118,33 +118,33 @@ legaia-engine export-glb --party --out glb-export              # Vahn, Noa, Gala
   <h2>Verification and accuracy</h2>
   <h3 id="tests">Tests</h3>
   <ul class="bullets">
-    <li><strong>Without a disc:</strong> tests pin the handedness on a synthetic pitched, rolled and yawed record.</li>
-    <li><strong>With a disc:</strong> a <a href="../reference/glossary.html#t-disc-gated-test">disc-gated test</a> assembles <code>town01</code>, validates every glb container, and checks the sky filter, the prop split, both doorway families and the world-map gate portal, the door tags, the shoreline morphs, the ground's up-facing winding and every animated prop instance against its world twin.</li>
+    <li><strong>Without a disc:</strong> tests check the handedness with a synthetic record that is pitched, rolled and yawed.</li>
+    <li><strong>With a disc:</strong> a <a href="../reference/glossary.html#t-disc-gated-test">disc-gated test</a> assembles <code>town01</code>, validates every glb container, and checks the sky filter, the prop split, both kinds of doorway and the world-map gate portal, the door tags, the shoreline morphs and the ground's up-facing winding. It also compares every animated prop instance with its still copy in the world file.</li>
   </ul>
   <h3 id="faithful">Accuracy</h3>
-  <p>Geometry, textures, packet-colour shading, placements, floor heights, the walk surface, the doorway data, the shoreline morphs and the BGM render are retail-parity <a href="../reference/glossary.html#t-kernel">kernels</a>: the engine's own functions, the ones held to retail by its checks.</p>
+  <p>Geometry, textures, packet-colour shading, placements, floor heights, the walk surface, the doorway data, the shoreline morphs and the BGM render come from retail-parity <a href="../reference/glossary.html#t-kernel">kernels</a>, the engine functions that its tests compare with retail.</p>
   <aside class="callout callout-limit">
     <p class="callout-title">What a static export approximates</p>
-    <p>A static export approximates the rest by design:</p>
+    <p>The rest differs from the game, because the export is static:</p>
     <ul>
       <li>NPCs loop a clip instead of running their scripts;</li>
-      <li>non-door props free-run;</li>
-      <li>a door swing becomes open-on-approach;</li>
-      <li>script doors are frozen at the cold-entry story state.</li>
+      <li>animated props other than doors run all the time;</li>
+      <li>a door opens when the player comes near;</li>
+      <li>script doors stay as they are in a new game.</li>
     </ul>
   </aside>
-  <p>The Unity kit layers optional realism passes (lighting, day and night, fog, grass, interiors, ambience) and furniture (a mirror, a video screen, a card table) on top, each generated from scratch. Switching them all off restores the faithful build.</p>
+  <p>The Unity kit can add realism features (lighting, day and night, fog, grass, interiors, ambience) and furniture (a mirror, a video screen, a card table). None of them use game data. With all of them off, the build looks like the game.</p>
 </section>
 
 <section class="doc-section" id="slot-machine" data-doc="the-playable-slot-machine">
   <h2>The playable slot machine</h2>
-  <p>The kit also builds the casino slot machine as an in-world cabinet, from a separate feed:</p>
+  <p>The kit also builds the casino slot machine as a cabinet in the world. It uses separate files:</p>
   <ol class="steps">
     <li><b>Decode</b><span><code>asset slot-art</code> decodes the slot overlay and its art pack into images and a manifest with the payout table, the scene-geometry tables and the retail projection constants.</span></li>
-    <li><b>Compose</b><span>An editor menu composes the whole retail screen onto a cabinet's screen face through the retail software projection.</span></li>
-    <li><b>Drive</b><span>An UdonSharp port of the engine's <a href="../subsystems/minigame-slot-machine.html">slot rules</a> drives it, checked against a committed rules-parity fixture.</span></li>
+    <li><b>Compose</b><span>An editor menu puts the whole retail screen onto a cabinet's screen face, using the retail software projection.</span></li>
+    <li><b>Play</b><span>An UdonSharp port of the engine's <a href="../subsystems/minigame-slot-machine.html">slot rules</a> runs the machine. It is checked against a rules-parity fixture in the repository.</span></li>
   </ol>
-  <p>The cabinet model is the one thing you bring.</p>
+  <p>You have to provide the cabinet model yourself.</p>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="-">
