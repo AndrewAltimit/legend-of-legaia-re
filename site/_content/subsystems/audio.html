@@ -19,7 +19,7 @@
 <section class="doc-section" id="how-it-works">
   <h2>Overview</h2>
   <figure class="diagram">
-    <svg viewBox="0 0 860 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three sound paths. Music: a scene script names a track id, the BGM poller turns it into a PROT entry, the entry's VAB is uploaded and its SEQ score opened, and Sony's sequencer keys SPU voices. Effects: an actor or script names a cue id, the 8-byte descriptor names a VAB slot by its category byte, and the voices are keyed directly. Voice: an art, strike or movie requests a CD-XA clip; the CD drive decodes it and it enters the mixer from the CD input, never touching the 24 voices.">
+    <svg viewBox="0 0 860 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three sound paths. Music: a scene script names a track id, the BGM poller turns it into a PROT entry, the entry's VAB is uploaded and its SEQ score opened, and Sony's sequencer keys SPU voices. Effects: an actor or script names a cue id, the 8-byte descriptor names a VAB slot by its category byte, and the voices are keyed directly. Voice: an art, strike or movie requests a CD-XA clip; the CD drive decodes it and it enters the mixer from the CD input and does not use the 24 voices.">
       <defs><marker id="au-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <text class="dg-edge-label" x="20" y="22">music</text>
       <rect class="dg-node" x="20" y="30" width="150" height="56" rx="5"/>
@@ -96,7 +96,7 @@
   </ul>
   <h3 id="track-swap">Track changes</h3>
   <p>To change track, the poller waits for the CD, waits 30 frames for the load to settle, stops the old track unless the script controls the swap, loads the new entry, installs the score and records the new id. It coordinates with the script through one sound-flag word (<a href="audio-internals.html#swap-handshake">flag bits</a>). A swap started by sub-op 9 keeps the old track playing until the script commits it with sub-op <code>0xA</code>, so a cutscene can choose the moment the old track stops.</p>
-  <p>The CD waits apply to whatever the drive is reading, usually the field's background load of the party's battle files. A swap requested during one of those reads runs a frame or more later. The port uses one drive model for the swap, the bank loads and the scene changes.</p>
+  <p>The CD waits apply to anything the drive is reading, usually the field's background load of the party's battle files. A swap requested during one of those reads runs a frame or more later. The port uses one drive model for the swap, the bank loads and the scene changes.</p>
   <ul class="bullets">
     <li id="the-control-words-stop-pause-replay"><strong>Stop, pause, replay.</strong> Sub-op 2 stops the track: its notes are cut and the cursor returns to the start. Sub-op 3 pauses it: the sequence&rsquo;s volume is set to <code>0</code>, which cuts the notes at once, then they are keyed off and the cursor is kept. Sub-op 4 replays it from its first event. Only the stop resets the tempo and the channels, so a replay after a pause or over a running track keeps the current tempo.</li>
     <li><strong>Old track.</strong> Retail does not cross-fade between tracks. The old sequence is closed, its notes are keyed off and every voice it owns is silenced (<code>SsSeqClose</code> starts by setting the sequence volume to zero), so its release tails do not continue under the new track, which starts immediately. A slow release that is still running can become audible again when the new score attaches (<a href="audio-case-notes.html#release-after-swap">example</a>).</li>
@@ -109,7 +109,7 @@
     <li>A set <code>N &ge; 0</code> loads battle bundle <code>0x36F + N</code> and starts its score. Under set <code>0</code> the field track is cut as the transition begins. Under a higher set it fades out over <code>100</code> vsyncs while the screen spins.</li>
     <li>A set of <code>-1</code> loads nothing and leaves the current music playing. A boss fight uses this to keep the theme its cutscene has just started. The theme then also plays through the load after the fight, until the field&rsquo;s first frame.</li>
   </ul>
-  <p>Each bundle of the battle bank carries a byte-identical copy of one <code>music_01</code> score.</p>
+  <p>Each bundle of the battle bank contains a byte-identical copy of one <code>music_01</code> score.</p>
 </section>
 
 <section class="doc-section" id="sfx">

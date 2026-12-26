@@ -22,7 +22,7 @@
 <section class="doc-section" id="loaders">
   <h2>Finding the sound files</h2>
   <p>Retail reads sound data by entry number in <code>PROT.DAT</code>, the disc's main archive.</p>
-  <p>The same functions also carry a path for the developers' workstation (<code>h:\...</code>). It is never taken on a retail disc. The build-mode global <code>_DAT_8007B8C2</code> picks between the two, and the developer arm opens files through a host trap that has no disc to read.</p>
+  <p>The same functions also have a path for the developers' workstation (<code>h:\...</code>). It is never taken on a retail disc. The build-mode global <code>_DAT_8007B8C2</code> picks between the two, and the developer arm opens files through a host trap that has no disc to read.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Piece</th><th>What it does</th></tr></thead>
@@ -285,7 +285,7 @@
   <p>The browser output mixes on the page's main thread and posts blocks to an <code>AudioWorkletProcessor</code>. Its queue depth follows the longest frames the page produces (25 to 190&nbsp;ms), and a <code>ScriptProcessorNode</code> is the fallback. A cue fired from a frame is heard after about 80&nbsp;ms, compared with about 160&nbsp;ms through the script processor alone.</p>
 
   <h3 id="engine-reverb">Reverb</h3>
-  <p>The reverb is always Studio C, and each voice is sent to it or not by the tone it was keyed from (<code>mode &amp; 4</code>). Every captured retail state (field, town, battle, summon, title, minigames) has the master enable set and the reverb registers byte-identical to the Studio C preset. The output depth, which no preset carries, is a measured fixed pair. No SEQ carries a CC91 reverb-depth event.</p>
+  <p>The reverb is always Studio C, and each voice is sent to it or not by the tone it was keyed from (<code>mode &amp; 4</code>). Every captured retail state (field, town, battle, summon, title, minigames) has the master enable set and the reverb registers byte-identical to the Studio C preset. The output depth, which is not in any preset, is a measured fixed pair. No SEQ contains a CC91 reverb-depth event.</p>
   <p>The network runs behind the hardware's 39-tap half-band FIR on both sides, so send content above 11&nbsp;kHz is filtered out before the 22&nbsp;kHz tank and does not fold back into it.</p>
   <h3 id="engine-timebase">Clock and tempo</h3>
   <p>The sequencer ticks once per SPU sample and writes its key-ons once per vsync. An exact integer accumulator locks it to the audio clock, so it does not drift and is bit-deterministic for replays.</p>
@@ -294,7 +294,7 @@
   <p>Two details of tempo parsing affect the result:</p>
   <ul class="bullets">
     <li>A track whose header tempo is its only tempo plays at the header's <em>rounded</em> BPM, where a tempo meta truncates.</li>
-    <li>The SEQ header tempo is a 240 BPM placeholder overridden by the first body tempo event, which carries no MIDI length byte; mis-parsing it pins playback ~3x fast (<a href="../formats/seq.html">seq</a>).</li>
+    <li>The SEQ header tempo is a 240 BPM placeholder overridden by the first body tempo event, which has no MIDI length byte; mis-parsing it pins playback ~3x fast (<a href="../formats/seq.html">seq</a>).</li>
   </ul>
   <h3 id="engine-score-clock">Keeping step with the game</h3>
   <p>Retail times the score and the game by the same vsync. On a modern machine the score is timed by the sound device and the game by the display. The two drift apart on a display that is not quite 60 Hz or after a frame that blocks. Both the native and the browser build report each display frame's ticks (<code>AudioSink::follow_game</code>). When the difference exceeds 0.03 s, the score's tempo changes by at most 3 % until the difference is gone. Pitch, voices and CD clips do not change. At 59 and 61 Hz the score stays within 0.07 s of the game over ten minutes, while an uncorrected score ends 8 to 9 s away.</p>
@@ -317,7 +317,7 @@
   <p>A retail frame <em>converges</em> when some engine frame's active-voice set covers it with every start address matching. A start-address or master-volume mismatch is a hard failure, and so is an engine trace that sounded nothing where retail had voices.</p>
   <h3 id="trace-rules">Comparing two traces</h3>
   <ul class="bullets">
-  <li><strong>Same track, same stretch.</strong> An engine trace plays the track the scene's entry script selects, and a retail save plays whatever the playthrough left loaded. Paired on one track and window, the two sides hold the same number of concurrent voices: nineteen at the peak of the measured track, which is what its score decodes to.</li>
+  <li><strong>Same track, same stretch.</strong> An engine trace plays the track the scene's entry script selects, and a retail save plays the track the playthrough left loaded. Paired on one track and window, the two sides hold the same number of concurrent voices: nineteen at the peak of the measured track, the same number as in the decoded score.</li>
   <li><strong>Save states.</strong> A single save state cannot show which voices belong to the score. A voice leaves its off phase on key-on and returns only when a release runs all the way down, so a save taken mid-playthrough reports nearly every voice non-off, the residue of every cue since boot. Deciding which voices the music is sounding needs the per-vsync trace.</li>
   <li><strong>Key-ons and envelopes.</strong> Key-ons are counted, and envelope edges are not, because the envelope a per-vsync capture records runs on the emulator's audio thread and not on the emulated clock.</li>
   </ul>

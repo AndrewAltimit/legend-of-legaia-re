@@ -148,7 +148,7 @@
     <li>passes each object of the mesh to a <em>leaf</em>, the routine that emits its primitives.</li>
   </ol>
   <p>The usual leaf is the per-primitive dispatch <code>FUN_80043390</code>. For each triangle or quad it uses the <a href="../reference/glossary.html#t-gte">GTE</a> (the PlayStation's geometry coprocessor) to project the corners (<code>RTPT</code>), reject back faces (<code>NCLIP</code>) and average the depth (<code>AVSZ</code>), and then runs the primitive's colour operation.</p>
-  <p>Battle primitives carry a colour word stored in the mesh, and most of them use no light source. The tint pass <code>FUN_8004A908</code> writes the body's own colour word and blend weight beforehand, from its distance to the camera and its status, and the <a href="../reference/glossary.html#t-depth-cue">depth cue</a> blends the result toward the far colour. Only a mesh's light-source rows are lit. The full colour calculation is on <a href="shading.html">shading</a>.</p>
+  <p>Battle primitives have a colour word stored in the mesh, and most of them use no light source. The tint pass <code>FUN_8004A908</code> writes the body's own colour word and blend weight beforehand, from its distance to the camera and its status, and the <a href="../reference/glossary.html#t-depth-cue">depth cue</a> blends the result toward the far colour. Only a mesh's light-source rows are lit. The full colour calculation is on <a href="shading.html">shading</a>.</p>
   <p>The pose decoder also stores every body's position pair from the pose it has decoded. The next pass's state machine and camera read those values.</p>
 </section>
 

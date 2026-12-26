@@ -312,7 +312,7 @@
     </ul>
   <p>Venom, Toxic, Rot and Curse therefore last until cured, and Sleep and Confuse until a hit or a cure.</p>
   <p>A fallen member keeps its status bits until an item (Medicine or a revival item) or the end of the battle clears them. The poison routine does not test for Stone, so an actor with Stone and Venom still loses HP.</p>
-  <p>The port follows the same rule. Its status entries carry a turn byte, but every kind, including Numb, Sleep and Confuse, starts at 255, which no battle reaches (<code>StatusKind::default_duration</code>).</p>
+  <p>The port follows the same rule. Its status entries have a turn byte, but every kind, including Numb, Sleep and Confuse, starts at 255, which no battle reaches (<code>StatusKind::default_duration</code>).</p>
 </section>
 
 <section class="doc-section" id="ap-gauge" data-doc="ap--spirit-gauge">
@@ -622,7 +622,7 @@
     <li><strong>Hold after a wipe.</strong> A party wipe&rsquo;s results frame is the pass of the end signal itself, and a recording shows the hold counter equal to the step on its first vsync. The port adds the frame step once per sequencer pass, and its exit counter also increases by the step, so the battle leaves on the same pass as retail.</li>
     <li><strong>Exit fade.</strong> The screen brightness of the battle-end films matches the port&rsquo;s pass for pass.</li>
     <li><strong>Camera.</strong> The pass that ends the battle still runs the action SM, which turns the camera at its own rate before it sets the signal. In the pass in which the archive read finishes, the read was still seen as busy, so the turn resumes on the pass after. The camera columns of the battle-end films agree exactly through both waits on every film whose framing agreed when the battle ended. The order comes from the frame driver&rsquo;s disassembly.</li>
-    <li><strong>Jingle.</strong> A count of voice key-ons in a retail victory, with one member set one point short of a level, shows two voices of the reward bank one vsync after the results frame, the victory voice 21 vsyncs later, and nothing else until the field returns.</li>
+    <li><strong>Jingle.</strong> A count of voice key-ons in a retail victory, with one member set one point short of a level, shows two voices of the reward bank one vsync after the results frame, the victory voice 21 vsyncs later, and no other sound until the field returns.</li>
     <li><strong>Posing member.</strong> Captures of wins finished by different members each show that member posing.</li>
     <li><strong>Pose selection.</strong> At two vsyncs per pass the pose is selected 30 vsyncs after the signal, and at three it is 33. The port selects it on the same pass at either rate. A different pass would draw a different random number and could show another pose. In a retail Muscle Dome match the sequencer waits sixteen passes before it stores the pose.</li>
     <li><strong>Escape.</strong> A PCSX-Redux recording of an escape shows the camera moving in as described, pass for pass. While the walk around the party is still running, the depth reaches its endpoint less the pull; after that it continues to decrease during the fade. A recording of an escape and the frame driver&rsquo;s disassembly show the wait for the disc read.</li>

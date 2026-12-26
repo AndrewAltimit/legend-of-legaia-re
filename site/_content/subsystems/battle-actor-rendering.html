@@ -147,7 +147,7 @@
     <li>If bit 1 is set, it commits once the cursor is past the entry's gate frame.</li>
     <li>Otherwise it waits for the playing clip's natural end, and commits in the same advance that crosses that end (<code>0x80047A48..0x80047B58</code>).</li>
   </ul>
-  <p>The third case determines the timing of everything that follows a clip. The last pass of a reaction already shows the next entry's first keyframe, and state <code>0x20</code> sees the idle clip on the following pass. A clip that stays staged commits again from frame one, which is how a clip loops.</p>
+  <p>The third case determines the timing of everything that follows a clip. The last pass of a reaction already shows the next entry's first keyframe, and state <code>0x20</code> sees the idle clip on the following pass. A clip that stays staged commits again from frame one. Clips loop in this way.</p>
 
   <h3 id="one-natural-end-is-one-commit">Natural end of a clip</h3>
   <p>When a loop ends with another clip staged, that clip commits once and the loop does not commit again, so the code at the end of the commit also runs once.</p>
@@ -250,7 +250,7 @@
     <li><strong>First and last pass.</strong> The pass that commits a clip stamps the ring with that clip, because the commit runs before the ring shift in the animation tick. An art's first ghost therefore draws two passes after its install at half rate, and the last one pass after the swing that follows it commits.</li>
     <li><strong>Shattering bodies.</strong> When a body is breaking up, its ghosts break up too. The ghost re-draw goes through the same node, so each ghost shatters at its own pose. Both the desktop window and the browser page build those ghosts in shards from the same shatter code.</li>
     <li><strong>Position.</strong> The animation tick records each pass's position and pose in the history after moving the body for that pass, so a ghost's position and pose come from the same moment. Recording before the step would put every ghost a pass too far behind its body, most visibly on a monster walking back from a strike.</li>
-    <li><strong>Pose at the end of a move.</strong> The history stores a position within the clip and not a finished pose. A ghost at a move's last key is blended toward the first key of whatever its body has queued when the ghost is drawn.</li>
+    <li><strong>Pose at the end of a move.</strong> The history stores a position within the clip and not a finished pose. A ghost at a move's last key is blended toward the first key of the clip its body has queued when the ghost is drawn.</li>
     <li><strong>Rotation and scale.</strong> The ghost re-draw runs on the live node, so it takes the body's whole rotation (pitch, facing and roll) and its scale. Only the position, cursor and clip come from the ring. In PSX mode both the desktop window and the browser page compute a ghost's corners the same way as the body's, at the ghost's position.</li>
   </ul>
 </section>

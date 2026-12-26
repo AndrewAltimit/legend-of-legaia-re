@@ -270,7 +270,7 @@ handler =  table[type_size &gt;&gt; 24]</pre>
     <div class="disclosure-body">
   <h3 id="walker-port">Table resolver</h3>
   <p><code>legaia_scene_formats::scene_asset_table::resolve</code> returns the table plus the base its offsets are relative to. <code>SceneAssetTable::slots</code> reproduces the positional walk and <code>SceneAssetTable::payload_range(slot, base)</code> resolves one slot's payload span. A <a href="../reference/glossary.html#t-disc-gated-test">disc-gated</a> corpus test (<code>scene_asset_table_walk_real</code>) checks the walk against every classified entry: the table is at offset 0, the first slot anchors at <code>base + header_end</code>, and every slot's type is a legal dispatcher type.</p>
-  <p>88 entries carry a table of six or seven descriptors, and all of them have the count word at offset 0. The resolver also accepts a prescript-prefixed variant (<code>SceneScriptedAssetTable</code>), with the count word at a <code>0x800</code>-aligned offset past an event prescript. No retail entry has that shape: the 79 entries once counted as scripted were an over-read into the next PROT entry (<a href="../formats/prot.html">PROT TOC</a>), and the same test checks that the count is zero.</p>
+  <p>88 entries have a table of six or seven descriptors, and all of them have the count word at offset 0. The resolver also accepts a prescript-prefixed variant (<code>SceneScriptedAssetTable</code>), with the count word at a <code>0x800</code>-aligned offset past an event prescript. No retail entry has that shape: the 79 entries once counted as scripted were an over-read into the next PROT entry (<a href="../formats/prot.html">PROT TOC</a>), and the same test checks that the count is zero.</p>
     </div>
   </details>
   </section>
@@ -282,7 +282,7 @@ handler =  table[type_size &gt;&gt; 24]</pre>
     <li>Op <code>0x3E</code> with <code>op0 &ge; 100</code> stores <code>sub_id = op0 - 100</code> in <code>_DAT_8007BA34</code> and flips the game mode to <code>0x18</code> (24, OTHER INIT), whose handler is <code>FUN_80025980</code>.</li>
     <li>The handler backs up the active scene name and id, loads the per-sub-id minigame overlay, and calls its init entry.</li>
     <li>There are 7 destinations (<code>sub_id</code> 0..6): fishing, slot machine, Baka Fighter, dance, the Muscle Dome contest hub, plus two dev modules.</li>
-    <li>The opcode carries no scene name. On exit the return handler restores the backed-up name, commits casino winnings, and switches to MAIN INIT, which reloads that scene.</li>
+    <li>The opcode contains no scene name. On exit the return handler restores the backed-up name, commits casino winnings, and switches to MAIN INIT, which reloads that scene.</li>
   </ul>
   <p>The globals, the overlay indices and the filter that rejects false warps are on <a href="asset-loader-internals.html#warp-globals">asset loader internals</a>.</p>
   <p class="hint">Full chain and provenance: <a href="script-vm-opcodes.html#0x3e-warp-mode-24-minigame-door-warp">field VM</a> &sect; 0x3E WARP; the mode word <code>0x19</code> is shared by several minigames, as described on the <a href="boot.html#game-mode">boot page</a>. The minigames can be played on the <a href="../minigames.html">minigames page</a>.</p>
@@ -318,7 +318,7 @@ handler =  table[type_size &gt;&gt; 24]</pre>
   <p>A character's mesh and the palette rows it samples (<a href="../reference/glossary.html#t-clut">CLUTs</a>) are often in different PROT entries. The loader puts the relevant TIMs into <a href="../reference/glossary.html#t-vram">VRAM</a> before the mesh is drawn.</p>
   <p>Retail uploads only the texture data that the current scene's meshes need, and the port does the same. The port calls <code>SceneResources::build_targeted</code> once per scene change. It works in three steps:</p>
   <ol class="seq">
-    <li>It builds the mesh pool. The scene's meshes come from the <a href="#descriptor-walker">descriptor walk</a>, and the shared blocks contribute the five-mesh head from the <code>player_data</code> character pack. The walk accepts any descriptor count retail does, including the count-4 tables with no MAN that the v12-family and chapter-2 dungeons carry. Only a block with no walkable table falls back to a sweep of its entries for TMD magic.</li>
+    <li>It builds the mesh pool. The scene's meshes come from the <a href="#descriptor-walker">descriptor walk</a>, and the shared blocks contribute the five-mesh head from the <code>player_data</code> character pack. The walk accepts any descriptor count retail does, including the count-4 tables with no MAN that the v12-family and chapter-2 dungeons have. Only a block with no walkable table falls back to a sweep of its entries for TMD magic.</li>
     <li>It collects the target areas: the union of every rectangle the meshes' primitives will sample: CLUT rows, and the UV bounding boxes on each texture page.</li>
     <li>It goes through every TIM and decides block by block whether to upload it. An image block is suppressed when it would land on a CLUT row another mesh references, and the other way round.</li>
   </ol>

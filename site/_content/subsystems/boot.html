@@ -60,7 +60,7 @@
     <figcaption>A cold boot from left to right. Each stage has its own mode numbers and its own code in the shared memory window.</figcaption>
   </figure>
   <p>Legaia keeps nearly all of its data and code in one archive, <code>PROT.DAT</code>, whose table of contents (TOC) gives the start sector of each numbered entry. Boot reads that table into memory, because every later load looks up its file there. It then enters the <em>mode loop</em>: one variable, the <em>mode word</em>, names the current screen or activity, and <a href="#main-loop">the main loop</a> runs the handler registered for it.</p>
-  <p>Loaded assets are routed by type. Each asset&rsquo;s size word carries a type byte, and a routine called the <em>asset-type dispatcher</em> passes the data to the matching handler (<a href="../formats/asset-type.html">asset-type</a>).</p>
+  <p>Loaded assets are routed by type. Each asset&rsquo;s size word contains a type byte, and a routine called the <em>asset-type dispatcher</em> passes the data to the matching handler (<a href="../formats/asset-type.html">asset-type</a>).</p>
   <p>A cold boot passes through the following stages. Each stage ends by writing the next mode number into the mode word.</p>
   <ol class="steps">
     <li><b>Hardware init</b><span>GPU, CD, sound, heap; the PROT.DAT directory and the CDNAME name map into RAM</span></li>
@@ -202,7 +202,7 @@
   <p>The state struct, the countdown instruction and the packed pad mask are on <a href="boot-internals.html#title-tick">internals</a>.</p>
   <h3 id="title-overlay-source">Location on disc</h3>
   <p>The title code is the tail of PROT entry 0899; the head of the same entry is the options-menu bundle. It is stored uncompressed and streamed straight into the overlay window: 74 sectors from LBA 47227 (an LBA is a sector&rsquo;s address on the disc), in five DMA bursts that all fall inside the entry.</p>
-  <p>The same tail carries two embedded TIMs (TIM is the PlayStation's texture file format), the save-menu UI atlas and the memory-card icon strip. Sector ranges and burst offsets: <a href="boot-internals.html#title-source-detail">internals</a>.</p>
+  <p>The same tail contains two embedded TIMs (TIM is the PlayStation's texture file format), the save-menu UI atlas and the memory-card icon strip. Sector ranges and burst offsets: <a href="boot-internals.html#title-source-detail">internals</a>.</p>
 </section>
 
 <section class="doc-section" id="new-game-chain">
