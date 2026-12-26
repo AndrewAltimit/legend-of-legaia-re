@@ -128,6 +128,18 @@ for the arms, `capture` (runner) for the cycles.
 The dialogue box is priced while it folds shut too: its rows without the page mark on the press's
 own frame, its skin and the pager after that.
 
+## The first frame behind another mode
+
+The frame step byte `0x1F800393` has one writer, the pacer `FUN_80016B6C`, and the field init stores only
+its floor. The first field frame after a battle or a minigame therefore runs on the step the last frame
+of that mode left. Behind the Muscle Dome's contest hub, `koin1`'s hall runs its first frame on `2` and
+the next ones on `3`, and its lamps, fade and entry record all take the short step. Grade `capture` for
+the hall, `disassembly` for the writers.
+
+The port carries the step over in `FrameClock::carried_frame_step`, and `World::open_on_battle_step`
+spends it. The tick a minigame leaves on belongs to the load, so nothing in the field steps on it.
+The slot machine's own step is not measured, and its return opens on the field's.
+
 ## The ambient emitter's tick
 
 With its gate `_DAT_8007B854` down the emitter `FUN_801D6058` returns at once (`110` cycles). With it up, the tick is priced by what it does that frame, which the port knows because it draws the same `rand()` stream (`ElementFrame::emitter_cycles`):

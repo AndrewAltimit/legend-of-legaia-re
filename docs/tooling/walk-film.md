@@ -1305,6 +1305,14 @@ page through the talk. The recorder is
 state again for every talk, tries each side of the placement in turn, and presses on the vsync after
 the game's frame pacer moves, so the press reaches the pad read at the same point of a frame each
 time. The recordings are kept in `captures/film-retail/npc-talks/` and `npc-talks-region/`.
+time. The recordings are kept in `captures/film-retail/npc-talks/`, `npc-talks-region/` and
+`npc-talks-casts/`.
+
+A line `<scene>@<story>` of the list is a [cast](npc-casts.md): the scene entered fresh under another
+state's story. Those lines cover placements that stand on no story the library was saved on. `--plan`
+keeps the lines the list has, adds the library states that reach further placements, and then the casts.
+Some talks of a cast belong to placements a player never meets: `ropeway`, `ropeway2` and `koin3` stand
+developer flag switches (one-row pickers under flag `0x1A`), and `opdeene` is only entered in the prologue.
 
 A placement outside the walk region (`0x1F800384..87`) is culled, and the touch probe skips a culled
 actor. The recorder opens the region to the whole map, and it does so from the entry of the pad

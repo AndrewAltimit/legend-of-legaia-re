@@ -402,6 +402,12 @@ yielded and the box is about to open - and only for a **moving-class** actor:
 Static props never turn. There is no `+0x54` ramp cursor and no budget word
 anywhere in the arm.
 
+The save belongs to the touched actor alone: `0x801D5BE4` is the one store to `+0x5A` on this path, and
+nothing clears the word. When the touched record hands its talk to another placement (`B1 <id> 08`), the
+restore gives that speaker what its own last touch left there, or heading `0` if it was never touched.
+`uru`'s seven name plates hand theirs to placement `46`, which turns to the player and then to `0`. The
+port keeps the word per placement in `World::npcs.touch_headings`.
+
 Its argument order is the load-bearing detail. `0x4C` calls
 `FUN_80019B28(self.z, self.x, tgt.z, tgt.x)` and adds `0x800`; this arm calls
 it `(player.z, player.x, self.z, self.x)` and stores the result with **no**

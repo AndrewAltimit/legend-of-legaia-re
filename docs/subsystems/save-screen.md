@@ -1153,6 +1153,8 @@ looks like beyond records, flags page and bag:
   `0x200`-byte window would stop at `0x80085800` and drop every flag from
   `0x540` up. The engine's save writes the live bank over that span instead of
   OR-ing it in, so a flag cleared after the load stays cleared.
+  The bank is in place before the scene initialises (`FUN_8001DCF8`, `FUN_8003A1E4`), so a flag the
+  landing's scripts write stands over the save's.
 - **The present party.** Count (`lbu` by every roster walk), leader (which the
   MAN loader copies to `_DAT_8007B8F8` at `0x8003B724..0x8003B72C`) and member
   list. The New Game template populates all four records, so the number of

@@ -172,6 +172,14 @@ schedule (`LEGAIA_SEAT_MINIGAME_FIELD_PAD`), on the tick itself, as a walk film 
 models retail's pad build, so on the minigame's row (the next tick's) a press that falls on a game
 frame's first vsync would be read a frame early.
 
+The hall a contest hands back to keeps its actors parked in VRAM while the contest runs, so their
+animation carries on from the walk to the counter. A state of a settled contest holds that parked pool,
+and the film stands the hall's lamps, wanderers and clips on it. In the picture films the hall also runs
+on the recording's own frames (`LEGAIA_SEAT_MINIGAME_FIELD_STEPS=<passes.csv>@<vsyncs>`), so a picture is
+judged apart from the pacing. The recording's passes start with the hall's second frame. The number after
+the `@` is the length of the first in vsyncs, the `first` of `film-sets/motion.txt`, read from retail's
+frame-time ring.
+
 <a id="what-the-hub-film-pins"></a>
 
 ## The hub film

@@ -590,6 +590,11 @@ again (a seat op seats that actor, never the player).
   is up, steps aside to `(13, 44)`; that last re-seat is spawned by `P2[19]`'s
   closing `44 7A`.
 
+A walk (`37`, `41`) or a budgeted turn (`38`) in the section does not end the slice. The op seats itself
+on the actor and hands back the PC behind it (`0x801DEE90..0x801DEF1C`), so the ops after it still run,
+and the walk starts on the actor's next tick. `town0b` `P1[41]`'s section ends on `41 00 01` and leaves
+its actor walking.
+
 A seat op the re-run meets binds its clip as it does on a live channel: the
 `4C 51` arm stores `+0x5E = -2`, writes byte `+4` into `+0x5C` and calls
 `FUN_800204F8` (`0x801E1A8C..0x801E1AB4`), so whatever the actor was playing

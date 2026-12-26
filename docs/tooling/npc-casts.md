@@ -36,6 +36,10 @@ the retail side is made by [`autorun_scene_cast_sweep.lua`](../../scripts/pcsx-r
 Nothing of the scene is written by the probe, so its placements stand where the game's own loader and
 records put them. A cast has no history, and a difference in one is a difference in the port.
 
+The port enters the scene from the same seat with the same story flags and is measured at the same age,
+90 vsyncs. The entry seat matters: a scene may open a record by a box test on it. The flags that the
+scene's own scripts write as it loads stay written, on a cast as on a state.
+
 `scripts/ci/film-sets/npc-casts.txt` lists the casts. `--plan` enters each scene in the port on every
 distinct story of the library and keeps one entry for each different result. It then turns over, one
 at a time, each system flag that the scene's records test, which reaches story beats nobody saved on;
@@ -56,7 +60,8 @@ at a time, each system flag that the scene's records test, which reaches story b
 Values are compared exactly. A placement that its own motion stream walks is not compared on position,
 heading or animation, because those follow the random sequence; the [NPC talks](walk-film.md#npc-talks)
 and the walk films cover it. A placement parked off the map is compared on its park position only, and
-a hidden one is not compared on its tint. The draw-order bit is compared on a drawn placement whose
+not at all when a motion stream carries it, because it drifts along its park row. A hidden one is not
+compared on its tint. The draw-order bit is compared on a drawn placement whose
 height a script holds: on the others the game's own tick rewrites it.
 
 The animation phase is not compared. The game draws a random phase for each placement as it spawns,

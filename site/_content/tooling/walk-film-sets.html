@@ -83,6 +83,7 @@ scripts/ci/npc-talks.py --only bubu1_field_door_hop:25 # one talk
 scripts/ci/npc-talks.py --check                        # against the baseline
 scripts/ci/npc-talks.py --propose /tmp/talks.json      # a candidate baseline</code></pre>
   <p><code>scripts/ci/film-sets/npc-talks.txt</code> lists the talks, one for each touchable placement of the field states. Both sides stand the player beside the placement, turn him to face it, press Cross once and page through the talk. The recorder, <code>autorun_field_talk_sweep.lua</code>, loads the state again for every talk, tries each side of the placement in turn, and presses on the vsync after the game's frame pacer moves, so the press reaches the pad read at the same point of a frame each time.</p>
+  <p>A line <code>&lt;scene&gt;@&lt;story&gt;</code> of the list is a scene entered fresh under another state's story. Those lines cover placements that stand on no story the save library was saved on.</p>
   <p>A talk agrees when these are all equal:</p>
   <div class="table-wrap">
   <table class="compact">
