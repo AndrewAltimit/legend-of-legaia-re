@@ -729,23 +729,11 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_PLACED_LIVE",
             &mut toggles.field_cost_placed_live,
         ),
-        // Placed objects' own path by the static arm's branches
-        // (`WorldToggles::field_cost_placed_static_arm`).
-        (
-            "LEGAIA_FIELD_COST_PLACED_STATIC_ARM",
-            &mut toggles.field_cost_placed_static_arm,
-        ),
         // The CLUT-walk actors' list entries
         // (`WorldToggles::field_cost_clut_walk`).
         (
             "LEGAIA_FIELD_COST_CLUT_WALK",
             &mut toggles.field_cost_clut_walk,
-        ),
-        // Two more cell paths by their branches
-        // (`WorldToggles::field_cost_cell_branches`).
-        (
-            "LEGAIA_FIELD_COST_CELL_BRANCHES",
-            &mut toggles.field_cost_cell_branches,
         ),
         // Plain parts' ticks by their passes, children charged at the spawn
         // (`WorldToggles::field_cost_plain_part_vm`).
@@ -768,23 +756,11 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_OTHER_MEASURED",
             &mut toggles.field_cost_other_measured,
         ),
-        // An actor's motion program priced where it holds one
-        // (`WorldToggles::field_cost_motion_programs`).
-        (
-            "LEGAIA_FIELD_COST_MOTION_PROGRAMS",
-            &mut toggles.field_cost_motion_programs,
-        ),
         // The passes counted block by block
         // (`WorldToggles::field_cost_counted_paths`).
         (
             "LEGAIA_FIELD_COST_COUNTED_PATHS",
             &mut toggles.field_cost_counted_paths,
-        ),
-        // A sprite part priced by its probe and leaf
-        // (`WorldToggles::field_cost_sprite_paths`).
-        (
-            "LEGAIA_FIELD_COST_SPRITE_PATHS",
-            &mut toggles.field_cost_sprite_paths,
         ),
         // The price on the recompiler's clock
         // (`WorldToggles::field_cost_recompiler_core`).

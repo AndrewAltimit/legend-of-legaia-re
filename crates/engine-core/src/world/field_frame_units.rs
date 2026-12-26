@@ -891,24 +891,6 @@ pub(super) fn motion_program_tick_cycles(op: Option<u8>) -> u32 {
     }
 }
 
-/// [`script_actor_tick_cycles`] with the motion program apart from the clip:
-/// the clip advance alone, and the program's own `program` cycles
-/// ([`motion_program_tick_cycles`], none where the actor holds none).
-pub(super) fn script_actor_tick_split_cycles(
-    arm: TickHeightArm,
-    clip: TickClip,
-    program: u32,
-) -> u32 {
-    script_actor_tick_cycles(arm, TickClip::None)
-        + match clip {
-            TickClip::None => 0,
-            TickClip::Object => 148,
-            TickClip::IdleNpc | TickClip::Npc => 160,
-            TickClip::Advance => 205,
-        }
-        + program
-}
-
 /// A culled actor's tick by the cull test it fails first: the region box's
 /// four, then the window's.
 const CULLED_TICK_CYCLES: [u32; 8] = [245, 258, 271, 284, 300, 313, 326, 341];
@@ -3212,11 +3194,36 @@ mod tests {
         let ops = [None, Some(5), Some(4), Some(3), Some(0x18), Some(1)];
         let c = ops.map(motion_program_tick_cycles);
         assert!(c.is_sorted(), "{c:?}");
-        let arm = TickHeightArm::Bare;
-        assert_eq!(
-            script_actor_tick_split_cycles(arm, TickClip::None, 0),
-            script_actor_tick_cycles(arm, TickClip::None)
-        );
+    }
+
+    /// An actor of the contact scan costs more the later the compare it
+    /// leaves on, and a skipped one the loop alone (`0x801CF790..0x801CF89C`).
+    #[test]
+    fn the_contact_scan_costs_the_test_an_actor_leaves_on() {
+        let w = legaia_engine_field::contact_candidates::CULL_WINDOW;
+        assert_eq!(contact_scan_cycles(true, true, 0, 0), (16, false));
+        let leaves = [(-w, 0), (w, 0), (0, -w), (0, w), (0, 0)]
+            .map(|(dx, dz)| contact_scan_cycles(false, true, dx, dz));
+        assert!(leaves.is_sorted_by_key(|l| l.0), "{leaves:?}");
+        assert_eq!(leaves.map(|l| l.1), [false, false, false, false, true]);
+        let tile = contact_scan_cycles(false, false, -w, 0);
+        assert_eq!((leaves[0].0, tile.0), (16 + 16 + 13, 16 + 58 + 13));
+    }
+
+    /// The return pairs of a field's draws and groups, none on an overworld.
+    #[test]
+    fn a_draw_and_a_group_pay_their_return_on_the_field_only() {
+        let decoration = |counted_paths, overworld| {
+            derived_field_frame_cycles(&FieldFrameFeatures {
+                decoration_draws: 3,
+                decoration_groups: 5,
+                counted_paths,
+                overworld,
+                ..FieldFrameFeatures::default()
+            })[0]
+        };
+        assert_eq!(decoration(true, false) - decoration(false, false), 32);
+        assert_eq!(decoration(true, true), decoration(false, true));
     }
 
     /// The party HUD's panel costs its column per member and each printed

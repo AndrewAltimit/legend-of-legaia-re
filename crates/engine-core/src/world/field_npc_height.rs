@@ -308,7 +308,7 @@ impl World {
     fn field_tick_paths(&self, row: &mut dyn FnMut(Option<usize>, bool, u32, u32)) -> (u32, u32) {
         use super::field_frame_units::{
             TickClip, TickHeightArm, motion_program_tick_cycles, script_actor_tick_cycles,
-            script_actor_tick_split_cycles, standing_system_tick_cycles,
+            standing_system_tick_cycles,
         };
         use legaia_engine_field::field_channels::CONTEXT_RETIRE_BIT;
         let arm = |x: i16, z: i16, radius: i16, flags: u32| {
@@ -386,21 +386,7 @@ impl World {
                 cycles += spent;
                 continue;
             }
-            cycles += if self.toggles.field_cost_motion_programs {
-                {
-                    let program = if c.object_bind {
-                        self.npcs.object_ambient.get(&c.placement_index)
-                    } else {
-                        ambient
-                    };
-                    let cycles = program.map_or(0, |p| {
-                        motion_program_tick_cycles(p.standing_op(engaged, flags, (x, z)))
-                    });
-                    script_actor_tick_split_cycles(arm, clip, cycles)
-                }
-            } else {
-                script_actor_tick_cycles(arm, clip)
-            };
+            cycles += script_actor_tick_cycles(arm, clip);
         }
         // The placed objects no record binds are the window sweep's, on the
         // list while its last re-centre planned them (`FUN_801D7B50`).
@@ -676,7 +662,8 @@ mod tests {
 
     /// A script actor's tick is priced by its own arms: a retired context
     /// is off the list, one whose record has run out is not, and each clip
-    /// class adds its own.
+    /// class adds its own. The class means' path; the counted one lists the
+    /// same contexts.
     #[test]
     fn the_tick_path_counts_every_context_not_retired() {
         use crate::world::field_frame_units::{
@@ -684,6 +671,7 @@ mod tests {
         };
         use legaia_engine_field::field_channels::{CONTEXT_RETIRE_BIT, FieldChannel};
         let mut w = stepped_world(-64);
+        w.toggles.field_cost_counted_paths = false;
         let idle = standing_system_tick_cycles(w.fog.gate, None);
         assert_eq!(w.field_tick_path_cycles(), (idle, 0));
         for i in 0..3 {
@@ -702,6 +690,8 @@ mod tests {
         assert_eq!(actors, 2);
         let each = script_actor_tick_cycles(TickHeightArm::Sampled, TickClip::None);
         assert_eq!(cycles, idle + 2 * each);
+        w.toggles.field_cost_counted_paths = true;
+        assert_eq!(w.field_tick_path_cycles().1, 2);
         assert!(
             script_actor_tick_cycles(TickHeightArm::Culled(0), TickClip::None)
                 < script_actor_tick_cycles(TickHeightArm::Culled(7), TickClip::None)

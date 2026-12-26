@@ -45,8 +45,6 @@ fn decided(t: &WorldToggles) -> Vec<(&'static str, bool)> {
         ("field_battle_prestage", t.field_battle_prestage),
         // Field frame cost.
         ("field_cost_other_measured", t.field_cost_other_measured),
-        ("field_cost_sprite_paths", t.field_cost_sprite_paths),
-        ("field_cost_motion_programs", t.field_cost_motion_programs),
         ("field_cost_counted_paths", t.field_cost_counted_paths),
         ("field_cost_recompiler_core", t.field_cost_recompiler_core),
         ("field_cost_plain_part_vm", t.field_cost_plain_part_vm),
@@ -79,11 +77,6 @@ fn decided(t: &WorldToggles) -> Vec<(&'static str, bool)> {
         ),
         ("field_cost_static_arm_paths", t.field_cost_static_arm_paths),
         ("field_cost_placed_live", t.field_cost_placed_live),
-        (
-            "field_cost_placed_static_arm",
-            t.field_cost_placed_static_arm,
-        ),
-        ("field_cost_cell_branches", t.field_cost_cell_branches),
         ("field_cost_cd_sectors", t.field_cost_cd_sectors),
         ("field_cost_frame_view", t.field_cost_frame_view),
         ("field_vram_carry", t.field_vram_carry),

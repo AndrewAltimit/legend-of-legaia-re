@@ -578,9 +578,10 @@ on `128`, the wait on `134`) and turns it with the press at `140`.
 
 [Which call reads a press](../formats/mes.md#between-two-boxes-the-collapse-and-the-rest) depends on
 the cost of the frame before, compared with `263`, and retail's two frames there cost exactly `263`.
-The engine calculates `250..251` for those frames, a hblank under the `252` that takes the vblank.
-The interpreter's work for them is `252..254` (`captures/film-retail/_w80-s1/songi_box`). With the
-work outside the passes at its measured figure (`LEGAIA_FIELD_COST_OTHER_MEASURED=1`, [the derived
+Without the measured figure for the work outside the passes the engine calculates
+`250..251` for those frames, a hblank under the `252` that takes the vblank.
+The interpreter's work for them is `252..254` (`captures/film-retail/_w80-s1/songi_box`). With
+the measured figure (`field_cost_other_measured`, on by default, [the derived
 model](../subsystems/engine/derived-frame-cost.md)) both cues are on retail's vsync.
 
 #### The end of an emitter's loop
@@ -801,7 +802,7 @@ counts none, because retail's slot is silent then. Two films show this:
 - `korb3` `P2[2]`'s release fades and stops its score at `792`, and retail's slot is silent until
   the commit's install at `1130`.
 
-With `LEGAIA_FIELD_COST_COUNTED_PATHS=1` the shadow is seated on the state's sequence itself and
+With `field_cost_counted_paths` (on) the shadow is seated on the state's sequence itself and
 follows the slot through parks, latches, commits and replays, so neither rule above applies.
 
 `LEGAIA_RC_NO_SCORE_HANDOVER=1` keeps the state's score to the film's end. With the second-lowest

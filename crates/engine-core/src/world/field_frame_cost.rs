@@ -2349,7 +2349,7 @@ impl World {
         let word = view
             .live
             .and_then(|l| l.iter().find(|w| Some(w.0) == p.object));
-        if self.toggles.field_cost_placed_static_arm && !p.posed {
+        if self.toggles.field_cost_counted_paths && !p.posed {
             // The live words hold the scale; without them a scaled object is
             // only known to be off `1.0`.
             let scale = match (word, p.object) {
@@ -2398,7 +2398,7 @@ impl World {
         let offtest = p.radius != 0 || mode & 0x40 != 0;
         let far = p.far || mode & 0x10 != 0;
         let cued = offtest || far || mode != 0;
-        if self.toggles.field_cost_placed_static_arm && cued {
+        if self.toggles.field_cost_counted_paths && cued {
             f.cued_objects += u32::from(p.mesh.objects);
         }
         // The walk stages the bound actor's morph lanes onto the vertices
@@ -2746,7 +2746,7 @@ impl World {
                 for (k, n) in f.decoration_kinds.iter_mut().zip(d.mesh.kinds) {
                     *k += u32::from(n);
                 }
-            } else if self.toggles.field_cost_cell_branches && (!table.overworld || bend.is_some())
+            } else if self.toggles.field_cost_counted_paths && (!table.overworld || bend.is_some())
             {
                 f.decoration_drop_cycles += cells
                     .decoration_drop_cycles(i32::from(d.col), i32::from(d.row), d.radius)
@@ -2869,7 +2869,7 @@ impl World {
                         f.ground_far_cells += 1;
                     } else if table.ground_sorted_at(col, row) {
                         f.ground_sorted_cells += 1;
-                        if self.toggles.field_cost_cell_branches {
+                        if self.toggles.field_cost_counted_paths {
                             let (second, fourth) = (depth(1, 0), depth(1, 1));
                             f.ground_sort_moves +=
                                 u32::from(second > third) + u32::from(fourth > second.max(third));
@@ -3120,7 +3120,7 @@ impl World {
             // A static model goes through the walk's case `5`, not the
             // animated renderer: its own path and no drop shadow.
             let static_arm =
-                self.toggles.field_cost_placed_static_arm && self.field_npc_static_arm(slot);
+                self.toggles.field_cost_counted_paths && self.field_npc_static_arm(slot);
             if static_arm && let Some(g) = outcome_gte.as_ref() {
                 f.npc_static_cycles += super::field_frame_units::placed_static_arm_cycles(
                     actor_box_probe(g, at, 0),
@@ -3424,7 +3424,7 @@ impl World {
             .iter()
             .filter(|c| c.is_live())
             .count() as u32;
-        if self.toggles.field_cost_placed_static_arm && outcome_gte.is_some() {
+        if self.toggles.field_cost_counted_paths && outcome_gte.is_some() {
             f.list_dropped = Some(
                 (f.tick_actors + f.list_unbound)
                     .saturating_sub(f.placed_draws + f.npc_models + f.npc_static_models),
@@ -3758,7 +3758,7 @@ impl World {
                                 [st.world_x, st.world_y, st.world_z],
                                 super::field_frame_units::SPAWNED_PART_RADIUS,
                             );
-                            if self.toggles.field_cost_sprite_paths {
+                            if self.toggles.field_cost_counted_paths {
                                 let leaf = t.sprite_quad_cycles(q.verts, q.gouraud);
                                 f.sprite_pathed_parts += 1;
                                 f.sprite_path_cycles +=
@@ -3879,7 +3879,7 @@ impl World {
                         f.default_arm_column_probe_cycles += actor_box_probe(
                             g,
                             at,
-                            if self.toggles.field_cost_sprite_paths {
+                            if self.toggles.field_cost_counted_paths {
                                 super::field_frame_units::SPAWNED_PART_RADIUS
                             } else {
                                 0
@@ -4705,7 +4705,8 @@ mod tests {
 
     /// A running fade that carries a frame past a vblank charges that
     /// vblank's interrupt and its own calc: `korb3` `P2[2]`'s frames of
-    /// `494..500` hblanks read `527..535` inside the fade.
+    /// `494..500` hblanks read `527..535` inside the fade, eleven voices
+    /// sounding.
     #[test]
     fn a_fade_carries_a_frame_over_the_vblank_it_reaches() {
         let mut w = World::new();
@@ -4719,6 +4720,7 @@ mod tests {
             w.clock.frame_cost = Some(502);
             w.field_cost_vblanks = 1;
             w.audio.bgm_fade_vsyncs = fade;
+            w.note_score_voices(11);
             w.score_vsync_note_ons = 0;
             w.score_prev_vsync_note_ons = 0;
             w.score_vsync_event_cycles = 0;

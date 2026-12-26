@@ -83,11 +83,11 @@ The `7` hblanks are two placed objects, not the effect actors. On the film state
 
 Set pass by pass against `retail-exec frame-cost` on the hundred-odd states kept inside these films, the port's decoration, ground, fog and actor passes stand within `1` to `3` hblanks of the interpreter on frames that stand at the same place in the scene. `uru`'s tinted bodies read `4` to `6` over. What moves by more is the tick pass: a frame on which several scripts run their ops costs `5` to `20` hblanks over its neighbours, where the port charges every waiting or running script actor one mean (`350` or `551` cycles). Grade `capture`.
 
-A film's camera is not a good measure of a term this small. Pricing a placed object's own path by the branches it takes (`field_cost_placed_static_arm`, opt-in) moves a frame by about one hblank and brings each object to within `92` cycles of retail's. It moves the camera count the wrong way, because `bubu2` `P2[2]` and `conc2` `P2[12]` hold frames within a hblank of a threshold. Grade `capture`.
+A film's camera is not a good measure of a term this small. Pricing a placed object's own path by the branches it takes moves a frame by about one hblank and brings each object to within `92` cycles of retail's. Alone it moved the camera count the wrong way, because `bubu2` `P2[2]` and `conc2` `P2[12]` hold frames within a hblank of a threshold. With the other passes counted as well, neither film changes. Grade `capture`.
 
-Some objects are priced on the wrong arm. Eleven objects of `genesis_vozz_gala` that retail draws through the static arm at `260` cycles each carry a posed bone's price, about `1119`. The frame at vsync `454` then prices `511` where retail's ring reads `503..505`, and the film's camera runs `22` vsyncs off. The static arm's own price puts that film at `0`, but over the main set it takes the count from `1185` to `2290` (`koin1b` `P2[5]`, `uru` `P2[32]` and `P2[34]`, `town0b`, `ropeway`), so it stays opt-in. Limiting it to placed objects or to characters does not help: the character half alone reads `2444`. Grade `capture`.
+Some objects are priced on the wrong arm. Eleven objects of `genesis_vozz_gala` that retail draws through the static arm at `260` cycles each carry a posed bone's price, about `1119`. The frame at vsync `454` then prices `511` where retail's ring reads `503..505`, and the film's camera runs `22` vsyncs off. The static arm's own price puts that film at `0`, and [the counted paths](../engine/derived-frame-cost.md#counted-paths-and-the-recompilers-clock) include it. Grade `capture`.
 
-Two of the switches pull these films apart. With the recompiler's clock on, `P2[32]` runs `395` vsyncs off, not `500`, and `P2[34]` `547`, not `355`. With the static arm on, `P2[34]` runs `337` and `P2[32]` `604`. Neither row can be brought back without the terms that [the derived model](../engine/derived-frame-cost.md#reasons-for-the-switches-that-are-off) lists as missing.
+With the counted paths, `P2[32]` runs `105` vsyncs off instead of `500`, `P2[34]` `145` instead of `355`, and `P2[30]` `293` instead of `105`. Each of them turns on a frame within a few hblanks of a threshold. Grade `capture`.
 
 ## The emitter beat in `uru`
 
@@ -133,7 +133,7 @@ States saved just ahead of each of the three frames, run on the interpreter with
 
 The two cores agree within `5` hblanks on `21` of these `24` frames and part by `14` to `16` on the other three. That gap is about one vblank interrupt, so one core probably takes a vblank there that the other does not. Several frames stand within `5` hblanks of the `0x1FE` threshold (`510`), so what decides them is smaller than the difference between the two cores. Grade `capture`.
 
-The port's passes on the `P2[32]` frame were `2` hblanks short in the decoration and ground walks. Both causes are branches in the disassembly, and pricing them ([`field_cost_cell_branches`](../engine/derived-frame-cost.md), off) lands the two passes on the interpreter's figures. Over the set, on retail's own frames, it takes the share priced within one hblank from `33.4%` to `36.0%` and within three from `66.1%` to `67.4%`. The camera count goes the other way, `1161` to `1717`: `ropeway` `P2[31]` goes from `1` to `361` and `uru` `P2[34]` from `355` to `922`, while `uru` `P2[30]` and `P2[32]` fall to `105` each.
+The port's passes on the `P2[32]` frame were `2` hblanks short in the decoration and ground walks. Both causes are branches in the disassembly, and pricing them ([the counted paths](../engine/derived-frame-cost.md#counted-paths-and-the-recompilers-clock)) lands the two passes on the interpreter's figures. Over the set, on retail's own frames, it takes the share priced within one hblank from `33.4%` to `36.0%` and within three from `66.1%` to `67.4%`.
 
 ## The cut frame in `tunnelc` `P2[14]`
 
@@ -148,19 +148,20 @@ The port's passes on the `P2[32]` frame were `2` hblanks short in the decoration
 
 ## Story films
 
-The [story list](../../tooling/walk-film.md#cutscene-films) holds the long scenes the main set leaves out. Its camera is off on `12479` of `144697` vsyncs, and `24` of its `27` films end within four vsyncs of retail. With retail's steps and `rand()` words seated the same films are off on `288`, so most of it is frame length too. The largest:
+The [story list](../../tooling/walk-film.md#cutscene-films) holds the long scenes the main set leaves out. Its camera is off on `11582` of `144697` vsyncs, and `26` of its `27` films end within four vsyncs of retail. With retail's steps and `rand()` words seated the same films are off on `288`, so most of it is frame length too. The largest:
 
 | Film | Camera off | Lag on the last op |
 |---|---|---|
-| `attack_wall` | `2485` | `-6` |
-| `conc3_ceremony` | `2341` | `3` |
-| `credits_walkaway` | `1388` | `2` |
-| `genesis_vozz_touch` | `1145` | `-5` |
-| `zeto_defeat` | `1133` | `2` |
+| `attack_wall` | `2363` | `1` |
+| `genesis_vozz_touch` | `1677` | `5` |
+| `conc3_ceremony` | `1531` | `1` |
 | `urudre2_jette` | `1123` | `0` |
-| `op_newgame` | `614` | `0` |
+| `zeto_defeat` | `1121` | `2` |
+| `credits_edbylon` | `1058` | `-1` |
+| `credits_walkaway` | `689` | `-1` |
+| `op_newgame` | `549` | `2` |
 
-One cause spans the list: each film leaves retail on a frame priced on the wrong side of `0x1FE` or `0x2D0`. Three terms put it there: the note count of a score the slot has left, the score fade charged for eleven voices whatever sounds, and `1` to `3` hblanks of the passes. `WorldToggles::field_cost_counted_paths` counts the first two. With it and the other opt-in terms raised, `62.5%` of the frames price within a hblank of retail's against `32.8%`, and the cameras still get worse (`1185` to `2922`, `12858` to `13206`), because a film stands or falls on its few frames within a hblank or two of a rung. So the terms stay off until the passes are as exact. Grade `capture`.
+Most of these films leave retail on a frame priced within a few hblanks of `0x1FE` or `0x2D0`, on the wrong side. The difference on the frame that decides is `1` to `4` hblanks in `korb3`, `uru`, `conc3_ceremony` and `credits_edbylon`. With [the counted paths](../engine/derived-frame-cost.md#counted-paths-and-the-recompilers-clock) the main set goes from `1185` vsyncs off to `815` and the story list from `11906` to `11582`. `attack_wall` is different: its frames price within `5` hblanks of retail's on retail's own steps, and in the port's own run its actors are one frame apart from retail's before the first wrong step. Grade `capture`.
 
 `op_newgame`'s load of `map01` takes `229` vsyncs on both sides; the two vsyncs it ends late are carried in from the scene before. Grade `capture`.
 
