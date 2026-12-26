@@ -868,6 +868,13 @@ pub(super) fn apply_capture_palette_seeds(session: &mut NativeSession) {
                 .ok()
                 .and_then(|v| v.trim().parse::<u32>().ok())
                 .unwrap_or(0);
+        // `LEGAIA_SEAT_VRAM_RECTS_LEAD_STEP=<vsyncs>`: the shortest pass of
+        // that lead (`AmbientFxState::vram_rect_seed_lead_step`).
+        session.host.world.ambient.vram_rect_seed_lead_step =
+            std::env::var("LEGAIA_SEAT_VRAM_RECTS_LEAD_STEP")
+                .ok()
+                .and_then(|v| v.trim().parse::<u8>().ok())
+                .unwrap_or(0);
         // `LEGAIA_SEAT_VRAM_RECTS_ON_OPENING=1` (a gate film's child): hold
         // the rects to the recording's opening frame and land them there
         // (`AmbientFxState::vram_rect_seed_on_opening`).

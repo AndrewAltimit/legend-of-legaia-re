@@ -92,9 +92,15 @@ pub const THEEDER_BOLT_TRAIL: u8 = 0;
 /// anchor is the seat arm 4's exit puts the creature on: the lightning it
 /// rises out of. Each call draws its own run of `rand`, so the four bolts
 /// snake apart.
-fn theeder_bolt_hold(seat: ModuleSeat, height: i16) -> ArmDirection {
+///
+/// Retail drains the whole pass in one `subu` ahead of the gate, so the pass
+/// that spends the word calls none. The port's pass is several one-vsync
+/// ticks and its first can still hold: the word is tested as the pass ends
+/// it, the ticks still owed ([`ModuleCountdown`]'s rest) drained off it.
+fn theeder_bolt_hold(st: &ModuleCamState, seat: ModuleSeat, height: i16) -> ArmDirection {
+    let pass_end = st.countdown.0 - i32::from(st.countdown.1) * MODULE_DRAIN_PER_TICK;
     ArmDirection {
-        ribbons: Some(super::capture::CastRibbonRing {
+        ribbons: (pass_end >= 0).then_some(super::capture::CastRibbonRing {
             points: [[seat.x, height, seat.z]; 16],
             trail_id: THEEDER_BOLT_TRAIL,
             count: 4,
@@ -197,7 +203,7 @@ pub fn theeder_direct(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats)
         }
         4 => {
             if drain_halfword(st) {
-                return theeder_bolt_hold(seated, THEEDER_BOLT_HEIGHT_RISE);
+                return theeder_bolt_hold(st, seated, THEEDER_BOLT_HEIGHT_RISE);
             }
             // Arm 4's seat lands on slot 7 (`0x801F6EEC..0x801F6F8C`), which
             // every later shot frames; a host that has seated slot 7 already
@@ -208,7 +214,7 @@ pub fn theeder_direct(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats)
         }
         5 => {
             if drain_halfword(st) {
-                return theeder_bolt_hold(seated, THEEDER_BOLT_HEIGHT_SHOW);
+                return theeder_bolt_hold(st, seated, THEEDER_BOLT_HEIGHT_SHOW);
             }
             st.countdown.0 = SPEED_SCALAR * THEEDER_STAGE_WAIT;
             // The spell name (`FUN_8003541C` at `0x801F707C`, measured by
@@ -712,6 +718,25 @@ mod tests {
             .ribbons
             .expect("arm 5's bolts");
         assert_eq!(ring.points[3], [seat.x, THEEDER_BOLT_HEIGHT_SHOW, seat.z]);
+    }
+
+    /// A step-`3` pass opened on two ticks' worth of the word spends it, so
+    /// no tick of it draws a bolt, the two that still hold included.
+    #[test]
+    fn theeder_draws_no_bolt_on_the_pass_that_spends_the_word() {
+        for (ticks_left, draws) in [(2, false), (3, true)] {
+            let mut st = ModuleCamState::default();
+            theeder_direct(&mut st, 3, seats(0));
+            st.countdown.0 = ticks_left * MODULE_DRAIN_PER_TICK;
+            for owed in (0..3).rev() {
+                st.countdown.1 = owed;
+                let d = theeder_direct(&mut st, 4, seats(0));
+                assert_eq!(d.ribbons.is_some(), draws, "{ticks_left} left, {owed} owed");
+                if !d.hold {
+                    break;
+                }
+            }
+        }
     }
 
     /// The spell name goes up on arm 5's exit, arm 6's exit clears it, and
