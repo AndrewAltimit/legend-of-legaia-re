@@ -20,13 +20,13 @@ capture, how the harness seats it, and what still differs.
 word says how long retail's camera had been easing off the input close-up.
 
 Its endpoint is the engine's case-7 target to within the pose phase of the two combatants: TR z
-`4915` matches, the focus midpoint is `33` units off and the yaw `31`. Both are read off body
-pairs, and at the capture's accumulator the engine's swing clip stands about two frames further
-into its lunge than retail's body pair shows. The yaw endpoint stays unaligned, because it carries
+`4915` matches, the focus midpoint is `33` units off and the yaw `31`. At the capture's
+accumulator the engine's swing clip is about two frames further into its lunge than
+retail's body pair shows. The yaw endpoint stays unaligned, because it carries
 Noa's heading, which the strike band turns onto the target's body pair every pass.
 
-The two eases are as far along (`587` and `589` units short of the endpoint) but close on it from
-opposite sides. Retail's step table climbs (`+66` a pass, live `1191`). The engine's starts at
+The two eases have progressed equally far (`587` and `589` units short of the endpoint)
+but approach it from opposite sides. Retail's step table climbs (`+66` a pass, live `1191`). The engine's starts at
 `3240`, where the commit's case-9 framing left it, and descends (`2360`), still carrying part of
 the close-up's pitch. In the frame this shows as the stage turned some 100 degrees. The queue is
 not the obstacle: the drive replays the player's entry from the saved command string.
@@ -60,16 +60,16 @@ Two kinds of replay keep the default step:
 
 Case `0x12` focuses on the caster's body pair `+0x3C` / `+0x40`. The action state machine ticks
 before the draw, so a pass frames the pair that the previous pass's decode (`FUN_8004998C`) left.
-The displayed frame is two passes behind the RAM's cursor, so its framing stood on the pose three
-passes back: slot `3` of the caster's cursor ring `+0x17A`, and not the live pair.
+The displayed frame is two passes behind the RAM's cursor, so its framing used the pose
+three passes back: slot `3` of the caster's cursor ring `+0x17A`, and not the live pair.
 
 This holds whenever the state was saved. A state saved after the draw holds the live pose's pair
 (`gimard_summon_start`: body pair `(117, -446)` is the decode of ring slot `0`, the live focus
 `(115, -449)` slot `1`'s). One saved between the ticks and the draw holds the previous pose's
 (`gizam_summon_mid_cast`: Noa's `(597, -795)` is slot `1`'s while the cursor reads `124`).
 
-The harness decodes the slot-`3` pose from the caster's RAM stream (`framing_body`), and the image
-child stands the close-up's focus on it (`LEGAIA_BATTLE_SUMMON_FOCUS`,
+The harness decodes the slot-`3` pose from the caster's RAM stream (`framing_body`), and
+the image child sets the close-up's focus to it (`LEGAIA_BATTLE_SUMMON_FOCUS`,
 `BattleCamera::align_summon_focus`) wherever the tween lands inside a pass.
 `gizam_summon_mid_cast` reads `image` `1.000`; the two or three units of focus had drawn Noa two
 pixels right.
@@ -93,8 +93,9 @@ the image child stands the close-up's eye on it (`LEGAIA_BATTLE_SUMMON_EYE`,
 ## Re-armed step tables
 
 The magic-capture fade `0x6F` re-arms case 6 on every pass, as the `0x6E` branch does
-(`jal 0x801d5854` with `a1 = 6` at `0x801E501C`), so its displayed frame walks back on the
-re-arm's widening share. The pass first ramps the framing depth `ctx[+0x6D0]` down by `16 * step`
+(`jal 0x801d5854` with `a1 = 6` at `0x801E501C`), so its displayed frame is walked back
+with the re-arm's step, which grows with each pass back. The pass first ramps the framing
+depth `ctx[+0x6D0]` down by `16 * step`
 (`0x801E4FFC..0x801E5014`). The pass before the RAM's therefore chased a TR z endpoint
 `prescale(16 * step)` further out, and the walk-back widens that component's gap by as much
 (`capture_fade_end_shift`). The yaw endpoint moves with the counter's drift as well ([yaw of a
@@ -136,9 +137,9 @@ the defect that froze it.
 
 The framing matches. Case 6 on the state's own inputs (Gaza at `(-785, 39)` facing `1056`, yaw
 base `2476`, depth `3328`) gives the step table's yaw `1420`, TR `(0, 0x500, 5324)` and focus to
-the unit (`gaza2_park_action_framing_matches_the_retail_step_targets`). The `camera` channel reads
-the engine's Gaza still walking, with its focus at `z = 830` against the parked `39`, and the
-drift of the yaw base.
+the unit (`gaza2_park_action_framing_matches_the_retail_step_targets`). The `camera`
+channel is lower because the engine's Gaza is still walking (its focus is at `z = 830`
+against the stalled `39`) and because the yaw base has drifted.
 
 <a id="a-glide-starts-where-the-last-one-left-it"></a>
 
@@ -151,8 +152,8 @@ on both sides).
 
 The yaw differs because the ease starts elsewhere. The step table's increments put retail's start
 near `1720`, a shortest arc down through the wrap to `4051`. The drive gives `0x6E` the engine's
-`0x0C` framing at `2620`, a shortest arc up. No word in the state records the camera before the
-cast, so the start is a limit of the seeding. The image child is aligned to the displayed pose,
+`0x0C` framing at `2620`, a shortest arc up. No word in the state records the camera
+before the cast, so the start cannot be seeded. The image child is aligned to the displayed pose,
 two passes short of the RAM's ([the displayed frame](displayed-frame.md)).
 
 <a id="a-yaw-base-the-settle-arm-zeroes"></a>
@@ -175,9 +176,10 @@ Arm 12 lasts as long as that fade. It also halves the victim's animation rate on
 (`+0x21D = scalar >> 1`, past the countdown's `bgtz`), which slows the dead victim's knock-back
 clip, and it waits for the render word to reach zero after the clip lands.
 
-What still differs is the caster's facing (`4038` in retail against `3983`). The cast re-faces the
-caster onto the victim's seeded position, and the state has the victim where its knock-back left
-it, not where it stood when the cast began. That is a limit of the seeding.
+The remaining
+difference is the caster's facing. The cast turns the caster toward the victim's seeded
+position, and the state has the victim's position after its knock-back and not at the
+start of the cast (`4038` retail against `3983`). This cannot be seeded.
 
 <a id="a-counter-is-the-rounds-last-turn"></a>
 
@@ -210,7 +212,7 @@ replay. Example: `rim_elm_gimard_victory`'s lane reads `0xFFC` in the RAM (`2728
 where the replay's had grown to `2387`.
 
 The burst has no velocity, so its position `+0x14..+0x18` is the RAM's on every frame that drew
-it, and the image child seats that too. A ramp younger than the lag is seated as well.
+it, and the image child seats that too. This is also done for a ramp younger than the lag.
 
 | State | Burst |
 |---|---|
@@ -265,29 +267,34 @@ the display lag and the pass's own step. The image child seats the newest popup'
 (`popup_age_seat`, `LEGAIA_SEAT_POPUP_AGE`) and nothing else. The renderer reads the struck body's
 trio on every draw, so the anchor is the frame's own.
 
-Example: `battle_melee_hit_spark`'s `15` has timer `288 - 16 * (6 + 3) = 144`, age `9`. The replay
-had landed the hit two vsyncs early and aged its popup to `11`, over a trio one of its passes
-newer (Y `-371`), so the numeral stood about `18` px above retail's. Once the step seed stands the
-struck reaction on retail's displayed cursor (`36`, readout trio Y `-335` off the pass at `24`),
+Example: `battle_melee_hit_spark`'s `15` has timer `288 - 16 * (6 + 3) = 144`, age `9`. In
+the replay the hit came two vsyncs early and its popup had age `11`, over a trio one of its
+passes
+newer (Y `-371`), so the numeral stood about `18` px above retail's. Once the step seed
+gives the struck reaction retail's displayed cursor (`36`, readout trio Y `-335` off the
+pass at `24`),
 the trio is retail's: the engine's Gimard at the RAM's cursor `60` reads `(-3, -461, 498)` against
-the RAM's `(-2, -461, 492)`. An anchor taken back to the frame where the replay's popup was age
-`9` stood on the cursor-`12` trio (Y `-284`) and drew the `15` about nine pixels below retail's.
+the RAM's `(-2, -461, 492)`. An anchor taken back to the frame on which the replay's popup
+had age `9` used the cursor-`12` trio (Y `-284`) and drew the `15` about nine pixels below
+retail's.
 
 <a id="a-numeral-read-off-retails-own-packets"></a>
 
 ### Cells from the packet arenas
 
-Both packet arenas hold the readout's digit quads (`POLY_FT4`, colour `0x2C808080`, a 24-texel
-cell of glyph row `v = 64`), so the numerals of the two newest passes can be read directly. The
+**A numeral taken from retail's own packets.** Both packet arenas contain the readout's
+digit quads (`POLY_FT4`, colour `0x2C808080`, a 24-texel cell of glyph row `v = 64`), so
+the numerals of the two newest passes can be read directly. The
 arena linked into the newest ordering table (`DisplayPhase::newest`, walked back from the quad's
-tag links to a bucket) is the newer one. Cell width does not tell them apart, since the 24-px cap
+tag links to a bucket) is the newer one. Cell width does not distinguish them, since the
+24-px cap
 can shrink a growing square (`battle_gimard_tail_fire_a`: `24` px in the older arena, `23` in the
 newer).
 
 A frame one pass back draws the older arena's cells. A frame two passes back steps each corner and
 the extent back by the older pass's own move (`displayed_popup_cells`, `LEGAIA_SEAT_POPUP_CELLS`).
-A newer cell on the rest row `32` hides how far it rose, so `battle_melee_hit_spark` (`32` against
-the older `49`) keeps the age seat. `battle_gimard_tail_fire_a` scores `1.000`,
+If the newer numeral is already on the rest row `32`, its rise cannot be computed, so
+`battle_melee_hit_spark` (`32` against the older `49`) uses the age rule. `battle_gimard_tail_fire_a` scores `1.000`,
 `battle_gimard_tail_fire_b` `.999`, and `rim_elm_gimard_victory` is level.
 
 The arenas carry every numeral that the ring still draws, so a chain's earlier hit resting on the
@@ -341,7 +348,8 @@ Two histories are not seeded:
 - One that never left its step. Over the whole state it measured both ways
   (`battle_noa_miracle_art_combo` step `3`, up `.010`; `battle_vahn_tri_somersault_super` step
   `4`, down `.094`).
-- A run on the base clip `0`, which names no swing (`cort_evil_seru_magic_mid_cast`'s state-`0x6F`
+- A run on the base clip `0`, which belongs to no swing (`cort_evil_seru_magic_mid_cast`'s
+  state-`0x6F`
   run lost `.033`).
 
 The step seed alone cost `.003`. The struck reaction's ray burst (record `0x801F54B4`) was drawn
@@ -355,11 +363,12 @@ lane, and the state scores `.908`.
 
 ## Frame step of a capture-band hold
 
-The `0x6E` branch re-arms case 6 every pass and the walker steps once a pass, so how far its glide
-has closed counts passes, while the hold is placed on vsync clocks (the yaw counter, the depth
-ramp). A `0x6E` / `0x6F` capture whose newest passes left the default step has the seed install
+**A capture-band wait with another frame step.** The `0x6E` branch arms case 6 again every
+pass and the walker steps once a pass, so the progress of its glide depends on the number
+of passes. The end of the wait, however, depends on values that count vsyncs (the yaw
+counter, the depth ramp). A `0x6E` / `0x6F` capture whose newest passes left the default step has the seed install
 that step on `0x6E` (`RetailBattle::frame_step_seed`). The seed applies to the replay's own
-frames; the image child stands on the displayed pose either way.
+frames; the image child uses the displayed pose in any case.
 
 Example: `battle_map01_gomboo_steal_mid_cast`'s newest seven passes ran step `3` (ring entries
 `575..585` hsyncs against the lone member's `~490`). At the default `2` the replay's eye was at
@@ -375,8 +384,8 @@ already holds the newest entry, for a pass that has not run. The driver stores t
 long frame as the clamp `0x2BC`, `0x800170A8`), reads its step into `0x1F800393`, and copies it to
 `0x1F800392` only after the wait (`0x80017170..0x800171D8`).
 
-When the two step bytes disagree and the newer one names the newest entry's step, that entry
-belongs to no pass that the walk ran, and the run is counted from the one before it
+If the step bytes disagree and the newer one is the newest entry's step, that entry
+belongs to a pass that has not run yet, and the run is counted from the one before it
 (`ran_step_run`). Only this test reads it: applied to every reader of the run, it cost
 `battle_map01_lippian_kiss_of_death_mid_cast` `.019`.
 
@@ -415,21 +424,22 @@ record spawns the flash, not an accumulator value. Every such capture reads case
 for its own accumulator, so the framing law holds. The engine's accumulator differs from retail's
 at the gated instant for two reasons:
 
-- **Value at the spawn.** Retail's stands on `248`, `256` or `264` when Vahn's flash spawns
+- **Value at the spawn.** Retail's is `248`, `256` or `264` when Vahn's flash spawns
   (`accumulator - 8 * flash age` across the step-`2` captures). The engine's vsync-paced clip
   spawns on `264` every time. Retail's passes are two or three vsyncs long and both clocks move a
   whole pass at a time, so the value depends on the frame steps. Left alone the engine stood `0`,
   `8` or `16` ahead (TR y `+0` / `+16` / `+32`, TR z and yaw in proportion).
-- **Pass boundary.** A capture is the state after a whole pass, where the accumulator and the
-  camera walker have both just stepped. The engine adds `8` every display frame and steps its
-  camera every frame step of them, so a gate that holds between two camera steps reads a pose up
-  to two frames of accumulator old. On a step-`3` capture, where the three-frame tween lands every
+- **Pass boundary.** A capture is the state after a whole pass, in
+which the accumulator and the camera walker have both just stepped. The engine adds `8`
+every display frame but moves its camera only once per frame step, so a gate met between
+two camera steps has a pose up to two frames of accumulator old. On a step-`3` capture, where the three-frame tween lands every
   pass, that is the whole difference (`gizam` one frame, `theeder` two).
 
 Both are aligned once the gate holds (`PhaseGate::accum_align`, the `k` suffix of
 `LEGAIA_CAPTURE_GATE`; `BattleCamera::align_close_up_accum`). The close-up is linear in the
-accumulator and re-armed every pass, so its eased pose trails the target by a constant and is
-carried from the accumulator of the last camera step to retail's. Two more values are carried with
+accumulator and re-armed every pass, so its eased pose is behind the target by a constant
+and can be shifted from the accumulator of the last camera step to retail's. Two more
+values are carried with
 it:
 
 - The pitch ramp `ctx[+0x26E]` runs beside the accumulator until its cap, which pitches an early
@@ -466,9 +476,9 @@ With `LEGAIA_BATTLE_FRAME_CADENCE=1` the replay steps its flash with the pass, a
 vsyncs at a time. The ages on which it can stop are therefore the spawn pass's plus whole frames,
 while retail's frames vary in length. `mule_summon_mid_cast` shows age `29`, where the replay's
 step-`2` passes hold `28` and `30`. The flash ramps `0xFF / 20` a vsync, enough to lift the whole
-frame out of the image tolerance (`.017`). Once the gate holds, the flash is run again from its
-spawn to the capture's age (`PhaseGate::align_fade`, beside the accumulator alignment). A flash
-more than one step off is left alone.
+frame out of the image tolerance (`.017`). Once the gate is met, the flash is run again
+from its spawn to the capture's age (`PhaseGate::align_fade`, together with the
+accumulator alignment). A flash more than one step off is not changed.
 
 The age reading depends on the clock, because the block's delay keeps its landing overshoot and
 the landing tick's step is not in RAM. The battle-frame replay takes the capture's step
@@ -482,8 +492,8 @@ Two states read that pass differently:
 - `zenoir_summon_mid_cast`'s camera has the module's dolly `178` short, one step-`2` pass. On the
   `battle_kor_spoon_strike` Zenoir film the dolly against the flash-out's age matches retail (TR z
   `11238` at age `24`, `10704` at `30`, `8034` at `60` on both sides), so the dolly keeps the
-  fade's clock. One instant cannot say how long its own CD seek held the module, which sets where
-  the dolly stands at a given age.
+  fade's clock. A single state does not show how long its own CD seek delayed the module,
+which decides the position of the dolly at a given age.
 - `mule_summon_mid_cast` showed the invoke's ray fan still up because its fan was halted a pass
   before the RAM's ([rotation of turning effect
   parts](battle-effects.md#a-turning-effect-parts-banks-are-a-clock)).
@@ -501,8 +511,8 @@ route arm stores the summon close-up's depth `ctx[+0x6D0] = 0x600` (`0x801E4604`
 through to `0x29`'s own case-6 call (`0x801E4748`), so the step table of a `0x32` capture already
 targets it: TR z `2457` = `prescale(0x600)`, the live word `4279` one pass into that ease.
 
-The engine's poll is ready at once, so its `0x32` lasted only the entry tick, on which its camera
-did not step, and its frame was still the `0x29` chase toward `prescale(0xC00)`. The gate
+The engine's poll is ready at once, so its `0x32` lasted only the entry tick, on which its
+camera did not step. Its frame was still on the way to `0x29`'s target `prescale(0xC00)`. The gate
 (`PhaseGate::camera_pass`) holds the engine's poll busy until its camera has run one pass in the
 state (`PhaseGate::steer`), which puts both step-table endpoints on retail's.
 
@@ -523,8 +533,8 @@ walked back two game frames along the step table (`displayed_cam_live`). With th
 `flute_spikefish_midcast`'s frame loses `.100`.
 
 The table was also armed only one pass earlier. The route arm re-arms case 6 on the close-up depth
-on the pass that stores `0x32`, and the pass before it was still the `0x29` chase toward the
-seed's depth (`FUN_801F0348`, `prescale(0xC00) = 4915` here). Walked back two passes along the
+on the pass that stores `0x32`, and the pass before it was still moving to the seed's depth
+in `0x29` (`FUN_801F0348`, `prescale(0xC00) = 4915` here). Walked back two passes along the
 close-up table, the eye was at `5083`, beyond that endpoint and further out than the camera ever
 was. The near-camera Gobu Gobu was drawn smaller than retail's, and the frame read `.937`.
 
@@ -547,8 +557,8 @@ has no word for the idle phase.
 
 ## Approach end position
 
-`player_steal_skeleton_pre` is captured in `0x1E` with Vahn on `(-195, -214)`, where his approach
-ended, and the seed stands him there. The range law
+`player_steal_skeleton_pre` is captured in `0x1E` with Vahn at `(-195, -214)`, where his
+approach ended, and the seed places him there. The range law
 ([battle-action](../../subsystems/battle-action.md)) measures his live pair against the skeleton's
 body pair and, for a size class of `3` or more, against `size << 4`, which is `352` for the
 skeleton's `22` (both sides read the same class).
@@ -569,9 +579,9 @@ cameras](battle-camera-ease.md)).
 The second skeleton, away from the action at `(56, -622)`, is ghosted in retail's frame. The
 near-camera ghost pass measures it `1172` units from its point on the view axis, on the radius
 `dist / 4` itself. The pass reads the camera that the frame draws, and the image child aligns the
-glide onto retail's live pose after the tick has run the pass on the engine's own. It therefore
-runs the pass again on the aligned pose when every component took retail's value
-(`World::refresh_battle_camera_ghost`); on the unaligned glide the skeleton stood solid.
+glide onto retail's live pose after the tick has run the pass on the engine's own. It
+therefore runs the pass again on the aligned pose if every component took retail's value
+(`World::refresh_battle_camera_ghost`). With the unaligned glide the skeleton was solid.
 
 <a id="a-push-a-bystanders-sway-deals"></a>
 
@@ -610,8 +620,8 @@ engine's ninth has lunged on to `(252, -67)`. Retail's pair is the one that its 
 pass before
 ([battle-action](../../subsystems/battle-action/port.md#where-an-action-leaves-its-combatants)),
 so the state machine reads a pose one pass old, where the port refreshes the pair from the newest
-pose at the head of each tick. One capture does not fix the lag to a frame, so the port's refresh
-stays.
+pose at the head of each tick. One capture is not enough to determine the lag to a frame,
+so the port's refresh is unchanged.
 
 <a id="an-idle-loop-restarts-the-accumulator"></a>
 

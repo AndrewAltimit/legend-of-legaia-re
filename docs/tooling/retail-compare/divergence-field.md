@@ -46,8 +46,9 @@ The image child puts each bystander whose ring moved on the displayed frame's pa
 (`RetailBattle::engine_image_displayed_bystanders`, `LEGAIA_BATTLE_DISPLAYED_BYSTANDERS`), after
 every ghost bit is derived. The bits stay those of the RAM's ground, because the pass that drew
 the frame on screen derived its bits on poses one pass older still. On the RAM's ground the
-engine's test agrees with the RAM's own bits (Noa's capture: Vahn clear, Gala `0x83000000`). On
-the displayed ground it ghosts Vahn, whom retail draws solid. A film runs on from the RAM's
+engine's test agrees with the RAM's own bits (Noa's capture: Vahn clear, Gala `0x83000000`). 
+On the displayed ground it makes Vahn a ghost, and retail draws him solid. A film runs on
+from the RAM's
 ground, so `cast-sequence.py` drops the seat.
 
 <a id="a-rungs-phase-is-time-since-the-install"></a>
@@ -87,13 +88,15 @@ rungs. Each actor's height less its descriptor's own offset names the rung it wa
 `rikuroa` this moves whole cliffs: one room scores `1.0000` from `.6884`, another `.9988` from
 `.6424`. The live game keeps the same two ladders apart (`StaticObjectWindow::spawn_lut`).
 
-The player stands a pass behind the rungs. His tick `FUN_801D1344` leads actor list `0`, and the
-oscillators `FUN_801DA930` and the ramp pool `FUN_80036D80` follow it on the same list, so the
-floor his settle glides to is the one the pass before left. A placement ticks on list `2`, after
-them, and reads the pass's own rungs. A `concnow` sidecar holds the two side by side: the player
-on `-232` and Noa (flat `50`) on `-233` on the displayed pass, the player on `-233` a pass later,
-and the same one-pass lag on each of its six passes. The seat puts the player on the rungs one
-pass (the frame step's units of the oscillator's step) further back than it writes them
+The player's height is one pass behind the rungs. His tick `FUN_801D1344` leads actor list
+`0`, and the
+oscillators `FUN_801DA930` and the ramp pool `FUN_80036D80` follow it on the same list, so
+his height follows the floor that the previous pass left. A placed character ticks on list
+`2`, after them, and reads the rungs of the same pass. A recorded sidecar of `concnow`
+shows both: the player is on `-232` and Noa (flat `50`) on `-233` on the displayed pass,
+the player is on `-233` a pass later, and the same one-pass lag occurs on each of its six
+passes. The harness therefore puts the player on the rungs one pass (the frame step's units
+of the oscillator's step) further back than it writes them
 (`World::seed_floor_ladder`). At `concnow`'s close shots a unit of height is about a pixel of the
 whole figure: `concnow_field_door_hop_settled` scores `.9982` from `.9508` and
 `concnow_field_door_hop_displayed` `.9985` from `.9963`.
@@ -107,8 +110,9 @@ walks before it took. The script gate resumes the record from its start with the
 his retail tile; those walks then end at once, and the glide starts from an earlier pose.
 
 The state records the start: the mover's `+0x90` block holds `(start, end)` for each axis.
-`RetailScripts::glide_pairs` carries it, and on a met gate both sides stand the mover on it
-(`Camera::seat_glide_pairs`, the image child's `LEGAIA_SEAT_GLIDE_PAIRS`) with retail's progress,
+`RetailScripts::glide_pairs` reads it, and when the gate is met both sides set the mover to
+it (`Camera::seat_glide_pairs`, the image child's `LEGAIA_SEAT_GLIDE_PAIRS`) with retail's
+progress,
 the headless sample on the RAM's and the child on the displayed pass's. The seat applies only when
 the block's ends are the engine's own. A wrong endpoint is a wrong shot, and stays visible in the
 score.
@@ -226,9 +230,10 @@ The seeds therefore hold the band (`hold_selector_bands`):
    script counters at `0x801C6460`.
 3. Put each band bit back to the save's: at the record's resume tick on a mid-script state, and
    before the forced entry on a battle state.
-4. Where the save's bit is one that the settle did not raise, give the zone camera the long-form
-   window that the bit's own arm applies after its set (`held_selector_window`, read off the same
-   bytecode).
+4. A selector arm still ran during the settling ticks, so its op `0x46` is undone together
+with the bit. If the save's bit is a different one, the zone camera takes the long-form
+window that this bit's own arm applies after its set (`held_selector_window`, read from
+the same bytecode as the bands). A band arm's camera region is not restored.
 
 A band arm's camera region is not held.
 
@@ -279,20 +284,21 @@ flag after the entry had run. A seed that loads the save with the flag up does r
 clears the flag, and the engaged placement holds the system loop, as retail's does on a real
 return ([script-vm](../../subsystems/script-vm.md)). No later pass then selects the region band
 that the init cleared (`0x19D` in `town01`, `0x528` in `town0b`), and the field camera, from which
-the fight takes its entry yaw, stays where the seat left it. Retail's own return agrees:
-`v0_1_post_battle_tetsu_town` has `0x19D` down.
+the fight takes its entry yaw, stays where the seat left it. Retail's own return shows the
+same: `v0_1_post_battle_tetsu_town` has `0x19D` clear.
 
 ### Entry latches
 
-The seed holds back the flags that the fight's record raises, called its *entry latches*, and
-raises them once the field has settled (`retail_compare_battle::entry_latches`,
-`RetailBattle::entry_latches`; the image child raises them after its own settle,
-`LEGAIA_BATTLE_LATCHES`). The comparand keeps them. They are read off the disc by these rules:
+The seed therefore loads the save without the flags that belong to the start of the fight,
+its **entry latches**, and sets them after the field has settled, at the point where
+retail's record set them (`retail_compare_battle::entry_latches`,
+`RetailBattle::entry_latches`). The image child loads the same save and sets them after
+its own settling ticks (`LEGAIA_BATTLE_LATCHES`). The comparand keeps them. They are read off the disc by these rules:
 
 | Rule | Example | Effect |
 |---|---|---|
 | Every system-flag `SET` inside the battle-entry window of the `3E FF <row>` that names the capture's formation row, where the save holds the flag (`man_field_scripts::walk_battle_entry_arms`) | `town01`'s sparring record: `50 19 · 50 00 · 52 3C · 3E FF 04` | The five Tetsu states (`s5_tetsu_battle`, `v0_1_battle_*`) land without `0x23C` and carry both bits through the seed |
-| Both forms of the entry op count. The handler sends `op0 == 0xFF` and `op0 < 100` down one arm and reads only the row byte (`FUN_801DE840`, `0x801E06FC..0x801E074C`) | `town0b`'s Gimard fight: the talk records `P1[7]` / `P1[8]` / `P1[9]` read `53 0C` / `53 0D` / `53 0E` then `3E 00 02`; the arrival cutscene `P2[26]` reads `53 0B`, `3E 00 02` | `rim_elm_gimard_seru_capture_*` and `shiny_refactor_gimard_*` carry `0x30C` / `0x30E`, the room bit `0x528` and the selector |
+| Both forms of the entry op count. The handler uses the same code for `op0 == 0xFF` and `op0 < 100` and reads only the row byte (`FUN_801DE840`, `0x801E06FC..0x801E074C`) | `town0b`'s Gimard fight: the talk records `P1[7]` / `P1[8]` / `P1[9]` read `53 0C` / `53 0D` / `53 0E` then `3E 00 02`; the arrival cutscene `P2[26]` reads `53 0B`, `3E 00 02` | `rim_elm_gimard_seru_capture_*` and `shiny_refactor_gimard_*` carry `0x30C` / `0x30E`, the room bit `0x528` and the selector |
 | Each consecutive `SET` after the op, up to the first other instruction (`BattleEntryArm::after_entry`). The op leaves through the plain `PC + 3` exit (`0x801E00B8`), and the record runs on before the fight opens | `garmel`'s Songi beat `P2[11]`: `3E FF 08 · 51 96`, the scene's only SET of `0x196` | `battle_garmel_songi_strike` and `_hyper_wave_mid_cast` read `flags` `1.0` against `.983` |
 | A `CLEAR` inside the window is lowered after the settle, where the capture holds it down (`BattleEntryArm::clears`, `RetailBattle::entry_lowers`, `LEGAIA_BATTLE_LOWERS`) | `jouine`'s Cort cutscene `P2[5]` raises `0x645` as it opens and ends on `55 15 · 66 45 · 3E FF 15` | Every evolved-Cort battle state reads `flags` `1.0`; without it, `+sys 0x645` |
 | Every flag whose last write ahead of the entry op is a SET, in a record that the scene-entry script does not spawn (`man_field_scripts::walk_battle_record_flag_sets`) | `korb3`'s Gaza record `P2[2]` sets `0x41D` as its first op (`+0x1E`) and enters row `15` at `+0x115E` | The `gaza2` battle captures read `flags` `1.0` against `.995` |
@@ -353,8 +359,9 @@ Some fights never ran that tail, and one flag is read later:
 | `noa_levelup_banner`: the results sequencer raises `0x35` on the results frame (`FUN_8004E568`, `0x8004EECC`) | Flags are otherwise read at the first prompt, before the drive. On a drive that reached its phase this bit is read there, as a victim's HP is |
 
 For the dome, `koin1`'s `P1[9]` arms each read `55 09`, a course flag, then `3E 69`. The entry
-script reads `0x509` as the return from the dome (`75 09` · `65 09` at `+0x181`), so a landing
-with it up ran the return and cleared it. The leg captures read `flags` `1.0` against `.996`.
+script reads `0x509` as the return from the dome (`75 09` · `65 09` at `+0x181`), so
+loading with it set ran the return and cleared it. The leg captures read `flags` `1.0`
+against `.996`.
 
 ### Limits of a latch
 
@@ -365,7 +372,8 @@ the record held the player from there to its `3E 00 02`. Holding `0x307` back on
 replay the whole cutscene inside the settle window, which is why the settle stops on the parked
 PC.
 
-A capture whose formation cell matches no registered row has no row to key the arms on.
+If a capture's formation cell matches no registered row, there is no row by which the
+latches could be found.
 
 <a id="a-fight-entered-without-a-position-snapshot"></a>
 
@@ -387,9 +395,9 @@ scene's `.MAP` region table rebuilds the captured mask at the snapshot's tile.
 The seven states without a snapshot read `0x11`, a type-0 box inside the type-4 east half of the
 village, while their entry operand `(3776, 11712)` is a tile of mask `0x09`. The player last
 landed in the east half before the fight. The seed stands it on the tile nearest the entry operand
-whose regions rebuild the captured mask (`RetailObs::seat_battle_on_region`; the report's `seat`
-detail names the tile). That gives the region and not the position, which nothing in the state
-records and no battle channel reads.
+whose regions rebuild the captured mask (`RetailObs::seat_battle_on_region`; the report's
+`seat` detail shows the tile). This gives the right region but not the exact position. The
+state does not contain the position, and no battle channel depends on it.
 
 <a id="a-flag-the-entry-raises-on-every-load"></a>
 
@@ -403,10 +411,10 @@ not carry that history.
 
 The seed lowers such a raise once its settle has run (`hold_undone_entry_raises` in
 [`save_flags.rs`](../../../crates/parity/src/retail_compare/save_flags.rs)), as it holds the
-region selector. It walks the entry record from its first opcode to its first branch, wait or
-halt, takes the system flags that this part sets, and notes whether it issues `4C 30`. It lowers a
-flag only where retail's bitmap holds it down and the scene's bytecode clears it elsewhere, and
-the fog gate only where retail's word is `0` and the scene has a `4C 31`. A raise that nothing
+region selector. It reads the entry record from its first opcode to its first branch, wait
+or halt, and notes which system flags this part sets and whether it has a `4C 30`. It
+clears a flag only if it is clear in retail's bitmap and the scene's bytecode clears it
+outside that part, and the gate only if retail's word is `0` and the scene has a `4C 31`. A raise that nothing
 in the scene undoes stays up, so an engine that fails to lower a flag which retail's script
 lowered still loses the score.
 
@@ -417,17 +425,20 @@ Example, `rikuroa_post_genesis_tree`:
 - The Genesis Tree beat `P2[54]` lowers both (`4C 31`, `60 1F` at `+0x1FC`). It is the scene's
   only other `4C 30` / `4C 31` and its only flag-`0x1F` writer. The state was taken after it, so
   retail holds both down with no record running.
-- `P1[0]` spawns the beat (`44 60` at `+0xF7`) only while system flag `0x2C9` is up, which the
-  beat clears as its first op. The gate word `0x8007B854` sits outside the save window at
+- The Genesis Tree scene has the only other `4C 30` / `4C 31` and is the only other writer
+  of flag `0x1F`. `P1[0]` spawns it (`44 60` at `+0xF7`) only while system flag `0x2C9` is
+  set, and its first op clears that flag. The gate word `0x8007B854` sits outside the save window at
   `0x80084140`. A load of the save therefore has `0x2C9` down, skips the beat and keeps the raise.
 
 ### Withered Genesis tree
 
 `rikuroa_post_caruban` is the same history from the other side. The tree's three objects
-(`P0[2..4]`) arm their withered vertex morph in the bind prologue only while flag `0x142` is
-clear. Retail ran those prologues on the scene's re-entry after the Caruban fight, before the
-re-entry's `P2[50]` set the flag, so the state has every lane at `0x1000` with `0x142` up. A
-card load of that save seats the objects with the flag already set, and the engine draws the full
+(`P0[2..4]`) start their withered vertex morph in the bind prologue only while flag `0x142`
+is clear. Retail ran those prologues on the scene's re-entry after the Caruban fight,
+before the
+re-entry's `P2[50]` set the flag, so the state has every lane at `0x1000` with `0x142` set.
+A card load of that save binds the objects with the flag already set, and the engine draws
+the full
 tree.
 
 <a id="a-view-window-zone-flag-the-battle-seat-raises"></a>
@@ -502,8 +513,9 @@ winding as the opaque entry. The browser page runs one fragment program for both
 When comparing such a family draw by draw, check the packet length. The strand mesh has two
 groups (32 `FT3`, flags `0x0020`; 100 `FT4`, flags `0x0022`), and a `POLY_FT3` packet has seven
 payload words: the colour, then three `xy` / `uv` pairs (the field leaf `FUN_80044C14` tags it
-`0x07`). A display-list walker that accepts it at six drops every `FT3` in the list; this state's
-list holds 172. Decoded at seven the family matches triangle for triangle: retail `55`, the port
+`0x07`). A display-list walker that expects six drops every `FT3` in the list, and this
+state's own list has 172. With seven words the family matches triangle for triangle: retail
+`55`, the port
 `54` front-facing of `128`.
 
 ## Stacked shells the coplanar pass lifts
@@ -514,12 +526,14 @@ closed shells the sum separates nothing. Each lift points up (`lift_dir`), so ar
 the horizontal parts cancel and the vertical ones add, and the image moves.
 
 In `cort_evolved_pre_battle` the strand shell is drawn about seven pixels above retail's.
-`jouine`'s room is five placed objects on one origin: records `0`, `2`, `3` (twice) and `14` all
-stand at `(3136, 0, 3136)` with `+0x16 = 0`, and in the RAM they share one view translation
+`jouine`'s room consists of five placed objects with one origin: records `0`, `2`, `3`
+(twice) and `14` are all at `(3136, 0, 3136)` with `+0x16 = 0`, and in the RAM they share
+one view translation
 (`+0x2C..+0x34`), so retail draws every shell from the same point. The pass finds the strand shell
 (record `14`, model `1`) coplanar with the wall shells on every facet family and lifts it by
 `(-2.0, -15.9, -1.9)` world units in sum.
 
 With the lifts off this frame scores `0.909` against `0.905`. The rest of the difference is
-sampling: the wall vertices match retail's packets to about a pixel. Separating stacked shells by
-depth instead of moving them is renderer work on both hosts, and the pass is unchanged.
+sampling: the wall vertices match retail's packets to about a pixel. Separating stacked
+shells by depth and not by moving them would need changes in both renderers. The pass is
+unchanged.
