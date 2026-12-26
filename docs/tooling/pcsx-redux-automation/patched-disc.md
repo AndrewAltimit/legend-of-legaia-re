@@ -6,13 +6,13 @@ A capture can measure a patched game while every log line names the retail image
 describes how that happens, how to check a capture for it, and which of the project's captures
 were affected. A patch can get in by two routes:
 
-- **The image route.** PCSX-Redux applies `<image stem>.ppf` from beside the
+- **Through the image.** PCSX-Redux applies `<image stem>.ppf` from beside the
   image it loads (logged only as `[+ppf]` on the `Loaded CD Image` line), and
   `legaia-patcher randomize` writes its `.ppf` beside its input disc unless
   `--patch` names another path. A probe that hands the emulator the retail
   path while a randomizer run has left a `.ppf` there reads patched sectors;
   [the harness](setup.md#the-harness) stages every image to prevent it.
-- **The state route.** The game reads `SCUS_942.54` from the disc once, at boot. A save state made
+- **Through a save state.** The game reads `SCUS_942.54` from the disc once, at boot. A save state made
   on a patched disc keeps the patched executable in RAM on whatever disc it is later loaded, and
   so does every state saved from it. Overlays and scene data are read again on the next load that
   needs them. Staging the disc does not help with this route.

@@ -1,16 +1,16 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; mednafen automation</div>
   <h1>Mednafen automation</h1>
-  <p class="lede">To find the code that writes a memory address, one normally uses a debugger <em>watchpoint</em>. The PlayStation emulator mednafen has such a debugger, but it works only from the keyboard and cannot be scripted.</p>
-  <p class="lede">This toolkit finds the same information offline. Each mednafen <a href="../reference/glossary.html#t-save-state">save state</a> is a frozen snapshot of the console's 2 MB RAM, so diffing two states lists every byte the game wrote between them. The same states also serve as the rendering and audio reference for the engine.</p>
+  <p class="lede">To find the code that writes a memory address, you would normally use a debugger <em>watchpoint</em>. The PlayStation emulator mednafen has such a debugger, but it can only be used from the keyboard and not from a script.</p>
+  <p class="lede">This toolkit finds the same information offline. Each mednafen <a href="../reference/glossary.html#t-save-state">save state</a> contains the console's 2 MB of RAM, so comparing two states lists every byte that changed between them. The same states also serve as the rendering and audio reference for the engine.</p>
 </header>
 
 <section class="doc-section" id="overview">
   <h2>Uses</h2>
-  <p>You have played to a moment (an item pickup, a level-up, the step before an encounter) and want to know which bytes of RAM that moment changed.</p>
+  <p>Use it when you have reached a certain moment (an item pickup, a level-up, the step before an encounter) and want to know which bytes of RAM the event changes.</p>
   <ol class="steps">
     <li><b>Bracket</b><span>Save a state before the moment and a state after it.</span></li>
-    <li><b>Diff</b><span>Every differing byte was written by code that ran in the gap.</span></li>
+    <li><b>Diff</b><span>Every byte that differs was written between the two states.</span></li>
     <li><b>Cluster</b><span>Group the changes into regions, ranked by size.</span></li>
     <li><b>Look up</b><span>Find the writers of the largest regions in Ghidra, the project's disassembler.</span></li>
   </ol>
@@ -55,9 +55,9 @@
   <dl class="kv">
     <dt>Input</dt><dd>Mednafen <code>.mc{0..9}</code> save states under <code>~/.mednafen/mcs/</code>; PCSX-Redux <code>.sstate</code> where marked</dd>
     <dt>Library + CLI</dt><dd><code>crates/mednafen</code> (<code>psx_mednafen</code>) and the <code>mednafen-state</code> binary; orchestrators in <code>scripts/mednafen/</code></dd>
-    <dt>Manifest</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/scenarios.toml"><code>scripts/scenarios.toml</code></a> - names each state by <strong>label</strong>, never slot number; shared with the PCSX-Redux harness</dd>
-    <dt>Unit of analysis</dt><dd>A <em>sister pair</em> of states bracketing one gameplay event</dd>
-    <dt>Beyond RAM</dt><dd>The <code>GPU</code> section holds VRAM, main RAM holds the frame's display list, the <code>SPU</code> section feeds the audio oracle</dd>
+    <dt>Manifest</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/scenarios.toml"><code>scripts/scenarios.toml</code></a> - names each state by <strong>label</strong> and not by slot number; shared with the PCSX-Redux harness</dd>
+    <dt>Unit of analysis</dt><dd>A <em>sister pair</em>: a state before and a state after one gameplay event</dd>
+    <dt>Beyond RAM</dt><dd>The <code>GPU</code> section contains VRAM, main RAM contains the frame's display list, and the <code>SPU</code> section is used by the audio oracle</dd>
     <dt>Used by</dt><dd><a href="overlay-capture.html">overlay capture</a>, the engine's VRAM / mode-trace oracles, <a href="../formats/save-record.html">save record</a> field pinning</dd>
   </dl>
 </section>
@@ -65,8 +65,8 @@
 <section class="doc-section" id="limits">
   <h2>Limits of a diff</h2>
   <aside class="callout callout-limit">
-    <p class="callout-title">What it cannot see</p>
-    <p>A diff shows <em>that</em> a byte changed between two states, not which instruction changed it: it cannot name a writer's return address. For that, use the live <a href="pcsx-redux-automation.html">PCSX-Redux probes</a>.</p>
+    <p class="callout-title">What it does not show</p>
+    <p>A diff shows <em>that</em> a byte changed between two states, but not which instruction changed it. To find that, use the live <a href="pcsx-redux-automation.html">PCSX-Redux probes</a>.</p>
   </aside>
 </section>
 
@@ -83,9 +83,9 @@
     0x801FFC28  0x801FFFBE    542       C42B0880... -&gt; FFFFFFFF...
     ...</code></pre>
   <h3 id="reading-a-diff">How to read the output</h3>
-  <p>Each row is one region of changed bytes: where it starts and ends, how many bytes changed, and the first 16 bytes before and after. This pair brackets a field &rarr; battle transition:</p>
+  <p>Each row is one region of changed bytes: where it starts and ends, how many bytes changed, and the first 16 bytes before and after. This pair is from before and after a field → battle transition:</p>
   <ul class="bullets">
-    <li>the 9 KB region is the overlay window the area-load wrote into;</li>
+    <li>the 9 KB region is the part of the overlay window where the new code was loaded;</li>
     <li>the small regions are scattered global-state updates.</li>
   </ul>
   <p>Then find the writer in Ghidra: Search &rarr; For Direct References, or <code>find_lui_writers.py</code> for <code>LUI+ADDIU</code> pairs (see <a href="ghidra.html">Ghidra in Docker</a>).</p>
@@ -93,18 +93,18 @@
 
 <section class="doc-section" id="the-save-states">
   <h2>Capture conventions</h2>
-  <p>A diff is only as readable as the pair of states behind it. Four rules keep pairs clean:</p>
+  <p>Follow these rules so that a diff is easy to read:</p>
   <ul class="bullets">
-    <li><strong>One event per pair.</strong> A state that captures both an encounter trigger and a level-up forces the reader to disentangle two write streams.</li>
-    <li><strong>Keep one state per game mode</strong> - town, field, battle-intro, battle-active each hold a distinct RAM layout.</li>
+    <li><strong>One event per pair.</strong> If a pair covers both an encounter and a level-up, it is hard to tell which changes belong to which.</li>
+    <li><strong>Keep one state per game mode</strong> - town, field, battle-intro, battle-active each have a different RAM layout.</li>
     <li><strong>Save before <em>and</em> after</strong> any one-shot event (item use, rank-up, level-up, scene transition).</li>
-    <li><strong>Label, not slot.</strong> Live slots are overwritten every play; the manifest keys scenarios by label and fingerprint.</li>
+    <li><strong>Label, not slot.</strong> Slots are overwritten all the time. The manifest identifies scenarios by label and fingerprint.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="quick-reference">
   <h2>Command reference</h2>
-  <p>One row per task. The disclosures under the table carry the detail for the display-list, corpus and dispatch-table commands.</p>
+  <p>The boxes under the table give details for the display-list, corpus and dispatch-table commands.</p>
   <table class="stack">
     <thead><tr><th>Task</th><th>Command</th><th>Notes</th></tr></thead>
     <tbody>
@@ -116,53 +116,53 @@
       <tr><td>Stage every scenario for Ghidra</td><td><code>state-walk.sh --import</code></td><td>Slices each overlay window and imports it as a labelled program</td></tr>
       <tr><td>Dump VRAM as PNG</td><td><code>mednafen-state vram-dump --out --out-bin --regs</code></td><td>1024&times;512 RGBA8 + GPU registers; pairs with <code>legaia-engine info --runtime-vram</code> for a per-pixel diff</td></tr>
       <tr><td>Read the frame's display list</td><td><code>mednafen-state display-list &lt;state|ram.bin&gt;</code></td><td>Walks the libgpu ordering table in RAM; <code>display-list.py</code> wraps <code>.sstate</code></td></tr>
-      <tr><td>Name every UI sprite in a frame</td><td><code>widget-draw-sweep.py &lt;state&gt;</code></td><td>Joins each <code>SPRT</code> packet's <code>(u,v,w,h)</code> to the SCUS widget-class table - exact, not heuristic</td></tr>
+      <tr><td>Name every UI sprite in a frame</td><td><code>widget-draw-sweep.py &lt;state&gt;</code></td><td>Looks up each <code>SPRT</code> packet's <code>(u,v,w,h)</code> in the SCUS widget-class table, which gives an exact match</td></tr>
       <tr><td>Find a state in the corpus</td><td><code>state-index.py [--scene X] [--json]</code></td><td>Reads scene / mode / position anchors from the bytes; indexes both emulators into one table</td></tr>
-      <tr><td>Film what each battle frame cost</td><td><code>scripts/mednafen/frame-cost-film.py &lt;state&gt; --frames N --out f.csv</code></td><td>Per-frame cost words, step, phase and GPU-cost model; scored by <code>scripts/ci/frame-cost-agreement.py</code> (<a href="#frame-cost-film">below</a>)</td></tr>
+      <tr><td>Record the cost of each battle frame</td><td><code>scripts/mednafen/frame-cost-film.py &lt;state&gt; --frames N --out f.csv</code></td><td>Per-frame cost words, step, phase and GPU-cost model; scored by <code>scripts/ci/frame-cost-agreement.py</code> (<a href="#frame-cost-film">below</a>)</td></tr>
       <tr><td>Byte-match a battle file against VRAM</td><td><code>mednafen-state clut-trace --pack ...</code></td><td>Slides a 32-byte window past each TMD; see <a href="../formats/battle-data-pack.html">battle-data pack</a></td></tr>
       <tr><td>Renderer dispatch tables</td><td><code>prim-dispatch-table</code>, <code>prim-dispatch-survey</code></td><td>Decodes the per-prim renderer tables; survey exits non-zero if the SCUS table drifts across saves</td></tr>
-      <tr><td>Pin a save-block field</td><td><code>save-tool sc-diff card1 card2 --save-index N</code></td><td>Diffs SC blocks, annotated against the <a href="../formats/save-record.html#layout">save-record layout</a></td></tr>
+      <tr><td>Identify a save-block field</td><td><code>save-tool sc-diff card1 card2 --save-index N</code></td><td>Diffs SC blocks, annotated against the <a href="../formats/save-record.html#layout">save-record layout</a></td></tr>
     </tbody>
   </table>
-  <h3 id="frame-cost-film">Filming a battle frame's cost</h3>
+  <h3 id="frame-cost-film">Recording the cost of battle frames</h3>
   <p>The game measures how long each frame took, in <a href="../reference/glossary.html#t-hblank-frame-cost">hblanks</a> (scanlines of time), and uses that cost to decide how many screen refreshes the next frame spans (its <em>step</em>). <code>frame-cost-film.py</code> records those measurements. It steps a library state frame by frame, as <code>drive-timeline.py</code> does, and logs per frame:</p>
   <ul class="bullets">
-    <li>the two frame-cost words: <code>gp+0x3A8</code>, CPU work done, and <code>gp+0x3AC</code>, after <code>DrawSync</code> as the ring holds it;</li>
+    <li>the two frame-cost words: <code>gp+0x3A8</code>, CPU work done, and <code>gp+0x3AC</code>, after <code>DrawSync</code>, as stored in the ring;</li>
     <li>the step;</li>
     <li>the action state and module phase;</li>
-    <li>the GPU draw-time model of both the table the GPU was handed last and the one the CPU is building;</li>
+    <li>the modelled GPU draw time for the table that the GPU got last and for the one that the CPU is building;</li>
     <li>the PC at the frame boundary.</li>
   </ul>
-  <p><code>frame-cost-agreement.py --mednafen</code> then runs the step law three ways (over the CPU word alone, over the larger of CPU word and model, and over the ring entry) and scores each against the step mednafen stored. The result says which cost a real console's frame law reads (<a href="../subsystems/battle-stage-camera.html#a-frames-span">a frame's span</a>).</p>
-  <p>With <code>--ram-out DIR</code> it also keeps each refresh's RAM, and <code>vsync-step-track.py DIR --out f.steps</code> turns those images into a step track for the cast channels. It cuts the recording into game frames on the refresh count the game's <code>VSync</code> call stores as it returns (<code>0x800797D4</code>), not on the frame counter, which ticks partway through a frame. So each frame's length is exact, and a frame that ran past its step is marked <code>over=n</code> (<a href="../subsystems/audio-internals.html">audio internals</a>, Rage's strike cues).</p>
-  <p>A step track and the WAV it is scored against have to come from the same run of the emulator. Mednafen's CD timing has a random part, so two runs of a summon whose module reads the disc drift apart after its first reads. <code>drive-timeline.py --wav-out f.wav</code> records the sound while it steps, and <code>--keys-out f.keys</code> logs every cue key-on (the refresh, the sample and the voice) off the game's key-on word <code>0x801CDB48</code>, to line up against the engine's own key-on log. Under load the emulator drops many frame-advance keys, so give <code>--frames</code> plenty of room past the cast.</p>
-  <p>Each table is priced twice: on DuckStation's measured costs, and on mednafen's own GPU and DMA rules (<code>med_drawn</code>, the whole wait, texture and CLUT caches included). <code>--model mednafen</code> scores the second, which lands on mednafen's GPU-bound entries within a hblank at the median where DuckStation's costs read about twenty over.</p>
+  <p><code>frame-cost-agreement.py --mednafen</code> then calculates the step in three ways (from the CPU word alone, from the larger of CPU word and model, and from the ring entry) and compares each with the step in mednafen. The result shows which cost the console uses (<a href="../subsystems/battle-stage-camera.html#a-frames-span">a frame's span</a>).</p>
+  <p>With <code>--ram-out DIR</code> it also keeps the RAM of each refresh, and <code>vsync-step-track.py DIR --out f.steps</code> turns those images into a step track for the cast channels. It divides the recording into game frames by the refresh count that the game's <code>VSync</code> call stores when it returns (<code>0x800797D4</code>). The frame counter is not used, because it changes partway through a frame. The length of each frame is therefore exact, and a frame that took longer than its step is marked <code>over=n</code> (<a href="../subsystems/audio-internals.html">audio internals</a>, Rage's strike cues).</p>
+  <p>A step track and the WAV that it is compared with must come from the same run of the emulator. Mednafen's CD timing is partly random, so two runs of a summon that reads the disc differ after its first reads. <code>drive-timeline.py --wav-out f.wav</code> records the sound while it steps, and <code>--keys-out f.keys</code> logs every cue key-on (the refresh, the sample and the voice) from the game's key-on word <code>0x801CDB48</code>, so that it can be compared with the engine's key-on log. On a busy machine the emulator misses many frame-advance keys, so set <code>--frames</code> much higher than the length of the cast.</p>
+  <p>The cost of each table is calculated twice: with DuckStation's measured costs, and with mednafen's GPU and DMA rules (<code>med_drawn</code>, the whole wait, including texture and CLUT caches). <code>--model mednafen</code> uses the second. For mednafen's GPU-bound entries its median error is within one hblank, and DuckStation's costs are about twenty too high.</p>
   <details class="disclosure">
-    <summary>Reading a display list: three properties that decide whether a report means anything</summary>
+    <summary>How to read a display list</summary>
     <div class="disclosure-body">
-      <p>libgpu, the console's graphics library, builds each frame's primitive packets in a main-RAM work buffer and links them into an <a href="../reference/glossary.html#t-ordering-table">ordering table</a>. So <strong>a RAM image is that frame's display list</strong>: "does retail draw this?" is a read, not an inference.</p>
+      <p>libgpu, the console's graphics library, builds each frame's primitive packets in a main-RAM work buffer and links them into an <a href="../reference/glossary.html#t-ordering-table">ordering table</a>. <strong>A RAM image therefore contains that frame's display list</strong>, and you can read from it whether retail draws something.</p>
       <ul class="bullets">
-        <li><strong>The pool is not the frame.</strong> The packet pool holds stale packets from earlier frames; only the chain reachable from an ordering table is live. A pool census over-counts, sometimes wildly.</li>
-        <li><strong>Draw order is chain order.</strong> The PSX has no depth buffer; the ordering table <em>is</em> the depth policy and a later-linked packet overwrites an earlier one.</li>
-        <li><strong>Retail double-buffers.</strong> Ordering tables come in pairs (frame N and N-1). The command walks one by default; <code>--all-ots</code> merges, <code>--ot-addr</code> selects. Merging makes every surface appear twice - the false positive <code>--coincident</code> must not report.</li>
+        <li><strong>Not every packet in the pool is drawn.</strong> The packet pool also contains packets from earlier frames. Only the chain that starts at an ordering table is drawn, so counting the packets in the pool gives a number that is too high.</li>
+        <li><strong>Draw order is chain order.</strong> The PSX has no depth buffer. The ordering table decides what is in front, and a later packet in the chain overwrites an earlier one.</li>
+        <li><strong>Retail double-buffers.</strong> Ordering tables come in pairs (frame N and N-1). The command walks one by default; <code>--all-ots</code> merges, <code>--ot-addr</code> selects. Merging makes every surface appear twice, which <code>--coincident</code> would wrongly report.</li>
       </ul>
-      <p>Tables are located by their <code>ClearOTagR</code> signature (a cleared table is a run of self-referential words). Detection is not exhaustive: a densely occupied table has few empty buckets to key on. Compare the walked count against the pool count the command prints.</p>
+      <p>Tables are located by their <code>ClearOTagR</code> signature (a cleared table is a run of self-referential words). A table with few empty buckets may not be found. Compare the number of walked packets with the pool count that the command prints.</p>
     </div>
   </details>
   <details class="disclosure">
-    <summary>Corpus indexing: three classifications easy to get wrong by hand</summary>
+    <summary>Identifying states in the corpus</summary>
     <div class="disclosure-body">
       <ul class="bullets">
-        <li><strong><code>.mcr</code> names two opposite things.</strong> <code>~/.mednafen/sav/*.mcr</code> and <code>saves/library/cards/*.mcr</code> are 128 KiB memory-card images (no main RAM); <code>saves/library/mednafen/*.mcr</code> are save <em>states</em> because the backup helper keeps the source extension. Classify on content, never suffix.</li>
-        <li><strong>Content sniffing needs a size floor</strong> - an emulator source tree carries "PCSX" in its license headers; every real state embeds 2 MiB of main RAM.</li>
-        <li><strong>A <code>snap_*_scene_&lt;name&gt;</code> filename is the scene the probe tagged</strong>, not proof of the frame: a snapshot at the scene-change trigger reports <code>field-init</code> while its display list still holds the previous scene.</li>
+        <li><strong><code>.mcr</code> is used for two kinds of file.</strong> <code>~/.mednafen/sav/*.mcr</code> and <code>saves/library/cards/*.mcr</code> are 128 KiB memory-card images (no main RAM); <code>saves/library/mednafen/*.mcr</code> are save <em>states</em> because the backup helper keeps the source extension. Check the content and not the suffix.</li>
+        <li><strong>Check the size too.</strong> Emulator source files also contain "PCSX" in their license headers. Every real state contains 2 MiB of main RAM.</li>
+        <li><strong>A <code>snap_*_scene_&lt;name&gt;</code> filename gives the scene that the probe recorded</strong>, and the picture can be from another scene: a snapshot at the moment of a scene change reports <code>field-init</code>, but its display list is still the previous scene's.</li>
       </ul>
     </div>
   </details>
   <details class="disclosure">
-    <summary>Renderer dispatch tables and SC-block pinning</summary>
+    <summary>Renderer dispatch tables and SC blocks</summary>
     <div class="disclosure-body">
-      <p><strong><code>prim-dispatch-table</code></strong> decodes two tables: the SCUS-resident per-prim renderer table at <code>0x8007657C</code> (4 alpha rows &times; 20 slots) and the overlay-resident variant at <code>0x801F8968</code> (one row). It surfaces the eight overlay-resident high-mode renderers at <code>0x801F7644..0x801F8690</code> the world-map top view routes its TMD prims through. <code>--overlay-targets-only</code> restricts the report.</p>
+      <p><strong><code>prim-dispatch-table</code></strong> decodes two tables: the SCUS-resident per-prim renderer table at <code>0x8007657C</code> (4 alpha rows &times; 20 slots) and the overlay-resident variant at <code>0x801F8968</code> (one row). It lists the eight high-mode renderers in the overlay at <code>0x801F7644..0x801F8690</code>, which the world-map top view uses for its TMD prims. <code>--overlay-targets-only</code> restricts the report.</p>
       <p><strong><code>prim-dispatch-survey</code></strong> compares several saves:</p>
       <ul>
         <li>the SCUS table must be byte-identical (it lives in code);</li>
@@ -174,7 +174,7 @@
       <ul>
         <li><code>--coalesce N</code> (default 8) merges nearby differing bytes.</li>
         <li><code>--range LO..HI</code> defaults to <code>0x0000..0x05C8</code>, the global header before the per-character records.</li>
-        <li>Cluster width inside the header band tells you a field's type: 4 bytes &rarr; a u32 story-flag word, 2-byte stride &rarr; an inventory array.</li>
+        <li>The width of a cluster in the header shows the type of field: 4 bytes &rarr; a u32 story-flag word, 2-byte stride &rarr; an inventory array.</li>
       </ul>
     </div>
   </details>
@@ -185,9 +185,9 @@
   <table>
     <thead><tr><th>Question</th><th>Steps</th></tr></thead>
     <tbody>
-      <tr><td>What writes to X between two points?</td><td>Pick a bracketing pair &rarr; <code>diff --start --end</code> &rarr; largest region is the candidate &rarr; search stores to it in Ghidra &rarr; dump the writer</td></tr>
-      <tr><td>When did X become populated?</td><td>Progressive states &rarr; <code>watchpoint-bisect.py --addr X s0 s1 ...</code> &rarr; tighten the <code>BracketedAt</code> gap with more states (an <code>.mcm</code> movie replays the same action)</td></tr>
-      <tr><td>Where is a cursor / camera global?</td><td>Two saves differing only in cursor or camera state - the diff surfaces globals that show up nowhere in static analysis</td></tr>
+      <tr><td>What writes to X between two points?</td><td>Choose a state before and one after → <code>diff --start --end</code> &rarr; largest region is the candidate &rarr; search stores to it in Ghidra &rarr; dump the writer</td></tr>
+      <tr><td>When did X become populated?</td><td>Several states in order → <code>watchpoint-bisect.py --addr X s0 s1 ...</code> → narrow the <code>BracketedAt</code> interval with more states (an <code>.mcm</code> movie replays the same action)</td></tr>
+      <tr><td>Where is a cursor / camera global?</td><td>Two saves that differ only in cursor or camera state; the diff shows globals that static analysis does not find</td></tr>
     </tbody>
   </table>
   <details class="disclosure">
@@ -199,14 +199,14 @@
         <li>Replay with <code>scripts/mednafen/run-mednafen.sh disc.bin --state &lt;slot&gt; --movie movie.mcm</code>.</li>
         <li>Press <code>F5</code> at the frame you want to keep.</li>
       </ol>
-      <p>The resulting slots are interchangeable with the manifest.</p>
+      <p>The resulting states can be used like any other in the manifest.</p>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="the-scenarios-manifest">
   <h2>The scenarios manifest</h2>
-  <p>A <em>scenario</em> is one named save state with what is known about it. <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/scenarios.toml"><code>scripts/scenarios.toml</code></a> declares every scenario: its slot or library backup, overlay slice, watchpoint regions and <code>diff_against</code> sisters (the states it is paired with). <code>mednafen-state watch &lt;label&gt;</code> runs one scenario's watchpoints against each sister and writes a JSON report.</p>
+  <p>A <em>scenario</em> is one named save state with a description. <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/scenarios.toml"><code>scripts/scenarios.toml</code></a> declares every scenario: its slot or library backup, overlay slice, watchpoint regions and <code>diff_against</code> sisters (the states it is paired with). <code>mednafen-state watch &lt;label&gt;</code> runs one scenario's watchpoints against each sister and writes a JSON report.</p>
   <p>One entry looks like this:</p>
 <pre><code>[[scenarios]]
 slot = 1
@@ -226,14 +226,14 @@ end = 0x80200000
 label = "battle_overlay_window"
 start = 0x801CE808
 end = 0x801F3818</code></pre>
-  <p>Live save slots get overwritten, so each scenario carries two fingerprints that detect a slot that no longer holds what the manifest says:</p>
+  <p>Save slots get overwritten. Each scenario therefore has two fingerprints, which show when a slot no longer contains the state in the manifest:</p>
   <dl class="kv terms stack">
     <dt><code>backup_fingerprint</code></dt>
-    <dd><p>The sha256 of an immutable copy in <code>saves/library/&lt;emulator&gt;/</code> (gitignored); resolved <em>in preference to</em> the live slot.</p>
-      <p>Honoured by: <code>manage-states.py</code>, <code>ScenarioManifest::mednafen_save_path</code>.</p></dd>
+    <dd><p>The sha256 of a permanent copy in <code>saves/library/&lt;emulator&gt;/</code> (gitignored). This copy is used <em>before</em> the live slot.</p>
+      <p>Used by: <code>manage-states.py</code>, <code>ScenarioManifest::mednafen_save_path</code>.</p></dd>
     <dt><code>ram_fingerprint_sha256</code></dt>
     <dd><p>The sha256 of the first 64 KiB of main RAM, computed from the save itself.</p>
-      <p>Honoured by: Mode-trace oracle tests: a mismatching live slot is <strong>skipped, not failed</strong>.</p></dd>
+      <p>Used by: Mode-trace oracle tests. If a live slot does not match, the test is <strong>skipped and does not fail</strong>.</p></dd>
   </dl>
   <h3 id="add-a-scenario">Adding a scenario</h3>
   <ol class="steps">
@@ -248,7 +248,7 @@ end = 0x801F3818</code></pre>
   <h2>Evidence</h2>
   <dl class="kv terms stack">
     <dt>Game anchors</dt>
-    <dd><p>A state can be identified from its bytes alone.</p>
+    <dd><p>A state can be identified from its bytes.</p>
       <p class="provenance">Scene name <code>0x8007050C</code>, mode <code>0x8007B83C</code>, player pointer <code>0x8007C364</code>. Source: <code>psx_ram_image::game_anchors</code>, <a href="../reference/memory-map.html">memory map</a>.</p></dd>
     <dt>Widget class table</dt>
     <dd><p>Both SCUS sprite draw routines copy <code>(u,v,w,h)</code> verbatim, so the sprite join is exact.</p>
@@ -260,7 +260,7 @@ end = 0x801F3818</code></pre>
     <dd><p>Where main RAM and VRAM sit in the file.</p>
       <p class="provenance">Mednafen section table; <code>&amp;GPURAM[0][0]</code> blob. Source: <code>crates/mednafen</code> README.</p></dd>
     <dt>RAM fingerprint</dt>
-    <dd><p>Slot drift is detectable without an emulator run.</p>
+    <dd><p>An overwritten slot can be detected without running an emulator.</p>
       <p class="provenance"><code>legaia_parity::mode_trace_oracle::save_ram_fingerprint</code>. Source: <code>crates/parity</code>.</p></dd>
   </dl>
 </section>

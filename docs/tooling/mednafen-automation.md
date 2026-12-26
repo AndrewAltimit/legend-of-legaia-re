@@ -22,8 +22,8 @@ requires running its own emulator process per session.
 For most reverse-engineering work the interactive debugger is overkill.
 What we usually want is *"between this point and that point, what
 addresses got written?"*. Save-state diffs answer exactly that: take a
-state before, take one after, diff the RAM. Any byte that changed was
-written by code that ran in the gap. Cluster the changes into contiguous
+state before, take one after, diff the RAM. Any byte that changed was written between the two
+states. Cluster the changes into contiguous
 regions and you have a ranked list of structures to look up writers for
 in Ghidra.
 
@@ -46,8 +46,7 @@ Capture conventions:
 
 - One save per scenario keeps diffs interpretable. A single state
   capturing two gameplay events at once (e.g. *both* the encounter
-  trigger *and* a level-up) widens the diff window and forces the
-  reader to disentangle two unrelated write streams.
+  trigger *and* a level-up) makes it hard to tell which changes belong to which event.
 - Town-resident, field-resident, battle-intro, and battle-active
   states are usually each worth keeping in the corpus - the engine
   pipeline maintains distinct RAM layouts across those modes.
@@ -223,7 +222,7 @@ rather than a play session, which is what gates every display-list read.
 
 Two distinctions the sweep makes that are easy to get wrong by hand:
 
-- **`.mcr` names two opposite things.** `~/.mednafen/sav/*.mcr` and
+- **`.mcr` is used for two kinds of file.** `~/.mednafen/sav/*.mcr` and
   `saves/library/cards/*.mcr` are 128 KiB PSX card images (`MC` magic) carrying
   save blocks - no main RAM, so no scene anchor and no display list. But
   `saves/library/mednafen/*.mcr` are **save states**, because the backup helper
@@ -259,15 +258,14 @@ family with screen bounds, and the chain in draw order. `--coincident` groups
 packets whose projected screen geometry is identical - the measurement behind
 "does retail draw both copies of a stacked mesh, and which wins?".
 
-Three properties of the format decide whether a report means anything:
+To read a report correctly, you need to know three things about the format:
 
-- **The pool is not the frame.** The packet pool holds stale packets from
+- **Not every packet in the pool is drawn.** The packet pool also contains packets from
   earlier frames; only the chain reachable from an ordering table is live. A
   pool census over-counts, sometimes wildly - a scene-transition state can show
   hundreds of pool packets while its live chain is 44 packets of fade quad.
-- **Draw order is chain order, not address order.** The PSX has no depth
-  buffer, so the ordering table *is* the depth policy and the packet linked
-  later overwrites the earlier one. `chain_walk` follows `next_addr`.
+- **Draw order is chain order, not address order.** The PSX has no depth buffer. The ordering
+  table decides what is in front, and a later packet in the chain overwrites an earlier one. `chain_walk` follows `next_addr`.
 - **Retail double-buffers.** Ordering tables come in pairs holding frame N and
   frame N-1, with near-identical packet counts. Merging a pair makes every
   surface appear twice, which is exactly the false positive `--coincident` must
@@ -321,7 +319,7 @@ on, not of rasterisation, draw order or a missing primitive.
 tables at `1.000` ([do not re-walk](../reference/re-do-not-re-walk/rendering-camera.md#zetos-big-wave-idle-is-not-a-pass-older)).
 The output is a picture of retail's frame and stays out of the repository.
 
-### Film what each battle frame cost
+### Record the cost of each battle frame
 
 ```bash
 scripts/mednafen/frame-cost-film.py zenoir_summon_mid_cast --frames 500 --out zenoir.csv
@@ -332,9 +330,9 @@ Steps a library state frame by frame as `drive-timeline.py` does and logs, per f
 frame-cost words `gp+0x3A8` (CPU done) and `gp+0x3AC` (after `DrawSync`, the ring's
 entry), the step, the action state and module phase, the GPU draw-time model
 ([`gpu_cost.py`](../../scripts/mednafen/gpu_cost.py)) of the table the GPU was handed last
-and of the one the CPU builds, and the PC at the frame boundary. The agreement script runs
-the step law over the CPU word alone, over `max(cpu, model)` and over the entry, against
-the step mednafen stored ([a real console's frame cost](../subsystems/battle-stage-camera/frame-cost-console.md#what-a-real-consoles-frame-costs)).
+and of the one the CPU builds, and the PC at the frame boundary. The agreement script
+calculates the step from the CPU word alone, from `max(cpu, model)` and from the entry, and
+compares each with the step in mednafen ([a real console's frame cost](../subsystems/battle-stage-camera/frame-cost-console.md#what-a-real-consoles-frame-costs)).
 Each table is priced twice: on DuckStation's costs (`gpu_*` + `dma_*`) and on mednafen's own
 rules (`med_*`, the whole wait), which `--model mednafen` scores
 ([emulator timing](emulator-timing.md#the-gpu-model-against-these-rules)).
@@ -572,8 +570,8 @@ scripts/mednafen/run-mednafen.sh disc.bin --state <slot> --movie movie.mcm
 
 To capture a state at a specific frame, replay up to that frame, hit `F5`
 to save into a free slot, then `F7` to load it back later. Repeat for
-multiple frames during the same scripted action. The resulting save
-slots are interchangeable with the manifest.
+multiple frames during the same scripted action. The resulting states can be used like any
+other in the manifest.
 
 ## The scenarios manifest
 
