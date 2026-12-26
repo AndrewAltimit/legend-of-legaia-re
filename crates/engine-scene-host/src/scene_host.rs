@@ -550,6 +550,7 @@ pub use scene_entry::{
     PICKER_ENTRY_BEATS, PICKER_ENTRY_BEATS_HELD, PICKER_SEAT_OVERRIDES, PickerEntryBeat,
     PickerEntryBeatHeld, PickerSeat, PickerSeatRule, field_cost_table, field_scene_build,
     main_entry_decode_steps, picker_entry_beat, picker_seat_override, streamed_pack_read_vsyncs,
+    streamed_pack_walk_cycles,
 };
 
 #[cfg(test)]

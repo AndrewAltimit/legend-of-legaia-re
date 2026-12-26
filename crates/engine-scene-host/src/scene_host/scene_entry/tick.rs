@@ -15,7 +15,12 @@ impl SceneHost {
     /// actor and copied the destination, and the departing scene is held.
     ///
     /// REF: FUN_8001FD44 (the packet that spawns the actor), FUN_80021934
-    fn advance_scene_transition_hold(&mut self) -> bool {
+    ///
+    /// `first_slice` says the request came out of a record's first slice, on
+    /// the frame its tile spawned it
+    /// (`SceneTransitionHold::behind_the_walk`); an overworld entrance's always
+    /// does.
+    fn advance_scene_transition_hold(&mut self, first_slice: bool) -> bool {
         use legaia_engine_field::scene_transition_actor::{HeldTransition, SceneTransitionHold};
         if self.world.scene_transition_hold.is_none() {
             let request =
@@ -30,6 +35,9 @@ impl SceneHost {
             log::info!("scene transition parked behind the streaming actor: {request:?}");
             let mut hold = SceneTransitionHold::new(request);
             if !self.world.toggles.skip_load_holds {
+                if first_slice || matches!(hold.request, HeldTransition::Portal(..)) {
+                    hold = hold.behind_the_walk();
+                }
                 hold.stream_vsyncs = self.departure_chunk_vsyncs(&hold.request);
             }
             self.world.scene_transition_hold = Some(hold);
@@ -62,7 +70,12 @@ impl SceneHost {
         // departure until it is done. `map02` -> `stone` stood in state 1 for
         // six vsyncs behind a 4-sector `PLAYER` section read.
         let prestage_left = self.world.battle_prestage_read_left();
-        if self.world.scene_transition_hold.is_some() && self.world.toggles.field_battle_prestage {
+        let ticks_this_walk = self
+            .world
+            .scene_transition_hold
+            .as_ref()
+            .is_some_and(|h| !h.waits_next_walk);
+        if ticks_this_walk && self.world.toggles.field_battle_prestage {
             self.world.park_battle_prestage();
         }
         let Some(hold) = self.world.scene_transition_hold.as_mut() else {
@@ -171,6 +184,7 @@ impl SceneHost {
             source_open: departure.source_open,
             departure_step: departure.step,
             pack_read_vsyncs: self.entered_scene_pack_vsyncs(),
+            pack_walk_cycles: self.entered_scene_pack_walk_cycles(),
             decode_steps: self.entered_scene_decode_steps(),
             // Loader B holds the field-menu overlay the outgoing scene's
             // world-map byte picked; the init reads the other one where the
@@ -304,6 +318,13 @@ impl SceneHost {
         })
     }
 
+    /// [`super::streamed_pack_walk_cycles`] of the scene just entered.
+    fn entered_scene_pack_walk_cycles(&self) -> u64 {
+        self.scene.as_ref().map_or(0, |scene| {
+            super::streamed_pack_walk_cycles(&self.index, scene)
+        })
+    }
+
     /// Reload the scene-entry system script `P1[0]` over the resident field,
     /// as retail's MAIN INIT re-entry after a battle or a minigame does, with
     /// the field init's BGM window open for the starts it issues.
@@ -336,10 +357,9 @@ impl SceneHost {
             pack_read_vsyncs: self.entered_scene_pack_vsyncs(),
             track_latched: self.world.audio.sound_set_before_reset < 0,
             decode_steps: main.map_or(0, |idx| self.main_entry_decode_steps(idx)),
-            pack_walk_cycles: self.scene.as_ref().map_or(0, |scene| {
-                super::streamed_pack_walk_cycles(&self.index, scene)
-            }),
+            pack_walk_cycles: self.entered_scene_pack_walk_cycles(),
             player_pack_read: false,
+            departing_step: self.world.battle.departing_step,
             seeking: self.battle_return_seeks(),
         }
     }
@@ -1026,7 +1046,7 @@ impl SceneHost {
         if let Some(event) = self.sync_pack_mode_map() {
             return Ok(event);
         }
-        if self.advance_scene_transition_hold() {
+        if self.advance_scene_transition_hold(false) {
             return Ok(SceneTickEvent::Stepped);
         }
         // A request still pending here is the one the hold just released.
@@ -1045,7 +1065,7 @@ impl SceneHost {
         // REF: FUN_8001FD44, FUN_80021934
         if !released
             && self.world.pending_named_scene_transition.is_some()
-            && self.advance_scene_transition_hold()
+            && self.advance_scene_transition_hold(true)
         {
             return Ok(SceneTickEvent::Stepped);
         }

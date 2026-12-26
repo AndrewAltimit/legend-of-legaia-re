@@ -114,6 +114,7 @@ impl World {
             self.battle.end = None;
             return;
         }
+        self.battle.departing_step = self.battle_frame_step();
         // A battle that ran the end-of-battle presentation credited its
         // rewards on the results frame (`world::battle::victory`); a direct
         // caller (the runner path, tests) credits them here and arms the

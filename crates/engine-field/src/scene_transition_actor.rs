@@ -335,6 +335,10 @@ pub struct SceneTransitionHold {
     /// reading, or a seek-ahead parked the head. The host sets it before
     /// each tick; state 0 holds the departure while it is set.
     pub start_gate: bool,
+    /// The packet came out of a context that stood last on its list, so the
+    /// actor's first tick is the next frame's walk
+    /// ([`Self::behind_the_walk`]).
+    pub waits_next_walk: bool,
 }
 
 /// CPU cycles from the read command (`CdlReadN`, `0x06`) to a read's
@@ -418,13 +422,39 @@ impl SceneTransitionHold {
             stream_vsyncs: 0,
             stream_left: 0,
             start_gate: false,
+            waits_next_walk: false,
         }
+    }
+
+    /// The packet was sent from the first slice of a record the walk had just
+    /// spawned. `FUN_80020DE0` links the actor at the end of list
+    /// `_DAT_8007C34C` (`FUN_80020454`), and the walk `FUN_8002519C` reads a
+    /// node's link (`0x800251D8`) ahead of its tick (`0x800252B4`). The fresh
+    /// context is the last node, its link already read as zero, so the actor
+    /// it spawns is first reached by the next frame's walk. A record that has
+    /// run for some frames has nodes behind it, and its actor ticks on the
+    /// packet's own frame.
+    ///
+    /// Per-vsync PCSX-Redux door hops (`autorun_door_hop.lua`,
+    /// `LEGAIA_DEPART_CSV=1`) seed the countdown a frame after the packet
+    /// writes the scene name on all nine walk-on doors run (`map01`'s to
+    /// `suimon` and `jiji`, `vozz`, `ropeway`'s two, `map02`'s to `geremi`,
+    /// `deene`, `tunnelb`, `retockin`).
+    ///
+    /// REF: FUN_8001FD44, FUN_80020DE0, FUN_8002519C
+    pub fn behind_the_walk(mut self) -> Self {
+        self.waits_next_walk = true;
+        self
     }
 
     /// Hold the drive busy for at least `vsyncs` more: a read another
     /// caller left in flight, which state `1`'s poll waits out.
+    ///
+    /// `vsyncs` is what the read has left on this vsync, its own share spent.
+    /// The tick that follows spends one more ([`Self::tick_vsync`]), so the
+    /// count is kept one up.
     pub fn hold_stream_at_least(&mut self, vsyncs: u32) {
-        self.stream_left = self.stream_left.max(vsyncs);
+        self.stream_left = self.stream_left.max(vsyncs + 1);
     }
 
     /// Seat the chunk read as still running for `vsyncs` (a harness standing
@@ -457,6 +487,10 @@ impl SceneTransitionHold {
         self.ticks += 1;
         self.stream_left = self.stream_left.saturating_sub(1);
         match frame_step {
+            Some(_) if self.waits_next_walk => {
+                self.waits_next_walk = false;
+                false
+            }
             Some(dt) => self.step_actor(dt),
             None => false,
         }
@@ -757,6 +791,37 @@ mod tests {
             let at = (0..400u32).find(|v| h.tick_vsync((v % 2 == 0).then_some(2)));
             assert_eq!(at, Some(want), "{sectors} sectors");
         }
+    }
+
+    /// A walk-on door's actor first ticks a frame behind the packet, so the
+    /// hand-off is a frame later: `vozz`'s and `ropeway`'s doors to their
+    /// maps store mode `2` `74` vsyncs behind the packet at step `2`,
+    /// `map01`'s to `suimon` `75` at step `3`.
+    #[test]
+    fn a_first_slice_packet_waits_for_the_next_walk() {
+        for (step, want) in [(2u8, 74u32), (3, 75)] {
+            let mut h = SceneTransitionHold::new(HeldTransition::Portal(0, 0)).behind_the_walk();
+            let on = |v: u32| v.is_multiple_of(u32::from(step)).then_some(step);
+            let at = (0..400u32).find(|&v| h.tick_vsync(on(v)));
+            assert_eq!(at, Some(want), "step {step}");
+        }
+    }
+
+    /// Another caller's read holds state 1 until the frame on or after the
+    /// vsync it ends on: `deene`'s door finds the battle loader's `16`-sector
+    /// read, issued at `17`, done on the frame at `37`.
+    #[test]
+    fn a_read_in_flight_holds_state_one_to_its_own_end() {
+        let mut h = SceneTransitionHold::new(HeldTransition::Portal(0, 0));
+        let ends = 36u32;
+        let at = (23..80u32).find(|&v| {
+            if h.actor.state <= 1 && ends > v {
+                h.hold_stream_at_least(ends - v);
+            }
+            h.tick_vsync((v % 2 == 1).then_some(2));
+            h.actor.state == 2
+        });
+        assert_eq!(at, Some(37));
     }
 
     /// `opurud`'s departure to `map01` on retail's own frames (PCSX-Redux,

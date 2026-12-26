@@ -267,9 +267,13 @@ pub struct DoorFieldInit {
     pub source_open: bool,
     /// The departing frame's step (`DAT_1F800393`).
     pub departure_step: u8,
-    /// The destination's streamed pack read and walk
-    /// ([`door_field_init_loads_vsyncs`]), `0` for a scene that streams none.
+    /// The destination's streamed pack read, with the first vsync of the walk
+    /// behind it ([`door_field_init_loads_vsyncs`]), `0` for a scene that
+    /// streams none.
     pub pack_read_vsyncs: u32,
+    /// Cycles the walk behind that read runs
+    /// ([`BattleReturnReads::pack_walk_cycles`]), `0` where it is not known.
+    pub pack_walk_cycles: u64,
     /// Instructions the LZS decoder runs over the destination's main entry
     /// (as [`BattleReturnReads::decode_steps`]), `0` where it is not known.
     pub decode_steps: u64,
@@ -462,6 +466,19 @@ pub const DOOR_FIELD_INIT_PAST_PACK_VSYNCS: u32 = 3;
 /// REF: FUN_80025BA0, FUN_8003EC70
 pub const DOOR_FIELD_INIT_OVERLAY_SWAP_VSYNCS: u32 = 15;
 
+/// Vsyncs the pack walk `FUN_8002541C` runs past the one its read's figure
+/// carries ([`DoorFieldInit::pack_read_vsyncs`]). A list of TIMs is walked
+/// inside that vsync (`town01`'s and `urudre1`'s packs return `1.1` vsyncs
+/// behind the drive); a mesh pack is copied byte by byte
+/// ([`PACK_WALK_COPY_CYCLES_PER_BYTE`]): `nilboa`'s `347476` bytes take `8.6`
+/// vsyncs, and `map03` -> `nilboa` on PCSX-Redux holds mode `2` for `271`
+/// vsyncs, `8` past the read alone.
+///
+/// REF: FUN_8002541C, FUN_8001F05C, FUN_8001A8B0
+pub fn door_pack_walk_past_read_vsyncs(walk_cycles: u64) -> u32 {
+    ((walk_cycles + PSX_VSYNC_CYCLES / 2) / PSX_VSYNC_CYCLES).saturating_sub(1) as u32
+}
+
 /// Vsyncs from a door's mode-`2` start to the end of the init's loads ahead
 /// of its floor test: the counter zero (`zero`), the fixed `40`-sector read
 /// the init issues there ([`BATTLE_RETURN_FIXED_READ_VSYNCS`]) with the
@@ -492,6 +509,7 @@ pub fn door_field_init_loads_vsyncs(zero: u16, door: DoorFieldInit) -> u32 {
         + u32::from(BATTLE_RETURN_FIXED_READ_VSYNCS)
         + battle_return_decode_idle_vsyncs(door.decode_steps)
         + door.pack_read_vsyncs
+        + door_pack_walk_past_read_vsyncs(door.pack_walk_cycles)
         + DOOR_FIELD_INIT_PAST_PACK_VSYNCS
         + swap
 }
@@ -597,6 +615,9 @@ pub struct BattleReturnReads {
     /// ([`PLAYER_PACK_READ_SETTLE_VSYNCS`]): the way back from a minigame,
     /// whose return warp zeroes the pack's residency word.
     pub player_pack_read: bool,
+    /// Vsyncs a frame ran on the way out of the fight, `0` where not known:
+    /// [`BATTLE_RETURN_LEAD_STEP`] stands in ([`battle_return_lead_past_vsyncs`]).
+    pub departing_step: u8,
     /// The same reads on a drive that takes time to seek (a console's,
     /// Mednafen's), or `None` for PCSX-Redux's, which answers a read's first
     /// sector in one time whatever the distance.
@@ -700,8 +721,22 @@ impl SeekingReturnReads {
 pub const BATTLE_RETURN_OVERLAY_VSYNCS: u16 = 42;
 
 /// Vsyncs between the overlay's read and the scene block's: the overlay's
-/// relocation and the init's set-up. `17` or `18` on every traced return.
-pub const BATTLE_RETURN_OVERLAY_SETTLE_VSYNCS: u16 = 17;
+/// relocation and the init's set-up. Cycle-stamped on eight returns the block's
+/// read is issued `60.6` to `60.7` vsyncs behind the store of mode `2` where
+/// the fight's last frames ran two vsyncs, and `62.7` where they ran three.
+pub const BATTLE_RETURN_OVERLAY_SETTLE_VSYNCS: u16 = 18;
+
+/// The departing frame step [`BATTLE_RETURN_OVERLAY_SETTLE_VSYNCS`] holds for.
+pub const BATTLE_RETURN_LEAD_STEP: u8 = 2;
+
+/// Vsyncs a return's field init opens later for the step its fight left on.
+/// Two frames of that step stand ahead of the scene's reads: the one that
+/// stores mode `2`, before the overlay's read is issued (`2.03` and `2.07`
+/// vsyncs at step two, `3.06` at three), and the one the overlay's read ends
+/// in, before `FUN_80020118` runs (`2.04` to `2.09`, `3.06`).
+pub fn battle_return_lead_past_vsyncs(departing_step: u8) -> u32 {
+    2 * u32::from(departing_step.saturating_sub(BATTLE_RETURN_LEAD_STEP))
+}
 
 /// Vsyncs of the fixed `40`-sector read behind the scene's main entry, the
 /// vsync between the two included.
@@ -858,10 +893,11 @@ pub const BATTLE_RETURN_TRACK_READ_VSYNCS: u16 = 55;
 ///
 /// Measured against the model on the battle-end films (mode `0x02` in vsyncs,
 /// the scene's decode read off its main entry,
-/// [`battle_return_decode_idle_vsyncs`]): `garmel` `307` / `307` and `gaza2`
-/// (`korb3`) `281` / `283` (both latched), `jou` `324` / `323`, `map01` `346` /
-/// `346`, `rugi` `354` / `351`, and with a pack `town0b` `424` / `425`,
-/// `rikuroa` `424` / `423`, `ropeway` `429` / `429`, the pack's settle read
+/// [`battle_return_decode_idle_vsyncs`]): `garmel` `307` / `308` and `gaza2`
+/// (`korb3`) `281` / `284` (both latched), `jou` `324` / `324`, `map01` `346` /
+/// `346`, `rugi` `354` / `353` and `map03` `363` / `362` (both left on frames
+/// of three vsyncs, [`battle_return_lead_past_vsyncs`]), and with a pack
+/// `rikuroa` `424` / `424`, `ropeway` `429` / `429`, the pack's settle read
 /// off its walk ([`battle_return_pack_settle_vsyncs`]).
 ///
 /// On a drive that takes time to seek ([`BattleReturnReads::seeking`]) the same
@@ -889,6 +925,7 @@ pub fn battle_return_mode2_vsyncs(reads: BattleReturnReads) -> u16 {
     };
     let total = u32::from(BATTLE_RETURN_OVERLAY_VSYNCS)
         + u32::from(settle)
+        + battle_return_lead_past_vsyncs(reads.departing_step)
         + reads.block_read_vsyncs
         + u32::from(BATTLE_RETURN_FIXED_READ_VSYNCS)
         + battle_return_decode_idle_vsyncs(reads.decode_steps)
@@ -1633,6 +1670,7 @@ mod tests {
                 source_open: true,
                 departure_step: step,
                 pack_read_vsyncs: 0,
+                pack_walk_cycles: 0,
                 decode_steps: 0,
                 overlay_swap: false,
                 player_pack_read: false,
@@ -1658,6 +1696,7 @@ mod tests {
             source_open,
             departure_step,
             pack_read_vsyncs,
+            pack_walk_cycles: 0,
             decode_steps: 0,
             overlay_swap: false,
             player_pack_read: false,

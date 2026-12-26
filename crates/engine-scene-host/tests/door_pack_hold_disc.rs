@@ -19,7 +19,7 @@ use std::path::PathBuf;
 
 use legaia_engine_scene::scene::Scene;
 use legaia_engine_scene_host::scene_host::{
-    SceneHost, main_entry_decode_steps, streamed_pack_read_vsyncs,
+    SceneHost, main_entry_decode_steps, streamed_pack_read_vsyncs, streamed_pack_walk_cycles,
 };
 use legaia_engine_system::mode_entry_init::{DoorFieldInit, door_field_init_mode2_vsyncs};
 
@@ -45,6 +45,10 @@ fn the_door_hold_follows_the_destinations_streamed_pack() {
         let scene = Scene::load(&host.index, name).expect(name);
         streamed_pack_read_vsyncs(&host.index, &scene)
     };
+    let walk = |name: &str| {
+        let scene = Scene::load(&host.index, name).expect(name);
+        streamed_pack_walk_cycles(&host.index, &scene)
+    };
     let decode = |name: &str| {
         let (start, _) = host.index.block_range_extraction(name).expect(name);
         main_entry_decode_steps(&host.index, start + 3)
@@ -61,12 +65,15 @@ fn the_door_hold_follows_the_destinations_streamed_pack() {
         ("rugi", false, false, 3, false, 240),
         ("balden2", true, true, 2, false, 184),
         ("son", true, true, 3, true, 185),
+        // Its mesh pack's walk is most of nine vsyncs past the read.
+        ("nilboa", false, true, 3, true, 271),
     ] {
         let got = door_field_init_mode2_vsyncs(DoorFieldInit {
             keeps_music,
             source_open,
             departure_step: step,
             pack_read_vsyncs: pack(scene),
+            pack_walk_cycles: walk(scene),
             decode_steps: decode(scene),
             overlay_swap: swap,
             player_pack_read: false,
@@ -92,6 +99,7 @@ fn the_door_hold_follows_the_destinations_streamed_pack() {
             source_open,
             departure_step: 2,
             pack_read_vsyncs: pack(scene),
+            pack_walk_cycles: walk(scene),
             decode_steps: decode(scene),
             overlay_swap: true,
             player_pack_read: true,

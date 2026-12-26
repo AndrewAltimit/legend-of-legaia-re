@@ -123,7 +123,14 @@ pub struct LoaderWalk {
     reads: std::collections::VecDeque<u32>,
     /// The tick of the pass that issued the first of them.
     issued: Option<u64>,
+    /// Passes run behind the last read.
+    behind: u8,
 }
+
+/// The loader's passes behind its last poll: step `14`, which stores the
+/// running byte `0xFF` (`0x80052684`), and the first through the `0xFF` arm
+/// (`jal 0x801F17F8` at `0x80052750`), whose applier only asks for its slot.
+const PASSES_BEHIND_READS: u8 = 2;
 
 impl LoaderWalk {
     /// A walk over `reads`.
@@ -131,14 +138,17 @@ impl LoaderWalk {
         Self {
             reads: reads.into(),
             issued: None,
+            behind: 0,
         }
     }
 
-    /// The loader's step on the pass that opens on `now`. `false` on the pass
-    /// that stores the running byte `0xFF`: the applier runs from the next.
+    /// The loader's step on the pass that opens on `now`. `false` on the first
+    /// pass whose transfer machine (`FUN_80056208`) finds the applier's
+    /// request: the applier runs behind it, so the request is a pass old.
     pub fn step(&mut self, now: u64) -> bool {
         let Some(&read) = self.reads.front() else {
-            return false;
+            self.behind = self.behind.saturating_add(1);
+            return self.behind <= PASSES_BEHIND_READS;
         };
         match self.issued {
             None => self.issued = Some(now),
@@ -279,8 +289,10 @@ mod tests {
     }
 
     /// `karisto_sol_pre_encounter` on PCSX-Redux: the walk's first read opens
-    /// on vsync `341`, its byte reaches `0xFF` on `543`, a pass every `3`
-    /// vsyncs up to the full opening counter (`457`) and `2` or `3` behind it.
+    /// on vsync `341`, its last lands on `537`, the applier asks for its slot
+    /// on `545` and the read behind it is issued on `548`, a pass every `3`
+    /// vsyncs up to the full opening counter (`433`), `2` up to `500` and `3`
+    /// behind it.
     #[test]
     fn the_walk_ends_where_retails_does() {
         let mut walk = LoaderWalk::new(
@@ -292,8 +304,8 @@ mod tests {
         );
         let mut now = 341;
         while walk.step(now) {
-            now += if now < 457 { 3 } else { 2 };
+            now += if (433..500).contains(&now) { 2 } else { 3 };
         }
-        assert!((537..=549).contains(&now), "{now}");
+        assert!(now.abs_diff(548) <= 3, "{now}");
     }
 }

@@ -65,6 +65,7 @@ impl World {
         self.battle.load_hold = 0;
         self.battle.loader_pass = None;
         self.battle.loader_walk = None;
+        self.battle.departing_step = 0;
         let fallback = self.battle.frame_clock.step.clamp(1, ENTRY_FIRST_PASS_STEP);
         if !self.toggles.battle_opening_frame_cost || !self.toggles.battle_sm_frame_cadence {
             return fallback;

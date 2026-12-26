@@ -1717,6 +1717,9 @@ pub struct BattleState {
     /// pass from the one after [`Self::loader_pass`] runs out. Up while they
     /// run: the side-band applier waits for them. `None` with instant loads.
     pub loader_walk: Option<legaia_engine_battle_vm::battle_load::LoaderWalk>,
+    /// Vsyncs the fight's last frame ran: the field init behind it opens with
+    /// two frames of that step.
+    pub departing_step: u8,
     /// The player's **Auto** attack: the per-fighter flag, the round-start
     /// pool-arm queues and their disc inputs
     /// ([`crate::auto_combo::AutoComboState`]).
@@ -2690,6 +2693,7 @@ impl BattleState {
             load_hold: 0,
             loader_pass: None,
             loader_walk: None,
+            departing_step: 0,
             auto_combo: Default::default(),
             camera: None,
             tutorial: None,

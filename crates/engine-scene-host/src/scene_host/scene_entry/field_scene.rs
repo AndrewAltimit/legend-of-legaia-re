@@ -1562,11 +1562,7 @@ impl SceneHost {
 /// asset table carries a `Flag(0x14)` or `Flag(0x0A)` descriptor
 /// (`FUN_8002541C`), at the drive's rate
 /// ([`legaia_engine_field::scene_transition_actor::chunk_stream_vsyncs`]) and
-/// a vsync of the call's own around it: town01's `180` sectors read `85.9`
-/// vsyncs from the call's entry to its return on PCSX-Redux, the drive's
-/// `84.8` from the read command. `0` for a scene that streams none. What it
-/// costs the door's hold is
-/// `legaia_engine_system::mode_entry_init::door_pack_overrun_vsyncs`.
+/// a vsync of the call's own around it. `0` for a scene that streams none.
 ///
 /// REF: FUN_801D6704 (`0x801D6BF8..0x801D6C20`), FUN_8002541C, FUN_800255B8
 pub fn streamed_pack_read_vsyncs(index: &ProtIndex, scene: &Scene) -> u32 {
@@ -1611,8 +1607,11 @@ pub fn main_entry_decode_steps(index: &ProtIndex, idx: u32) -> u64 {
 }
 
 /// Cycles the pack walk `FUN_8002541C` spends on a scene's streamed pack
-/// (the block's `+4`) after its read
+/// (the block's `+4`) after its read. Mode `0x14` walks the pack's chunks
 /// ([`legaia_engine_system::mode_entry_init::battle_return_pack_walk_cycles`]);
+/// mode `0x0A` uploads the TIMs of an offset table
+/// (`0x80025484..0x800254C0`), which is the whole pack at
+/// [`legaia_engine_system::mode_entry_init::PACK_WALK_TIM_CYCLES_PER_BYTE`].
 /// `0` for a scene that streams none or a pack that does not read.
 // REF: FUN_8002541C
 pub fn streamed_pack_walk_cycles(index: &ProtIndex, scene: &Scene) -> u64 {
@@ -1623,11 +1622,20 @@ pub fn streamed_pack_walk_cycles(index: &ProtIndex, scene: &Scene) -> u64 {
     if !streams {
         return 0;
     }
+    let chunks = scene
+        .entries
+        .iter()
+        .any(|e| legaia_scene_formats::scene_asset_table::streams_scene_pac(&e.bytes));
     index
         .block_range_extraction(&scene.name)
         .and_then(|(start, _)| index.entry_bytes(start + 4).ok())
         .map_or(0, |b| {
-            legaia_engine_system::mode_entry_init::battle_return_pack_walk_cycles(&b)
+            use legaia_engine_system::mode_entry_init as init;
+            if chunks {
+                init::battle_return_pack_walk_cycles(&b)
+            } else {
+                b.len() as u64 * init::PACK_WALK_TIM_CYCLES_PER_BYTE
+            }
         })
 }
 
