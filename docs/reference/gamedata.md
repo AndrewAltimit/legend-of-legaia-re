@@ -28,10 +28,9 @@ Three GameFAQs walkthroughs supply the raw values:
   `absorb_lv1`/`lv2`/`lv3` fields, and the magic-leveling tables in
   `legaia_gamedata::magic_leveling`.
 
-The music-track table is contributed directly by Stann0x rather than
-mined; see [`music-tracks.md`](music-tracks.md). So are the scene
-identifications behind the scene-name table; see
-[`scene-names.md`](scene-names.md).
+The music-track table is contributed directly by Stann0x and does not come from a walkthrough; see
+[`music-tracks.md`](music-tracks.md). So are the scene identifications behind the scene-name table;
+see [`scene-names.md`](scene-names.md).
 
 Only the *factual* columns are committed (item names, prices, art command
 sequences, MP costs, monster locations, drop tables). No prose passages from
@@ -87,12 +86,10 @@ Implementation: [`crates/gamedata`](../../crates/gamedata).
 
 ### Arts
 
-Each art has a `command` (player-facing input tokens: `Arms`,
-`Ra-Seru`, `High`, `Low`) **and** a `directions` array of raw
-direction bytes (`1=L, 2=R, 3=D, 4=U`) - exactly the prefix that
-ends up in the on-disc Art Record per
-[`docs/formats/art-data.md`](../formats/art-data.md). The mapping
-between the two is per-character because Noa is left-handed:
+Each art has a `command` (player-facing input tokens: `Arms`, `Ra-Seru`, `High`, `Low`) **and** a
+`directions` array of raw direction bytes (`1=L, 2=R, 3=D, 4=U`) - the same prefix that is in the
+on-disc Art Record, see [`docs/formats/art-data.md`](../formats/art-data.md). The mapping between
+the two is per-character because Noa is left-handed:
 
 | Token | Vahn / Gala | Noa |
 |---|---|---|
@@ -116,11 +113,9 @@ this.
 `target` is one of `single_enemy`, `all_enemies`, `single_ally`,
 `all_allies`, `self`.
 
-Seru spells additionally carry `absorb_lv1` / `absorb_lv2` /
-`absorb_lv3` integer-percent fields - the per-encounter chance a kill
-rolls capture success against the Lv1 / Lv2 / Lv3 mist variants of
-the source Seru. Source: Meth962 v1.10 Seru-magic table (range 1-80%;
-Gimard easiest at 55/60/80, Gilium hardest at 1/1/1). Ra-Seru summons
+Seru spells also have `absorb_lv1` / `absorb_lv2` / `absorb_lv3` integer-percent fields, the chance
+that a kill captures the Lv1 / Lv2 / Lv3 mist variant of the source Seru. Source: Meth962 v1.10
+Seru-magic table (range 1-80%; Gimard easiest at 55/60/80, Gilium hardest at 1/1/1). Ra-Seru summons
 are egg-derived and don't have an absorption mechanic.
 
 The magic-levelling curve (XP-to-level, damage / heal scaling per
@@ -144,26 +139,22 @@ Each row has a stable snake_case `key` used by `shops.toml`,
 `casino.toml`, `fishing.toml`, and `enemies.toml`. The
 `shop_inventory_keys_resolve` test asserts every reference resolves.
 
-An armour row carries the equipment record's five stat bonuses: `udf` /
-`ldf` always, and `atk` / `spd` (footwear) and `int` (helmets) where
-non-zero. The walkthrough these were mined from printed two numbers per
-piece, which for helmets and footwear were not UDF and LDF.
+An armour row has the equipment record's five stat bonuses: `udf` / `ldf` always, and `atk` / `spd`
+(footwear) and `int` (helmets) where non-zero. The walkthrough these come from printed two numbers
+per piece, which for helmets and footwear were not UDF and LDF.
 
-`accessories.toml` carries an informal `effect_class` taxonomy (`hp_max_pct`,
-`ap_accrual_pct`, `mp_cost_pct`, `attack_pct`, `speed_pct`, `revive_once`,
-`protect_status`, `elemental_def`, `summon_seru`, …). This is *not* retail
-data - it's a structured re-encoding of the walkthrough effect text designed
-for the engine to dispatch on. A row can be marked as retail-confirmed once
-its exact mechanic is traced.
+`accessories.toml` has an informal `effect_class` field (`hp_max_pct`, `ap_accrual_pct`,
+`mp_cost_pct`, `attack_pct`, `speed_pct`, `revive_once`, `protect_status`, `elemental_def`,
+`summon_seru`, …). This is *not* retail data. It is a structured re-encoding of the walkthrough
+effect text that the engine can dispatch on. A row can be marked as retail-confirmed once its exact
+mechanic is traced.
 
 ### Enemies
 
-Per enemy: `name`, `location`, optional `element` (absent for the
-neutral element), optional `boss = true`, optional `drop` / `steal` item
-keys with the `steal_chance` percent, and the stat columns. The
-`enemy_drop_and_steal_keys_resolve` test asserts every drop/steal target
-exists in the item tables; `enemy_stats_vs_disc` pins every field to the
-monster record.
+Per enemy: `name`, `location`, optional `element` (absent for the neutral element), optional
+`boss = true`, optional `drop` / `steal` item keys with the `steal_chance` percent, and the stat
+columns. The `enemy_drop_and_steal_keys_resolve` test asserts every drop/steal target exists in the
+item tables; `enemy_stats_vs_disc` checks every field against the monster record.
 
 ### Shops
 
@@ -179,38 +170,30 @@ item tables and prints a fully-priced inventory.
   Tower Muscle Dome prize-exchange counter (`location = "Sol"`
   is the F4 counter, *not* the slot machine itself - slot machines
   only pay coins).
-- `[[muscle_dome_course]]` rows (Beginner / Expert / Master) with
-  entry fee, clear reward, and `restrictions` / `allowed` arrays
-  capturing the equipment / item / magic gating. Master Course's
-  `reward_first_clear = "war_god_icon"` requires Jette to have
-  been defeated in Absolute Fortress. The flat `enemies = [...]`
-  field is the encounter-order roster as plain strings.
-- `[[muscle_dome_round]]` rows pin the round-by-round assignment
-  for each course as a normalised `(course_key, round, boss_key,
-  seru_level)` table. Beginner and Expert have 8 rows each;
-  Master has 13 rows (the longest progression).
-- `[[muscle_dome_boss]]` rows hold the full per-enemy stat block
-  (HP / MP / ATK / UDF / LDF / `intelligence` / SPD / AGL / XP /
-  `gold`), drop and steal items with chance percentages, attack
-  list, immunity tags, element + weakness/strength arrays, plus
-  `wiki_path` for provenance back to the Fandom source. Seru
-  enemies (`kind = "seru"`) carry their Lv1 / Lv2 / Lv3 stats as
-  nested `[[muscle_dome_boss.seru_level]]` blocks; the round
-  table's `seru_level` field selects which block applies.
-- `[baka_fighter_meta]` records the all-rounds-clear reward
-  (`reward_coins = 460`) and the rule sketch. Per-round button
-  sequences live as `[[baka_fighter]]` rows.
+- `[[muscle_dome_course]]` rows (Beginner / Expert / Master) with entry fee, clear reward, and
+  `restrictions` / `allowed` arrays for the equipment / item / magic restrictions. Master Course's
+  `reward_first_clear = "war_god_icon"` requires Jette to have been defeated in Absolute Fortress.
+  The flat `enemies = [...]` field is the encounter-order roster as plain strings.
+- `[[muscle_dome_round]]` rows give the round-by-round assignment for each course as a normalised
+  `(course_key, round, boss_key, seru_level)` table. Beginner and Expert have 8 rows each; Master
+  has 13 rows (the longest progression).
+- `[[muscle_dome_boss]]` rows hold the full per-enemy stat block (HP / MP / ATK / UDF / LDF /
+  `intelligence` / SPD / AGL / XP / `gold`), drop and steal items with chance percentages, attack
+  list, immunity tags, element + weakness/strength arrays, plus `wiki_path` for provenance back to
+  the Fandom source. Seru enemies (`kind = "seru"`) have their Lv1 / Lv2 / Lv3 stats in nested
+  `[[muscle_dome_boss.seru_level]]` blocks; the round table's `seru_level` field selects which block
+  applies.
+- `[baka_fighter_meta]` records the all-rounds-clear reward (`reward_coins = 460`) and the rule
+  sketch. Per-round button sequences are in `[[baka_fighter]]` rows.
 - `[[muscle_paradise_secret]]` records the Chicken King easter
   egg ("run from the first battle in all three difficulties").
 
 ### Sol Tower
 
-`sol_tower.toml` is location-scoped data that doesn't fit any of
-the type-scoped tables: a per-floor map (`[[floor]]` rows with
-named sections) and the side-quest chains (`[[side_quest]]` rows
-with ordered step lists and reward pointers). The
-`scene_label = "town0d"` ties the data back to the CDNAME map in
-`site/_gen.py` and the field-VM bundle.
+`sol_tower.toml` has data for one location that does not fit any of the other tables: a per-floor
+map (`[[floor]]` rows with named sections) and the side-quest chains (`[[side_quest]]` rows with
+ordered step lists and reward pointers). The `scene_label = "town0d"` ties the data back to the
+CDNAME map in `site/_gen.py` and the field-VM bundle.
 
 ## Cross-validation invariants
 
@@ -243,60 +226,51 @@ Where the two disagree, the disc's value is used. A disagreement is fixed in
 the TOML (with a comment naming the disc source), not allow-listed; the few
 rows with no disc counterpart are named in the test that skips them.
 
-- `arts_scus_oracle` - every regular, hyper and miracle art joins the SCUS
-  arts-name table (`DAT_80075EC4`) at `index = action_constant - 0x1B`:
-  name, AP, directions and the miracle flag. Every Super Art joins the
-  trigger table by finisher: its directions are the input the retail
-  tokenizer (`legaia_art::derive_super_input`) turns into the `find`
-  pattern, and its AP is the sum of the chained arts' AP. Each Miracle Art
-  carries the trigger table's command. Every SCUS row has a curated art.
-- `magic_vs_disc` - every spell joins the SCUS spell table (`Juggernaut` is
-  id `0x99`, "Evil Seru Magic"): MP, target shape, the element plate its
-  name opens with, and each Seru's Lv1 / Lv2 / Lv3 absorb chance (the catch
-  rate of the monster records carrying its Seru id).
+- `arts_scus_oracle` - every regular, hyper and miracle art joins the SCUS arts-name table
+  (`DAT_80075EC4`) at `index = action_constant - 0x1B`: name, AP, directions and the miracle flag.
+  Every Super Art joins the trigger table by finisher: its directions are the input the retail
+  tokenizer (`legaia_art::derive_super_input`) turns into the `find` pattern, and its AP is the sum
+  of the chained arts' AP. Each Miracle Art has the trigger table's command. Every SCUS row has a
+  curated art.
+- `magic_vs_disc` - every spell joins the SCUS spell table (`Juggernaut` is id `0x99`, "Evil Seru
+  Magic"): MP, target shape, the element plate its name opens with, and each Seru's Lv1 / Lv2 / Lv3
+  absorb chance (the catch rate of the monster records with its Seru id).
 - `item_prices_vs_disc` - every item, weapon, armour and accessory joins a
   disc item id (except the walkthrough's "Soren Book of Arts", which names
   no item) at the item record's `+2` price, an absent curated price meaning
   `0`; consumables' "Restores N HP / MP" text is the item-effect table's
   amount.
-- `equip_slots_vs_disc` - the equipment record (`DAT_80074F68`) slot
-  categories map one-to-one to the curated slots, and every weapon and
-  armour piece carries the record's five bonuses (`int`, `atk`, `udf`,
-  `ldf`, `spd`), wearer mask and slot. See
+- `equip_slots_vs_disc` - the equipment record (`DAT_80074F68`) slot categories map one-to-one to
+  the curated slots, and every weapon and armour piece has the record's five bonuses (`int`, `atk`,
+  `udf`, `ldf`, `spd`), wearer mask and slot. See
   [`equipment-table.md`](../formats/equipment-table.md).
-- `accessory_passives_vs_disc` - every accessory joins and its structured
-  `effect_class` is the passive index its descriptor carries.
-- `enemy_stats_vs_disc` - every enemy joins its monster record (PROT 0867;
-  the archive's `$2` / `$3` level suffix reads as `Lv2` / `Lv3`, and the
-  multi-record bosses are pinned by id). The curated stats are the
-  **in-battle** stats: the record through the battle loader's
-  **scripted-fight** boost (`FUN_80054cb0`; `udf` / `ldf` x2, `atk` +1/4,
-  `intel` +1/8, `hp` / `mp` / `spd` / `agl` as recorded; a random encounter
-  installs the other profile, see `MonsterRecord::battle_stats_random`).
-  `exp` is the record's EXP less a quarter and `gold` the payout for one
-  enemy without the Golden Book (`h - (h >> 1)`, `h = gold >> 1`); element,
-  drop, steal item and steal chance are the record's and the SCUS steal
-  table's. All exact. The regional difference (the JP and PAL executables
-  install the record unboosted) was first surfaced by **Zetopheonix**; see
-  [`battle.md`](../subsystems/battle.md#monster-record-source-layout) and
+- `accessory_passives_vs_disc` - every accessory joins and its structured `effect_class` matches the
+  passive index in its descriptor.
+- `enemy_stats_vs_disc` - every enemy joins its monster record (PROT 0867; the archive's `$2` / `$3`
+  level suffix reads as `Lv2` / `Lv3`, and the multi-record bosses are matched by id). The curated
+  stats are the **in-battle** stats: the record through the battle loader's **scripted-fight** boost
+  (`FUN_80054cb0`; `udf` / `ldf` x2, `atk` +1/4, `intel` +1/8, `hp` / `mp` / `spd` / `agl` as
+  recorded; a random encounter installs the other profile, see
+  `MonsterRecord::battle_stats_random`). `exp` is the record's EXP less a quarter and `gold` the
+  payout for one enemy without the Golden Book (`h - (h >> 1)`, `h = gold >> 1`); element, drop,
+  steal item and steal chance are the record's and the SCUS steal table's. All exact. The regional
+  difference (the JP and PAL executables install the record unboosted) was first reported by
+  **Zetopheonix**; see [`battle.md`](../subsystems/battle.md#monster-record-source-layout) and
   [`battle-formulas.md`](../subsystems/battle-formulas.md#victory-spoils-rewards).
-- `bosses_vs_disc` - each boss row's HP, MP, 100% drop, gold payout and
-  attack MP costs (the spell table). The rewards a story script hands out
-  instead of the spoils (Gaza's Astral Sword, Tetsu's Mettle Gem and gold)
-  are named in the test; `exp_reward` is a per-member share and is not
-  pinned.
+- `bosses_vs_disc` - each boss row's HP, MP, 100% drop, gold payout and attack MP costs (the spell
+  table). The rewards a story script hands out instead of the spoils (Gaza's Astral Sword, Tetsu's
+  Mettle Gem and gold) are named in the test; `exp_reward` is a per-member share and is not checked.
 - `muscle_dome_vs_disc` - the arena ladder (PROT 0977 `0x801D1920`) fixes
   every course line-up and round; each `[[muscle_dome_boss]]` stat block is
   its record under the scripted-fight boost (a dome leg is a scripted
   fight), with the record's element, drop, steal, gold payout and catch
   rate.
-- `shop_inventory_vs_disc` - every curated shop matches a gold-shop stock
-  record (op `0x49` sub-op `0`, `legaia_scene_formats::shop_stock`), found in
-  a scene MAN or a raw field-script carrier (Drake Castle, Usha), in
-  **on-screen order**: the buy list hoists the record's last three slots -
-  the Platinum Card stock - to the top, and those rows are the curated
-  `featured` list. Every disc shop is curated except Soru's Bakery (only
-  Soru Bread); Karisto's "Honest Person's Store" has no stock record.
+- `shop_inventory_vs_disc` - every curated shop matches a gold-shop stock record (op `0x49` sub-op
+  `0`, `legaia_scene_formats::shop_stock`), found in a scene MAN or a raw field-script carrier
+  (Drake Castle, Usha), in **on-screen order**: the buy list moves the record's last three slots,
+  the Platinum Card stock, to the top, and those rows are the curated `featured` list. Every disc
+  shop is curated except Soru's Bakery (only Soru Bread); Karisto's "Honest Person's Store" has no
+  stock record.
 - `casino_prizes_vs_disc` - the coin prize-exchange table in PROT 0899
   (`[u16 item_id][u16 story_gate][u32 coin_price]` records in `0x60`-byte
   blocks; block 1 Vidna, block 0 the Sol Tower counter) and the curated
@@ -386,13 +360,12 @@ records:
 
 ## See also
 
-- [Cheat databases](cheats.md) - the GameShark / Mednafen `.cht`
-  pipeline that already pins many of these RAM offsets.
-- [Per-character save record](../formats/save-record.md) - the
-  `0x414`-byte runtime record cheats and gamedata both anchor on.
-- [Art data format](../formats/art-data.md) - the on-disc Art
-  Record layout the gamedata `directions` field cross-validates.
-- [Music-track disambiguation](music-tracks.md) - the sibling
-  curated table this crate also exposes (the `music` accessors).
+- [Cheat databases](cheats.md) - the GameShark / Mednafen `.cht` pipeline, which already identifies
+  many of these RAM offsets.
+- [Per-character save record](../formats/save-record.md) - the `0x414`-byte runtime record that the
+  cheats and this data refer to.
+- [Art data format](../formats/art-data.md) - the on-disc Art Record layout that the `directions`
+  field is checked against.
+- [Music-track disambiguation](music-tracks.md) - another curated table this crate exposes (the `music` accessors).
 - [Scene names](scene-names.md) - the scene-name table this crate
   also exposes (`scene_names` / `scene_by_id`).

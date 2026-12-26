@@ -71,7 +71,7 @@
 
 <section class="doc-section" id="parser">
   <h2>Parser, classifier and CLI</h2>
-  <p><code>crates/cheats</code> parses both files into one <code>Database</code>, then sorts every address into a RAM region (a <code>Category</code>) with a detail label such as the record field it hits.</p>
+  <p><code>crates/cheats</code> parses both files into one <code>Database</code>, then sorts every address into a RAM region (a <code>Category</code>) with a detail label such as the record field it writes.</p>
   <table>
     <thead><tr><th>Item</th><th>Purpose</th></tr></thead>
     <tbody>
@@ -90,7 +90,7 @@
   <details class="disclosure">
     <summary>Write taxonomy</summary>
     <div class="disclosure-body">
-      <p>Diffing two save states yields a set of changed addresses. <code>classify_writes</code> marks two kinds for attention: writes outside every known data region (<code>Unknown</code>) and writes into the <code>0x8007Bxxx</code> script-VM / build-flag scratch (<code>ScriptVmGlobal</code>, the band holding the <code>0x8007B8C2</code> build-mode selector and the debug-menu enable). Its input is a plain list of <code>u32</code>, so it is unit-tested on synthetic deltas.</p>
+      <p>Diffing two save states yields a set of changed addresses. <code>classify_writes</code> marks two kinds for attention: writes outside every known data region (<code>Unknown</code>) and writes into the <code>0x8007Bxxx</code> script-VM / build-flag scratch (<code>ScriptVmGlobal</code>, the range with the <code>0x8007B8C2</code> build-mode selector and the debug-menu enable). Its input is a plain list of <code>u32</code>, so it is unit-tested on synthetic deltas.</p>
     </div>
   </details>
 </section>
@@ -103,14 +103,14 @@
     <tbody>
       <tr><td>CharacterRecord</td><td><code>0x80084708 + slot * 0x414</code></td><td>Per-character <code>0x414</code>-byte record; every offset is named on the <a href="../formats/save-record.html">save record</a> page</td></tr>
       <tr><td>PartyMoney</td><td><code>0x80084540..0x800845DC</code></td><td>Party-wide globals: scene-name slot <code>0x80084540</code>, game time <code>0x80084570</code> (u32), member count <code>0x80084594</code>, member ids + Noa / Gala join gates <code>0x80084598..9A</code>, gold <code>0x8008459C</code> (u32), casino coins <code>0x800845A4 / A6</code>, scene-name mirror <code>0x800845DC</code></td></tr>
-      <tr><td>Inventory</td><td><code>0x80085958</code>, 2-byte stride</td><td><code>(id, count)</code> pairs. "Have 99 Items" stamps <code>0x63</code> across a 72-slot page - the cheat's span, not an engine bound; the live window is 128 or 256 slots (<a href="../subsystems/inventory.html">inventory</a>)</td></tr>
+      <tr><td>Inventory</td><td><code>0x80085958</code>, 2-byte stride</td><td><code>(id, count)</code> pairs. "Have 99 Items" writes <code>0x63</code> across a 72-slot page. That is the range of the cheat, not a limit in the engine; the live window is 128 or 256 slots (<a href="../subsystems/inventory.html">inventory</a>)</td></tr>
       <tr><td>BattleActor</td><td><code>0x800EC9E8 + n * 0x2D4</code></td><td>Per-actor battle record; HP / MP offsets in the table below</td></tr>
       <tr><td>ScriptVmGlobal</td><td><code>0x8007B450..0x8007B83C</code></td><td>Menu-request, encounter counter, save-anywhere, pad and next-game-mode registers (table below)</td></tr>
       <tr><td>CameraGlobal</td><td><code>0x8007B6F4</code></td><td>Camera mode word ("Control Camera", "Small Maps")</td></tr>
-      <tr><td>WorldStoryFlag</td><td><code>0x80085600..0x80085800</code></td><td>Story-flag block. No cheat in the two files targets it; the Door-of-Wind bitmask at <code>0x8008575C / 5E</code> is claimed first by the script-VM arm (classifier ordering, not a fact about the cheat)</td></tr>
-      <tr><td>Minigame</td><td><code>0x801D3CAC..0x801DC06C</code></td><td>Minigame scratch - fishing tension / cast power / life / fish id at <code>0x801D9168 / 9274 / 9298 / 91CC</code>, Baka Fighter <code>0x801DBFC4 / BFF0 / C06C</code>, dance points <code>0x801D53CC</code>, slot machine <code>0x801D3CAC</code>. These sit inside the mini-game overlay images, so they are citations only and not in the applier's <code>ram_map</code>; the one mini-game cell it maps is the fishing point pool <code>0x8008444C</code></td></tr>
-      <tr><td>FieldVmCollision</td><td><code>0x801D065C / 06BC / 071C / 078C</code></td><td>"Walk Thru Walls": four 1-byte gates in the field overlay; <code>0x06</code> in all four disables the collision check</td></tr>
-      <tr><td>ScratchActiveActor</td><td><code>0x8007A6BC</code></td><td>Scratch for the currently-acting character; every "Infinite HP / MP" hits it first, then the per-record copy</td></tr>
+      <tr><td>WorldStoryFlag</td><td><code>0x80085600..0x80085800</code></td><td>Story-flag block. No cheat in the two files targets it; the Door-of-Wind bitmask at <code>0x8008575C / 5E</code> is matched first by the script-VM rule (this comes from the order of the classifier's rules)</td></tr>
+      <tr><td>Minigame</td><td><code>0x801D3CAC..0x801DC06C</code></td><td>Minigame scratch - fishing tension / cast power / life / fish id at <code>0x801D9168 / 9274 / 9298 / 91CC</code>, Baka Fighter <code>0x801DBFC4 / BFF0 / C06C</code>, dance points <code>0x801D53CC</code>, slot machine <code>0x801D3CAC</code>. These are inside the mini-game overlay images, so they are listed for reference only and are not in the applier's <code>ram_map</code>; the one mini-game cell it maps is the fishing point pool <code>0x8008444C</code></td></tr>
+      <tr><td>FieldVmCollision</td><td><code>0x801D065C / 06BC / 071C / 078C</code></td><td>"Walk Thru Walls": four 1-byte switches in the field overlay; <code>0x06</code> in all four disables the collision check</td></tr>
+      <tr><td>ScratchActiveActor</td><td><code>0x8007A6BC</code></td><td>Scratch for the currently-acting character; every "Infinite HP / MP" writes it first, then the per-record copy</td></tr>
       <tr><td>CodePatch</td><td>four sites</td><td>Cheats that patch instructions, not data (table below)</td></tr>
     </tbody>
   </table>
@@ -127,7 +127,7 @@
       <tr><td>+0x174</td><td><code>mp_max_settled</code></td><td>"Infinite MP" second site</td></tr>
     </tbody>
   </table>
-  <p>The second-site pair is the copy that survives the per-frame stat-aggregation clamp (<a href="#how-we-know">evidence</a>); cheats write both so the value stays pinned through clamping.</p>
+  <p>The second pair is the copy that the per-frame stat-aggregation clamp does not change (<a href="#how-we-know">evidence</a>); cheats write both so that the value stays the same after the clamp.</p>
 
   <h3>Script-VM globals</h3>
   <table class="layout">
@@ -163,7 +163,7 @@
   skip  Walk Thru Walls.................. 0/4 writes</code></pre>
   <ul class="bullets">
     <li><code>ok</code> - every write mapped onto engine state.</li>
-    <li><code>skip</code> - every write landed in a region <code>ram_map</code> does not map (Walk Thru Walls: <code>FieldVmCollision</code>).</li>
+    <li><code>skip</code> - every write was in a region <code>ram_map</code> does not map (Walk Thru Walls: <code>FieldVmCollision</code>).</li>
     <li><code>part</code> - a mixed entry.</li>
   </ul>
   <p>The report also serves as a regression check on the memory map. A cheat that stops applying means the engine field was renamed (update <code>ram_map</code>), is no longer exposed (update <code>WorldField</code>), or the database row is stale.</p>

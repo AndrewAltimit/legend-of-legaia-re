@@ -53,9 +53,9 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Main RAM</dt><dd>2 MB at <code>0x80000000..0x801FFFFF</code>. Nothing above it: <code>0x80200000+</code> only mirrors RAM on a retail console.</dd>
+    <dt>Main RAM</dt><dd>2 MB at <code>0x80000000..0x801FFFFF</code>. There is no RAM above it: <code>0x80200000+</code> only mirrors RAM on a retail console.</dd>
     <dt>Executable</dt><dd><code>SCUS_942.54</code> loads at <code>0x80010000</code> and is <code>0x6B800</code> bytes (430 KB): tables, then code from <code>main()</code> at <code>0x80015E90</code>, then data. It ends at <code>0x8007B800</code>.</dd>
-    <dt><code>gp</code></dt><dd><code>0x8007B318</code> - most globals are reached as <code>imm(gp)</code>, which an absolute-address search never sees.</dd>
+    <dt><code>gp</code></dt><dd><code>0x8007B318</code> - most globals are reached as <code>imm(gp)</code>, which a search for the absolute address does not find.</dd>
     <dt>Save block</dt><dd><code>0x80084140..0x80085B57</code>, the <code>0x1A18</code> bytes a save copies: character records at <code>0x80084708 + n*0x414</code>, flag bank <code>0x80085758</code>, item bag <code>0x80085958</code>.</dd>
     <dt>Heap</dt><dd><code>0x80091800..0x801C5FFF</code> (<code>InitHeap(0x80091800, 0x134800)</code>): scene bundles, models, the battle context and actor pool.</dd>
     <dt>Overlays</dt><dd>Slot A at <code>0x801CE818</code> (field, battle, menu, minigames - one at a time); slot B at <code>0x801F69D8</code> (summon / cast modules, world-map render).</dd>
@@ -148,7 +148,7 @@
     <div class="disclosure-body">
       <p>Three sources fix the boundaries:</p>
       <ul class="bullets">
-        <li><strong>The executable's own header fixes the bottom half:</strong> <code>t_addr = 0x80010000</code>, <code>t_size = 0x6B800</code>, initial PC <code>0x80026C28</code>, initial <code>sp = 0x801FFFF0</code> (which the startup code at <code>0x80026C74</code> replaces with <code>0x80200000</code>), and <strong>no BSS</strong> (<code>b_addr = b_size = 0</code>) - so nothing above the image end is cleared by the loader. The first <code>jr ra</code> in the image is at <code>0x80016228</code> and the last at <code>0x8006F178</code>, which is what places the code between the table head and the data.</li>
+        <li><strong>The executable's own header fixes the bottom half:</strong> <code>t_addr = 0x80010000</code>, <code>t_size = 0x6B800</code>, initial PC <code>0x80026C28</code>, initial <code>sp = 0x801FFFF0</code> (which the startup code at <code>0x80026C74</code> replaces with <code>0x80200000</code>), and <strong>no BSS</strong> (<code>b_addr = b_size = 0</code>) - so nothing above the image end is cleared by the loader. The first <code>jr ra</code> in the image is at <code>0x80016228</code> and the last at <code>0x8006F178</code>, which shows that the code is between the tables at the start and the data.</li>
         <li><strong><code>main()</code> sets the heap</strong> from <code>DAT_8007B414 = 0x80091800</code> with size <code>0x134800</code> (<code>0x200000</code> on the 8 MB development console), so the heap ends at <code>0x801C6000</code>.</li>
         <li><strong>The overlay bases</strong> are recovered from each image's own call graph (<a href="../tooling/static-overlay-pipeline.html#a-resolution-ratio-is-not-a-base-test">static overlay pipeline</a>).</li>
       </ul>
@@ -170,7 +170,7 @@
   <ul class="bullets">
     <li><strong>Every address is a PSX virtual address.</strong> Main RAM starts at <code>0x80000000</code>, so <code>0x80084708</code> is byte <code>0x84708</code> into the 2 MB. <code>DAT_8007B83C</code> is Ghidra's automatic label for data at that address, the way <code>FUN_8003E4E8</code> labels a function (<a href="functions.html">key functions</a>).</li>
     <li>The executable and its data segment are always loaded. Most game logic is in overlays, which are streamed from the disc for each game mode.</li>
-    <li>An overlay address needs its image. Every slot-A image links at <code>0x801CE818</code> and only one is resident, so the same address means different things in field, battle and menu mode. The overlay rows below say which image they belong to.</li>
+    <li>An overlay address is only clear together with its image. Every slot-A image links at <code>0x801CE818</code> and only one is loaded at a time, so the same address means different things in field, battle and menu mode. The overlay rows below say which image they belong to.</li>
     <li>A heap address depends on the allocation order. The ones listed here are the same in every captured state.</li>
     <li><code>0x1F800000</code> is the scratchpad, not main RAM. Some of the flags that scripts test are stored there.</li>
   </ul>
@@ -187,14 +187,14 @@
 
 <section class="doc-section" id="kernel" data-doc-sub="kernel-ram-0x80000000-0x8000ffff">
   <h2>Kernel and executable</h2>
-  <p>The first 64 KB belong to the BIOS - exception vectors at <code>0x80000080</code>, the kernel's tables and work area - and the game only reaches them through the BIOS call vectors. One kernel word is game state: <code>0x80009010</code> is the BIOS <code>rand()</code> seed, which every random draw in the game advances. A save state's value there is the position of the game's random stream. <code>SCUS_942.54</code> follows at <code>0x80010000</code>: 24 KB of tables, the code from <code>main()</code> up, then the data segment.</p>
+  <p>The first 64 KB belong to the BIOS - exception vectors at <code>0x80000080</code>, the kernel's tables and work area - and the game only reaches them through the BIOS call vectors. One kernel word is game state: <code>0x80009010</code> is the BIOS <code>rand()</code> seed, which changes with every random number the game draws. Its value in a save state is therefore the position in the game's random sequence. <code>SCUS_942.54</code> follows at <code>0x80010000</code>: 24 KB of tables, the code from <code>main()</code> up, then the data segment.</p>
   <div class="table-wrap" id="scus">
   <table class="stack">
     <thead><tr><th>Address</th><th>Type</th><th>Purpose</th></tr></thead>
     <tbody>
       <tr><td><code>0x80010778</code></td><td>u32[71]</td><td>Move-VM opcode jump table (<a href="../subsystems/move-vm.html">move VM</a>).</td></tr>
-      <tr><td><code>0x80010B84</code></td><td>MATRIX</td><td>The constant base matrix the non-field view build folds in: <code>16384 * I</code>, a 4x scale (the field uses <code>0x8007BF10</code>, 6x).</td></tr>
-      <tr><td><code>0x800111C4</code></td><td>u32</td><td>CD / XA transport state word - the 11 states <code>FUN_8003D764</code> walks.</td></tr>
+      <tr><td><code>0x80010B84</code></td><td>MATRIX</td><td>The constant base matrix the non-field view build multiplies in: <code>16384 * I</code>, a 4x scale (the field uses <code>0x8007BF10</code>, 6x).</td></tr>
+      <tr><td><code>0x800111C4</code></td><td>u32</td><td>CD / XA transport state word - the 11 states of <code>FUN_8003D764</code>.</td></tr>
       <tr><td><code>0x80014FA0</code></td><td>u32[132]</td><td>Battle-applier selector jump table: 116 of 132 slots point at the shared epilogue; slot <code>0x82</code> is the Incense top-up.</td></tr>
       <tr><td><code>0x80015E90</code></td><td>code</td><td><code>main()</code> - the first function in the image; the entry stub <code>FUN_80026C28</code> sets <code>gp</code> and calls it.</td></tr>
     </tbody>
@@ -212,7 +212,7 @@
           <tr><td><code>0x8004390E</code></td><td>No-ops a draw-call site</td><td>Remove Vahn's Chest</td></tr>
         </tbody>
       </table>
-      <p>The fourth code-patch-shaped cheat, <em>Maxed HP for All Characters</em>, writes <code>0x2400</code> to <code>0x8007EA96</code> - past the image's end, so whatever it patches is not executable code. The field overlay's <em>Walk Thru Walls</em> sites are <a href="#ov-field">listed below</a>.</p>
+      <p>A fourth cheat of this form, <em>Maxed HP for All Characters</em>, writes <code>0x2400</code> to <code>0x8007EA96</code> - past the image's end, so whatever it patches is not executable code. The field overlay's <em>Walk Thru Walls</em> sites are <a href="#ov-field">listed below</a>.</p>
     </div>
   </details>
 </section>
@@ -232,37 +232,37 @@
       <tr><td><code>0x80073F00</code></td><td>i16</td><td>Dialog pager auto-press countdown: op <code>4C 89</code> sets it, and the waiting box presses confirm when it runs out.</td></tr>
       <tr><td><code>0x80073F14</code></td><td>u8[8]</td><td>Compass axis <strong>bitmasks</strong> for the motion VM's eight-direction walk: <code>1</code> +Z, <code>2</code> -Z, <code>4</code> +X, <code>8</code> -X, combined for diagonals.</td></tr>
       <tr><td><code>0x80074358</code></td><td>u32[4]</td><td>Global ability bitmask; the party's per-character ability blocks are ORed into it.</td></tr>
-      <tr><td><code>0x80076C10</code></td><td>u8[0x18] &times; 103</td><td><strong>Screen-element placement table</strong> - the content boxes every battle plate, party panel and Muscle Dome layout derives its chrome from. See <a href="#one-table">below</a>.</td></tr>
+      <tr><td><code>0x80076C10</code></td><td>u8[0x18] &times; 103</td><td><strong>Screen-element placement table</strong> - the content boxes every battle plate, party panel and Muscle Dome layout calculates its frame from. See <a href="#one-table">below</a>.</td></tr>
       <tr><td><code>0x80077828</code></td><td>u8[2] per monster</td><td><strong>Per-monster steal table</strong>, 1-based id, each entry <code>[chance, item]</code> - chance first. Not in the monster record (<a href="../formats/steal-table.html">steal table</a>).</td></tr>
       <tr><td><code>0x80077998</code></td><td>u8[5] per character</td><td>Rot limb object ranges: which mesh objects the battle draw dims for each Rot bit.</td></tr>
       <tr><td><code>0x80078630</code></td><td>u8[6] per character</td><td>Rot CLUT windows: three <code>[lo, hi)</code> palette ranges per character that the status CLUT pass tints blue for each Rot limb bit (<a href="../subsystems/battle.html#per-frame">battle</a>).</td></tr>
       <tr><td><code>0x800788B8</code></td><td>u16[0x110]</td><td>Streamed-voice clip durations (arts shout, Seru cast voice); neither reader bounds the index.</td></tr>
       <tr><td><code>0x8007B450</code></td><td>ptr / u32</td><td><strong>Op-<code>0x49</code> submode cell</strong>: <code>0</code> idle, <code>1</code> done, otherwise the active submode descriptor's address. The cheat database's "menu-request register" - poking a record pointer opens a submode.</td></tr>
-      <tr><td><code>0x8007B5FC</code></td><td>u32</td><td>Encounter step counter, one word across doors. Outside the saved window: it holds its <code>SCUS_942.54</code> file value <code>0x3CE</code> (974) after power-on and a card load, so the first battle after a cold load in a rate-18 region is rolled on step 55.</td></tr>
+      <tr><td><code>0x8007B5FC</code></td><td>u32</td><td>Encounter step counter, not reset by doors. It is outside the saved window and has its <code>SCUS_942.54</code> file value <code>0x3CE</code> (974) after power-on and a card load, so the first battle after a cold load in a rate-18 region is rolled on step 55.</td></tr>
       <tr><td><code>0x8007B6A8</code></td><td>u8</td><td>Save-anywhere allow flag (scene header bit); the same bit raises the field-fog cap on every overworld.</td></tr>
       <tr><td><code>0x8007B6F4</code></td><td>u16</td><td>GTE <code>H</code> projection register (focal length / zoom). The cheat database's "small maps" / "camera mode" labels are this word.</td></tr>
       <tr><td><code>0x8007B790</code></td><td>u16[3]</td><td>Live camera rotation trio - pitch, yaw, roll (12-bit angles).</td></tr>
-      <tr><td><code>0x8007B7C0</code></td><td>u32</td><td>Previous frame's held pad mask (the pad reader keeps it to form the edge masks).</td></tr>
+      <tr><td><code>0x8007B7C0</code></td><td>u32</td><td>Previous frame's held pad mask (the pad reader needs it to calculate the edge masks).</td></tr>
     </tbody>
   </table>
   </div>
   <details class="disclosure">
     <summary id="one-table">Screen-element placement table at <code>0x80076C10</code></summary>
     <div class="disclosure-body">
-      <p>Three subsystems index this array, and the documentation has used a name for each: a battle "pose-slot array", the party-panel "publish target" and the Muscle Dome "element layout table". All three use the same base and the same <code>0x18</code> stride. A record is a <strong>screen-element placement</strong>. The clone helper <code>FUN_801D5778</code> writes <code>dst[+0xA] = src[+0xA] - 0x140</code>, and <code>0x140</code> is 320, the display width: the field is a screen X and the operation is "stage this element one screen to the left".</p>
+      <p>Three subsystems use this array, and the documentation has used a different name for each: a battle "pose-slot array", the party-panel "publish target" and the Muscle Dome "element layout table". All three use the same base and the same <code>0x18</code> stride. A record is a <strong>screen-element placement</strong>. The clone helper <code>FUN_801D5778</code> writes <code>dst[+0xA] = src[+0xA] - 0x140</code>, and <code>0x140</code> is 320, the display width: the field is a screen X and the operation is "stage this element one screen to the left".</p>
       <table class="layout">
         <thead><tr><th>Offset</th><th>Field</th></tr></thead>
         <tbody>
-          <tr><td><code>+0x00</code> / <code>+0x01</code></td><td>element id, seat A / seat B (usually equal; records 41 / 42 carry them byte-swapped)</td></tr>
+          <tr><td><code>+0x00</code> / <code>+0x01</code></td><td>element id, seat A / seat B (usually equal; in records 41 / 42 they are byte-swapped)</td></tr>
           <tr><td><code>+0x02</code> / <code>+0x04</code></td><td>seat A x / y</td></tr>
           <tr><td><code>+0x06</code> / <code>+0x08</code></td><td>content width / box height, shared by both seats (<code>0x0C</code> for the plate-run family; roster panels 50, framed windows 120 / 42 / 28 / 26)</td></tr>
-          <tr><td><code>+0x0A</code> / <code>+0x0C</code></td><td>seat B x / y - the pair <code>FUN_801D5778</code> pushes by a screen width; which seat is parked is per record, so "from / to" is the safe name</td></tr>
+          <tr><td><code>+0x0A</code> / <code>+0x0C</code></td><td>seat B x / y - the pair that <code>FUN_801D5778</code> moves by a screen width; which seat is off screen depends on the record, so "from / to" is the safe name</td></tr>
           <tr><td><code>+0x0E</code> / <code>+0x0F</code></td><td>kind, seat A / seat B</td></tr>
-          <tr><td><code>+0x10</code> / <code>+0x12</code></td><td><code>13</code> on the framed-window and roster rows, else <code>0</code>, and no spawn arm reads it / zero in all 103 records</td></tr>
+          <tr><td><code>+0x10</code> / <code>+0x12</code></td><td><code>13</code> on the framed-window and roster rows, else <code>0</code>, and no spawn routine reads it / zero in all 103 records</td></tr>
           <tr><td><code>+0x14</code></td><td>content <strong>string</strong> pointer, measured by the rendered-width kernel <code>FUN_80035F04</code> into <code>+0x06</code>; the battle name plaque points it at the actor's display-name buffer <code>actor+0x1BC</code></td></tr>
         </tbody>
       </table>
-      <p>103 initialised records run <code>0x80076C10..0x800775B8</code>; index 129 would be the steal table, and the placement shape stops at 103 (every coordinate within &plusmn;416). A record stores a content box, and the frame around it is computed from it: <code>pen = (x, y - 2)</code>, <code>plate = (x - 8, y - 6)</code> sized <code>(w + 16, 20)</code>. Parser <code>legaia_ui_formats::screen_elements</code>; packet evidence on <a href="../subsystems/battle.html">battle</a>.</p>
+      <p>103 initialised records run <code>0x80076C10..0x800775B8</code>; index 129 would be the steal table, and only the first 103 look like placements (every coordinate within &plusmn;416). A record stores a content box, and the frame around it is computed from it: <code>pen = (x, y - 2)</code>, <code>plate = (x - 8, y - 6)</code> sized <code>(w + 16, 20)</code>. Parser <code>legaia_ui_formats::screen_elements</code>; packet evidence on <a href="../subsystems/battle.html">battle</a>.</p>
     </div>
   </details>
 </section>
@@ -278,7 +278,7 @@
     <tbody>
       <tr><td><code>0x8007B83C</code></td><td>u16</td><td><strong>Next game-mode index</strong>, the master mode selector: <code>0x02</code>/<code>0x03</code> field INIT/MAIN, <code>0x14</code>/<code>0x15</code> battle, <code>0x16</code>/<code>0x17</code> the menu and title (<code>CARD</code>), <code>0x1A</code> STR FMV. The front end writes it six times on the way from the logo to the field, each store in the handler that ends the current mode.</td></tr>
       <tr><td><code>0x8007B850</code></td><td>u32</td><td>Per-frame held button mask, packed (face/shoulder byte in bits 0-7, d-pad/system byte in bits 8-15).</td></tr>
-      <tr><td><code>0x8007B868</code></td><td>u32</td><td>Dev/dual-mode gate (retail <code>0</code>); the developer screens it gates are unreachable on a retail disc.</td></tr>
+      <tr><td><code>0x8007B868</code></td><td>u32</td><td>Developer-mode flag (retail <code>0</code>); the developer screens that need it cannot be reached on a retail disc.</td></tr>
       <tr><td><code>0x8007B874</code></td><td>u32</td><td>Newly-pressed edge mask, <code>held &amp; ~prev</code> - what most menus test.</td></tr>
       <tr><td><code>0x8007B8A0</code></td><td>s16</td><td><strong>Failed actor-spawn counter</strong> behind <code>WORK ERR%d</code>: cleared by the per-stage init, incremented when the actor pool is empty, printed every frame it is non-zero (<a href="../writeups/glitches/work-err.html#work-err-rikuroa">WORK ERR on Mt. Rikuroa</a>).</td></tr>
       <tr><td><code>0x8007B8C2</code></td><td>u16</td><td>Dev/retail loader-path selector: 40 reads, written once at cold boot to <code>1</code>. <a href="#build-mode">Details.</a></td></tr>
@@ -296,11 +296,11 @@
   <details class="disclosure" id="debug-flags">
     <summary id="build-mode">Build-mode selector at <code>0x8007B8C2</code></summary>
     <div class="disclosure-body">
-      <p>Every one of its 40 read sites splits the same way: <strong>non-zero</strong> opens assets by PROT-TOC index through the in-RAM table; <strong>zero</strong> opens by filename through <code>FUN_800608F0</code>, whose whole body is <code>break 0x103</code> - a PsyQ dev-station host trap retail hardware cannot service. <code>main()</code> writes the halfword once at cold boot:</p>
+      <p>Every one of its 40 read sites splits the same way: <strong>non-zero</strong> opens assets by PROT-TOC index through the in-RAM table; <strong>zero</strong> opens by filename through <code>FUN_800608F0</code>, which consists only of <code>break 0x103</code>, a PsyQ dev-station trap that retail hardware does not support. <code>main()</code> writes the halfword once at cold boot:</p>
 <pre><code>80015f00  jal  0x8003F084      ; two-instruction leaf: returns 1
 80015f04  nop
 80015f08  sh   v0,0x5aa(gp)    ; gp = 0x8007B318, so EA = 0x8007B8C2</code></pre>
-      <p>The store is <code>gp</code>-relative, which is why sweeps for the absolute <code>lui 0x8008</code> form reported no writer. BSS zero-init does not establish it - the header declares no BSS. The field-VM flag ops cannot reach it either: their index window is <code>[0x80085758, 0x80086957]</code> and the move VM's signed operand reaches down only to <code>0x80084758</code>, both above it. A from-scratch engine treats both flags as build-time constants. JP retail uses build-shifted addresses (<code>+0x1B90</code> for the debug-menu enable).</p>
+      <p>The store is <code>gp</code>-relative, so searches for the absolute <code>lui 0x8008</code> form reported no writer. The value does not come from BSS zero-initialisation, because the header declares no BSS. The field-VM flag ops cannot reach it either: their index window is <code>[0x80085758, 0x80086957]</code> and the move VM's signed operand reaches down only to <code>0x80084758</code>, both above it. A reimplementation can treat both flags as build-time constants. JP retail uses build-shifted addresses (<code>+0x1B90</code> for the debug-menu enable).</p>
     </div>
   </details>
 
@@ -309,7 +309,7 @@
   <table class="stack">
     <thead><tr><th>Address</th><th>Type</th><th>Purpose</th></tr></thead>
     <tbody>
-      <tr><td><code>0x8007C018</code></td><td>ptr[N]</td><td><strong>Global TMD pointer table</strong>, one writer. Entries <code>[0..4]</code> are the five character meshes; the rest is the scene's TMD pack. <a href="#tmd-table">Details.</a> Its counters and bases (<code>0x8007B774</code>, <code>0x8007BB38</code>, <code>0x8007B824</code>, <code>0x8007B6F8</code>) sit in the <code>gp</code> block.</td></tr>
+      <tr><td><code>0x8007C018</code></td><td>ptr[N]</td><td><strong>Global TMD pointer table</strong>, written by one routine. Entries <code>[0..4]</code> are the five character meshes; the rest is the scene's TMD pack. <a href="#tmd-table">Details.</a> Its counters and bases (<code>0x8007B774</code>, <code>0x8007BB38</code>, <code>0x8007B824</code>, <code>0x8007B6F8</code>) are in the <code>gp</code> block.</td></tr>
       <tr><td><code>0x8007C348</code></td><td>u32</td><td>Actor allocator free-stack top; seven list sentinels follow.</td></tr>
       <tr><td><code>0x8007C34C</code></td><td>u32[7]</td><td>Actor-list heads the per-frame walk dispatches through <code>node[+0x0C]</code>; five are separate render passes.</td></tr>
       <tr><td><code>0x8007C364</code></td><td>ptr</td><td><strong>Player field ctx pointer</strong> (<code>0x80083794</code> in the captures; <code>+0x10</code> carries the encounter-active flag).</td></tr>
@@ -323,8 +323,8 @@
     <div class="disclosure-body">
       <p>Every populated entry <code>[0..DAT_8007BB38]</code> is a post-fixup Legaia TMD (magic <code>0x80000002</code>, group descriptors at <code>+0xC</code>, stride <code>0x1C</code>).</p>
       <ul class="bullets">
-        <li><strong>Writer.</strong> The sole writer is the installer at <code>FUN_80026B4C @ 0x80026BA8</code>; its store through <code>gp[+0x820]</code> is what hides the walker counter from Ghidra's xref database.</li>
-        <li><strong>Contents.</strong> A settled field-scene snapshot (<code>dolk</code>) holds 143 entries: five character meshes from PROT 0874 section 0, then a contiguous 138-entry scene pack installed by the single descriptor walk. Type-<code>0x05</code> slot-4 bodies never install here - only dispatcher cases <code>0x02</code> / <code>0x09</code> reach the installer.</li>
+        <li><strong>Writer.</strong> The only writer is the installer at <code>FUN_80026B4C @ 0x80026BA8</code>; it stores through <code>gp[+0x820]</code>, so Ghidra's cross-reference database does not show the counter.</li>
+        <li><strong>Contents.</strong> A settled field-scene snapshot (<code>dolk</code>) holds 143 entries: five character meshes from PROT 0874 section 0, then a contiguous 138-entry scene pack installed in one loop over the descriptors. Type-<code>0x05</code> slot-4 bodies are not installed here; only dispatcher cases <code>0x02</code> / <code>0x09</code> reach the installer.</li>
         <li><strong>Consumers.</strong> The world-map top-view renderer, the SCUS and overlay actor allocators, the table walker and the per-party-member equipment-conditional group patch (<a href="../formats/character-mesh.html">character mesh</a>).</li>
       </ul>
     </div>
@@ -336,7 +336,7 @@
   <table class="stack">
     <thead><tr><th>Address</th><th>Type</th><th>Purpose</th></tr></thead>
     <tbody>
-      <tr><td><code>0x8008444C</code></td><td>u32</td><td>Persistent fishing points; the lure row, rod stat and point-exchange purchase mask sit beside it.</td></tr>
+      <tr><td><code>0x8008444C</code></td><td>u32</td><td>Persistent fishing points; the lure row, rod stat and point-exchange purchase mask are next to it.</td></tr>
       <tr><td><code>0x80084540</code></td><td>u16</td><td>The loaded scene's raw CDNAME define - two above the extraction-frame index (<code>town01</code> 3). The cheat database's "Map Modifier".</td></tr>
       <tr><td><code>0x80084570</code></td><td>u32</td><td>Play-time counter - advances per frame (~60/s), <em>not</em> per second.</td></tr>
       <tr><td><code>0x800845DC</code></td><td>u32</td><td>Records-page play time: zero until the ending scene's op <code>4C EE</code> copies the live counter into it.</td></tr>
@@ -347,7 +347,7 @@
       <tr><td><code>0x800846D0</code></td><td>u32[4]</td><td>Button-mask config words; <code>0x48</code> (Cross | R1) is the field run button.</td></tr>
       <tr><td><code>0x80084708 + n*0x414</code></td><td>u8[0x414]</td><td>Character records, four slots; display name at <code>+0x2A7</code>. Slot 3 (Terra) ends exactly where the flag bank begins (<a href="../formats/save-record.html">save record</a>).</td></tr>
       <tr><td><code>0x80085758</code></td><td>bits</td><td><strong>Fourth flag bank</strong> (save block <code>+0x1618</code>) - the bitfield field-VM SET / CLEAR / TEST address as <code>(idx &gt;&gt; 3, 0x80 &gt;&gt; (idx &amp; 7))</code>; indices run past 256, so it is not a fixed 256-bit array.</td></tr>
-      <tr id="0x80085958---item-inventory"><td><code>0x80085958</code></td><td>(id, count)[256]</td><td><strong>Item bag</strong> (save block <code>+0x1818</code>); the active window is 128 or 256 slots - never 72, which is a cheat's page span (<a href="../subsystems/inventory.html">inventory</a>).</td></tr>
+      <tr id="0x80085958---item-inventory"><td><code>0x80085958</code></td><td>(id, count)[256]</td><td><strong>Item bag</strong> (save block <code>+0x1818</code>); the active window is 128 or 256 slots - not 72, which is the range of a cheat code (<a href="../subsystems/inventory.html">inventory</a>).</td></tr>
     </tbody>
   </table>
   </div>
@@ -357,10 +357,10 @@
   <table class="stack">
     <thead><tr><th>Address</th><th>Type</th><th>Purpose</th></tr></thead>
     <tbody>
-      <tr><td><code>0x80085B58</code></td><td>buffer</td><td>libsnd sound-driver work area, handed over at boot - the first byte past the save block.</td></tr>
-      <tr><td><code>0x80088758</code></td><td>record[]</td><td>Resident CDNAME define table (16-byte records), what the travel arts scan for a destination.</td></tr>
+      <tr><td><code>0x80085B58</code></td><td>buffer</td><td>libsnd sound-driver work area, passed to the driver at boot; it starts right after the save block.</td></tr>
+      <tr><td><code>0x80088758</code></td><td>record[]</td><td>Resident CDNAME define table (16-byte records), which the travel arts search for a destination.</td></tr>
       <tr><td><code>0x80089118</code></td><td>i32[3]</td><td>Camera focus trio, stored negated; in the field only X and Z are written.</td></tr>
-      <tr><td><code>0x80089128</code></td><td>u32[32]</td><td>Held-mask history ring, one entry per vsync; its AND drives the menus' auto-repeat.</td></tr>
+      <tr><td><code>0x80089128</code></td><td>u32[32]</td><td>Held-mask history ring, one entry per vsync; the AND of its entries controls the menus' auto-repeat.</td></tr>
       <tr><td><code>0x800917B0</code></td><td>u32 per VAB id</td><td>The fixed SPU address each VAB slot opens at (<a href="../subsystems/audio.html#battle-sound-set">audio</a>).</td></tr>
     </tbody>
   </table>
@@ -369,12 +369,12 @@
 
 <section class="doc-section" id="heap">
   <h2>Heap</h2>
-  <p><code>main()</code> hands <code>0x80091800..0x801C5FFF</code> to <code>InitHeap</code>, and the allocator serves scene bundles, model packs, sound banks and the battle structures out of it. A heap address belongs to the allocation order, not to the program; these are the ones that stay put across the captured states.</p>
+  <p><code>main()</code> passes <code>0x80091800..0x801C5FFF</code> to <code>InitHeap</code>, and the allocator places scene bundles, model packs, sound banks and the battle structures there. A heap address depends on the allocation order. The addresses below are the same in all captured states.</p>
   <div class="table-wrap">
   <table class="stack">
     <thead><tr><th>Address</th><th>Type</th><th>Purpose</th></tr></thead>
     <tbody>
-      <tr><td><code>0x800EB654</code></td><td>struct</td><td>The battle context <code>0x8007BD24</code> points at while a battle is resident.</td></tr>
+      <tr><td><code>0x800EB654</code></td><td>struct</td><td>The battle context <code>0x8007BD24</code> points at while a battle is loaded.</td></tr>
       <tr><td><code>0x800EC9E8 + n*0x2D4</code></td><td>u8[0x2D4]</td><td>Battle actor pool; HP at <code>+0x14C</code>. The actors are reached through the pointer table at <code>0x801C9370</code> (<a href="cheats.html">cheat citations</a>).</td></tr>
     </tbody>
   </table>
@@ -388,12 +388,12 @@
   <table class="stack">
     <thead><tr><th>Address</th><th>Type</th><th>Purpose</th></tr></thead>
     <tbody>
-      <tr><td><code>0x801C6220</code></td><td>rows</td><td>Shop buy-list staging array, written by the SCUS row builder; the hoisted band is the Platinum Card stock (<a href="../subsystems/shop.html">shop</a>).</td></tr>
-      <tr><td><code>0x801C6EA4</code></td><td>ptr</td><td>Current world / scene struct pointer; <code>+0x40</code> is a write-only parked return state.</td></tr>
-      <tr><td><code>0x801C6ED8</code></td><td>[CdlLOC, u32] &times; 34</td><td>CD-XA clip table, slot <code>i</code> = file <code>XA&lt;i+1&gt;.XA</code>; built at boot by ISO9660 lookup, so it survives disc relayout (<a href="../subsystems/cutscene.html#xa">cutscene</a>).</td></tr>
+      <tr><td><code>0x801C6220</code></td><td>rows</td><td>Shop buy-list staging array, written by the SCUS row builder; the rows moved to the top are the Platinum Card stock (<a href="../subsystems/shop.html">shop</a>).</td></tr>
+      <tr><td><code>0x801C6EA4</code></td><td>ptr</td><td>Current world / scene struct pointer; <code>+0x40</code> is a stored return state that is never read.</td></tr>
+      <tr><td><code>0x801C6ED8</code></td><td>[CdlLOC, u32] &times; 34</td><td>CD-XA clip table, slot <code>i</code> = file <code>XA&lt;i+1&gt;.XA</code>; built at boot by ISO9660 lookup, so it stays correct when files move on the disc (<a href="../subsystems/cutscene.html#xa">cutscene</a>).</td></tr>
       <tr><td><code>0x801C70F0</code></td><td>TOC</td><td>In-RAM <code>PROT.DAT</code> TOC, filled at boot (<a href="../formats/prot.html">PROT.DAT</a>).</td></tr>
       <tr><td><code>0x801C8980</code></td><td>table</td><td>Resident <code>monster.snd</code> bank index (PROT 0891), staged by <code>init.pak</code>.</td></tr>
-      <tr><td><code>0x801C8FE0</code></td><td>u32[]</td><td>Steal result band and element-cycling counter - scratch two slot-B cast modules address independently.</td></tr>
+      <tr><td><code>0x801C8FE0</code></td><td>u32[]</td><td>Steal result band and element-cycling counter - scratch memory that two slot-B cast modules use independently.</td></tr>
       <tr><td><code>0x801C9370</code></td><td>ptr[8]</td><td><strong>Battle actor pointer table</strong>: party in slots 0-2, monsters in 3-7.</td></tr>
       <tr><td><code>0x801CB408</code></td><td>record[128]</td><td>libcd directory-entry cache.</td></tr>
       <tr><td><code>0x801CD2B8</code> / <code>0x801CD2C0</code></td><td>u16 / ptr[16]</td><td>SsAPI slot-allocation bitmap / per-slot sequence-state pointers.</td></tr>
@@ -404,7 +404,7 @@
 
 <section class="doc-section" id="overlays">
   <h2>Overlay slot A (<code>0x801CE818</code>)</h2>
-  <p>Slot A holds the code of the current game mode. Every image links at <code>0x801CE818</code>, each mode's INIT handler streams its PROT entry in, and only one is resident at a time, so the same address is a dialog routine in the field and the battle state machine in battle. The pause menu replaces the field overlay at the same base.</p>
+  <p>Slot A holds the code of the current game mode. Every image links at <code>0x801CE818</code>, each mode's INIT handler streams its PROT entry in, and only one is loaded at a time, so the same address is a dialog routine in the field and the battle state machine in battle. The pause menu replaces the field overlay at the same base.</p>
   <div class="table-wrap">
   <table class="stack">
     <thead><tr><th>PROT</th><th>Ends at</th><th>Image</th><th>Loaded by</th></tr></thead>
@@ -430,8 +430,8 @@
       <tr><td><code>0x801F21B4</code></td><td>tables</td><td>Head of the overlay's data: the actor-collision, wall and interact-facing probe tables.</td></tr>
       <tr><td><code>0x801F2738</code></td><td>cells</td><td>The dialog pager's row window - scroll, reveal, collapse, rows on the page, pending text (<a href="../formats/mes.html">MES</a>).</td></tr>
       <tr><td><code>0x801F2B98</code></td><td>record[17]</td><td>Panel-window descriptors the world-map panel sizer and dev-menu panels index.</td></tr>
-      <tr><td><code>0x801F3518</code></td><td>u32</td><td>World-map batch emitter state: running angle, one-shot gate <code>0x801F351C</code>, scale, step, OT layer. Field-overlay data - reloaded with the overlay, not preserved across a swap (<a href="../subsystems/world-map.html#render-pipeline">world map</a>).</td></tr>
-      <tr><td><code>0x801F3580</code></td><td>struct</td><td>Camera staging descriptor - the composer's output and the ease's input.</td></tr>
+      <tr><td><code>0x801F3518</code></td><td>u32</td><td>World-map batch emitter state: running angle, one-shot gate <code>0x801F351C</code>, scale, step, OT layer. Field-overlay data, so it is reset whenever the overlay is loaded again (<a href="../subsystems/world-map.html#render-pipeline">world map</a>).</td></tr>
+      <tr><td><code>0x801F3580</code></td><td>struct</td><td>Camera staging descriptor - written by the camera composer and read by the easing code.</td></tr>
     </tbody>
   </table>
   </div>
@@ -443,7 +443,7 @@
     <tbody>
       <tr><td><code>0x801CED44</code></td><td>u32[]</td><td>Battle action-SM jump table, indexed by <code>ctx[+0x07]</code> (<a href="../subsystems/battle-action.html">battle action</a>).</td></tr>
       <tr><td><code>0x801F6950</code></td><td>u32</td><td>Overlay PRNG state - its draws do not advance the SCUS <code>rand()</code> stream.</td></tr>
-      <tr><td><code>0x801F6980</code></td><td>u8[8]</td><td>Multi-cast value-readout window; PROT 0915 writes it from slot B, reaching down into the battle image.</td></tr>
+      <tr><td><code>0x801F6980</code></td><td>u8[8]</td><td>Multi-cast value-readout window, inside the battle image; PROT 0915 writes it from slot B.</td></tr>
       <tr><td><code>0x801F6990</code></td><td>u32[16]</td><td>The arts queue-builder's per-token marks (accepted starter, Super tail-replace).</td></tr>
     </tbody>
   </table>
@@ -469,11 +469,11 @@
     <tbody>
       <tr><td><code>0x801F369C</code></td><td>0895 boot</td><td><code>init.pak</code>'s own globals: logo sprite descriptors, memory-card driver state, fade level.</td></tr>
       <tr><td id="ov-str"><code>0x801D0D58</code> / <code>0x801D0E60</code></td><td>0970 movies</td><td>The two MDEC command packets and the hardware-register pointer block (DMA, MDEC, DPCR).</td></tr>
-      <tr><td><code>0x801D9168</code> / <code>0x801D9298</code></td><td>0972 fishing</td><td>Tension gauge / fish life (cheat-pinned); the lure triple is at <code>0x801D9174</code>.</td></tr>
-      <tr><td><code>0x801D3CAC</code></td><td>0975 slot machine</td><td>Punch-mode unlock (cheat-pinned).</td></tr>
-      <tr><td><code>0x801DBFC4</code> / <code>0x801DC06C</code></td><td>0976 Baka Fighter</td><td>Player / computer life (cheat-pinned).</td></tr>
-      <tr><td><code>0x801D1A78</code> / <code>0x801D1AE0</code></td><td>0977 Muscle Dome</td><td>Contest hub arm word / ringside-still latch.</td></tr>
-      <tr><td><code>0x801D53CC</code></td><td>0980 dance</td><td>Dance-points counter (cheat-pinned).</td></tr>
+      <tr><td><code>0x801D9168</code> / <code>0x801D9298</code></td><td>0972 fishing</td><td>Tension gauge / fish life (known from a cheat code); the lure triple is at <code>0x801D9174</code>.</td></tr>
+      <tr><td><code>0x801D3CAC</code></td><td>0975 slot machine</td><td>Punch-mode unlock (known from a cheat code).</td></tr>
+      <tr><td><code>0x801DBFC4</code> / <code>0x801DC06C</code></td><td>0976 Baka Fighter</td><td>Player / computer life (known from a cheat code).</td></tr>
+      <tr><td><code>0x801D1A78</code> / <code>0x801D1AE0</code></td><td>0977 Muscle Dome</td><td>Contest hub state word / ringside-still flag.</td></tr>
+      <tr><td><code>0x801D53CC</code></td><td>0980 dance</td><td>Dance-points counter (known from a cheat code).</td></tr>
     </tbody>
   </table>
   </div>
@@ -487,10 +487,10 @@
   <table class="stack">
     <thead><tr><th>Address</th><th>Type</th><th>Purpose</th></tr></thead>
     <tbody>
-      <tr><td><code>0x801F69D8</code></td><td>u32 + code</td><td>Slot-B link base: the resident module's first word (<code>0x001000E2</code> when empty).</td></tr>
+      <tr><td><code>0x801F69D8</code></td><td>u32 + code</td><td>Slot-B link base: the loaded module's first word (<code>0x001000E2</code> when empty).</td></tr>
       <tr><td><code>0x801F6AA8</code> / <code>0x801F6AD8</code></td><td>tables</td><td>PROT 0978's two dispatchers - field restore and <code>int.tim</code> panel still.</td></tr>
       <tr><td><code>0x801F7A9C</code></td><td>code</td><td>PROT 0900's sprite, iris-mask and letterbox widgets that field-VM op <code>0x43</code> drives (<a href="../subsystems/move-vm.html#screen-fx-widgets">move VM</a>).</td></tr>
-      <tr><td><code>0x801F9D28</code></td><td>u32</td><td>PROT 0955's per-arm frame countdown - one example of the module-local cells each cast image keeps.</td></tr>
+      <tr><td><code>0x801F9D28</code></td><td>u32</td><td>PROT 0955's per-arm frame countdown - one example of the module-local cells in each cast image.</td></tr>
     </tbody>
   </table>
   </div>
@@ -498,13 +498,13 @@
 
 <section class="doc-section" id="stack">
   <h2>Free RAM and the stack</h2>
-  <p>Above the largest slot-B image nothing is loaded. The stack starts at <code>0x80200000</code> and grows down; interrupt callbacks run on their own stack at <code>0x8007A7F0</code>, and the render pass moves onto the scratchpad, so only the main thread's own calls land here.</p>
-  <p id="how-deep-it-goes">A canary fill over the band measures how deep those calls go:</p>
+  <p>Nothing is loaded above the largest slot-B image. The stack starts at <code>0x80200000</code> and grows down; interrupt callbacks run on their own stack at <code>0x8007A7F0</code>, and the render pass moves onto the scratchpad, so only the main thread's calls use this area.</p>
+  <p id="how-deep-it-goes">Filling the area with a known pattern shows how deep those calls go:</p>
   <table class="narrow stack">
     <thead><tr><th>Lowest stack address reached</th><th>Activity</th></tr></thead>
     <tbody>
       <tr><td class="hex"><code>0x801FE420</code> (7,136 bytes)</td><td>Boot, once: <code>FUN_8001D8FC</code> reads <code>CDNAME.TXT</code> into a 4 KB stack buffer</td></tr>
-      <tr><td class="hex">never below <code>0x801FF138</code></td><td>Anything after boot (the floor is the FMV decoder, which reserves a per-frame macroblock table on the stack)</td></tr>
+      <tr><td class="hex">never below <code>0x801FF138</code></td><td>Anything after boot (the lowest is the FMV decoder, which reserves a per-frame macroblock table on the stack)</td></tr>
       <tr><td class="hex">above <code>0x801FFD30</code></td><td>Battles</td></tr>
       <tr><td class="hex">above <code>0x801FFA20</code></td><td>Scene loads and card saves</td></tr>
       <tr><td class="hex">above <code>0x801FFA88</code></td><td>The minigames, bar the dance contest</td></tr>
@@ -519,14 +519,14 @@
 
 <section class="doc-section" id="scratchpad">
   <h2>Scratchpad (<code>0x1F800000..0x1F8003FF</code>)</h2>
-  <p>1 KB of fast on-chip RAM outside the 2 MB. Most cells from <code>0x1F80035C</code> up are displacements off <code>0x1F800314</code> (<code>lui 0x1F80; ori 0x314</code>), so an absolute-address scan never sees them.</p>
+  <p>1 KB of fast on-chip RAM outside the 2 MB. Most cells from <code>0x1F80035C</code> up are displacements off <code>0x1F800314</code> (<code>lui 0x1F80; ori 0x314</code>), so a search for absolute addresses does not find them.</p>
   <div class="table-wrap">
   <table class="stack">
     <thead><tr><th>Address</th><th>Type</th><th>Purpose</th></tr></thead>
     <tbody>
       <tr><td><code>0x1F800038</code></td><td>u32</td><td><code>IR0</code> the world-map decoration handlers load before their depth cue.</td></tr>
       <tr><td><code>0x1F800314</code></td><td>base</td><td>Base the cells below are reached from.</td></tr>
-      <tr><td><code>0x1F80035C</code></td><td>i16[16]</td><td><strong>Scene floor-elevation ladder</strong> - the sixteen heights a collision byte's low nibble indexes (<a href="../subsystems/field-locomotion.html#the-timed-kind-0-warp">field locomotion</a>).</td></tr>
+      <tr><td><code>0x1F80035C</code></td><td>i16[16]</td><td><strong>Scene floor heights</strong> - the sixteen heights that a collision byte's low nibble selects (<a href="../subsystems/field-locomotion.html#the-timed-kind-0-warp">field locomotion</a>).</td></tr>
       <tr><td><code>0x1F80037C</code></td><td>u8</td><td>Current walk-region kind; <code>0</code> disables the camera scroll clamp. The region's AABB follows at <code>0x1F800384..87</code>.</td></tr>
       <tr><td><code>0x1F80037D</code></td><td>u8</td><td>Game-speed rate scalar; elapsed time is always the product of this and the tick byte.</td></tr>
       <tr><td><code>0x1F80037E</code></td><td>u16</td><td>Near cutoff - primitives with an <code>OTZ</code> below it are dropped.</td></tr>
@@ -540,12 +540,12 @@
     </tbody>
   </table>
   </div>
-  <p id="io">Above the scratchpad are the hardware registers - DMA at <code>0x1F801080..0x1F8010F0</code>, GPU at <code>0x1F801810</code>, MDEC at <code>0x1F801820</code>, SPU from <code>0x1F801C00</code>. The game reaches them through the PsyQ libraries; only the movie player keeps a pointer block to them in its own data.</p>
+  <p id="io">Above the scratchpad are the hardware registers - DMA at <code>0x1F801080..0x1F8010F0</code>, GPU at <code>0x1F801810</code>, MDEC at <code>0x1F801820</code>, SPU from <code>0x1F801C00</code>. The game reaches them through the PsyQ libraries; only the movie player has a pointer block to them in its own data.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
   <h2>Evidence for the map</h2>
-  <p>Ghidra's reference manager does not resolve MIPS <code>lui</code>+<code>addiu</code> pairs or <code>gp</code>-relative stores, so most rows were pinned by a writer hunt (<a href="../tooling/ghidra.html#decompiler-artifacts">Ghidra tooling</a>), a save-state diff, or a cheat code that names the cell. The region boundaries come from the executable's header and the overlays' own call graphs.</p>
+  <p>Ghidra's reference manager does not resolve MIPS <code>lui</code>+<code>addiu</code> pairs or <code>gp</code>-relative stores, so most rows were identified by a search for the writing instruction (<a href="../tooling/ghidra.html#decompiler-artifacts">Ghidra tooling</a>), a save-state diff, or a cheat code that names the cell. The region boundaries come from the executable's header and the overlays' own call graphs.</p>
   <div class="table-wrap">
   <table class="stack">
     <thead><tr><th>Evidence</th><th>Where</th><th>What it proves</th></tr></thead>

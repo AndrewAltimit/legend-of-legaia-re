@@ -3,25 +3,21 @@
 This page lists every in-game music track under each of its names. A Legaia
 BGM cue has up to four, and they do not correspond one to one:
 
-1. **Debug sound-test ID** - the internal asset/track identifier the game's
-   debug sound test exposes (`M01`, `M14A`, `M26B1`, plus a few non-`M`
-   labels like `ALNDRA`, `JBGM`, `KANASIMI`). This is the handle closest to
-   the on-disc track order.
+1. **Debug sound-test ID** - the internal asset/track identifier the game's debug sound test exposes
+   (`M01`, `M14A`, `M26B1`, plus a few non-`M` labels like `ALNDRA`, `JBGM`, `KANASIMI`). This name
+   is closest to the on-disc track order.
 2. **Debug sound-test title** - the short Japanese working title shown beside
    that ID in the debug menu (e.g. `霧のあるフィールド`, "field with mist").
    These describe the *scene the track was written for*, not its mood.
-3. **In-game context** - where the track is actually heard during play
-   (often broader or different from the debug title - a track written for one
-   scene gets reused elsewhere).
+3. **In-game context** - where the track is actually heard during play (often broader or different
+   from the debug title, because a track written for one scene is reused elsewhere).
 4. **Official OST title** - the title the published soundtrack album gives the
    track, where one exists (many debug entries have no OST counterpart).
 
-The table names the SEQ/BGM tracks that the preservation tools extract and the
-engine plays. BGM lookup in retail is PROT-relative (there is no literal
-track-name table in the executable - see [`audio.md`](../subsystems/audio.md)
-and [`seq.md`](../formats/seq.md)), so this map from debug ID to the place
-each cue plays does for music what the curated-data tables do for items and
-enemies.
+The table names the SEQ/BGM tracks that the preservation tools extract and the engine plays. BGM
+lookup in retail is PROT-relative (there is no literal track-name table in the executable - see
+[`audio.md`](../subsystems/audio.md) and [`seq.md`](../formats/seq.md)), so this map from debug ID
+to the place each cue plays gives the tracks their names.
 
 ## Provenance + confidence
 
@@ -44,20 +40,17 @@ last three rows (highlighted in the source as uncertain) are flagged inline.
 
 ## Where the ID and title columns come from
 
-The debug ID and Japanese title columns are the rows of the music test in
-PROT 0974: 81 records of `0x84` bytes from file offset `0x728`, each a
-Shift-JIS string of a backtick, the ID, full-width padding and the working
-title, in the table's `#` order. `crates/gamedata/tests/music_vs_disc.rs`
-pins every row (full-width forms folded, whitespace ignored). The rows are
-verbatim, typos included: #50 writes its particle in katakana
-(前向きナ), #76 reads `Ｍ１３0` with a half-width zero, and #74 and #80 are a
-bare ID with no title.
+The debug ID and Japanese title columns are the rows of the music test in PROT 0974: 81 records of
+`0x84` bytes from file offset `0x728`, each a Shift-JIS string of a backtick, the ID, full-width
+padding and the working title, in the table's `#` order. `crates/gamedata/tests/music_vs_disc.rs`
+checks every row (full-width forms folded, whitespace ignored). The rows are verbatim, typos
+included: #50 writes its particle in katakana (前向きナ), #76 reads `Ｍ１３0` with a half-width zero, and
+#74 and #80 are a bare ID with no title.
 
-The field overlay (PROT 0897, file `0x2467C`) carries a second, shorter
-sound test: 71 records of `[u16 bgm id][8-byte ASCII name]`, `2000..=2071`
-ending on `0xFFFF`. It has no row for `2044` (#44, `M49`), names #57 `KANA`
-rather than `KANASIMI`, and stops at `M123`, so the borrowed and dev
-rows from #72 on exist only in PROT 0974's table.
+The field overlay (PROT 0897, file `0x2467C`) has a second, shorter sound test: 71 records of
+`[u16 bgm id][8-byte ASCII name]`, `2000..=2071` ending on `0xFFFF`. It has no row for `2044` (#44,
+`M49`), names #57 `KANA` rather than `KANASIMI`, and stops at `M123`, so the borrowed and dev rows
+from #72 on exist only in PROT 0974's table.
 
 <a id="the-disc-side-join-the-music_01-bank-in-sound-test-order"></a>
 
@@ -77,11 +70,10 @@ the scene MANs' scripts start gives the expected label in each scene. `town01` s
 `M100` Sol / `M112` disco, `geremi` starts `2047` = `M102` "Jeremi", the Bio-Castle interiors
 start `2013` = `M13`.
 
-The curated table's own row-to-entry map, however, is not a single linear
-PROT run, and from row `68` it disagrees with the resolver and the debug sound
-test above: they put row `68 + j` at `1056 + j`, the map at `1058 + j`. Which
-entries rows `68..=80` hold is open; the map as curated maps sound-test index
-onto two contiguous extraction ranges with a 2-entry gap between them:
+The curated table's own row-to-entry map, however, is not a single linear PROT run, and from row
+`68` it disagrees with the resolver and the debug sound test above: they put row `68 + j` at
+`1056 + j`, the map at `1058 + j`. Which entries rows `68..=80` hold is open; the curated map puts
+the sound-test index onto two contiguous extraction ranges with a 2-entry gap between them:
 
 - indices `0..=67`  -> extraction PROT `988 + index` (`988..=1055`);
 - a 2-entry gap - extraction `1056` (a VAB-only sound bank, no score: what
@@ -90,33 +82,27 @@ onto two contiguous extraction ranges with a 2-entry gap between them:
   `2069`);
 - indices `68..=80` -> extraction PROT `990 + index` (`1058..=1070`).
 
-The low range starts at extraction **988**, not 990: the first two tracks
-(`M01`/`M02`) are in the entries whose `prot-extract` filename label reads
-`monster_test`, because the `music_01` CDNAME `#define` number is a *raw* TOC
-index and the named content sits two entries earlier (the +2 filename skew,
-see [`../formats/cdname.md`](../formats/cdname.md)). Pinned by on-disc SEQ
-residency (`engine-system/tests/music_bank_residency_disc.rs`):
+The low range starts at extraction **988**, not 990: the first two tracks (`M01`/`M02`) are in the
+entries whose `prot-extract` filename label reads `monster_test`, because the `music_01` CDNAME
+`#define` number is a *raw* TOC index and the named content is two entries earlier (the +2 filename
+skew, see [`../formats/cdname.md`](../formats/cdname.md)). The evidence is the SEQ data found on the
+disc at each entry (`engine-system/tests/music_bank_residency_disc.rs`):
 
-- **Pochi alignment**: the four placeholder-filled slots (extraction
-  `1066..=1069`) land exactly on the four dev-leftover rows (#76..=79 - the
-  `M130` flute piano, `M117`, `MPIANO` and the `獣衣` `LEVELUP` row),
-  still holding their sound-test slots in the retail NA disc.
-- **Battle-bank copies**: the ten `sound_data2` boot/battle-bank SEQ copies
-  (extraction `877..886`) resolve, under this map, to exactly the ten
-  battle/boss themes (#26 Battle 1, #27 Battle 2, #28 Boss 1, #30 Songi, #31
-  Cort 1, #32 Boss 2, #51 Koru 2, #61 Juggernaut final, #67 Vahn-Saryu, #73
-  Wild Arms) . The bank contains only battle music if the low range starts at
-  988 and not otherwise. (The title #65 is at extraction `1053`; it is **not**
-  in the battle bank.)
+- **Pochi alignment**: the four placeholder-filled slots (extraction `1066..=1069`) match the four
+  dev-leftover rows (#76..=79 - the `M130` flute piano, `M117`, `MPIANO` and the `獣衣` `LEVELUP`
+  row), which still have their sound-test slots on the retail NA disc.
+- **Battle-bank copies**: the ten `sound_data2` boot/battle-bank SEQ copies (extraction `877..886`)
+  resolve, under this map, to the ten battle/boss themes (#26 Battle 1, #27 Battle 2, #28 Boss 1,
+  #30 Songi, #31 Cort 1, #32 Boss 2, #51 Koru 2, #61 Juggernaut final, #67 Vahn-Saryu, #73 Wild
+  Arms) . The bank contains only battle music if the low range starts at 988 and not otherwise. (The
+  title #65 is at extraction `1053`; it is **not** in the battle bank.)
 
-Scenes carry **no local SEQ data** - every SEQ stream on the disc is in
-this bank + the `sound_data2` banks (+ the `monster_test` dev bank and
-`teien`'s scene-local copy of `M01`) - so the scene-local id space (`< 2000`)
-is the rare exception. The engine's resolver is
-`legaia_engine_system::music_labels` (`prot_entry_for_bgm_id` /
-`label_for_bgm_id` / `label_for_prot_entry`), which holds the piecewise map;
-the play-window HUD names the playing track and the asset-viewer `seq` command
-names a bank slot's file.
+Scenes carry **no local SEQ data** - every SEQ stream on the disc is in this bank + the
+`sound_data2` banks (+ the `monster_test` dev bank and `teien`'s scene-local copy of `M01`) - so the
+scene-local id space (`< 2000`) is rarely used. The engine's resolver is
+`legaia_engine_system::music_labels` (`prot_entry_for_bgm_id` / `label_for_bgm_id` /
+`label_for_prot_entry`), which holds the piecewise map; the play-window HUD names the playing track
+and the asset-viewer `seq` command names a bank slot's file.
 
 Playthrough captures confirm the same correspondence **at runtime** wherever
 the scene name itself names the track: the BGM global reads `2022` in `doman`

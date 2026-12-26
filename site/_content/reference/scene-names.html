@@ -8,7 +8,7 @@
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>What it is</dt><dd>One row per <code>CDNAME.TXT</code> block, in disc order, from <code>data/gamedata/scenes.toml</code>. A block is the run of archive entries that makes up one <a href="glossary.html#t-scene">scene</a>, and <a href="glossary.html#t-cdname"><code>CDNAME.TXT</code></a> is the developers' name map for them.</dd>
-    <dt>Source of the names</dt><dd>The scene's own <strong>banner</strong> - the name the game draws on entering it and writes into a save slot (one of the game's three <a href="../formats/place-names.html#site-3">place-name carriers</a>). Every banner in the table is checked against the disc byte for byte.</dd>
+    <dt>Source of the names</dt><dd>The scene's own <strong>banner</strong> - the name the game draws on entering it and stores in a save slot (one of the game's three <a href="../formats/place-names.html#site-3">place-name carriers</a>). Every banner in the table is checked against the disc byte for byte.</dd>
     <dt>Where a banner is shared</dt><dd>Thirteen Sol scenes all say "Sol Tower"; the table adds a qualifier - <em>Sol Tower (stairs A)</em> - so no two playable scenes share a name.</dd>
     <dt>Who reads it</dt><dd>The play page's scene picker, the asset viewer's scene filter, the world and NPC pages, and <code>gamedata-tool list scenes</code>.</dd>
     <dt>Contributor</dt><dd>Scene identifications by <a href="https://github.com/Stann0xus" target="_blank" rel="noopener">Stann0x</a>; his reading of each scene is kept in its own column.</dd>
@@ -17,13 +17,13 @@
 
 <section class="doc-section breakout" id="table">
   <h2>The table</h2>
-  <p>Each row is one block, and the columns read left to right from the disc's label to what pinned the name:</p>
+  <p>Each row is one block, and and has these columns:</p>
   <ul class="bullets">
     <li><strong>Scene id</strong> - the developer label, which is what every other page and tool takes as input.</li>
     <li><strong>Name</strong> - what this site calls the scene.</li>
     <li><strong>Banner on the disc</strong> - the text the game itself draws on entering.</li>
     <li><strong>Stann0x's reading</strong> - the contributor's identification from playing the scene.</li>
-    <li><strong>Note</strong> - what pinned a name the banner does not settle.</li>
+    <li><strong>Note</strong> - the evidence for a name that the banner does not give.</li>
   </ul>
   <p>The filter matches any of the first four columns. The table starts with the scenes a player can stand in (towns, fields, world maps and cutscenes); the checkbox adds the battle, audio and system blocks.</p>
   <p>
@@ -36,12 +36,12 @@
     <tbody><tr><td colspan="5">Loading&hellip;</td></tr></tbody>
   </table>
   </div>
-  <p>A blank banner means the scene carries none the game can draw: an empty name, an untranslated Shift-JIS one (the <code>ed*</code> endings), or no scene script at all.</p>
+  <p>A blank banner means the scene has none the game can draw: an empty name, an untranslated Shift-JIS one (the <code>ed*</code> endings), or no scene script at all.</p>
 </section>
 
 <section class="doc-section" id="name-source">
   <h2>Where a name comes from</h2>
-  <p>The banner is section 2 of the scene's <a href="glossary.html#t-man">MAN</a> (its script-and-placement file) - the name the loader puts on screen as the player walks in and the one the save screen writes into a slot. <strong>Name</strong> keeps its spelling; where several scenes share one banner (the Sol Tower floors, the Bio Castle interiors, Rim Elm's story-state variants) the name adds a qualifier. Where a scene has no readable banner, the name rests on its contents - dialogue, shops, doors - and the note says what pinned it; the other two <a href="../formats/place-names.html">place-name carriers</a>, the quick-travel cells and the world-map labels, supply the spelling (<em>Usha Research Center</em>, <em>Hunter's Spring</em>).</p>
+  <p>The banner is section 2 of the scene's <a href="glossary.html#t-man">MAN</a> (its script-and-placement file) - the name the loader puts on screen as the player walks in and the one the save screen writes into a slot. <strong>Name</strong> keeps its spelling; where several scenes share one banner (the Sol Tower floors, the Bio Castle interiors, Rim Elm's story-state variants) the name adds a qualifier. Where a scene has no readable banner, the name comes from its contents (dialogue, shops, doors), and the note gives the evidence; the other two <a href="../formats/place-names.html">place-name carriers</a>, the quick-travel cells and the world-map labels, supply the spelling (<em>Usha Research Center</em>, <em>Hunter's Spring</em>).</p>
 </section>
 
 <section class="doc-section" id="misleading-labels">
@@ -49,7 +49,7 @@
   <p>A label is a developer abbreviation, often of the Japanese name, and several read as a different place:</p>
   <div class="table-wrap">
   <table>
-    <thead><tr><th>Scene</th><th>Is</th><th>Pinned by</th></tr></thead>
+    <thead><tr><th>Scene</th><th>Is</th><th>Evidence</th></tr></thead>
     <tbody>
       <tr><td><code>vell</code></td><td>West Voz Forest</td><td>banner; the Bridge Grass beat</td></tr>
       <tr><td><code>station</code></td><td>Octam Station</td><td>no banner; the fare board and the Sebucus guidebook</td></tr>
@@ -61,7 +61,7 @@
       <tr><td><code>deroa</code></td><td>Jette's Fortress entrance</td><td>banner; dialogue calls it the Absolute Fortress</td></tr>
       <tr><td><code>dolk</code>, <code>dolk2</code></td><td>Drake Castle (with / after the Mist)</td><td>banner on <code>dolk</code>; <code>map01</code> picks one on <a href="glossary.html#t-story-flag">story flag</a> <code>0x142</code></td></tr>
       <tr><td><code>suimon</code> / <code>jiji</code> / <code>garmel</code></td><td>Water Gate / Ancient Wind Cave / Zeto's Dungeon</td><td>banners</td></tr>
-      <tr><td><code>bubu1</code> / <code>bubu2</code></td><td>Buma (thawed) / Buma (frozen)</td><td>both bannered Buma; <code>bubu2</code>'s doors are frozen shut, <code>bubu1</code> carries the shops</td></tr>
+      <tr><td><code>bubu1</code> / <code>bubu2</code></td><td>Buma (thawed) / Buma (frozen)</td><td>both bannered Buma; <code>bubu2</code>'s doors are frozen shut, <code>bubu1</code> has the shops</td></tr>
       <tr><td><code>conc</code>, <code>conc2</code>, <code>conc3</code> / <code>concnow</code></td><td>Conkram in the past / in the present</td><td>banners "Conkram (Past)" / "Conkram"</td></tr>
       <tr><td><code>jou</code></td><td>Rim Elm under the Juggernaut</td><td>banner "Rim Elm"; its door leads into <code>jouina</code></td></tr>
       <tr><td><code>jouina</code>..<code>jouine</code></td><td>Bio Castle (inside the Juggernaut)</td><td>banner on all five</td></tr>
@@ -92,8 +92,8 @@
   <h2>Blocks that cannot be loaded as scenes</h2>
   <p>Six blocks cannot be entered as scenes, for three different reasons:</p>
   <ul>
-    <li><strong><code>opkorout</code>, <code>opmap01</code></strong> - every entry of both blocks is a single 2048-byte <a href="../formats/pochi.html">pochi</a> placeholder sector. There is no map, no asset bundle and no scene script, so a loader pointed at them decompresses filler.</li>
-    <li><strong><code>other4</code>, <code>other5</code>, <code>other6</code></strong> - minigame data (the slot machine, Baka Fighter, the Muscle Dome's ringside stills) that the minigame overlays load by path. They carry no walkability map, so they are not scenes at all.</li>
+    <li><strong><code>opkorout</code>, <code>opmap01</code></strong> - every entry of both blocks is a single 2048-byte <a href="../formats/pochi.html">pochi</a> placeholder sector. There is no map, no asset bundle and no scene script, so a loader that opens them decompresses filler.</li>
+    <li><strong><code>other4</code>, <code>other5</code>, <code>other6</code></strong> - minigame data (the slot machine, Baka Fighter, the Muscle Dome's ringside stills) that the minigame overlays load by path. They have no walkability map, so they are not scenes.</li>
     <li><strong><code>other7</code></strong> - the dance hall of Noa's dance contest, which the dance minigame loads. Its scene script is a leftover: an earlier revision of <code>koin3</code>'s that the retail game never runs.</li>
   </ul>
 </section>

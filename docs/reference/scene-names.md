@@ -40,19 +40,18 @@ names are stored nowhere else.
 The name comes from the scene's own **banner**: MAN section 2, the name the loader puts on screen
 when the player walks in and the one the save screen writes into a slot
 ([`place-names.md`](../formats/place-names.md#site-3---the-scene-display-name)).
-`crates/patcher/tests/place_names_real.rs` (`scene_name_table_banners_match_the_disc`) holds every
-`banner` in the table to the disc and fails on any scene whose disc banner the table leaves out.
+`crates/patcher/tests/place_names_real.rs` (`scene_name_table_banners_match_the_disc`) checks every
+`banner` in the table against the disc and fails on any scene whose disc banner is missing from the
+table.
 
 `name` keeps the banner's spelling. Where several scenes share one banner - the
 Sol Tower floors, the Bio Castle interiors, Rim Elm's story-state variants -
 the name adds a qualifier, so no two playable scenes read the same.
 
-Where a scene has no readable banner (an empty section 2, an untranslated
-Shift-JIS one on the `ed*` endings, or no MAN), the name rests on the scene's
-contents - its dialogue, its shops, its doors - and the note says what pinned
-it. The other two place-name carriers, the quick-travel cells and the world-map
-labels, supply the spelling for those (`Usha Research Center`,
-`Hunter's Spring`).
+Where a scene has no readable banner (an empty section 2, an untranslated Shift-JIS one on the `ed*`
+endings, or no MAN), the name comes from the scene's contents (its dialogue, its shops, its doors),
+and the note gives the evidence. The other two place-name carriers, the quick-travel cells and the
+world-map labels, supply the spelling for those (`Usha Research Center`, `Hunter's Spring`).
 
 <a id="scenes-the-label-misleads-about"></a>
 
@@ -61,7 +60,7 @@ labels, supply the spelling for those (`Usha Research Center`,
 The label is a developer abbreviation, often of the Japanese name, and several
 read as a different place:
 
-| Scene | Is | Pinned by |
+| Scene | Is | Evidence |
 |---|---|---|
 | `vell` | West Voz Forest | banner; the Bridge Grass beat |
 | `station` | Octam Station | no banner; fare board "Octam Station - Karisto Station", the Sebucus guidebook |
@@ -115,13 +114,12 @@ spelling or in which of two in-game names is used:
 Six blocks cannot be entered as field scenes, for three different reasons:
 
 - **`opkorout`, `opmap01`** - every entry of both blocks is a single 2048-byte
-  [pochi](../formats/pochi.md) placeholder sector: no map, no asset bundle, no
-  MAN. A loader pointed at them decompresses filler.
-- **`other4`, `other5`, `other6`** - minigame data the minigame overlays load by
-  path: the slot machine's scene and bank, the Baka Fighter's battle-form party
-  pack and atlases, the Muscle Dome's ringside stills
-  ([`ringside-still.md`](../formats/ringside-still.md)). None carries a
-  walkability map, so none is a scene.
+  [pochi](../formats/pochi.md) placeholder sector: no map, no asset bundle, no MAN. A loader that
+  opens them decompresses filler.
+- **`other4`, `other5`, `other6`** - minigame data the minigame overlays load by path: the slot
+  machine's scene and bank, the Baka Fighter's battle-form party pack and atlases, the Muscle Dome's
+  ringside stills ([`ringside-still.md`](../formats/ringside-still.md)). None has a walkability map,
+  so none is a scene.
 - **`other7`** - the dance hall of Noa's dance contest (map, trigger
   sidecar, bundle), which the dance minigame loads. Its MAN is a leftover: an
   earlier revision of `koin3`'s that the retail game never runs as a field
