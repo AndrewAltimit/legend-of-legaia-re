@@ -855,7 +855,7 @@ lit shards until the victory camera.
 - The Golem and Puera captures are forced formations in Rim Elm with an injected cast, not the
   real Rikuroa and Floating Castle fights.
 
-## Evil Fly and other boss-byte monsters can be killed outright
+## Evil Fly and other monsters with the boss marking can be killed outright
 
 **Status:** explained
 **Reported as:** Evil Fly has the non-insta-killable flag set, but you can still kill it outright

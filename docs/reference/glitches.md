@@ -25,7 +25,7 @@ A status of *explained* means the cause is located in the code and accounts for 
 | Spikefish Flute cancels enemy turns (the Koru flute glitch) | explained | The flute's turn-skip adds one to the round's turn count per living party member instead of per member still waiting, so the round ends early. |
 | War God Icon sometimes gives only one attack string | explained | The 'second pass used' byte doubles as the Low command's AP cost, so typing commands sets it; only an attacker stepping up to a target clears it. |
 | Side Kick still misses floating enemies with War God Boots | explained | Reach is a property of each hit's power byte; the boots swap in a different low-kick record, but Side Kick is an art with its own fixed bytes. |
-| Level-3 dance special swallows the next special | explained | Presses are only judged while the idle or dance loop plays; the level-3 Triangle move runs 6.83 beats, past the next scoring slot and the next combo's first note. |
+| Level-3 dance special blocks the next special | explained | Presses are only judged while the idle or dance loop plays; the level-3 Triangle move runs 6.83 beats, past the next scoring slot and the next combo's first note. |
 
 ## Status rolls, jewels and boss immunities
 
@@ -38,7 +38,7 @@ A status of *explained* means the cause is located in the code and accounts for 
 | USA bosses cannot have ATK, INT or DEF lowered | explained | The debuff only lands if the boss's base stat still equals its disc record, and the USA difficulty boost changes the base before the fight starts. |
 | Every Berserker can be killed outright | explained | Instant-death summons treat a monster as a boss by a texture-size byte in its record, and that byte is 0 on all three Berserkers. |
 | Zenoir leaves a lone Golem in pieces | explained | Zenoir shatters the monsters it kills; a lone scripted boss is never faded away, so Zenoir skips bosses by the texture byte plus a hand list of Berserkers, which misses the Golem and the lone Puera. |
-| Evil Fly and other boss-byte monsters can be killed outright | explained | The texture byte is only read in scripted fights; eleven monsters that have it, Lapis among them, are never met in one. |
+| Evil Fly and other monsters with the boss marking can be killed outright | explained | The texture byte is only read in scripted fights; eleven monsters that have it, Lapis among them, are never met in one. |
 
 ## Lapis and Mystic Shield Cort
 
