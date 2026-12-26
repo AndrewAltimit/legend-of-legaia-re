@@ -6,8 +6,8 @@ at most once per attacking action, from the first monster that action fells
 from a static per-monster table inside `SCUS_942.54`: two bytes per monster,
 chance then item.
 
-The table is not part of the PROT 867 monster record, which is where the
-drop item lives. An exhaustive offset scan of the decoded record, correlated
+The table is not part of the PROT 867 monster record; the drop item is. An exhaustive
+offset scan of the decoded record, correlated
 against ground-truth steal data, finds no steal field there: the reward block at
 `+0x44..+0x49` holds only gold / exp / drop. A search confined to the monster
 record therefore finds nothing.

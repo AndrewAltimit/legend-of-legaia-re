@@ -81,7 +81,7 @@ bonus (footwear).
 `slti v0,a2,0x5`), gates each on the item-table kind byte being `1`, and then
 performs exactly five `lbu` / `lw` / `addu` / `sw` add-backs. Taken straight from
 the instruction stream (`overlay_menu_801cf650.txt`; `overlay_shop_save_*` is
-byte-identical, which is what rules out a VA-aliasing mix-up):
+byte-identical, which rules out a VA-aliasing mix-up):
 
 ```text
 801cf6c0  lbu v1,0x0(a0)   ->  sw 0x1c(a1)    equip +0  ->  record +0x6E2  INT

@@ -228,9 +228,7 @@ are **PsyQ `VagAtr` tone rows**, the 32-byte per-tone attribute records of a
 disc before `bse.dat` was written over its start, and are not part of the
 bank.
 
-The row grid identifies them. Every row start is `≡ 4 (mod 0x20)`, which is
-where a VAB laid out from file offset 4 puts its tone table (`0x04` + `0x20`
-header + `0x800` program table = `0x824`), and the fields are at the `VagAtr` offsets: `+0x08..+0x0B` (`vibW vibT porW porT`) zero on every retail tone,
+The row grid identifies them. Every row start is `≡ 4 (mod 0x20)`. A VAB laid out from file offset 4 puts its tone table at the same alignment (`0x04` + `0x20` header + `0x800` program table = `0x824`), and the fields are at the `VagAtr` offsets: `+0x08..+0x0B` (`vibW vibT porW porT`) zero on every retail tone,
 `+0x0E..+0x0F` the builder's `b1 b2` fill, `+0x10`/`+0x12` the `0x80FF` /
 `0x5FC0` default ADSR pair, `+0x14` the program number stepping once per 16
 rows, and `+0x18..+0x1F` the builder's `00C0 00C1 00C2 00C3` fill. Nothing in a

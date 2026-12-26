@@ -9,8 +9,8 @@ strips that wrapper and exposes a clean ISO9660 view.
 
 ## What it provides
 
-- `raw::RawDisc` - sector-addressed reader. `read_sector(lba)` returns the
-  2048-byte user payload only; the caller never sees raw 2352-byte sectors.
+- `raw::RawDisc` - sector-addressed reader. `read_sector(lba)` returns only the
+  2048-byte user payload of the raw 2352-byte sector.
 - `iso9660` - primary volume descriptor + directory walker. Yields
   `(name, lba, size)` tuples for every file on the disc.
 - `image` - the borrowed-slice reader the browser hosts load a visitor's

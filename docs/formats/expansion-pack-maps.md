@@ -97,9 +97,9 @@ floor neighbour above or to the left, so the map's edges stay level.
 ## The base scene
 
 The map is entered as an ordinary field entry of the base scene with a
-synthetic field layer laid over it. The base scene's VRAM, its geometry pack
-and its sound load as they would for the retail scene, which is what draws the
-map. Its MAN does not: no entry script, NPCs, object binds, shops or encounter
+synthetic field layer laid over it. The base scene's VRAM, geometry pack and sound load
+as they would for the retail scene, and the map is drawn with them. Its MAN does not:
+no entry script, NPCs, object binds, shops or encounter
 table of the base scene's run. With `geometry = "keep"` the base scene's own
 placed objects, decoration cells and ground draw under the map (a retail room with new
 walls and zones); with `"none"` only the map's own ground
@@ -236,9 +236,9 @@ so `solid` is ignored.
 Inside the box, the floor sampler (`World::sample_field_floor_height`, the `FUN_80019278`
 port, and the matching function for the camera) returns the higher of the grid floor and
 the top. The tier grid is untouched: a
-top is not a corner height, so it neither slopes into its neighbours nor
-bends the ground mesh around it, which is why it is a separate surface
-rather than a raised tier ([Tiers are corner heights](#tiers-and-corner-heights)).
+top is not a corner height, so it neither slopes into its neighbours nor bends the
+ground mesh around it. For that reason it is a separate surface and not a raised tier
+([Tiers are corner heights](#tiers-and-corner-heights)).
 The prop's mesh is still drawn on the tile's floor. The modder has to choose a `top` that
 matches the mesh's visible height.
 
@@ -441,8 +441,7 @@ the committed one against the disc. The validator reads it (rows below), and
 the workbench's NPC form lists the borrowed placement's clips by pose,
 measured from the loaded disc. A pose the table names is the vertices'
 shape, not the animator's intent: a placement that is not a figure
-(town01's windmill sails) is classed all the same, which is why the
-validator skips `scenery` NPCs.
+(town01's windmill sails) is classed all the same, so the validator skips `scenery` NPCs.
 
 ## Visible walls
 
@@ -738,8 +737,9 @@ cache is bit-identical to one without it
 (`crates/engine-scene-host/tests/expansion_map_preload_disc.rs`). Since a
 prepared map is a function of the disc, the map's definition and the pack's
 assets alone, a new version of the pack - a hot reload - keeps every prepared map whose
-definition and assets are unchanged; the rest of the cache goes, as does every preparation under way. An
-edit to one map of a pack therefore re-prepares that map and nothing else.
+definition and assets are unchanged; the rest of the cache goes, as does every
+preparation under way. An edit to one map of a pack therefore re-prepares only that
+map.
 Retail scene entry is untouched.
 
 Several results of a map's preparation and of every scene build would be the same on the
@@ -995,8 +995,8 @@ decal can also cover the top of a mesh: the Atrium's pillars have octagonal ston
 on top.
 
 The Sky Gardens Tower's pillars are an example of why: their top faces are
-authored as untextured `G4` primitives with colour `[0, 0, 0]` (the tower's
-pillars run up into a dark ceiling the retail camera never sees over), so
+authored as untextured `G4` primitives with colour `[0, 0, 0]` (the tower's pillars run
+up into a dark ceiling, and the retail camera never rises above it), so
 from the far camera they read as black discs. That is the mesh, not a
 draw fault; a decal over the cap is the fix.
 
@@ -1358,7 +1358,7 @@ retail fog sheets (`HostView::fog_prims`, which both hosts call), projected by t
 field view (`World::expansion_particle_quads`). Its whole life is a pure
 function of the emitter's seed, its index and `World::frame`
 (`map_detail::Emitter::particle`): it has no state and uses no random stream, so particles
-are the same on both hosts and in every run, and a replay never sees them.
+are the same on both hosts and in every run, and they do not affect a replay.
 The kinds are presets of the other fields - embers rise and fade, sparkles
 hang and twinkle, dust drifts, leaves fall and sway, drips fall, smoke
 swells - any of which the file overrides. An emitter `with_lighting`
@@ -1589,8 +1589,8 @@ holding the brightness of the floor above. For a glow far below, use a `rise`
 [light beam](#light-beams) with its foot on the pit's floor.
 The validator holds `to` below `from` and `shade` to `0..=1`.
 
-Boundary detail: a quad is `32` units across (at `resolution = 4`), so a material boundary
-has steps of `32` units, whatever the noise is.
+Boundary detail: a quad is `32` units across (at `resolution = 4`), so a material
+boundary always has steps of `32` units, for any noise setting.
 With `detail = 2` or `4`, a quad whose triangles or corners have different materials is
 divided into `detail x detail` sub-quads. Each triangle chooses its material at its own
 centroid (`TerrainSurface::fine`), so the boundary has steps of `16` or `8` units. The

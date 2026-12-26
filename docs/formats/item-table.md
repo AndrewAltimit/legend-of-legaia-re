@@ -8,8 +8,8 @@ accessories, consumables and key items - one shared 256-entry id space.
 
 The same id space is what a monster record's `drop_item` byte indexes (see
 [`monster-animation.md`](monster-animation.md) / the monster archive's
-[`+0x48`](../subsystems/battle.md) drop field), which is how a raw drop id
-becomes a readable name (`0x79` → `Healing Berry`).
+[`+0x48`](../subsystems/battle.md) drop field), so a raw drop id can be turned into a
+readable name (`0x79` → `Healing Berry`).
 
 <a id="table-base--record-layout"></a>
 
@@ -22,8 +22,8 @@ becomes a readable name (`0x79` → `Healing Berry`).
 | Id range | `0x00..=0xFF` (256 ids) |
 
 The MES `0xC2`/`0xC4` substitution indexes the table by the **name pointer** at
-record `+4` (`PTR_DAT_8007436C = DAT_80074368 + 4`), which is why the name table
-reads as `PTR_DAT_8007436C[id*3]` (three `u32` words: name, type-ptr, …) - but
+record `+4` (`PTR_DAT_8007436C = DAT_80074368 + 4`), so the name table reads as
+`PTR_DAT_8007436C[id*3]` (three `u32` words: name, type-ptr, …) - but
 the record proper starts 4 bytes earlier, at `DAT_80074368`:
 
 | Offset | Type | Field |

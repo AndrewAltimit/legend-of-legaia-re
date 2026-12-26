@@ -21,7 +21,7 @@ Statically-linked PsyQ glue. Trivial to stub in a from-scratch port.
 | `80056688` | `ExitCriticalSection` - `syscall(0)` with `$a0=2`. |
 | `80056738` / `80056748` / `80056758` / `80056768` / `80057014` / `8005ACE8` / `8005ACD8` / `8005BBE8` / `8005FD68` / `8005FD78` | `jr 0xA0/0xB0/0xC0` - PSX BIOS table dispatchers (libapi). Identified targets: `80056728` = `strcat` (A0 0x15); `80056738` = `strcmp` (A0 0x17); `80056748` = `strncmp` (A0 0x18); `80056758` = `strcpy` (A0 0x19, `li t2,0xA0; jr t2; li t1,0x19`) - the name-copy thunk used by `FUN_800560B4` (party-name seed) and `FUN_8001D7F8` (scene-name sync); `80056768` = `strlen` (A0 0x1B); `80057014` = A0 `0x2E` = `memchr` (**not** `rand` - `rand` is A0 `0x2F`, the veneer at `80056798`); `8005ACD8` = `GPU_cw` (A0 0x49); `8005BBE8` = `FlushCache` (A0 0x44); `8005FD68` = B0 0x5B (card init); `8005FD78` = `ChangeClearRCnt` (C0 0x0A). |
 | `80056658` | `TestEvent` BIOS thunk - `jr 0xB0` with `t1=0x0B`. Polls a kernel event handle. |
-| `80056798` | **BIOS `rand`** - `li t2,0xA0; jr t2; li t1,0x2F`, the `A(2Fh)` vector. Returns `(seed >> 16) & 0x7FFF`, the **high** half of the kernel LCG, which is why callers may test its low bits (`rand & 0xF`, `& 7`, `& 0x7F`). A port that hands those tests a raw 32-bit LCG state gets a low nibble of period 16; the fog spawner did. `SCUS_942.54` has no `A(30h)` (`srand`) thunk, so every caller shares one kernel stream; the port's `World::next_rand` is that stream through `bios_rand_shape`, drawn by the field side, while the battle-side ports still draw the raw state. About sixteen hundred `jal` sites in the dump corpus. |
+| `80056798` | **BIOS `rand`** - `li t2,0xA0; jr t2; li t1,0x2F`, the `A(2Fh)` vector. Returns `(seed >> 16) & 0x7FFF`, the **high** half of the kernel LCG, so callers may test its low bits (`rand & 0xF`, `& 7`, `& 0x7F`). A port that hands those tests a raw 32-bit LCG state gets a low nibble of period 16; the fog spawner did. `SCUS_942.54` has no `A(30h)` (`srand`) thunk, so every caller shares one kernel stream; the port's `World::next_rand` is that stream through `bios_rand_shape`, drawn by the field side, while the battle-side ports still draw the raw state. About sixteen hundred `jal` sites in the dump corpus. |
 | `8006B844` | `WaitEvent` BIOS thunk - `jr 0xB0` with `t1=0x0A`. Blocks on a kernel event handle. |
 | `80056698` / `800566A8` / `800566B8` / `800566C8` / `800566D8` / `800566E8` / `800566F8` / `80056708` / `80056718` | BIOS B-vector thunks, `li t2,0xB0; jr t2; li t1,N`. Each sets its own routine number in the delay slot: B `0x32`..`0x36` (`open` / `lseek` / `read` / `write` / `close`), `0x41` (`firstfile`), `0x42` (`nextfile`), `0x43` (`rename`), `0x45` (`erase`), in address order. Same pattern at `8006EE14` / `8006EE24` / `8006EE34` (B0-vector cluster cited from menu/text helpers). |
 | `8006D7A4` | BIOS C0 thunk - `li t2,0xC0; jr t2; li t1,0x3`. Dispatches to C0 vector 0x03 (`ChangeThreadSubFunction`). Called from `FUN_8006D2AC` (audio subsystem init). |
@@ -51,7 +51,7 @@ Statically-linked PsyQ glue. Trivial to stub in a from-scratch port.
 | `8002A880` | Heap bucket drain with coalescing. For bucket index `a0` (bounds-checked against the count at `heap[+0x4]`) it walks the 12-byte-header list at `heap[0] - a0*12` and, per block, unlinks it from its bucket, re-inserts it into the address-ordered free list at `heap[0][+0xC]`, and merges it with whichever neighbour begins at `block + size + 0xC` in either direction. Same `[next, prev, size]` header and same `gp+0x840` descriptor as the allocator `FUN_8002B468` and the free `FUN_8002B584`. `see ghidra/scripts/funcs/8002a880.txt`. |
 | `8002B6C4` | Heap dump diagnostic - three dev-string prints through the on-screen formatter `FUN_8001A068` (headers at `0x80010BE0` / `0x80010C00`, per-block row at `0x80010BEC`) reporting `[start, end-1, size]` for every block on the `gp+0x840` heap's bucket chain (`+0xC`) and then on its address-ordered chain (`+0x0`). Reads the same headers as the three routines above and writes nothing. `see ghidra/scripts/funcs/8002b6c4.txt`. |
 | `80025344` | Actor-flag clear leaf - five instructions clearing bit `0x2` of the actor flags word at `actor[+0x10]`. Called from the actor-template tick `FUN_80025054`. `see ghidra/scripts/funcs/80025344.txt`. |
-| `8005B4B8` | `TransMatrix` - copies a caller-supplied `VECTOR`'s three **32-bit** words into `matrix+0x14/+0x18/+0x1C`, the `long t[3]` tail `FUN_8005B6A8` later uploads as `TR`. It is the step that puts the field camera's live eye trio into the view matrix unscaled and unnarrowed, which is why the trio is in GTE units rather than in the base matrix's units. |
+| `8005B4B8` | `TransMatrix` - copies a caller-supplied `VECTOR`'s three **32-bit** words into `matrix+0x14/+0x18/+0x1C`, the `long t[3]` tail `FUN_8005B6A8` later uploads as `TR`. It is the step that puts the field camera's live eye trio into the view matrix unscaled and unnarrowed, so the trio is in GTE units and not in the base matrix's units. |
 
 ### The entry stub (`80026C28`)
 
@@ -88,7 +88,7 @@ label the trio used to carry was read off vector numbers alone.
 |---|---|
 | `8006EF48` / `8006EF58` / `8006EF68` | Bare BIOS stubs (`li t2,0xb0; jr t2; li t1,N`): B0 `0x4A` `InitCARD`, `0x4B` `StartCARD`, `0x4C` `StopCARD`. |
 | `8006EFD0` | B0 `0x56` `GetC0Table`, reads `C0table[6]` (`ExceptionHandler`), rebuilds a kernel address from the `lui`/`ori`-style immediate pair at `+0x70` / `+0x74`, and copies a 5-word block from `0x8006EF78` to that address `+0x28`. The block is `lui/addiu` + `jr` to `0x8006EF8C` - a jump out into SCUS code. |
-| `8006F088` | B0 `0x57` `GetB0Table`, takes `B0table[0x5B]` (the `ChangeClearPAD` entry - an anchor whose *relative* offsets are BIOS-version-stable) and **swaps** 5 words between `+0x9C8` there and the static block at `0x8006F058`. The shipped block is a `jalr` trampoline to `0x8006F058` itself, so after the swap the kernel calls a buffer holding its own displaced instructions, which fall through into a `0xC8`-iteration busy-wait at `0x8006F070` and `jr ra`. A swap is its own inverse, which is why install and teardown both call it. |
+| `8006F088` | B0 `0x57` `GetB0Table`, takes `B0table[0x5B]` (the `ChangeClearPAD` entry - an anchor whose *relative* offsets are BIOS-version-stable) and **swaps** 5 words between `+0x9C8` there and the static block at `0x8006F058`. The shipped block is a `jalr` trampoline to `0x8006F058` itself, so after the swap the kernel calls a buffer holding its own displaced instructions, which fall through into a `0xC8`-iteration busy-wait at `0x8006F070` and `jr ra`. A swap is its own inverse, so install and teardown both call it. |
 | `8006F118` | B0 `0x56` again, then copies 3 words from `0x8006F180` (zero in the shipped image) over `ExceptionHandler + 0x70..+0x78` - blanking the immediate pair `8006EFD0` reads. |
 
 `FUN_8006EE8C(pad_enable)` is the install veneer (`ChangeClearPAD(0)`,
@@ -139,8 +139,8 @@ the saved-register area at `+8`, read `CAUSE` via `mfc0`. A five-form sweep
 (`FUN_8005BB48`) copies it over `C0table[6]` on every boot, and its copy loop
 names the extent exactly - `t2` = `0x8005BBB0`, `t1` = `0x8005BBE8`, so the two
 leading `nop`s are payload and the address the sweep can see is `0x8005BBB0`,
-eight bytes below the prologue proper. The block is installed; only its interior
-is unreferenced, which is what an entered-by-exception routine looks like.
+eight bytes below the prologue proper. The block is installed; only its interior is
+unreferenced, as expected of a routine that is entered by an exception.
 
 <a id="what-is-left-of-the-scus_94254-code-gap-is-not-code"></a>
 
@@ -151,8 +151,8 @@ With the payload blocks dumped, the executable's byte-denominated
 bytes that fall under the gap classifier's tiny-gap rule (a gap of fewer than
 eight words counts as code without a statistical test), and none of them is an
 un-analysed routine. The classifier recognises both shapes by their bytes and
-reports them as `constant_table` / `psyq_lib_stamp` rather than `code`, which
-is what empties the bytes-derived dump worklist for this image.
+reports them as `constant_table` / `psyq_lib_stamp` rather than `code`, and with them
+removed the bytes-derived dump worklist for this image is empty.
 
 These four are what is left of the **code-classified** gap specifically. The
 image's inter-function alignment - 62 gaps, 344 bytes, every word `nop` - is a
@@ -167,7 +167,7 @@ alignment does not.
 | Window | What the words are |
 |---|---|
 | `0x80026CD4`..`0x80026CE4` | Four identical `0x00200000` words (the 2 MB RAM size) - the `crt0` stack-pointer table [described above](#the-entry-stub-80026c28). The stub reads `0x80026CD8` and ORs in `0x80000000`. Shape `constant_table`. |
-| `0x8005AFA8`, `0x8005DB94`, `0x80060498` | **PSY-Q librarian version stamps**: 8-byte records opening with ASCII `Ps`, then two id bytes (module index + a byte shared per library), then one word shared per library - `50 73 09 0C  DA AE 37 00` at `0x8005AFA8`. Read as instructions, word 0 decodes as a `jal` outside the 2 MB RAM window or a branch past the image and word 1 as an invalid `SPECIAL` encoding, which is how they surfaced as a fake "code" gap. Ten word-aligned instances exist in the image: these three between link modules' function bodies, seven more inside the data segment interleaved with the hardware-register address tables at `0x80078D04`..`0x8007B310`. Shape `psyq_lib_stamp`. |
+| `0x8005AFA8`, `0x8005DB94`, `0x80060498` | **PSY-Q librarian version stamps**: 8-byte records opening with ASCII `Ps`, then two id bytes (module index + a byte shared per library), then one word shared per library - `50 73 09 0C  DA AE 37 00` at `0x8005AFA8`. Read as instructions, word 0 decodes as a `jal` outside the 2 MB RAM window or a branch past the image and word 1 as an invalid `SPECIAL` encoding, so they appeared as a fake "code" gap. Ten word-aligned instances exist in the image: these three between link modules' function bodies, seven more inside the data segment interleaved with the hardware-register address tables at `0x80078D04`..`0x8007B310`. Shape `psyq_lib_stamp`. |
 
 Nothing closes these by dumping. Creating a function over either shape would
 assert an entry point the bytes do not support, which is the failure the
@@ -214,7 +214,7 @@ gap sweeps stop re-flagging them; all are dumped under `ghidra/scripts/funcs/<ad
 | `8003D300` / `8003D320` | `AVSZ3` / `AVSZ4` | Second link copy of the AVSZ pair in the billboard/OT module band (`0x8003Dxxx`); the `8003D320` AVSZ4 variant additionally takes the `ZSF4` scale factor as a fifth argument (`ctc2` cr30). |
 | `8003D368` | `RTPS` (`0x0180001`) | Single-vertex projector: `(vec3*, sxy_out*) -> IR3`. Loads V0, projects, stores packed SXY2, returns the depth. The projector the dev line emitters (`FUN_8001CE34`) call. |
 | `8003D388` | `RTPT` (`0x0280030`) | `RotTransPers3`-shaped triangle projector: three SVECTOR pointers in, three packed-SXY out-pointers, returns IR3 (last vertex depth). Ghidra's auto-analysis splits this entry as `8003d388`/`8003d38c`; the body is one function at `0x8003D388`. |
-| `8003D1A4` / `8003D20C` | none (`ctc2` / `cfc2` cr0..cr7) | **GTE control-word save / restore pair.** `8003D20C` reads control registers 0..7 - the rotation matrix plus the translation vector `TR` - into a 32-byte block at `a0`; `8003D1A4` writes the same eight words back. Every routine that installs its own matrix brackets itself with the pair, which is why a scratchpad block address next to one of them is a saved GTE state rather than a transform. |
+| `8003D1A4` / `8003D20C` | none (`ctc2` / `cfc2` cr0..cr7) | **GTE control-word save / restore pair.** `8003D20C` reads control registers 0..7 - the rotation matrix plus the translation vector `TR` - into a 32-byte block at `a0`; `8003D1A4` writes the same eight words back. Every routine that installs its own matrix brackets itself with the pair, so a scratchpad block address next to one of them is a saved GTE state and not a transform. |
 | `8003D1EC` | none (`ctc2` cr5..cr7) | Loads the translation vector `TR` alone, from three words at `a0`. The `TR`-only half of the pair above. |
 | `8003D254` | none (`ctc2` cr26) | Sets the GTE projection distance `H`: `ctc2 a0,0xd000`, then `jr ra` - three instructions, no frame. The camera snap and the world-map top view both commit `_DAT_8007B6F4` through it. |
 | `80046190` | none | Far-colour read-back: `cfc2` cr21 (RFC) returned. Sits just before the `RotMatrixX` trio. |
@@ -449,8 +449,8 @@ v0,zero,0x80039D64` at `0x80039C8C`). Its jump table `0x80010F38` (guard
 live ones: `0x24` / `0x25` / `0x48` step the cursor by one and continue; the
 option bytes `0x27..0x2A` apply the picker jump and continue; `0x4C` continues
 past `FF` / `FE` sub-bytes; and `0x21` steps past itself and ends. Every other
-byte - a `0x26` jump, any opcode - takes the default and ends with the cursor
-left on it, which is how an NPC talk parks: the next talk starts on that byte
+byte - a `0x26` jump, any opcode - takes the default and ends with the cursor left on
+it. An NPC talk parks this way: the next talk starts on that byte
 ([`script-vm.md`](../../subsystems/script-vm.md)).
 
 The port is `legaia_engine_field::inline_dialogue::talk_dispatch`, called from
@@ -558,9 +558,9 @@ The motion: per frame-delta iteration it adds `actor[+0x88]` into the velocity
 `actor[+0x84]` in whichever direction points at the rest height `actor[+0x8C]`,
 adds that to `actor[+0x80]`, and publishes `+0x80 >> 16`. There is no damping
 term and the rest height is never rewritten, so the rung overshoots and swings
-back - the ping-pong. `actor[+0x9E]` with bit `0x8000` set is a **burst**: run
-`+0x9E & 0x7FFF` single-tick iterations now and clear the word, which is how a
-script phase-offsets one rung against its neighbours.
+back - the ping-pong. `actor[+0x9E]` with bit `0x8000` set is a **burst**: run `+0x9E &
+0x7FFF` single-tick iterations now and clear the word. A script uses it to offset the
+phase of one rung against its neighbours.
 
 Only phase `actor[+0x54] == 1` runs; phase `0` seeds the phase from
 `actor[+0x6C] + 1`. The spawner writes the field VM's sub-op there, so
@@ -604,8 +604,8 @@ against a per-phase duration at `actor[+0xB8 + phase*2]`, bumping the phase
 (`bar = 115 * t / duration[0]`), phase 1 holds at the constant `0x73` = 115,
 phase 2 **opens** (`bar = 115 - 115 * t / duration[2]`), and phase 3 ramps
 nothing at all - it sets flag `0x8` in `actor[+0x10]` and draws a zero-height
-bar. `duration[1]` is read only by the phase-1 boundary test, which is why the
-spawner's three operands are `[close, hold, open]`.
+bar. `duration[1]` is read only by the phase-1 boundary test, so the spawner's three
+operands are `[close, hold, open]`.
 
 **The peak is a blackout, not a letterbox.** Two bars of `0x73` = 115 lines in
 a 224-line screen cover it twice over (they overlap by two scanlines), so the
@@ -667,7 +667,7 @@ These are 2-instruction `jr ra` / nop bodies - likely retail-disabled debug hook
 | `80024C80` | Move-VM op `0x16` body. The opcode is a no-op. |
 | `80024DFC` | Actor-cleanup hook (called from `FUN_8002519C` while freeing an actor). |
 | `8002B93C` / `8002B944` / `8002B94C` / `8002B954` / `8002B974` | Cluster of debug-disabled helpers (each a 2-instruction `jr ra; nop`). `8002B974` is a genuine empty leaf, not a Ghidra phantom. |
-| `8002B934` / `8002B96C` / `8002B984` / `8002B98C` | Four more members of that same `0x8002B9xx` cluster, each an identical 2-instruction `jr ra; nop`. They interleave with the five above at 8-byte spacing, which is what a run of separately-emitted empty library leaves looks like. `see ghidra/scripts/funcs/8002b934.txt`, `8002b96c.txt`, `8002b984.txt`, `8002b98c.txt`. |
+| `8002B934` / `8002B96C` / `8002B984` / `8002B98C` | Four more members of that same `0x8002B9xx` cluster, each an identical 2-instruction `jr ra; nop`. They interleave with the five above at 8-byte spacing, consistent with a run of separately emitted empty library leaves. `see ghidra/scripts/funcs/8002b934.txt`, `8002b96c.txt`, `8002b984.txt`, `8002b98c.txt`. |
 | `80026C18` / `80026C20` | Adjacent 2-instruction `jr ra; nop` leaves in the renderer band. Nothing dispatches through them conditionally - a port implements both as no-ops. `see ghidra/scripts/funcs/80026c18.txt`, `80026c20.txt`. |
 | `8003CC88` | `jr ra; li v0,0` - the "returns zero" variant of the empty leaf, so a caller that tests the result always takes the false branch. `see ghidra/scripts/funcs/8003cc88.txt`. |
 | `8003E7F0` | Reserved sound-path stub (called from `FUN_80017AAC`). |

@@ -215,8 +215,8 @@ dimensions, and every `fb_x`/`fb_y` VRAM placement field (image *and* CLUT
 blocks; the game depends on those coordinates, e.g. the
 [row-479 CLUT sharing](npc-palette.md)) - and whose pixels come from
 caller-supplied RGBA (typically a decoded PNG). Same dimensions + bpp + CLUT
-layout means the output is byte-for-byte the same *size* as the original,
-which is what same-size in-place disc patching requires. This is the encoder
+layout means the output has exactly the same *size* in bytes as the original, as
+same-size in-place disc patching requires. This is the encoder
 behind `legaia-patcher tim-replace` and the ROM-patcher page's texture panel
 (see [`tooling/randomizer/content-art.md`](../tooling/randomizer/content-art.md#texture-replacement)).
 

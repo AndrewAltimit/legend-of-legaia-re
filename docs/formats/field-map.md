@@ -141,17 +141,16 @@ entered to play a script.
 That acceptance is gated on **the object table and the collision grid both
 being entirely zero**. Without that condition the test is too weak: an all-zero `0x12` -byte
 window is a statement about 18 bytes, and entries 63 / 71 / 701 - TMD-stream
-entries with a fully populated collision grid - satisfy it by accident. Pairing
-the zeroed header with an empty field is what makes the escape hatch a
-statement about the file.
+entries with a fully populated collision grid - satisfy it by accident. The exception
+therefore also requires an empty field, so that it describes the whole file.
 
 <a id="byte-statistics-do-not-identify-it"></a>
 
 ### Byte statistics
 
-Nothing about the byte statistics of a field map says "content". The four
-regions are sparse by construction - a small map leaves most of two `128 x 128`
-grids at zero - so a statistical classifier scatters these entries across
+Nothing about the byte statistics of a field map says "content". The four regions are
+always sparse (a small map leaves most of two `128 x 128` grids at zero), so a
+statistical classifier scatters these entries across
 `mostly_zeros` (a *placeholder* verdict, which is the wrong answer for the file
 that carries every scene's collision data) and `unknown_low_entropy`, with a
 handful of the densest landing in `unknown_other`. Only the fixed size and the trigger-block test separate them from padding.

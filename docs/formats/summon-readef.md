@@ -178,9 +178,7 @@ The applier reads the byte back signed (`lb`) precisely to test that bit:
 ```
 
 (`FUN_801F12D0`, from `overlay_muscle_dome_801f12d0.txt` - see the dump warning
-in [Tooling](#tooling).) The code for `base+2` and `base+3` starts at `801f1664` and `801f1788`; `801f1678` / `801f179c` are its `addiu a0,a0,2` / `addiu a0,a0,3`. All four arms funnel into one `jal 0x80055b4c`, at
-`0x801F17A0`, which is why an address sweep for the staging call returns a
-single hit inside this routine rather than one per arm.
+in [Tooling](#tooling).) The code for `base+2` and `base+3` starts at `801f1664` and `801f1788`; `801f1678` / `801f179c` are its `addiu a0,a0,2` / `addiu a0,a0,3`. All four arms funnel into one `jal 0x80055b4c`, at `0x801F17A0`, so an address sweep for the staging call returns a single hit inside this routine, not one per arm.
 
 ## The low-band aux-slot consumer
 
@@ -358,8 +356,7 @@ summon overlay modules (PROT 0903..0934) call the damage roll
 never the caster's element and never a spell-table field. Across the
 corpus the byte matches the spells' known elements (Burning Attack = 2
 fire, Sonicsizer = 3 wind, Hell's Music = 6 dark, ...), and the
-Evil-Seru-Magic body (`^H Juggernaut`) carries **7 = non-elemental**,
-which is why player ESM damage matches no elemental guard. Confirmed in the running game: a Gimard cast calls `FUN_801DD0AC(_, 7, target)` and reads the element from the installed Burning Attack record, while the acting character (`ctx+0x13`) is still the caster
+Evil-Seru-Magic body (`^H Juggernaut`) has **7 = non-elemental**, so player ESM damage matches no elemental guard. Confirmed in the running game: a Gimard cast calls `FUN_801DD0AC(_, 7, target)` and reads the element from the installed Burning Attack record, while the acting character (`ctx+0x13`) is still the caster
 (`scripts/pcsx-redux/autorun_element_attribution_trace.lua`).
 
 `FUN_801F19EC` then passes the TMD and texture pool to `FUN_80055468`, which also installs the meshes and textures of the [monster archive](../formats/monster-animation.md), and makes the summon creature a battle actor (`FUN_80024C88`
@@ -399,10 +396,9 @@ summon visual).
 #### The seven big summons
 
 Each row's id is pinned by two independent reads of its own actor record: the
-inline ASCII attack name at `rec[0]`, and the element byte at `+0x1D`. Both
-agree with the curated summon table in
-[`gamedata.md`](../reference/gamedata.md), which is what makes the labelling a
-measurement rather than an ordering assumption. Mirrored at
+inline ASCII attack name at `rec[0]`, and the element byte at `+0x1D`. Both agree with
+the curated summon table in [`gamedata.md`](../reference/gamedata.md), so the labels
+are measured and do not rest on an assumption about the order. Mirrored at
 `engine-effects::summon::BIG_SUMMONS`; asserted by `summon_view_real`.
 
 | Spell id | Summon | Attack name (`rec[0]`) | Element (`+0x1D`) |

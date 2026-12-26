@@ -454,8 +454,8 @@ The art record's `anim_index` byte selects the animation record played when the
 art fires, indexing a per-character animation table. Slot `0` is always Spirit
 and slot `3` always Art Starter; some slots are holes. Most records reference
 one anim slot; a few (Hurricane Kick on Noa) use the `anim_extra` bytes to
-chain into a continuation slot. The schema places `anim_index` at record offset
-`+16`, which is where the confirmed layout has the name field - see the
+chain into a continuation slot. The schema places `anim_index` at record offset `+16`,
+but the confirmed layout has the name field there - see the
 [prefix note](#fixed-prefix).
 
 API: [`legaia_art::art_anim_name(character, anim_index)`](../../crates/art/src/tables.rs).

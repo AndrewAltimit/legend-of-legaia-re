@@ -13,10 +13,10 @@ with the committed clip's header byte `+0x87` as its argument, whenever that
 byte is non-zero; its other store - `ctx[+0x6DA] = (rand() % 2) * 0x800 +
 0x280` with `ctx[+0xD] = 0` - has stricter conditions (`0x8004E25C..0x8004E280`: the byte
 is `2`, the previous commit's `ctx[+0x243]` was not `2`, and `ctx[+0x13] < 3`), which are
-true at the party attacker's first swing-clip commit. So a row holds
-two alternative offsets and retail coin-flips between them at each such
-commit, which is why the same swing frames from two visibly different
-angles on successive turns. `FUN_801D5854` forces the column to `0` when the
+true at the party attacker's first swing-clip commit. A row therefore has two
+alternative offsets, and retail picks one at random at each such commit, so the same
+swing can be framed from two visibly different angles on successive turns.
+`FUN_801D5854` forces the column to `0` when the
 acting character id is `3` (`0x801D6A5C`).
 
 Parser: `legaia_game_tables::battle_attack_camera_table`. Engine side:

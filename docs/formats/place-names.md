@@ -231,8 +231,7 @@ the latch, not per frame.
   relocation work: the partition record-offset tables and the header's
   `u24_at_28` both address the region *before* section 0, and sections 3..5 are
   reached by walking the chain (`next = section + 3 + length`), so rewriting
-  section 2's length prefix relocates every later section - including the site-2
-  trailer - correctly by construction. The MAN's **decompressed size** must be updated, which is stored only in the scene bundle's descriptor
+  section 2's length prefix relocates every later section correctly, including the site-2 trailer. The MAN's **decompressed size** must be updated, which is stored only in the scene bundle's descriptor
   word: rewrite it with `scene_asset_table::encode_size_word` alongside the
   re-packed stream.
 - The **shared cap is 23 characters**, the smallest of the three limits (site 2's

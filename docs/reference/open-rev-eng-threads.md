@@ -145,8 +145,7 @@ checking. Older corrections leave this list and keep their row in the
   ([settled](re-settled-threads/field/camera-render.md#threads)).
 - Party leader swap: a script can swap the leader without a button press. The swap controller
   `FUN_801D27E0` had been read as reacting only to the Square button. Its state-0 case also
-  responds to the leader's presence flag while a script is running (`0x801D294C..0x801D2990`),
-  which is how `nilboa`'s tunnel ending and its Delilas intro change the leader ([the leader's
+  responds to the leader's presence flag while a script is running (`0x801D294C..0x801D2990`), and `nilboa`'s tunnel ending and its Delilas intro change the leader through it ([the leader's
   flag](../subsystems/cutscene/script-helpers.md#a-script-hands-control-on-by-raising-the-leaders-flag)).
 - Light beams in the dance hall: the error over the stage sign came from the draw order. The
   earlier reading attributed it to the pass that draws the beams. A packet-by-packet comparison

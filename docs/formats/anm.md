@@ -205,7 +205,7 @@ The driver reads four header bytes (`ghidra/scripts/funcs/800204f8.txt`): the bo
 
 ### Unread header words
 
-The clip driver `FUN_800204F8` reads the header's `+0`, `+1`, `+2` and `+6` and nothing else
+The clip driver `FUN_800204F8` reads only the header's `+0`, `+1`, `+2` and `+6`
 (`ghidra/scripts/funcs/800204f8.txt`), and the blender reads entries, not the header. A sweep of
 the dump corpus for any load off an actor's bound clip `+0x4C` finds no read of `+4`, `+5` or
 `+7`. A read watch agrees at run time: over the marker and high byte of the party bank's 23

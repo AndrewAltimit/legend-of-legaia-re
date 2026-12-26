@@ -43,8 +43,9 @@ In that case it only records the new tile as handled. Once the notice is dismiss
 standing on the trigger tile, and only a fresh crossing fires a trigger. The trigger has been
 skipped, and the player walks on.
 
-Only Incense lets a player set the lock on a chosen frame of free walking. The remaining time goes
-down only while the player moves, which is why a fixed walking route reproduces the skip.
+Only Incense lets a player set the lock on a chosen frame of free walking. The
+remaining time goes down only while the player moves, so a fixed walking route
+reproduces the skip.
 
 ### Mechanism
 

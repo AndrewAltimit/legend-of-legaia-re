@@ -1,7 +1,7 @@
 # legaia-asset
 
-The home of the `asset` command-line tool, and nothing else: the package has
-no library target, so no crate can depend on it. Each subcommand is a thin
+The `asset` command-line tool. The package has no library target, so no crate can
+depend on it. Each subcommand is a thin
 driver over the crate that owns the format it reads.
 
 | Crate | Holds |

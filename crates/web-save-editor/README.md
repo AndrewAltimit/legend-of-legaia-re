@@ -22,9 +22,9 @@ id for them).
 
 ## Edit rules
 
-- An edit writes its own field and the block's additive checksum, and
-  nothing else - except a party member's level, HP and MP, whose copy in the
-  load screen's save summary follows when that copy agreed with the record.
+- An edit writes its own field and the block's additive checksum. For a party member's
+  level, HP and MP it also updates the copy in the load screen's save summary, when
+  that copy agreed with the record.
   `save_editor_diff` counts every changed byte outside those; the page shows
   the count.
 - An edit outside the game's range is refused. Out-of-range values already in

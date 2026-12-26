@@ -70,8 +70,8 @@ sound test, each song under the place or scene it plays in
 filler are not listed. A song on the disc is a score and an instrument bank, so
 opening one performs it off the UI thread (`music::render`): once through on
 the `legaia-engine-audio` SPU and sequencer, to its end or to where it starts
-over. The result is plain PCM, which is what gives it a length, the
-[transport row](#the-audio-transport)'s slider and *Save as WAV...*
+over. The result is plain PCM, so it has a length, and the
+[transport row](#the-audio-transport)'s slider and *Save as WAV...* work on it
 (`Ctrl+E`). *Show in Browse* opens its archive entry, where the instruments
 play one by one. An extracted folder has the songs too; the movies and voice
 need the disc image.

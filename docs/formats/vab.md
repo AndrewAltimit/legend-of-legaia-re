@@ -64,8 +64,8 @@ stream entry
 header_part_len + body_len == VabHdr.fsize
 ```
 
-`header_part_len + body_len == VabHdr.fsize`, which is what identifies the body
-chunk: it is the one whose payload length is `fsize - header_part_len`, which the container states.
+`header_part_len + body_len == VabHdr.fsize` identifies the body chunk: it is the one
+whose payload length, stated by the container, is `fsize - header_part_len`.
 
 The law holds on all 424 retail VABs for the leading header, and the two-chunk
 carriage is asserted over every top-level VAB by the disc-gated
@@ -143,7 +143,7 @@ The 128-slot `ProgAtr` table is indexed by **program number** - the value a SEQ 
 
 Retail computes the mapping once at VAB open: `FUN_80068D94` (`SsVabOpenHead`) walks the full ProgAtr table writing the running used-program count into each entry's `+8` reserved word, and the program-change `FUN_80068B98` reads that byte back as the page index (the open also stashes each VAG's SPU address `>>3` into the ProgAtr `+0xC`/`+0xE` reserved slots).
 
-The distinction is load-bearing on this disc: 66 of the 218 wrapped PROT-entry banks - 43 of the 77 `music_01` banks - author *sparse* (non-contiguous) used-program sets, so indexing the packed pages with the raw program number mis-tones or silently drops most of their programs. The engine expands the pages into slot space at upload (`engine-audio::VabBank::upload`); the law is asserted corpus-wide by the disc-gated `engine-audio/tests/real_vab_program_mapping.rs`.
+The distinction matters on this disc: 66 of the 218 wrapped PROT-entry banks - 43 of the 77 `music_01` banks - author *sparse* (non-contiguous) used-program sets, so indexing the packed pages with the raw program number mis-tones or silently drops most of their programs. The engine expands the pages into slot space at upload (`engine-audio::VabBank::upload`); the law is asserted corpus-wide by the disc-gated `engine-audio/tests/real_vab_program_mapping.rs`.
 
 Retail quirk: the count is stored *before* the check whether the slot is used, so a program change to an unused slot selects the next used slot's page, with the unused slot's own `ProgAtr` mvol/mpan. The engine does the same.
 

@@ -190,8 +190,9 @@ captions have a typed-in position too; the next section lists them.
 ### Verifying it
 
 Break on `0x801F751C` during a Lippian Flute cast (it only runs on the failed roll): `a2 =
-0x801F69D8`, `a3 = 0x64`. Or log `a2` / `a3` at `0x8003541C` for the whole cast: three hits with X =
-126, 119 and 100, which is what the injected cast logged. Changing the halfword at `0x801F7508` from
+0x801F69D8`, `a3 = 0x64`. Or log `a2` / `a3` at `0x8003541C` for the whole cast: the
+injected cast logged three hits, with X = 126, 119 and 100. Changing the halfword at
+`0x801F7508` from
 `0x0064` to `0x0079` before that phase runs centres the caption.
 
 On the Japanese disc the equivalent check is a breakpoint on the register call after `0x801FA900`;

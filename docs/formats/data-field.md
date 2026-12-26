@@ -70,7 +70,7 @@ Every clean stream ends inside the last `0x800`-byte sector of its entry, and th
 
 ## Entry 0892 (`card_data`)
 
-Extraction entry `0892` is the only retail match for the `data_field_truncated` class, and the match is false. The entry's first three words are an [`container-formats::pack`](pack.md) header - `count = 2`, `word_offsets = [3, 0x208B]` - and the streaming reader takes those three words for chunk headers of type `0x00` and sizes 2, 3 and 8331, which walks it to `+0x2094`, inside the first member's pixel data, where the next word declares a body far past the entry. Nothing in the entry is a `[u32 type_size]` chunk. The entry is 33 sectors, 67,584 bytes; the `toc[p+5] - toc[p+3] + 4` expression gives 5977 sectors for it, which is where a "12 MB" reading comes from.
+Extraction entry `0892` is the only retail match for the `data_field_truncated` class, and the match is false. The entry's first three words are an [`container-formats::pack`](pack.md) header - `count = 2`, `word_offsets = [3, 0x208B]` - and the streaming reader takes those three words for chunk headers of type `0x00` and sizes 2, 3 and 8331, which walks it to `+0x2094`, inside the first member's pixel data, where the next word declares a body far past the entry. Nothing in the entry is a `[u32 type_size]` chunk. The entry is 33 sectors, 67,584 bytes; the `toc[p+5] - toc[p+3] + 4` expression gives 5977 sectors for it; any "12 MB" reading comes from that expression.
 
 ### What the runtime does
 

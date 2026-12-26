@@ -114,8 +114,8 @@ The individual pieces (`gold_shop_screen`, `shop_window_draws`,
 `sell_detail_window_draws`, `recipient_window_draws`, `prize_window_draws`,
 `fallback_panel_draws`, `banner_stage_draws`, ...) are public for tests and
 tooling. The shared pens, window ids, renderer VAs and window-39 labels are
-the crate's constants; no host keeps a copy, which is why the UI host-drift
-gate (`scripts/ci/check-ui-host-drift.py`) credits a builder called here to
+the crate's constants; no host keeps a copy, so the UI host-drift gate
+(`scripts/ci/check-ui-host-drift.py`) credits a builder called here to
 each host that calls one of the crate's entries (`shop_overlay_frame`,
 `battle_hud_frame_draws`, `battle_sprite_layer`,
 `field_menu_root_draws`, `field_menu_sub_draws`, `battle_text_layer`,

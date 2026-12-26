@@ -22,9 +22,8 @@ round. Hosts and tests name its modules directly
 
 These modules name each other, the MES interpreter (`legaia-mes`) and the
 dialog font's layout (`legaia-font`) - no other engine crate, and nothing in
-the menu front end. No menu module names them either: the dialog pager and
-the pause / shop / save screens share no state, which is what makes this a
-leaf.
+the menu front end. No menu module names them either: the dialog pager and the pause /
+shop / save screens share no state, so this crate is a leaf.
 
 What stays above: the *stepping* of the inline-dialogue and cutscene-timeline
 contexts lives on `engine-core`'s `World`, which holds the field host borrow.

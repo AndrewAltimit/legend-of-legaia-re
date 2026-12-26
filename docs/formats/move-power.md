@@ -229,7 +229,7 @@ the target, `0x801E0E00..0x801E0F60` on the hand-over and
 | bit 7 set, `!= 0xFF` | **2D-sprite space**: `id & 0x7F` to `FUN_801dfdf0` → the `efect.dat` `pack1` billboard ([effect.md](effect.md)). `FUN_801DFDF8` treats two ids specially: pack1 `0x04` → `0x801F5D90` and `0x13` → `0x801F5CF8`, which are move-VM programs that trigger a burst, not pack1 scripts | the same |
 | `0xFF` | no effect; on each frame of the countdown after landing, one streak ribbon at the slot | no effect; on each frame of the flight, one streak ribbon at the front of the slot (`0x801E1284..0x801E12D8`) |
 
-No retail flight list has a byte in `0x64..=0x7F`. The only flash is in record 3's landing list (`0x28, 0x64, 0x9D`). The ribbon code reads all four bytes, whatever their order, so a list of four `0xFF` (records `0x11`, `0x18`,
+No retail flight list has a byte in `0x64..=0x7F`. The only flash is in record 3's landing list (`0x28, 0x64, 0x9D`). The ribbon code reads all four bytes in any order, so a list of four `0xFF` (records `0x11`, `0x18`,
 `0x1F`, `0x28`) draws four ribbons a pass.
 
 Ids `0x0A`, `0x2D` and `0x2E` also store the effect's handle in `ctx+0x1028` and set the per-frame movement at `ctx+0x1184`, so the effect follows the actor.

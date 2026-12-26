@@ -130,8 +130,7 @@ mastering - see [pal-localizations.md](../tooling/pal-localizations.md)).
 
 A scene's TMD [pack](pack.md) poses the relocation question in its simplest
 form, and the answer is the opposite of the MAN's: **nothing outside the pack
-holds a byte offset into it**, so growing a member costs a rebuild of the pack
-entry and nothing else.
+holds a byte offset into it**, so growing a member only requires rebuilding the pack entry.
 
 The example is the NPC mesh pack of the Nivora Ravine duel scene, PROT entry `0639`, which a `Flag(0x0A)` descriptor loads from the block's `+4` slot
 ([scene-bundles.md](scene-bundles.md#a-flag-descriptor-streams-an-extra-file)).

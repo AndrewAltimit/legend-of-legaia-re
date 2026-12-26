@@ -16,9 +16,8 @@ Every output implements [`AudioSink`](src/sink.rs): the native `AudioOut`
 (cpal), the browser's `WebAudioOut` and the headless `TestAudioSink` all
 drive one `StreamResampler` mix core and differ only in how they lock it.
 The control surface (sequencer attach / swap / pause, XA streams, mute,
-mono, the SPU) is written once as provided methods over
-`AudioSink::with_core`, which is what lets `legaia-engine-session`'s
-director run unchanged on either play host.
+mono, the SPU) is written once as provided methods over `AudioSink::with_core`, so
+`legaia-engine-session`'s director runs unchanged on either play host.
 
 `AudioOut` also carries three output-side switches: `set_mono` (the retail
 options screen's Stereo/Monaural row: libsnd's per-voice fold, the CD input
@@ -123,9 +122,8 @@ Capture, diff and the retail side are documented in
 
 `AudioOut` is the only handle that carries the BGM half of the mixing core
 (attach / pause / crossfade / swap), and opening one needs a real output
-device - so a headless test could not tick the mixer at all, which is what
-left the SFX enqueue, the VAB upload and the sequencer's voice allocator
-without a test-side host.
+device - so a headless test could not tick the mixer through it, and the SFX enqueue,
+the VAB upload and the sequencer's voice allocator could not be tested.
 
 [`test_sink::TestAudioSink`](src/test_sink.rs) covers that case. It holds the
 same `StreamResampler` as the cpal callback and drives it by pulling

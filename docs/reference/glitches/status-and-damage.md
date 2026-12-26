@@ -428,7 +428,7 @@ monster's ATK, defence and INT above the record values, and it writes the raised
 base as well. From the first frame of every boss fight the base no longer equals the record, so
 the debuff code concludes the stat has already been lowered and prints "No effect.".
 
-Speed and MP are not boosted, which is why those two side effects still work on bosses.
+Speed and MP are not boosted, so those two side effects still work on bosses.
 
 The boost is in the USA executable only. The Japanese (`SCPS_100.59`) and French (`SCES_019.44`)
 loaders go from the stat copy straight to the spell-list loop, and both have the same

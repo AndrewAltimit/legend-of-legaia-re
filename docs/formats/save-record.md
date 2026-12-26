@@ -201,9 +201,9 @@ battle-actor `+0x1DF..+0x1EF` and `FUN_801DA59C` writes the live window back
 `overlay_battle_action_801da59c.txt`).
 
 Both routines address the strings off the live-state window rather than the
-record - `0x80084140 + slot*0x414 + 0x76F` and `+0x77F`. The record base sits
-`0x5C8` bytes into that window, which is what makes them record-relative
-`+0x1A7` and `+0x1B7`. The same delta puts the performed-Super mask's
+record - `0x80084140 + slot*0x414 + 0x76F` and `+0x77F`. The record base is `0x5C8`
+bytes into that window, so relative to the record they are `+0x1A7` and `+0x1B7`. The
+same delta puts the performed-Super mask's
 `+0x75D` at record `+0x195`, the sixteenth displayed-skill slot.
 
 Which band is read or written depends on the acting actor's action gauge: `sltu(+0x156, +0x154)` - base gauge strictly below live

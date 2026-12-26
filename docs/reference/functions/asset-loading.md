@@ -95,8 +95,8 @@ town01 (Rim Elm) entry.
 `FUN_8001E890` re-seeds it at `0x8001EB10..0x8001EB20` to
 `pack_count + DAT_8007B824` - one past the player pack it has just registered
 into `DAT_8007C018` through `FUN_80026B4C`. So the word is the **first pool id
-the scene's own models take**, not a kingdom-specific prefix: the field-load
-reset is what makes the re-seed unconditional for every scene. Both consumers
+the scene's own models take**, not a kingdom-specific prefix: because of the field-load
+reset, the re-seed happens for every scene. Both consumers
 of the id space split at `0xF0` against this word and `DAT_8007B824`; the
 split, the measured values and the pool's composition are in
 [`model_bank.rs`](../../../crates/engine-scene/src/model_bank.rs).
@@ -130,12 +130,10 @@ Nothing in the loader bounds the top of the band it can page in: the index is
 `a0 + 895` and the only clamp anywhere is whatever a caller applies first. That
 matters for the two highest images, because the one site that reaches them,
 `0x8005269C`, passes `_DAT_8007B64A + 71` - so selector byte `2` and `3` page in
-PROT `0968` and `0969` respectively, while `0` skips the load entirely. Those
-two entries are therefore reachable content rather than orphans, and what writes
-the selector is settled: the field entity tick `FUN_801DA51C` clears it at
+PROT `0968` and `0969` respectively, while `0` skips the load entirely. Those two
+entries are therefore reachable. The field entity tick `FUN_801DA51C` clears it at
 `0x801DA69C` and raises `1` at `0x801DA6A8` under system flag `0x19`, while
-battle latches `3` at `0x801E6D2C`. Every access is `gp`-relative, which is why
-an absolute-address sweep reported none
+battle latches `3` at `0x801E6D2C`. Every access is `gp`-relative, so an absolute-address sweep reported none
 ([settled](../re-settled-threads/battle.md)).
 
 ### `8003EF14`

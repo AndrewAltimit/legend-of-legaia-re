@@ -68,8 +68,7 @@ a **frameless leaf** has no prologue, so nothing in the scan names it. The head
 jump table lists such routines, and a table word is the stronger evidence of the
 two - a routine reached only through a table is still a routine.
 
-PROT 0949 is the worked case, and it is also a worked case for reading the
-consumer's pointer-forming instruction rather than counting table words.
+PROT 0949 is an example. It also shows why the table's bounds should be read from the consumer's pointer-forming instruction and not from a count of table words.
 The spawn routine `FUN_801F75BC` checks its index with `sltiu v1, a1, 0x8` and uses a table at `0x801F69F0`, six words after the start of the image. Its table therefore has eight entries, `0x801F69F0..0x801F6A10`. Entry 0 is `0x801F761C`, inside the spawn routine; entries 1..7 are seven 20-byte functions without a frame at `0x801F7630 + (i-1)*0x14`.
 
 The eight entries change the target actor in eight steps: `actor[+0x0C]` (the tint blend) goes from `0x200` to `0x1000`, and `actor[+0x21D]` (the anim rate) from `7` to `0`. Frame matching finds none of the seven, so their 140 bytes look like data. They are code: see

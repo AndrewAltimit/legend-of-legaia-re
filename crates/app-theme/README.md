@@ -68,8 +68,8 @@ which an unticked check box all but vanishes into the panel, and weak text
 (hints such as the start page's drop line) is `ink_faint`, where egui's own
 alpha-faded grey fell under 3:1. A hint is text a player is meant to read
 (the launcher's key reminder, a folder line, a drop hint), so `ink_faint`
-holds WCAG AA's 4.5:1 like the other text inks; it stays a visible step below
-`ink_dim`, which is what marks it as a hint.
+holds WCAG AA's 4.5:1 like the other text inks. It is a visible step fainter than
+`ink_dim`, so a reader can tell a hint from ordinary text.
 
 Key names are `info` (`chrome::KEY`) in all three programs: the launcher's
 Controls panel, Explorer's shortcut list and the play window's `F12` panel.

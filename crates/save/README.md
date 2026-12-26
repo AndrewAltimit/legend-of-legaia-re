@@ -177,8 +177,8 @@ questions against a real card, read-only.
 
 **Two writers, because there are two shapes.** A caller holding a *list* has
 no slot coordinate, so `write_retail_inventory` lays it in through
-`compose_window` - retail's own add + normalize - which is what makes it
-representable: the engine's uncapped grants can bank more than the 99 retail
+`compose_window` - retail's own add + normalize. A raw list may not be representable in
+the save: the engine's uncapped grants can bank more than the 99 retail
 clamps at, and nothing else folds two stacks of one id or drops an `id == 0`
 phantom. A caller holding the *array* has the slot order already, and
 `write_retail_item_window` writes it verbatim, holes included; running it

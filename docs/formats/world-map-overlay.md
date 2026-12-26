@@ -750,8 +750,8 @@ Entries `[0..91]` are valid TMDs; `[92..]` are left over from the previous scene
 ### Disc-side source of `[0..4]`
 
 The five character-mesh TMDs come from **PROT entry 0874**, section 0.
-Extraction index 874 is raw TOC index `0x36C` (876), which is what the
-CDNAME `player_data` define and the dev path `data\field\player.lzs` name
+Extraction index 874 is raw TOC index `0x36C` (876), the number named by the CDNAME
+`player_data` define and the dev path `data\field\player.lzs`
 ([`cdname.md`](cdname.md#numbering-space)). Extraction entry 0876 is a
 different file (a VAB + TIM_LIST + SEQ stream with no TMDs).
 [`character-mesh.md`](character-mesh.md) owns this container; the summary

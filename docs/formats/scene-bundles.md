@@ -448,7 +448,7 @@ The rate of records that open with a transform node indicates quality but does n
 - `detect_structural` matches **101** entries with zero false positives: 100 at slot 2 of a CDNAME block, the exception being `other4 + 1`.
 - 23 of the 101 sit under the rate floor. `geremi` / `tunnela` / `tunnelb` / `edson` have a rate of zero: no transform-node record at all.
 - `count == 1` is excluded because the test reduces to "the second `u16` is 4", byte-identical to a [`bse_bank`](bse-dat.md) header; both retail `bse_bank` entries match it.
-- `Scene::find_event_scripts` also uses position: it falls back to the positional read on the entry immediately after a `scene_v12_table` and before the bundle, which is how `edteien`'s two-record prescript is found.
+- `Scene::find_event_scripts` also uses position: it falls back to the positional read on the entry immediately after a `scene_v12_table` and before the bundle. `edteien`'s two-record prescript is found this way.
 - Detection runs after `scene_scripted_asset_table` and `scene_asset_table`.
 
 Pinned by the disc-gated `scene_event_records_word_aligned_real` and `prescript_move_stager_records_real` (78 entries / 1855 records, all valid stager-kind leads). `scene_event_scripts::move_stager_records` parses the records as `summon_overlay::SummonPart`; `record_words` returns the raw words.

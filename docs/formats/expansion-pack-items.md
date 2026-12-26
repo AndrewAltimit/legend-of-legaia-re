@@ -27,7 +27,7 @@ Pack items therefore do not use retail ids. The engine keeps pack items in their
 | Worn gear | The record's eight equipment bytes, `+0x196..+0x19D` ([save-record.md](save-record.md)) | `ItemProgress::worn`, `(roster slot, equipment byte)` -> key |
 | Saved in | The SC block | The pack's expansion block, tail record `4` |
 
-Neither retail structure ever contains a pack item, which is what keeps a retail save's bytes and a no-pack session untouched. The disadvantage is that a pack item works only where the engine has support for it, as listed below; the retail pause menu's Items and Equip screens do not list pack items, and the pack item screen does.
+Neither retail structure ever contains a pack item, so a retail save's bytes and a session without a pack are unchanged. The disadvantage is that a pack item works only where the engine has support for it, as listed below; the retail pause menu's Items and Equip screens do not list pack items, and the pack item screen does.
 
 ### Battle aliases
 

@@ -21,7 +21,7 @@ The header sits at file offset `0x000` in both retail archives. `detect_header` 
 
 ## TOC
 
-`toc[]` is the `u32` array that starts at `+0x08`, so the `header_sectors` word is also `toc[0]`. Both readings hold by construction: the first LBA row is the first content sector, which is the sector right after the TOC. `detect_header` uses the word as a sector count to size its TOC read; retail's resolver indexes from `toc[2]` upwards and never reads it as a size.
+`toc[]` is the `u32` array that starts at `+0x08`, so the `header_sectors` word is also `toc[0]`. Both readings are always correct, because the first LBA row is the first content sector and that sector comes right after the TOC. `detect_header` uses the word as a sector count to size its TOC read; retail's resolver indexes from `toc[2]` upwards and never reads it as a size.
 
 ```
 file word:   0        1          2        3        4        5      ...    1237

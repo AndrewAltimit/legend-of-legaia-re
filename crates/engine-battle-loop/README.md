@@ -44,8 +44,8 @@ re-export them.
 
 ## Crate boundary
 
-A step belongs here when it reads or writes `BattleState` or `CastFxState` and
-nothing else. A step that also needs the actor table, the party, the disc
+A step belongs here when `BattleState` and `CastFxState` are the only state it reads or
+writes. A step that also needs the actor table, the party, the disc
 tables, the RNG, the audio queues or the action SM's context stays an
 `impl World` in `engine-core`: an inherent `impl` has to sit beside its type,
 and most of the battle loop reaches several of those at once, so the loop

@@ -70,7 +70,7 @@ The render chain that gets the POLY_FT4 batch from the per-frame SCUS dispatch i
 | `0x801F8968` (PROT 0901) | **Overlay-mode handler table**, twenty words indexed by the same per-prim kind the SCUS table uses - [details ↓](#overlay-mode-handler-table-at-0x801f8968). Slots `0..7` are zero, `8..11` are the SCUS emitters `0x8004409C` / `0x8004423C` / `0x80044434` / `0x800445B0`, and `12..19` are the eight leaves in the order `7644`, `7838`, `7F78`, `8198`, `7AA4`, `7CCC`, `8454`, `8690`. |
 | `80044798` (SCUS) | **Cluster-A primitive off-screen reject test.** Shared helper `jal`'d by the per-prim handlers in the `0x80043390` dispatcher band after RTPT projection. Reads the three projected screen-XY GTE FIFO regs `SXY0/SXY1/SXY2` (cop2 `0x6000/0x6800/0x7000`, sign-extended `>>16`) plus a fourth coord pre-loaded in `s3`; returns `1` in `s3` only when all four corners lie past one edge of the 320x240 frame, else `0`: a quad straddling an edge is kept ([details](../../subsystems/renderer.md#per-prim-dispatch-table-fun_80043390)). Callers (`FUN_800445B0`, `FUN_80044C14`, …) skip the GP0 emit when it returns nonzero. (Ghidra's decompiled C drops the `s3` return - read the disassembly.) `see ghidra/scripts/funcs/80044798.txt`. |
 | `80044C14` (SCUS) | **Cluster-A kind-16 `POLY_G4` (gouraud quad) handler** (bank-1/2 variant; `0x80043390` band, cmd stride `0x14`, GP0 stride `0x20` = 7-word packet). Per command word reads two packed vertex indices (low `& 0x7FF8`, high `>>0x10`) into the `param_3` vertex pool, runs RTPT (cop2 `0x280030`), backface-tests SZ vs `in_t2-0x2D8`, derives a fog/depth value, `jal`s `FUN_80044798` for the off-screen reject, then emits the GP0 packet at the pool cursor and advances it `0x20`; the tail dispatches the next command through the shared `0x80043614` handler table. See [`formats/world-map-overlay.md`](../../formats/world-map-overlay.md) kind-16 row. `see ghidra/scripts/funcs/80044c14.txt`. |
-| `80045BB4` (SCUS) | **Cluster-A kind-19 quad handler, subtractive bank (bank 3)** - the last arm of the per-prim dispatch table and the only one that had never been dumped. Frameless, 1272 bytes: it opens by materialising four packed `(u, v)` texture-page words into the `t2`-relative scratch window at `-0x2B4..-0x2A8`, runs the same RTPT / backface / `jal FUN_80044798` reject as its sibling banks, and ends in `j 0x80045E54` rather than `jr ra` - which is why the gap census reads its middle as two interior runs. Its address is the twelfth and last word of the **bank-3 handler table at `0x8007668C`** (kinds 8..19), whose other eleven slots are `0x8004409C`..`0x800453BC`; that table is what makes it reachable, since no `jal` names it. `see ghidra/scripts/funcs/80045bb4.txt`. |
+| `80045BB4` (SCUS) | **Cluster-A kind-19 quad handler, subtractive bank (bank 3)** - the last arm of the per-prim dispatch table and the only one that had never been dumped. Frameless, 1272 bytes: it opens by materialising four packed `(u, v)` texture-page words into the `t2`-relative scratch window at `-0x2B4..-0x2A8`, runs the same RTPT / backface / `jal FUN_80044798` reject as its sibling banks, and ends in `j 0x80045E54` rather than `jr ra` - which is why the gap census reads its middle as two interior runs. Its address is the twelfth and last word of the **bank-3 handler table at `0x8007668C`** (kinds 8..19), whose other eleven slots are `0x8004409C`..`0x800453BC`; it is reached only through that table, since no `jal` names it. `see ghidra/scripts/funcs/80045bb4.txt`. |
 
 ## Function details
 
@@ -89,8 +89,8 @@ of whichever base is selected and both tables answer.
 Naming the first **non-zero** word (`0x801F8988`) as "the table" therefore
 re-bases the index by eight and contradicts the instruction that loads it. The
 only real difference between the two paths is the alpha-bank offset: the SCUS
-arm adds `s2` (`lw s2,-0x2EC(t2)`) to the base at `0x800435E4` and the overlay
-arm does not, which is why the overlay variant decodes as one row of twenty and
+arm adds `s2` (`lw s2,-0x2EC(t2)`) to the base at `0x800435E4` and the overlay arm does
+not, so the overlay variant decodes as one row of twenty and
 the SCUS variant as twenty slots per alpha bank.
 
 <a id="the-prot-0901-draw-leaf-band-split"></a>
@@ -120,9 +120,8 @@ image.
 
 Dumps are `overlay_world_map_render_0901_<addr>.txt`, one per leaf, from PROT
 0901's own image at its own base. The pre-existing `overlay_world_map_top_ext_*`
-dumps print the same eight addresses out of a RAM capture; byte attribution
-places them in this image, which is what the leaf table above is checked
-against.
+dumps print the same eight addresses out of a RAM capture; byte attribution places them
+in this image, and the leaf table above is checked against it.
 
 
 Full write-ups for the rows above whose detail outgrew a table cell. Linked from each section table by **[details ↓]**.
@@ -146,9 +145,8 @@ See [world-map subsystem § bulk continent terrain emit mechanism (pinned)](../.
 ### `801F89B8` (terrain cells)
 
 The ninth routine of the draw band is not a per-prim leaf like its eight
-neighbours. It is a nested loop that emits the ground itself, and every input
-it reads is a documented one, which is what makes it identifiable without a
-caller-side trace.
+neighbours. It is a nested loop that emits the ground itself, and every input it reads
+is a documented one, so it can be identified without a caller-side trace.
 
 **Extents.** It reads the four signed bytes at scratchpad `0x1F8003E8..EB` -
 the camera's visible tile window, primed per scene by `FUN_801DE37C` and

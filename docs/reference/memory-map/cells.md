@@ -43,8 +43,8 @@ descending `-0x20 * n` from `0x1F80037A`, so a fishing venue does not inherit
 the field scene's ladder.
 
 **Readers.** The object/actor spawn iterator `FUN_8003A55C`, the bilinear
-ground sampler `FUN_80019278` (which is what makes it a *height* table - its
-other two inputs are the actor's X and Z), and the bulk terrain-cell emitter
+ground sampler `FUN_80019278` (its other two inputs are the actor's X and Z, so this is
+a *height* table), and the bulk terrain-cell emitter
 `FUN_801F89B8` at `0x801F8A7C`.
 
 The nibble-9 arm's own write-up is in
@@ -281,7 +281,7 @@ Offsets into the battle context block the pointer names (the battle-actor / AI c
 - The pad controller `FUN_801D01B0` is the main writer (`0x801D0424..0x801D04A4`): idle `2`, walk `1`, run `3`, `99` under `0x8007B6A8`.
 - The hop phase machine `FUN_801D2298` writes `6` / `7` / `1`.
 - `FUN_801D1EC4` writes `2` on one arm (`0x801D21AC`).
-- The system channel's `FUN_80039B7C` stores `2` every field tick at `0x80039D94`, after the settle has read the base, which is why the player idles whenever the pad step is skipped ([`field-locomotion/clip-base-settle.md`](../../subsystems/field-locomotion/clip-base-settle.md#retail-capture-of-the-base-writers)).
+- The system channel's `FUN_80039B7C` stores `2` every field tick at `0x80039D94`, after the settle has read the base, so the player idles whenever the pad step is skipped ([`field-locomotion/clip-base-settle.md`](../../subsystems/field-locomotion/clip-base-settle.md#retail-capture-of-the-base-writers)).
 
 ## `0x800917B0` - the SPU address table
 

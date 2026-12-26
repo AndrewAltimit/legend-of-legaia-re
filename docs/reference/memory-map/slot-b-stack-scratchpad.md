@@ -69,12 +69,12 @@ Growing an entry is not a same-size patch. 0900 and 0901 are five sectors each a
 
 ## PSX scratchpad (`0x1F800000-0x1F8003FF`)
 
-The PSX has 1 KB of fast on-chip RAM here, outside the 2 MB. Legaia uses the low end for a few GTE staging words and the high end for per-frame state. Most cells from `0x1F80035C` up are reached as displacements off `0x1F800314` (`lui 0x1F80; ori 0x314`, then `lb`/`lh`/`lw` at `+0x48`, `+0x8C`, `+0xD4`, ...), so an absolute-address scan never sees them.
+The PSX has 1 KB of fast on-chip RAM here, outside the 2 MB. Legaia uses the low end for a few GTE staging words and the high end for per-frame state. Most cells from `0x1F80035C` up are reached as displacements off `0x1F800314` (`lui 0x1F80; ori 0x314`, then `lb`/`lh`/`lw` at `+0x48`, `+0x8C`, `+0xD4`, ...), so an absolute-address scan does not find them.
 
 | Address | Type | Purpose |
 |---|---|---|
 | `0x1F800038` | u32 | The `IR0` the 0901 overworld decoration handlers load before `DPCS` - each object's own depth cue toward `0xD0`. |
-| `0x1F800314` | block base | Base of the scratchpad block every cell below is a displacement off - the `lui 0x1F80; ori 0x314` pair, then `lb`/`lh`/`lw` at `+0x48`, `+0x8C`, `+0xD4`, ... . An absolute-address scan never sees any of them. |
+| `0x1F800314` | block base | Base of the scratchpad block every cell below is a displacement off - the `lui 0x1F80; ori 0x314` pair, then `lb`/`lh`/`lw` at `+0x48`, `+0x8C`, `+0xD4`, ... . An absolute-address scan does not find any of them. |
 | `0x1F80035C` | i16[16] | **Scene floor-elevation ladder** (`= 0x1F800314 + 0x48`) - the sixteen heights a collision byte's low nibble indexes. Not an "inverted-Y mirror table", and not at `0x1F800314` - [details ↓](cells.md#0x1f80035c---the-floor-elevation-ladder). |
 | `0x1F80037C` | u8 | Current walk-region kind (SCUS `FUN_800180EC`); `0` disables the camera scroll clamp. |
 | `0x1F80037D` | u8 | **Game-speed rate scalar** (`0x1F800314 + 0x69`) - not a second per-frame byte. Reloaded from `DAT_8007B7BE` beside `0x1F800391` / `0x1F800393` by the mode-INIT core state reset (`sb a2,0x69(v1)` at `0x80025D70`, in the `bne` delay slot), and written to the literal `8` at `0x80055FBC`. Every consumer that wants elapsed time takes the **product** `*(0x1F800393) * *(0x1F80037D)` - frames x rate - which is why the cast band's per-arm drain is that product, twice the frame byte, or once it ([`cast-module.md`](../../subsystems/cast-module/timing.md#frame-gating-measured), [`move-vm.md`](../../subsystems/move-vm.md)). |
@@ -87,7 +87,7 @@ The PSX has 1 KB of fast on-chip RAM here, outside the 2 MB. Legaia uses the low
 | `0x1F800394` bit 23 | flag | Forks op `0x34` sub-0 (`lui v1, 0x80` at `0x801DFD1C` / `0x801DFEB0` in PROT 0897): set -> `FUN_80024E80`, clear -> `FUN_801DE2B0`. No store the disc executes sets it, so retail always takes the clear arm ([settled](../re-settled-threads/field.md)). |
 | `0x1F800398` | u32 | Overworld ground `RGBC` loaded by `FUN_801F89B8` before its depth cue (`0x2C808080` on keikoku) - the base colour, not the far colour. `FUN_80026CE4` rewrites it every frame as `0x2C000000 \| (0x8007B7B0 & 0xFFFFFF)`. |
 | `0x1F8003A0` | ptr | **Active primitive/packet write cursor** (`[0x1F800314]+0x8C`). The `POLY_*` emitters (`FUN_8003C43C` G4, `FUN_8003C510` G3, `FUN_8002BDC4` gradient tile, and the TMD per-primitive emitter `FUN_80027C6C`) allocate their packet here, post-increment by the packet size, then link it through `FUN_8003D2C4`. |
-| `0x1F8003E8..EB` | 4 × i8 | Camera **visible tile window** `[nearX, nearZ, farX, farZ]`, signed tile offsets from the camera tile. Written by `FUN_801DBC20` and field-VM op `0x46`; read by the render library's cell emitters, `FUN_801DAA50`, `FUN_801D6058` and dev-menu rows `0x12..0x15`. Formed as `lui 0x1F80; ori 0x314; lb 0xD4(rX)`, so the word scan never sees it. |
+| `0x1F8003E8..EB` | 4 × i8 | Camera **visible tile window** `[nearX, nearZ, farX, farZ]`, signed tile offsets from the camera tile. Written by `FUN_801DBC20` and field-VM op `0x46`; read by the render library's cell emitters, `FUN_801DAA50`, `FUN_801D6058` and dev-menu rows `0x12..0x15`. Formed as `lui 0x1F80; ori 0x314; lb 0xD4(rX)`, so the word scan does not find it. |
 | `0x1F8003EC` | u8[] | Tile-flag bitmap base used by op 0x4C nibble-7 (rectangle SET/CLEAR over `+0x4000` offset). |
 | `0x1F8003F4` | u32 | Ordering-table base pointer the overworld ground emitter `FUN_801F89B8` (`(max corner SZ >> 5) + 14`) and the fog emitter (`(SZ - 0x10) >> 5`) both index. |
 | `0x1F8003F8` / `0x1F8003FA` | i16 | Camera-scroll values used by op 0x23 player path. |

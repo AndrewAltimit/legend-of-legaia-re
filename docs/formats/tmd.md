@@ -45,7 +45,7 @@ The registration function `FUN_80026B4C` returns early and logs the developer me
 
 After `FUN_800268DC` runs at load time, `vert_top` / `normal_top` / `prim_top` are patched in place to absolute RAM addresses. Static tools do not apply that patch: they use `ptr_base + offset` with `ptr_base = 12` (`HEADER_SIZE`).
 
-The `flags` word prevents the pointers from being fixed up twice. `FUN_800268DC` early-returns when `flags == 1`, and sets `flags = 1` *before* walking the object table, so a TMD can safely be registered again. Retail depends on this: an actor's per-object render table can be rebuilt from a TMD that may or may not have been relocated yet (`FUN_80024D78`), and the guard is what makes that safe.
+The `flags` word prevents the pointers from being fixed up twice. `FUN_800268DC` early-returns when `flags == 1`, and sets `flags = 1` *before* walking the object table, so a TMD can safely be registered again. Retail depends on this: an actor's per-object render table can be rebuilt from a TMD that may or may not have been relocated yet (`FUN_80024D78`), and the guard makes that safe.
 
 Two implications. A static tool must never write `flags`, since a `1` on disc would make the runtime skip a relocation the mesh still needs. And a port that parses to typed offsets instead of patching pointers in place has no relocation to get wrong, so it does not reimplement one.
 

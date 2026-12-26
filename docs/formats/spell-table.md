@@ -212,8 +212,7 @@ Bit `0x02` is a third, independent flag: **field-castable**. The field Magic
 list's build tests it (`andi v0,v0,0x2` at `0x800311D0`, `FUN_80030628`) and
 greys every row without it ([field menu](../subsystems/field-menu.md)); the code that chooses a target does not read it. It is set on the player block's heals (`0x06` / `0x26`) and on the boss specials, which never appear in a player's list. Reading it as the bit for the side gives the right result for the four values in the player block, but a wrong one for every other byte that has one of the two bits without the other: the boss specials' `0x66` / `0x46` would be ally-side (the engine
 would aim Mystic Circle at Cort himself, while retail's
-capture has `+0x1DD = 8`), and Horn's `0x24` and the buffs' `0x04` would be enemy-side. Horn's byte follows the rule: `0x24` is all allies,
-which is what the revive does (`horn_summon_mid_cast` has `+0x1DD = 8` for a party caster).
+capture has `+0x1DD = 8`), and Horn's `0x24` and the buffs' `0x04` would be enemy-side. Horn's byte follows the rule: `0x24` is all allies, and the revive does affect all allies (`horn_summon_mid_cast` has `+0x1DD = 8` for a party caster).
 
 The `legaia-gamedata::magic_vs_disc` oracle joins the curated magic chart to
 this table by name and verifies MP (byte-exact for all 21 Seru + 7 Ra-Seru

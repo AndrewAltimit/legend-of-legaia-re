@@ -105,7 +105,7 @@ wearer; non-zero = glyph `0x85`, the whole party, which only the Nemesis Gem
 carries), and with it clear from the `0x20` all-targets bit.
 
 Healing items have `0x04 | 0x02` (field + battle); permanent stat-ups and items for the field have `0x02` only; status cures and revive have `0x04` only. Key items resolve to a descriptor with **neither** usability bit set
-(e.g. flag `0x89`), which is how the item menu greys them out.
+(e.g. flag `0x89`), and the item menu greys them out for that reason.
 
 ### Class byte (`+0`)
 

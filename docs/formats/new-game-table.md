@@ -82,7 +82,7 @@ id-`0` terminator):
 0x80034b18  sb    $v0, 0x1819($s0)    ; inventory[0].count
 ```
 
-So a vanilla New Game starts with **Healing Leaf ×5** and nothing else. A
+So the only item in a vanilla New Game is **Healing Leaf ×5**. A
 6-instruction loop right after (`0x80034b04..`, `0x80034b1c..0x80034b2b`) zeroes
 the 512 bytes *below* the inventory - but both callers of `FUN_80034A6C`
 (`FUN_8001DCF8`'s new-game branch, guarded by the new-game flag at
@@ -143,8 +143,8 @@ from one register, in that order. `0x800561C8` is the only instruction on the
 disc that touches `+0x131`: an opcode-decoding sweep for a `lb`/`lbu`/`sb` whose
 displacement is `0x131` (record-relative) or `0x6f9`/`0xb0d`/`0xf21`/`0x1335`
 (the four slots' displacements off the `0x80084140` game-state block the menu
-overlay addresses records through) finds that one store and nothing else across
-`SCUS_942.54` plus 80 based overlay images, and no wider access covers the
+overlay addresses records through) finds only that one store across `SCUS_942.54` plus
+80 based overlay images, and no wider access covers the
 byte either - every level read in the corpus is a `lbu` at the `+0x130` /
 `0x6f8` form, never a halfword or word spanning `+0x130..+0x131`. Widening the
 sweep to the whole `+0x131..+0x13B` span leaves only false positives inside
@@ -224,8 +224,8 @@ The port sets the position in `World::begin_new_game` (`legaia_game_tables::new_
 After the expander returns, the routine writes the starting-item pair at
 `SC + 0x1818` (above) and then clears `SC + 0x1618..0x1817` - `0x200` bytes of
 story flags, walked downward by `sb $zero, 0x1618($v1)` with `$v1` starting at
-`$s0 + 0x1FF`. The Door-of-Wind warp bitmask at `SC + 0x161C` is inside that
-range, which is why any warp preset has to be applied *after* the clear.
+`$s0 + 0x1FF`. The Door-of-Wind warp bitmask at `SC + 0x161C` is inside that range, so
+any warp preset has to be applied *after* the clear.
 
 Widths come from the opcodes, not from Ghidra's naming. The decompiled code shows these as `DAT_` / `_DAT_` globals. The prefix says nothing about the width. The decompiled code also does not show that the two starting-item stores are relative to `$s0` and not absolute. `legaia_game_tables::new_game::new_game_seed_words`
 has the same values as the table above. The disc-gated `new_game_seed_disc::world_state_seed_matches_the_routines_stores` decodes the routine from the user's `SCUS_942.54` and fails if an offset, value or width in the port is different.

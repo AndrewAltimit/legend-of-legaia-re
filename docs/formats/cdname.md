@@ -104,8 +104,8 @@ What the quantitative pass leaves over (none of it contradicts the uniform −2)
 extraction frame (`raw - 2`) so a scene's entries are its **retail** block:
 the first entry is the scene's `.MAP` file, the second typically its v12
 trigger sidecar. An unshifted window is two entries late - it drops those
-and bleeds in the next block's first two, which mis-frames any scene whose
-load-bearing entry sits at a block edge (an unshifted `rikuroa` window picks up
+and bleeds in the next block's first two, so the loader gets the wrong data for any
+scene whose needed entry is at a block edge (an unshifted `rikuroa` window picks up
 `geremi`'s v12 sidecar and loads Jeremi's MAN under the `rikuroa` label; the
 same bleed produces a false "suimon == dolk2 MAN" identity). The two head
 defines (`init_data 0`, `gameover_data 1`) name the two boot-UI regions that

@@ -4,8 +4,8 @@ Vahn, Noa and Gala each have two models on the disc, one per game form. The
 **field form** is a small pre-built mesh pack that stays resident across every
 field scene. The **battle form** is not stored as a whole mesh. At battle
 setup the game *assembles* each party member from five equipment-selected
-sections of that character's player battle file, which is why equipping a
-different weapon or armour changes the in-battle model. A third copy - PROT
+sections of that character's player battle file, so equipping a different weapon or
+armour changes the in-battle model. A third copy - PROT
 1204, the same characters pre-assembled with default equipment - exists only
 for the Baka Fighter minigame.
 
@@ -144,8 +144,8 @@ different entry. Its four loads are `li a0, 0x368 / 0x369 / 0x36A / 0x36B`
 extraction 870..873, the `etim` / `etmd` / `vdf` / `efect` members
 ([`effect.md`](effect.md)). The walked pack is `vdf` (extraction 872): count
 `0x20`, then 32 ascending offsets `0x84, 0xE4, 0x274, …` inside `0x4800`
-bytes. The character pack is extraction 874 = raw 876; the number 874
-means one entry in each index space, which is how the two were once fused.
+bytes. The character pack is extraction 874 = raw 876; the number 874 names a different
+entry in each index space, and the two were once confused for that reason.
 
 <a id="what-can-reach-0x808425f8-and-what-cannot"></a>
 

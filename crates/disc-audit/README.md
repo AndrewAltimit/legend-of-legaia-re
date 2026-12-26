@@ -70,6 +70,6 @@ Disc-wide census of every scene MAN's formation rows (bundled LZS MANs and the
 raw type-`0x03` streaming chunks): per monster id, rows whose header byte is
 non-zero (the scripted / boss rows that raise `DAT_8007BD60` bit `0x80`), rows
 with a zero header, and rows a `rate > 0` region can roll. `FightRows::met_scripted`
-treats an id in **no** row as scripted (an inline-script install, which raises
-the bit by construction). Drives the site's per-enemy fight class, boost profile
+treats an id in **no** row as scripted (an inline-script install always raises the
+bit). Drives the site's per-enemy fight class, boost profile
 and side-effect verdicts. CLI `asset formation-census <PROT.DAT | dir>`.

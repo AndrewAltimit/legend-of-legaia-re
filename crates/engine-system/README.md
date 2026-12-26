@@ -74,7 +74,7 @@ code spans, since rustdoc cannot resolve a link into a dependent crate.
   one per config word it edits: sound, battle camera, Select Attack, battle
   command entry, field movement default, field HP display). The options
   session is `legaia-engine-menus`; the battle input, the battle camera and
-  the field HUD key on these values too, which is why they sit this low.
+  the field HUD also read these values, so they are defined this low in the crate graph.
 - **Story flags** - `story_flag_state` (the retail system / story flag
   arrays and the story-flag bit image the scripts test and set, held as one
   unit on `World`).
