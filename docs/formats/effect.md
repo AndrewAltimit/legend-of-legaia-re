@@ -215,16 +215,16 @@ off the menu-glyph atlas through CLUT row 510
 
 ##### Arts banners
 
-Only one `ARTS!!` exists on the sheet. The banner emitter `FUN_801E2650` draws
+The sheet has only one `ARTS!!`. The banner emitter `FUN_801E2650` draws
 a pair of quads per call: the first takes the position-selected word row, the
 second always takes `u 112..=215, v 176..=199`. The four positions render
-`NEW ARTS!!` / `HYPER ARTS!!` / `MIRACLE ARTS!!` / `SUPER ARTS!!`, the halves
-sliding in from opposite sides to a per-position seam. `ctx[+0x28B]` selects
-the banner and `ctx[+0x28C]` clocks it; it is the Arts announcement banner,
-not a full-screen flash
+`NEW ARTS!!` / `HYPER ARTS!!` / `MIRACLE ARTS!!` / `SUPER ARTS!!`, with the two halves
+sliding in from opposite sides until they meet at a point that depends on the position. `ctx[+0x28B]`
+selects the banner and `ctx[+0x28C]` is its timer. It is the Arts announcement banner; it
+does not flash the whole screen
 ([`reference/functions/audio.md`](../reference/functions/audio.md#audio)).
 
-A host with the battle effect atlas resident already has the digits. The
+A host that has loaded the battle effect atlas already has the digits. The
 per-hit numeral's geometry and pop / rise envelope are pinned in
 [`engine-battle-vm::battle_value_readout`](../../crates/engine-battle-vm/src/battle_value_readout.rs).
 
@@ -238,7 +238,7 @@ builds a PSX `RECT`, and calls `FUN_800583c8` = `LoadImage` (`0x800156d4`),
 keeping a CLUT cache at `0x8007BEC0`. The title / menu / save overlays and the
 type-`0x01` CLUT walker `FUN_8001fe70` use the same routine.
 
-Two texture pools serve battle effects:
+Battle effects use two texture pools:
 
 | Pool | Source | Residency | VRAM |
 |---|---|---|---|
@@ -247,8 +247,8 @@ Two texture pools serve battle effects:
 
 `etim.dat` matches VRAM pixel-exact in every stable Rim Elm battle capture
 (command menu, submenu, pre- and post-Seru-capture frames; a still-loading
-frame matches partially). Its pages sit at `fb_y = 0` in columns the field
-uses for town stage textures, so field captures hold unrelated texels there.
+frame matches partially). Its pages are at `fb_y = 0` in columns the field uses for town
+stage textures, so field captures have unrelated texels there.
 The engine uploads it on battle entry
 (`engine-scene::scene::upload_flame_atlas_into_vram`) into a throwaway VRAM copy
 that battle exit discards.
@@ -264,7 +264,7 @@ at their rect-header targets, and the `(320,256)` / `(384,256)` pages match a
 `town01` field capture byte-exact over 256 rows. The engine uploads the band
 at scene entry (`scene::upload_effect_textures_into_vram`); the field
 VRAM-parity oracle applies the same upload image-pages-only
-(`upload_clut = false`). The per-entry `tim_scan` mis-slices these;
+(`upload_clut = false`). The per-entry `tim_scan` splits these wrongly;
 `befect_cluster::scan_tims` resolves all eight.
 
 #### 2D billboards sample `etim`
@@ -277,14 +277,13 @@ with CLUT rows 473..480. Those pages appear only in the impact frame, not in a
 command-menu frame of the same fight (party and monster meshes sit at pages
 `(512,256)` / `(576,256)` / `(832,0)`). No on-screen primitive samples page
 `(0,0)`, and the battle has no 8bpp textured primitives.
-`World::active_effect_sprites` yields the effect page + CLUT from the atlas.
+`World::active_effect_sprites` returns the effect page + CLUT from the atlas.
 
 <a id="the-3d-effect-model-library-is-etmddat"></a>
 
 #### 3D effect models (`etmd.dat`)
 
-The 30-TMD pack of extraction 0871 loads verbatim at `0x800CA25C` in a live
-cast capture, and all 30 register into the TMD pool `DAT_8007C018` via
+The 30-TMD pack of extraction 0871 is loaded unchanged at `0x800CA25C` in a cast capture, and all 30 register into the TMD pool `DAT_8007C018` via
 `FUN_80026B4C` (battle init, loader case `0xb`, raw index `0x369`). In that
 solo-party capture they occupy `DAT_8007C018[3..32]`; the library base is
 `party_count + 2`
@@ -300,8 +299,8 @@ solo-party capture they occupy `DAT_8007C018[3..32]`; the library base is
   the cast. 0874 §0 is the *field* character pack (Vahn / Noa / Gala /
   savepoint / auxiliary;
   [`character-mesh.md` § On-disc layout](character-mesh.md#on-disc-layout)).
-  Its smallest TMD (2 objects / 18 verts / 25 prims) bakes
-  `cba=0x778E@(224,478)` / `tsb=0x001D@(832,256)` and looks flame-like; the
+  Its smallest TMD (2 objects / 18 verts / 25 prims) has `cba=0x778E@(224,478)` /
+  `tsb=0x001D@(832,256)` in its data and looks like a flame; the
   engine keeps it only as a preview fallback
   (`engine-scene-host::scene_host::ETMD_TAIL_FIRE_MODEL_INDEX`).
 
@@ -319,9 +318,8 @@ logic.
   primitives (`POLY_GT3` / `POLY_GT4`) in a ~40×50 px region. All sample page
   `(832,256)` at 4bpp with CLUT **row 478**, across columns 0 / 16 / 32 at
   once - the `player_data` §2 band, not the 0870 pages. The `cba` / `tsb` are
-  applied at render time; none of the ~33 registered TMDs bakes that CBA.
-- Animation is geometric, not CLUT cycling. Two animation-distinct capture
-  frames (`battle_gimard_tail_fire_a` / `_b`) have a byte-identical CLUT band
+  applied at render time; none of the ~33 registered TMDs contains that CBA.
+- Animation is geometric, not CLUT cycling. Two capture frames with different poses (`battle_gimard_tail_fire_a` / `_b`) have a byte-identical CLUT band
   (VRAM rows 470..499) while their framebuffers differ by about 21%.
 - Render path: a PCSX-Redux trace of a player Gimard cast shows the battle
   per-actor draw `FUN_80048A08` in lockstep with the rigid-TRS keyframe
@@ -336,22 +334,22 @@ logic.
 - So the player summon is posed like a monster body, with per-object rigid TRS
   keyframes. The port is the battle TRS-keyframe draw in
   `engine-vm/anim_vm.rs`.
-- Stager overlays: Extraction 903..913 carry real move-VM part records,
+- Stager overlays: Extraction 903..913 contain real move-VM part records,
   recovered at link base `0x801F69D8` by `legaia_overlay_images::summon_overlay` (the
   `jal 0x80023070` is in the SCUS stager `FUN_80021B04`, not in the overlay).
   The stager spawns 8 flame part-actors via `FUN_80021B04`; that phase loop is
   decoded from extraction 905, the spell-`0x83` slot. The engine drives the
-  records as a `summon::SummonScene`, which per the trace is not the player
-  summon's per-frame render path.
+  records as a `summon::SummonScene`, which, according to the trace, retail does not use
+  to render the player summon each frame.
 - CLUT uploads: the overlay's three conditional `LoadImage` calls
   (`RECT = {x=0, y=481+s5, w=240, h=1}`, source `a2 + s5*480 + 0x894`) target
   VRAM row 481+, the party-CLUT region, not row 478.
-- The enemy move differs: *Tail Fire* (spell id `0x27`) seats the move-FX
-  module PROT 0900 in slot B and renders as one move-VM part-actor in the pool
+- The enemy move differs: *Tail Fire* (spell id `0x27`) loads the move-FX module PROT 0900
+  into slot B and renders as one move-VM part-actor in the pool
   `DAT_801C90F0`, ticked by `FUN_80021DF4` → `FUN_80023070`
   ([`battle-action.md` § Enemy "Fire Tail"](../subsystems/battle-action-helpers.md#enemy-fire-tail---move-vm-part-not-the-widget-path)).
-  `FUN_80023070`'s per-frame hit count tracks the pool's live-slot count (13
-  parts → 12-14 hits; pool drained → 0), with `FUN_80021DF4` 1:1 beside it.
+  `FUN_80023070`'s per-frame hit count tracks the pool's live-slot count (13 parts → 12-14
+  hits; empty pool → 0), and `FUN_80021DF4` runs the same number of times.
   The engine renders the static flame mesh with the row-478 CLUT.
 
 ### Consumer cluster
@@ -545,25 +543,25 @@ Its "header" fields are the pack's own words:
 | `+0` | u32 | magic `0x02018B0C` | chunk header: type `0x02`, length `0x018B0C` |
 | `+4` | u32 | `HEADER_A` = `0x1D` | pack `count` = 29 |
 | `+8` | u32 | `HEADER_B` = `0x1E` | `word_offsets[0]` = `0x1E`: member 0 begins at pack `+0x78`, right after the table |
-| `+12` | 28 × u32 | an offset table that "does not align with sub-TMDs" | `word_offsets[1..29]`, `0x17F4..0x404D`; times four they land on 28 more TMD headers |
+| `+12` | 28 × u32 | an offset table that "does not align with sub-TMDs" | `word_offsets[1..29]`, `0x17F4..0x404D`; times four they point to 28 more TMD headers |
 
 All 29 members open with the Legaia TMD magic `0x80000002`; member 0 is the
-382-vertex, 760-primitive mesh the bundle reading called the master TMD. The
-offsets "did not align" only because they were read as byte offsets.
+382-vertex, 760-primitive mesh that the bundle description called the master TMD. The
+offsets seemed not to align because they were read as byte offsets.
 
-Two copies sit in `PROT.DAT`, identical byte for byte: raw TOC entry 1
+`PROT.DAT` contains two identical copies: raw TOC entry 1
 (`gameover_data`, `PROT.DAT` `0x23A2C`), after a one-TIM `TIM_LIST` chunk, and
 extraction entry 0 (`0x10270` in the entry, `PROT.DAT` `0x4CA70`), after a
-two-TIM one; the `0xFF`-fill "preamble" is those TIMs' pixels. The raw-entry-1
-copy has a consumer: the GAME OVER overlay (PROT 0902) walks that entry's
-chunks and hands each type-`0x02` member to the TMD registrar `FUN_80026B4C`
+two-TIM one; the `0xFF`-fill "preamble" is those TIMs' pixels. The game uses the
+raw-entry-1 copy: the GAME OVER overlay (PROT 0902) steps through that entry's chunks and
+passes each type-`0x02` member to the TMD registrar `FUN_80026B4C`
 (`jal` at `0x801CEA20`). No battle-effect code reads either copy. The loaders
 are in [boot.md](../subsystems/boot.md#the-loader-fun_801cecd0).
 
 `legaia_container_formats::effect_bundle` still detects the chunk by those
 words (`effect_bundle::detect` reports `magic_offset`, the chunk header's
-position); `legaia_container_formats::pack` over the payload is the reading
-that holds.
+position); `legaia_container_formats::pack` over the payload is the correct way to read
+it.
 
 ```rust
 use legaia_container_formats::effect_bundle;
@@ -588,8 +586,8 @@ Implementation: `crates/container-formats/src/effect_bundle.rs`.
 `0x01059B84` is not a magic either, and for the same reason: it is a
 [DATA_FIELD](data-field.md) chunk header, `(TIM_LIST << 24) | payload_len`, on
 `town01`'s texture pack (payload length `0x059B84`). See
-[`field-pack.md`](field-pack.md). The two words are siblings only in that
-both are chunk headers read as magics.
+[`field-pack.md`](field-pack.md). The two words are related only because both are chunk
+headers that were mistaken for magic numbers.
 
 ## See also
 

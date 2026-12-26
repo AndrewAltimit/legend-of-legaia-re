@@ -29,7 +29,7 @@ Mode 2 Form 2 (XA audio, STR video)
 | `0x000` | 12 | sync | `00 FF FF FF FF FF FF FF FF FF FF 00` | Confirmed |
 | `0x00C` | 4 | header | Minute:second:frame address in BCD (`lba + 150` frames), then the mode byte (`2`) | Confirmed |
 | `0x010` | 8 | subheader | `file, channel, submode, coding`, stored twice. Submode bit `0x20` marks Form 2 | Confirmed |
-| `0x018` | 2048 | user data (Form 1) | The bytes ISO9660 and every file parser see | Confirmed |
+| `0x018` | 2048 | user data (Form 1) | The bytes used by ISO9660 and every file parser | Confirmed |
 | `0x818` | 4 | EDC (Form 1) | Checksum over `0x010..0x818` | Confirmed |
 | `0x81C` | 276 | ECC (Form 1) | P parity at `0x81C`, Q parity at `0x8C8`; computed with the header treated as zero | Confirmed |
 | `0x018` | 2324 | payload (Form 2) | XA sound groups or STR video; no ECC | Confirmed |
@@ -85,8 +85,8 @@ ECMA-130; embeds no game bytes).
 The relayout depends on two facts (established by diffing USA against all three PAL
 discs, which are themselves a per-entry +1-sector relayout of the same structure):
 
-1. The LBAs in `PROT.DAT`'s internal TOC are relative to `PROT.DAT`. Entry-0's TOC start LBA is identical on every disc even though `PROT.DAT` sits
-   at a different disc LBA per region. So growing an interior entry needs only an
+1. The LBAs in `PROT.DAT`'s internal TOC are relative to `PROT.DAT`. Entry-0's TOC start LBA is identical on every disc even
+   though `PROT.DAT` is at a different disc LBA in each region. So growing an interior entry needs only an
    internal-TOC start-LBA shift (see [prot.md](prot.md)), not a disc-wide cascade.
 2. The executable contains no hardcoded absolute LBA for any file. Every file
    is found by ISO9660 name/directory lookup (`PROT.DAT` via `FUN_8003E4E8`,
