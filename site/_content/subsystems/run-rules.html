@@ -1,12 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; run rules</div>
   <h1>Run rules</h1>
-  <p class="lede">Before a New Game starts, the <a href="../reference/glossary.html#t-port">port</a> asks how the run should go: harder or easier, with a head start, as a New Game+, with one save and no second chances, with its monsters and items shuffled, or as a rush through the bosses. Leave everything alone and press confirm once, and the run is the original game, down to the bytes of its save.</p>
+  <p class="lede">Before a New Game starts, the <a href="../reference/glossary.html#t-port">port</a> asks how the run should go: harder or easier, with a head start, as a New Game+, with one save and no second chances, with its monsters and items shuffled, or as a rush through the bosses. If you change nothing and press confirm once, you play the original game, and its save files are byte-identical to an ordinary run's.</p>
 </header>
 
 <section class="doc-section" id="example" data-doc="-">
-  <h2>What picking Hard does</h2>
-  <p>On the rules screen, move to the Difficulty tab, step the preset to Hard and begin. From then on every fight, shop and healing item is measured against the disc like this:</p>
+  <h2>Example: the Hard preset</h2>
+  <p>On the rules screen, move to the Difficulty tab, set the preset to Hard and begin. From then on the numbers from the disc are changed like this:</p>
   <figure class="diagram dg-lg dg-has-alt">
     <svg viewBox="0 0 880 266" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="What Hard does to three numbers from the disc. A monster with 1,000 HP fights with 1,350. A shop price of 200 gold becomes 250. An item that heals 200 HP heals 150. Experience and gold are unchanged.">
       <defs><marker id="rr-ex" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -44,34 +44,34 @@
       <path class="dg-edge" d="M250 208 H328" marker-end="url(#rr-ex)"/>
       <path class="dg-edge" d="M480 208 H608" marker-end="url(#rr-ex)"/>
     </svg>
-    <figcaption>Three of the ten numbers a difficulty sets. The disc keeps its own figures; the run multiplies them as they are read.</figcaption>
+    <figcaption>Three of the ten numbers a difficulty sets. The values on the disc do not change; the game multiplies them when it reads them.</figcaption>
   </figure>
   <div class="dg-alt-narrow"><ul class="bullets"><li>A monster with 1,000 HP fights with 1,350 (1.35x).</li><li>A shop price of 200 gold becomes 250 (1.25x).</li><li>An item that heals 200 HP heals 150 (0.75x).</li></ul></div>
-  <p>Hard also makes monsters pick their targets better. Experience and gold stay as they were. The choice is saved with the run: load the save next week, on the desktop or in the browser, and it is still a Hard run.</p>
-  <p>The rules differ from the <a href="gameplay-tweaks.html">gameplay tweaks</a> in that one respect. A tweak belongs to the player&rsquo;s settings and can be changed at any time; a rule belongs to the run and is fixed when it begins.</p>
+  <p>Hard also makes monsters choose their targets better. Experience and gold stay as they were. The choice is saved with the run, so the save is still a Hard run whenever you load it, on the desktop or in the browser.</p>
+  <p>The rules differ from the <a href="gameplay-tweaks.html">gameplay tweaks</a> in when they can be changed. A tweak is one of the player's settings and can be changed at any time. A rule is part of the run and is fixed when the run begins.</p>
 </section>
 
 <section class="doc-section" id="the-rules" data-doc="the-rules">
-  <h2>The rules a run can carry</h2>
-  <p>A run carries one set of rules from its New Game to its last save. The set holds a mode (the story or Boss Rush), a difficulty, the party's rules, what the New Game starts with, and three optional rules:</p>
+  <h2>The rules</h2>
+  <p>A run has one set of rules, from its New Game to its last save. The set contains a mode (the story or Boss Rush), a difficulty, the party's rules, what the New Game starts with, and three optional rules:</p>
   <ul class="bullets">
     <li><strong><a href="#difficulty-presets">Difficulty</a></strong> scales enemies, rewards, prices and encounter rates.</li>
     <li><strong><a href="#party-rules">Party rules</a></strong> set how Seru are caught, how fast their magic grows and how many accessories a character wears.</li>
     <li><strong><a href="#the-start-of-the-run">The start</a></strong> sets the starting level, the bag and the open warps.</li>
-    <li><strong><a href="#new-game">New Game+</a></strong> starts a new run carrying parts of a finished one.</li>
+    <li><strong><a href="#new-game">New Game+</a></strong> starts a new run that keeps parts of a finished one.</li>
     <li><strong><a href="#ironman">Ironman</a></strong> keeps one save per run and erases it on a wipe.</li>
     <li><strong><a href="#the-randomizer">The randomizer</a></strong> reassigns encounters, stats and items from a seed.</li>
-    <li><strong><a href="#boss-rush">Boss Rush</a></strong> is the second mode: the story bosses back to back.</li>
+    <li><strong><a href="#boss-rush">Boss Rush</a></strong> is the second mode, in which you fight the story bosses one after another.</li>
   </ul>
   <figure class="diagram">
-    <svg viewBox="0 0 700 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="NEW GAME opens the rules screen; Begin stages the rules on the world; the New Game takes them, seeds the party and folds in the New Game+ carry; then either the story opening or the first Boss Rush stage">
+    <svg viewBox="0 0 700 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="NEW GAME opens the rules screen; Begin sets the rules on the world; the New Game applies them, sets up the party and adds what New Game+ kept; then either the story opening or the first Boss Rush stage">
       <defs><marker id="rr-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-node" x="10" y="70" width="110" height="56" rx="4"/>
       <text class="dg-label" x="65" y="94">Title</text><text class="dg-sub" x="65" y="112">NEW GAME</text>
       <rect class="dg-node-accent" x="160" y="70" width="140" height="56" rx="4"/>
       <text class="dg-label" x="230" y="94">Rules screen</text><text class="dg-sub" x="230" y="112">one confirm = retail</text>
       <rect class="dg-node" x="340" y="70" width="150" height="56" rx="4"/>
-      <text class="dg-label" x="415" y="94">New Game</text><text class="dg-sub" x="415" y="112">rules + NG+ carry</text>
+      <text class="dg-label" x="415" y="94">New Game</text><text class="dg-sub" x="415" y="112">rules + NG+ parts</text>
       <rect class="dg-node-ok" x="530" y="20" width="160" height="56" rx="4"/>
       <text class="dg-label" x="610" y="44">Story</text><text class="dg-sub" x="610" y="62">opdeene, town01</text>
       <rect class="dg-node-ok" x="530" y="120" width="160" height="56" rx="4"/>
@@ -82,22 +82,22 @@
       <path class="dg-edge" d="M490 106 L510 106 L510 148 L528 148" marker-end="url(#rr-arrow)"/>
       <text class="dg-edge-label" x="230" y="150">Circle: back to the title</text>
     </svg>
-    <figcaption>The rules are staged on the world and taken by the New Game; a save load restores them from the save's block, and a save without one plays retail rules.</figcaption>
+    <figcaption>The rules are set on the world and applied by the New Game. Loading a save restores them from the save's rules block, and a save without that block uses the original rules.</figcaption>
   </figure>
-  <p>Three words recur below. A <strong><a href="../reference/glossary.html#t-host">host</a></strong> is one of the two programs that run the engine: the native window and the browser play page. A <strong>card</strong> is a PlayStation memory card image, with two ports as on the console. A <strong>pack</strong> is an <a href="expansion-modes.html">expansion pack</a>, add-on content loaded over the retail game.</p>
+  <p>Three terms used below: A <strong><a href="../reference/glossary.html#t-host">host</a></strong> is one of the two programs that run the engine: the native window and the browser play page. A <strong>card</strong> is a PlayStation memory card image, with two ports as on the console. A <strong>pack</strong> is an <a href="expansion-modes.html">expansion pack</a>, add-on content loaded over the retail game.</p>
 </section>
 
 <section class="doc-section" id="the-rules-screen" data-doc="the-rules-screen">
-  <h2>The rules screen sits between NEW GAME and the opening</h2>
+  <h2>The rules screen</h2>
   <p>The title's NEW GAME opens the screen on both hosts, except in retail-faithful mode. It opens on the retail rules, on the Run tab with the cursor on Begin, so one confirm is the original New Game.</p>
-  <p>Buttons pressed before the screen could be seen do nothing, however late they arrive, and pressing Start or Cross over and over does not begin a run: the screen takes a confirm once 0.4 seconds have passed without a press (0.75 after repeated ones). Moving the cursor or switching tabs makes it answer at once. Keys, controllers, touch and clicks follow the same rule on both hosts (<code>engine-session</code> <code>screen_gate</code>).</p>
+  <p>Buttons pressed before the screen was visible are ignored, even if they arrive late, and pressing Start or Cross repeatedly does not begin a run by accident. The screen accepts a confirm once 0.4 seconds have passed without a press (0.75 after repeated ones). After the cursor moves or the tab changes, it accepts input immediately. Keys, controllers, touch and clicks follow the same rule on both hosts (<code>engine-session</code> <code>screen_gate</code>).</p>
   <h3 id="rules-screen-tabs">Tabs</h3>
-  <p>Its rows sit on tabs, switched with L1 and R1:</p>
+  <p>Its rows are grouped into tabs, switched with L1 and R1:</p>
   <table>
     <thead><tr><th>Tab</th><th>Rows</th></tr></thead>
     <tbody>
       <tr><td>Run</td><td>the mode, ironman, Begin</td></tr>
-      <tr><td>Difficulty</td><td>the preset, with every scale it sets listed under it, or each knob as a row under Custom</td></tr>
+      <tr><td>Difficulty</td><td>the preset and a list of every scale it sets, or, under Custom, one row for each setting</td></tr>
       <tr><td>Party</td><td>the <a href="#party-rules">party rules</a></td></tr>
       <tr><td>Start</td><td>the <a href="#the-start-of-the-run">start rules</a></td></tr>
       <tr><td>NG+</td><td>the save to carry from and the seven keep switches</td></tr>
@@ -117,26 +117,26 @@
     </tbody>
   </table>
   <ul class="bullets">
-    <li><strong>The seed.</strong> Left and Right on the seed roll a readable one; Cross opens a letter grid to type one, and a keyboard types into it too (on the page, through a text box laid over the grid's text line). Only the four whole-table parts deal the same as the disc patcher, and the help line says so.</li>
+    <li><strong>The seed.</strong> Left and Right on the seed row generate a random readable seed; Cross opens a letter grid to type one, and a keyboard types into it too (on the page, through a text box laid over the grid's text line). Only the four whole-table parts give the same result as the disc patcher, and the help line says so.</li>
     <li><strong>Touch.</strong> On a touch screen a tap picks a tab, selects a row (a second tap acts on it), or steps a value through the arrows beside it, and Begin and Back buttons sit under the picture.</li>
   </ul>
-  <h3 id="rules-screen-rows">What the rows tell the player</h3>
+  <h3 id="rules-screen-rows">Help and confirmation</h3>
   <ul class="bullets">
     <li><strong>Help window.</strong> It says what the selected row does at its current value.</li>
     <li><strong>Summary line.</strong> It gives the run as the pause menu will show it.</li>
     <li><strong>Key hint.</strong> It names the host's own keys, or a controller's buttons once one is pressed.</li>
-    <li><strong>Confirmation.</strong> Rules other than the original game's ask before they begin, in a window listing each one that differs.</li>
-    <li><strong>The New Game+ row.</strong> Cross on it lists every save on either card with its leader, where it was written and its play time, and the help names the cycle it would start.</li>
-    <li><strong>Boss Rush.</strong> A Boss Rush hides the rows it ignores (the keep switches, the randomizer parts it never reads) and fills the Run tab with its record and its stages, a pack's bosses after the retail eight; its intermission and result share the screen's style.</li>
+    <li><strong>Confirmation.</strong> If any rule differs from the original game's, a window lists the differences and asks before the run begins.</li>
+    <li><strong>The New Game+ row.</strong> Pressing Cross on it lists every save on either card with its leader, location and play time, and the help window shows which cycle the new run would be.</li>
+    <li><strong>Boss Rush.</strong> A Boss Rush hides the rows it ignores (the keep switches, the randomizer parts it never reads) and shows its record and its stages on the Run tab, with a pack's bosses after the retail eight. Its intermission and result screens use the same style.</li>
   </ul>
-  <h3 id="rules-screen-style">How it is drawn</h3>
+  <h3 id="rules-screen-style">Appearance</h3>
   <p>The screen is drawn in the game's own menu style: the pause menu's framed windows over black, the carved title-tab plaques, the pointing hand, the menu inks and the menu's own list arrows.</p>
-  <p>It sits on the world, so the shared screen layers draw it on the native window and the play page alike, all of it through the one stage transform, so its windows and text stay together at any window size. The pause menu shows the run's summary line.</p>
+  <p>It belongs to the world, so the shared screen layers draw it in both the native window and the play page. Everything on it uses the same stage transform, so its windows and text stay together at any window size. The pause menu shows the run's summary line.</p>
 </section>
 
 <section class="doc-section" id="difficulty-presets" data-doc="difficulty-presets">
   <h2>Difficulty presets</h2>
-  <p>A preset is a bundle of scales and gates. Each scale multiplies the matching <a href="gameplay-tweaks.html">gameplay tweak</a> at the reader the tweak already uses, so the two stack; Normal is retail.</p>
+  <p>A preset is a set of scales and on/off rules. Each scale is multiplied with the matching <a href="gameplay-tweaks.html">gameplay tweak</a>, so both apply. Normal is the original game.</p>
   <table>
     <thead><tr><th>Knob</th><th>Easy</th><th>Normal</th><th>Hard</th><th>Nightmare</th></tr></thead>
     <tbody>
@@ -152,20 +152,20 @@
       <tr><td>No escape</td><td>no</td><td>no</td><td>no</td><td>yes</td></tr>
     </tbody>
   </table>
-  <p>Two rows need a word. The AI knob (Smarter monsters) is the existing smarter-targeting rule. And Tetsu, the unwinnable sparring partner, keeps his stats at every preset.</p>
+  <p>Smarter monsters is the same option as the smarter-targeting tweak. Tetsu, the unwinnable sparring partner, keeps his stats at every preset.</p>
   <h3 id="custom-preset">The Custom preset</h3>
-  <p>The Custom preset is the player's own bundle:</p>
+  <p>With the Custom preset the player sets each value:</p>
   <ul class="bullets">
-    <li>Each of the ten knobs is a row of its own, stepped by Left and Right: 0.05 at a time up to twice, 0.25 past it, inside a bound. Encounters may stop altogether.</li>
-    <li>It opens on the knobs of the preset it was reached from.</li>
-    <li>A custom run saves them with its rules.</li>
-    <li>The difficulty tab's help names the session tweaks that stack on top.</li>
+    <li>Each of the ten settings has its own row. Left and Right change it by 0.05 at a time up to 2x and by 0.25 above that, within a limit. Encounters can be turned off completely.</li>
+    <li>It starts with the values of the preset that was selected before it.</li>
+    <li>The values are saved with the run's rules.</li>
+    <li>The help text on the Difficulty tab lists the gameplay tweaks that apply in addition.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="party-rules" data-doc="party-rules">
-  <h2>Party rules change how the party grows</h2>
-  <p>Each row of the Party tab stands at the original game's value until it is stepped, and the help line names that value.</p>
+  <h2>Party rules</h2>
+  <p>Each row of the Party tab starts at the original game's value, and the help line shows that value.</p>
   <table>
     <thead><tr><th>Row</th><th>Values</th><th>Original</th></tr></thead>
     <tbody>
@@ -175,30 +175,30 @@
       <tr><td>Accessories</td><td>0 to 5 <a href="#accessory-slots">slots</a> for every character</td><td>3</td></tr>
       <tr><td>Spirit AP</td><td>-100 to 100; below 0 a Spirit turn drains</td><td>32</td></tr>
       <tr><td>AP when hit</td><td>-200 to 200 for losing a full HP bar</td><td>100</td></tr>
-      <tr><td>Arts power</td><td>0.1x to 5x on what Tactical Arts deal</td><td>1x</td></tr>
+      <tr><td>Arts power</td><td>0.1x to 5x on the damage of Tactical Arts</td><td>1x</td></tr>
     </tbody>
   </table>
   <ul class="bullets">
-    <li><strong>Seru catch</strong> is the disc patcher's catch-rate option: the odds that a killing blow absorbs a Seru's magic. With one flat chance set, the scale has nothing to scale and is greyed.</li>
-    <li><strong>Magic growth</strong> is how fast a Seru spell levels from being cast, in battle and from the pause menu alike. A cast still raises a spell by one level at most. The level thresholds move, not the stored experience, so a save keeps the original game's numbers.</li>
+    <li><strong>Seru catch</strong> is the disc patcher's catch-rate option: the odds that a killing blow absorbs a Seru's magic. When one flat chance is set, the scale has no effect and is greyed out.</li>
+    <li><strong>Magic growth</strong> is how fast a Seru spell gains levels from being cast, both in battle and from the pause menu. A cast still raises a spell by one level at most. The rule changes the level thresholds and leaves the stored experience alone, so a save keeps the original game's numbers.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="accessory-slots" data-doc="accessory-slots">
-  <h2>Accessory slots run from none to five</h2>
-  <p>The original game gives each character three accessory slots, and its character record has room for no more. The fourth and fifth live beside the record, and every part of the engine that asks what a character wears counts them.</p>
+  <h2>Accessory slots</h2>
+  <p>The original game gives each character three accessory slots, and its character record has room for no more. The fourth and fifth are stored separately, and every part of the engine that checks what a character wears includes them.</p>
   <ul class="bullets">
-    <li><strong>Stacking</strong> follows the original game's rule: two copies of one accessory do what one does, except the Lost Grail, where each is a revive.</li>
-    <li><strong>A closed slot loses nothing.</strong> Whatever starting gear, a script, a New Game+ or a loaded save puts in a slot the run does not have goes back to the bag.</li>
-    <li><strong>The story never needs one worn.</strong> Every script that asks for an accessory also accepts it from the bag.</li>
-    <li><strong>The Equip and Status screens</strong> lay themselves out for the count; at three they are the original game's.</li>
+    <li><strong>Stacking</strong> follows the original game's rule: two copies of an accessory have the same effect as one, except for the Lost Grail, where each copy gives a revive.</li>
+    <li><strong>Items in unavailable slots</strong> go back to the bag, whether they come from the starting gear, a script, a New Game+ or a loaded save.</li>
+    <li><strong>Story checks</strong> never require an accessory to be worn. Every script that looks for one also accepts it from the bag.</li>
+    <li><strong>The Equip and Status screens</strong> adjust their layout to the number of slots; with three they look like the original game's.</li>
   </ul>
   <h3 id="accessory-slots-saves">Extra accessories in a save</h3>
-  <p>The save puts the fourth and fifth accessories in its bag and notes who wore them. Loading it here puts them back on. Opened in the original game or in the save editor, the same card shows three worn and the rest in the bag, so nothing is missing; one sold there stays sold.</p>
+  <p>The save puts the fourth and fifth accessories in its bag and notes who wore them. Loading the save in the port puts them back on. In the original game or the save editor, the same save shows three worn and the rest in the bag, so nothing is missing. If you sell one there, it stays sold.</p>
 </section>
 
 <section class="doc-section" id="the-start-of-the-run" data-doc="the-start-of-the-run">
-  <h2>The start of the run can have a head start</h2>
+  <h2>The start of the run</h2>
   <table>
     <thead><tr><th>Row</th><th>Values</th><th>Original</th></tr></thead>
     <tbody>
@@ -209,31 +209,31 @@
     </tbody>
   </table>
   <ul class="bullets">
-    <li><strong>The level</strong> is the disc patcher's own plan: each hero's stats along their growth curve and the middle of the level's experience band. Noa and Gala join at it too.</li>
-    <li><strong>The items</strong> come on top of the original Healing Leaves.</li>
+    <li><strong>The level</strong> is set the same way as in the disc patcher: each hero gets the stats of their growth curve at that level and experience from the middle of the level's range. Noa and Gala also join at this level.</li>
+    <li><strong>The items</strong> are added to the original Healing Leaves.</li>
     <li><strong>All warps</strong> lets Door of Wind list every town, visited or not.</li>
-    <li><strong>A Boss Rush</strong> seats and supplies its own party, so the rows are greyed there.</li>
+    <li><strong>A Boss Rush</strong> sets up and supplies its own party, so these rows are greyed out there.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="new-game" data-doc="new-game">
-  <h2>New Game+ carries a chosen set from any save</h2>
-  <p>A New Game+ starts from any save on either card port, at that save's cycle plus one. The cycle counts how many times the run has been carried over. The player chooses which parts to keep: levels, equipment, items, Seru magic, arts, gold, cards.</p>
+  <h2>New Game+</h2>
+  <p>A New Game+ starts from any save on either card port, at that save's cycle plus one. The cycle is the number of times a New Game+ has been started from the run. The player chooses which parts to keep: levels, equipment, items, Seru magic, arts, gold, cards.</p>
   <ol class="steps">
-    <li><b>Load</b><span>the source is loaded as a Continue would load it</span></li>
-    <li><b>Snapshot</b><span>the kept parts are snapshotted</span></li>
-    <li><b>Fold back</b><span>the New Game folds them back over the fresh records</span></li>
+    <li><b>Load</b><span>the source save is loaded as by Continue</span></li>
+    <li><b>Snapshot</b><span>the parts to keep are copied</span></li>
+    <li><b>Fold back</b><span>the New Game writes them over the new records</span></li>
   </ol>
-  <p>What the carry does at the edges:</p>
+  <p>Special cases:</p>
   <ul class="bullets">
-    <li><strong>Members the story has not introduced yet</strong> are written into the roster without joining, so the story's join keeps them.</li>
-    <li><strong>Quest and key items</strong> stay where the story hands them over.</li>
-    <li><strong>An active pack's</strong> cards, items, worn gear and learned arts and spells carry too.</li>
+    <li><strong>Members the story has not introduced yet</strong> are written into the roster without joining, so they have their kept levels and gear when the story adds them.</li>
+    <li><strong>Quest and key items</strong> are not kept and are given out by the story as usual.</li>
+    <li><strong>An active pack's</strong> cards, items, worn gear and learned arts and spells are kept too.</li>
   </ul>
   <h3 id="ng-plus-scaling">Enemies scale with the cycle</h3>
-  <p>Enemies scale with the cycle and the party's strongest level, story bosses more steeply than ordinary monsters, so a set piece stays a fight at a cleared game's levels.</p>
+  <p>Enemies get stronger with the cycle and with the level of the party's strongest member. Story bosses scale more steeply than ordinary monsters, so they are still a challenge for a party that has finished the game.</p>
   <figure class="diagram dg-lg dg-has-alt">
-    <svg viewBox="0 0 880 380" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Enemy strength in the first New Game+ cycle against the level of the party&#x27;s strongest member. Ordinary monsters go from 1.25 times at level 1 to 1.72 times at level 40 and 2.43 at 99. Story bosses go from 1.25 to 2.03 and 3.21. Outside New Game+ the line is flat at 1.">
+    <svg viewBox="0 0 880 380" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Enemy strength in the first New Game+ cycle against the level of the party&#x27;s strongest member. Ordinary monsters go from 1.25 times at level 1 to 1.72 times at level 40 and 2.43 at 99. Story bosses go from 1.25 to 2.03 and 3.21. Outside New Game+ the value is always 1.">
       <defs><marker id="rr-ng" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <path class="dg-grid" d="M70 330 H630"/>
       <text class="dg-sub" x="60" y="335" style="text-anchor:end">1x</text>
@@ -265,12 +265,12 @@
       <text class="dg-label dg-start dg-start" x="644" y="175.288">ordinary: 2.43x</text>
       <text class="dg-sub dg-start" x="644" y="335">first run: 1x</text>
     </svg>
-    <figcaption>Enemy strength in the first New Game+ cycle. Each further cycle lifts both lines by 0.25x, and nothing goes above 5x.</figcaption>
+    <figcaption>Enemy strength in the first New Game+ cycle. Each further cycle raises both lines by 0.25x, up to a maximum of 5x.</figcaption>
   </figure>
   <div class="dg-alt-narrow"><ul class="bullets"><li>At level 1 every enemy is 1.25x.</li><li>At level 40 an ordinary monster is 1.72x and a story boss 2.03x.</li><li>At level 99 they are 2.43x and 3.21x.</li><li>Each further cycle adds 0.25x, up to 5x.</li></ul></div>
-  <p>In numbers, the scale is 1 plus 0.25 for each cycle, plus 0.012 for each party level above 1 (0.020 for a story boss), up to 5 (<code>ng_plus_permille</code> in <code>scaling.rs</code>). Tetsu, the sparring partner, stays at 1. The difficulty's own scale multiplies on top.</p>
-  <h3 id="run-flags">What a pack can read about the run</h3>
-  <p>While a pack is active the world raises flags and a counter that a pack's triggers and quests can gate on:</p>
+  <p>The scale is 1 plus 0.25 for each cycle, plus 0.012 for each party level above 1 (0.020 for a story boss), up to 5 (<code>ng_plus_permille</code> in <code>scaling.rs</code>). Tetsu, the sparring partner, stays at 1. The result is also multiplied by the difficulty's scale.</p>
+  <h3 id="run-flags">Flags for expansion packs</h3>
+  <p>While a pack is active, the world sets flags and a counter that the pack's triggers and quests can use as conditions:</p>
   <table>
     <thead><tr><th>Name</th><th>Kind</th><th>Raised when</th></tr></thead>
     <tbody>
@@ -278,61 +278,61 @@
       <tr><td><code>run.hard</code></td><td>flag</td><td>Hard, Nightmare, or Custom with enemy stats at Hard's or more</td></tr>
       <tr><td><code>run.ironman</code></td><td>flag</td><td>the run is ironman</td></tr>
       <tr><td><code>run.randomizer</code></td><td>flag</td><td>the randomizer is on</td></tr>
-      <tr><td><code>run.ng_plus_cycle</code></td><td>counter</td><td>holds the New Game+ cycle</td></tr>
+      <tr><td><code>run.ng_plus_cycle</code></td><td>counter</td><td>the number of the New Game+ cycle</td></tr>
     </tbody>
   </table>
 </section>
 
 <section class="doc-section" id="ironman" data-doc="ironman">
-  <h2>Ironman keeps one save per run</h2>
-  <p>An ironman run has a run id its saves carry, drawn at New Game from the random stream and the clock. The id is what lets the card writer tell the run's saves from every other save on the card:</p>
+  <h2>Ironman</h2>
+  <p>An ironman run has a run id, generated at New Game from the random stream and the clock and stored in its saves. The card writer uses the id to tell the run's saves from the others on the card:</p>
   <ul class="bullets">
     <li><strong>One save per run.</strong> The shared card writer erases every other save of the run after a write.</li>
     <li><strong>A party wipe</strong> erases the run's save.</li>
-    <li><strong>Each scene entry</strong> autosaves over it.</li>
+    <li><strong>Each scene entry</strong> overwrites it with an autosave.</li>
   </ul>
-  <p>Hardcore refuses the battle Item command - except in the sparring tutorial, whose Item lesson rewinds on any other pick and so would hold Tetsu's spar on it for good.</p>
+  <p>Hardcore disables the Item command in battle. The sparring tutorial is an exception: its Item lesson repeats until Item is chosen, so without the command the spar with Tetsu could never continue.</p>
 </section>
 
 <section class="doc-section" id="the-randomizer" data-doc="the-randomizer">
-  <h2>The randomizer reassigns game data from a seed</h2>
+  <h2>The randomizer</h2>
   <p>The in-engine randomizer reassigns game data from a seed string with no disc patch, using the patcher's string-to-seed rule. The patcher is the project's <a href="../tooling/randomizer.html">disc randomizer</a>, which writes the same kind of shuffle into a disc image.</p>
-  <p>Each part applies at its reader, keyed by the seed and the site. It is not keyed by the order the player meets them, and it never goes through the game's own <code>rand()</code> stream.</p>
+  <p>Each part is applied where the game reads the data. The result depends on the seed and the place (for example the scene, shop and slot), and not on the order in which the player reaches them. It does not use the game's own <code>rand()</code> stream.</p>
   <table>
     <thead><tr><th>Part</th><th>Rule</th></tr></thead>
     <tbody>
-      <tr><td>Encounters</td><td>A random roll's seats redrawn from the scene's own encounter monsters, at most two species.</td></tr>
+      <tr><td>Encounters</td><td>The monsters of a random encounter are redrawn from the scene's own encounter monsters, at most two species.</td></tr>
       <tr><td>Monster stats</td><td>Each stat moved inside 0.8x to 1.25x per monster.</td></tr>
-      <tr><td>Drops and steals</td><td>Each item drawn from the sellable pool, its chance kept.</td></tr>
+      <tr><td>Drops and steals</td><td>Each item drawn from the sellable pool; its chance does not change.</td></tr>
       <tr><td>Shops</td><td>Each slot drawn from the sellable pool per scene, shop and slot.</td></tr>
       <tr><td>Chests and gifts</td><td>Each item drawn from the sellable pool per scene and item.</td></tr>
-      <tr><td>Starting gear</td><td>Vahn's weapon and armour drawn from what he can wear; gear a New Game+ kept stays on him.</td></tr>
+      <tr><td>Starting gear</td><td>Vahn's weapon and armour drawn from what he can wear; gear kept by a New Game+ is not replaced.</td></tr>
       <tr><td>Starting bag</td><td>Five random consumables in place of the Healing Leaves.</td></tr>
-      <tr><td>Casino prizes</td><td>Every counter's prizes shuffled together, each keeping its price and its unlock.</td></tr>
-      <tr><td>Special attacks</td><td>Enemy specials and Seru magic trade their power.</td></tr>
+      <tr><td>Casino prizes</td><td>The prizes of all counters shuffled together; each keeps its price and its unlock condition.</td></tr>
+      <tr><td>Special attacks</td><td>Enemy specials and Seru magic swap their power values.</td></tr>
       <tr><td>Elements</td><td>The table of which element beats which, shuffled.</td></tr>
-      <tr><td>Spell costs</td><td>Spells trade their MP costs; every cost still exists once.</td></tr>
-      <tr><td>Gear stats</td><td>Gear trades its stat bonuses with gear of the same slot.</td></tr>
-      <tr><td>Gear owners</td><td>Who can wear each piece is traded within its slot.</td></tr>
+      <tr><td>Spell costs</td><td>Spells swap their MP costs; every cost still occurs once.</td></tr>
+      <tr><td>Gear stats</td><td>Gear swaps its stat bonuses with gear of the same slot.</td></tr>
+      <tr><td>Gear owners</td><td>Pieces for the same slot swap who can wear them.</td></tr>
       <tr><td>Weapon skill</td><td>Each hero favours a different weapon family; the others cost more AP on the arm.</td></tr>
     </tbody>
   </table>
-  <h3 id="randomizer-same-seed">Where a seed deals the same as the patcher</h3>
-  <p>The starting bag and every part after it live in one table each, so the engine runs the disc patcher's own plan over it: the same seed string deals the same result on a patched disc and in the port, down to the damage of a fight under shuffled elements. They start off when the randomizer is turned on. The other parts meet their sites one at a time, so a seed names a different deal there.</p>
-  <p>Spell costs and gear are read in the field as well as in battle, so their deal holds for the whole run: a New Game or a loaded save puts it in, and each scene's fresh copy of the disc's tables keeps it.</p>
-  <h3 id="randomizer-safety">The safety rules keep a run completable</h3>
-  <p>The safety rules are the patcher's own, from the shared crate:</p>
+  <h3 id="randomizer-same-seed">Parts that match the disc patcher</h3>
+  <p>The starting bag and every part listed after it use one table each, and the engine applies the disc patcher's own plan to that table. The same seed string therefore gives the same result on a patched disc and in the port, including the damage in a fight with shuffled elements. These parts are off by default when the randomizer is turned on. The other parts are decided place by place, so the same seed gives a different result there than in the patcher.</p>
+  <p>Spell costs and gear are read in the field as well as in battle, so their result applies for the whole run. A New Game or a loaded save applies it, and it is applied again to each scene's fresh copy of the disc's tables.</p>
+  <h3 id="randomizer-safety">Safety rules</h3>
+  <p>The safety rules keep a randomized run completable. They are the same as the patcher's and come from the shared crate:</p>
   <ul class="bullets">
     <li>story bosses and tutorial enemies keep their stats and stay out of random fights;</li>
     <li>the Gimard fight is never redrawn;</li>
-    <li>scripted fights never pass the roll sites;</li>
+    <li>scripted fights are not randomized;</li>
     <li>no quest or key item ever moves.</li>
   </ul>
-  <p>That is what keeps a randomized run completable. A chest's dialogue still names the scripted item.</p>
+  <p>A chest's dialogue still names the original item.</p>
 </section>
 
 <section class="doc-section" id="boss-rush" data-doc="boss-rush">
-  <h2>Boss Rush fights the story bosses back to back</h2>
+  <h2>Boss Rush</h2>
   <p>The stages run in a fixed order. The party is raised to the level in the second row before each one:</p>
   <div class="table-wrap">
   <table class="data-table compact">
@@ -343,30 +343,30 @@
     </tbody>
   </table>
   </div>
-  <p>An active pack's bosses follow, easiest first, each at the level its quest chain first admits it at plus two.</p>
+  <p>An active pack's bosses follow, easiest first, each at two levels above the level at which its quest chain first allows the fight.</p>
   <ol class="seq">
     <li><strong>Level the party:</strong> the party (Vahn, Noa, Gala) is raised to the stage's level through the ordinary EXP path</li>
-    <li><strong>Enter the fight:</strong> the stage enters its retail scene and arms the story's own scripted row</li>
-    <li><strong>Win:</strong> pays a purse and opens the intermission: next battle, rest, buy supplies, give up</li>
+    <li><strong>Enter the fight:</strong> the stage enters the boss's original scene and starts the story's scripted fight</li>
+    <li><strong>Win:</strong> pays prize money and opens the intermission: next battle, rest, buy supplies, give up</li>
     <li><strong>Lose:</strong> ends the run</li>
   </ol>
-  <p>The clock counts the stages, not the intermission, and the leaderboard rides every save the session makes.</p>
+  <p>The clock counts the stages, not the intermission, and the leaderboard is stored in every save made in the session.</p>
 </section>
 
 <section class="doc-section" id="saves-and-replays" data-doc="saves-and-replays">
-  <h2>Saves and replays carry the rules</h2>
+  <h2>Saves and replays</h2>
   <p>The run's block is versioned JSON: the rules, a Boss Rush in progress, the leaderboard, the ironman run id. Where it is stored depends on the save's container:</p>
   <ul class="bullets">
-    <li><strong>LGSF files</strong>, the engine's own save files, carry it in <code>LGXF</code>.</li>
-    <li><strong>A card block</strong> carries it in the engine-ext tail after the expansion segment.</li>
-    <li><strong>A retail run</strong> writes no block.</li>
+    <li><strong>LGSF files</strong>, the engine's own save files, store it in <code>LGXF</code>.</li>
+    <li><strong>A card block</strong> stores it in the engine-ext tail after the expansion segment.</li>
+    <li><strong>A run with the original rules</strong> writes no block.</li>
   </ul>
   <p>A <a href="../tooling/determinism-replay.html">determinism replay</a> records the rules as a <code>run_rules</code> value row.</p>
 </section>
 
 <section class="doc-section" id="patcher-options" data-doc="patcher-options-in-the-port">
-  <h2>Which patcher options the port has</h2>
-  <p>The <a href="../tooling/rom-patcher-options.html">disc patcher's options</a> sort into what a run can choose here, what a host switch does, and what is not carried over. A patched disc still plays patched in the port where the option is data.</p>
+  <h2>Patcher options in the port</h2>
+  <p>The <a href="../tooling/rom-patcher-options.html">disc patcher's options</a> fall into three groups: options available as run rules, options available as settings, and options that the port does not have. If an option only changes data, a disc patched with it also plays that way in the port.</p>
   <table>
     <thead><tr><th>Patcher option</th><th>In the port</th></tr></thead>
     <tbody>
@@ -375,21 +375,21 @@
       <tr><td>Seru catch rate, Spirit AP, AP from damage</td><td>party rules, and gameplay tweaks</td></tr>
       <tr><td>Starting level, bag items, all warps</td><td>the Start tab</td></tr>
       <tr><td>Shiny Seru, run-away EXP, equipment drops, jewel and Fortress fixes</td><td>gameplay tweaks</td></tr>
-      <tr><td>Approach and Conkram freeze fixes</td><td>not needed: the port cannot reach the defect</td></tr>
-      <tr><td>Arts combos, power and AP; doors; wider encounter pools; enemy HP bars, ally, Seru trading, oscillating AP</td><td>not carried over: each needs a mechanic or a whole-disc check of its own</td></tr>
-      <tr><td>Cut content, custom items, the Delilas and Super Arts packs, single-record edits</td><td>disc content: an <a href="expansion-modes.html">expansion pack</a> is the port's form</td></tr>
+      <tr><td>Approach and Conkram freeze fixes</td><td>not needed: the port does not have the bug</td></tr>
+      <tr><td>Arts combos, power and AP; doors; wider encounter pools; enemy HP bars, ally, Seru trading, oscillating AP</td><td>not available: each needs its own mechanic or a check of the whole disc</td></tr>
+      <tr><td>Cut content, custom items, the Delilas and Super Arts packs, single-record edits</td><td>disc content: in the port this is done with an <a href="expansion-modes.html">expansion pack</a></td></tr>
     </tbody>
   </table>
 </section>
 
 <section class="doc-section" id="in-the-code" data-doc="-">
   <h2>In the code</h2>
-  <p>Every reader folds a rule in as an identity at the default, so a run with no rules plays bit-identically and writes byte-identical saves.</p>
-  <p>The code is split by who needs it:</p>
+  <p>At its default, a rule changes nothing where it is read, so a run with no rules plays bit-identically and writes byte-identical saves.</p>
+  <p>The code is split into these parts:</p>
   <dl class="kv">
     <dt>Rule model</dt><dd><code>crates/engine-run-rules</code>: <code>RunRules</code> (mode, difficulty, optional New Game+, ironman, randomizer), the presets, New Game+'s curve, the Boss Rush run, the rules screen session, the save body.</dd>
     <dt>Shared planners</dt><dd><code>crates/randomizer</code>: the disc patcher's seeded generator, drop planner and safety lists, used by the engine too.</dd>
-    <dt>World side</dt><dd><code>engine-core</code> <code>world::run_rules</code> and <code>world::run_rules_boss_rush</code>, seated as <code>World::run_rules</code>.</dd>
+    <dt>World side</dt><dd><code>engine-core</code> <code>world::run_rules</code> and <code>world::run_rules_boss_rush</code>, stored as <code>World::run_rules</code>.</dd>
     <dt>Hosts</dt><dd><code>engine-session</code> <code>run_rules</code>: the rules screen, the run start, the Boss Rush driver. Ironman's card rules are the shared card writer's (<code>engine-menu-runtime</code> <code>card_write</code>).</dd>
     <dt>Save</dt><dd>The optional <code>LGXF</code> block; a card block's engine-ext tail segment.</dd>
   </dl>
@@ -397,12 +397,12 @@
 
 <section class="doc-section" id="tests" data-doc="tests">
   <h2>Tests</h2>
-  <p>Four layers of tests cover the rules, from the pure rule model out to a real disc.</p>
+  <p>Four groups of tests cover the rules:</p>
   <ul class="bullets">
     <li><strong>Kernels.</strong> <code>engine-run-rules</code>: retail identity, presets, round trips, the New Game+ curve, the Boss Rush run, the rules screen driven by pad.</li>
-    <li><strong>World.</strong> <code>engine-core</code> <code>world::tests::run_rules</code>: every reader the identity under retail rules, presets apply and clear, New Game+ carries the chosen parts, ironman marks the run, the randomizer is a function of its seed and keeps the protected fights.</li>
-    <li><strong>Card.</strong> <code>engine-menu-runtime</code>: one save per ironman run, the autosave lands on it, a wipe erases it.</li>
-    <li><strong>Disc.</strong> <code>engine-shell</code> <code>boss_rush_disc</code>: every stage's row seats its boss; a Boss Rush runs through its first stages.</li>
+    <li><strong>World.</strong> <code>engine-core</code> <code>world::tests::run_rules</code>: no reader changes its value under retail rules, presets apply and clear, New Game+ keeps the chosen parts, ironman marks the run, and the randomizer depends only on its seed and leaves the protected fights alone.</li>
+    <li><strong>Card.</strong> <code>engine-menu-runtime</code>: one save per ironman run, the autosave overwrites it, a wipe erases it.</li>
+    <li><strong>Disc.</strong> <code>engine-shell</code> <code>boss_rush_disc</code>: every stage starts the right boss, and a Boss Rush runs through its first stages.</li>
   </ul>
   <div class="see-also"><span class="see-also-label">See also</span> <a href="gameplay-tweaks.html">Gameplay tweaks</a> <a href="../tooling/randomizer.html">Disc randomizer</a> <a href="expansion-modes.html">Expansion game modes</a></div>
 </section>

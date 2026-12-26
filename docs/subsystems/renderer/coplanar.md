@@ -12,8 +12,7 @@ by its mean GTE Z and the table is drawn back to front, so coplanar surfaces
 - prims in the **same** bucket resolve by insertion order (`AddPrim` is a
   head insertion, so the earliest-emitted prim draws last, on top);
 - **double-sided prims** - one triangle authored once per visible side with
-  opposite winding - never conflict, because the per-prim `NCLIP` rasterises
-  only the camera-facing copy.
+  opposite winding - never conflict, because the per-prim `NCLIP` rejects the copy that faces away from the camera.
 
 A depth-tested port turns each into per-pixel z-fighting. A disc census over
 `town01` / `rikuroa` / `jou` finds about 200 double-sided pairs per cave or
