@@ -1,12 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="battle-stage-camera.html">battle stage and camera</a> &middot; frame cost</div>
   <h1>Battle frame cost</h1>
-  <p class="lede">A battle on the PlayStation runs slower when there is more to draw, and the game adjusts: it times each frame and moves everything further on the next one. The port does not run the original's code, so it has nothing to time. It estimates instead how long each battle frame would have taken. This page describes how it counts a frame's work, what each unit costs, and which machine's timing a player gets.</p>
+  <p class="lede">A battle on the PlayStation runs at a lower frame rate when there is more to draw. The game compensates by timing each frame and moving everything further on the next one. The port does not run the original's code, so it estimates how long each battle frame would have taken. This page describes how it counts a frame's work, what each unit costs, and which machine's timing a player gets.</p>
 </header>
 
 <section class="doc-section" id="cost-to-length">
   <h2>From work to frame length</h2>
-  <p>A <em>pass</em> is one run of the battle's per-frame logic, and its length is a whole number of vertical syncs (<em>vsyncs</em>), one to four in most cases. Retail times each pass and turns the time into the length of the next one. Times are in <em>hblanks</em>, one scanline each. The port has no PlayStation CPU to time, so it replaces the measurement with a price and keeps everything after it as retail does.</p>
+  <p>A <em>pass</em> is one run of the battle's per-frame logic, and its length is a whole number of vertical syncs (<em>vsyncs</em>), one to four in most cases. Retail times each pass and turns the time into the length of the next one. Times are in <em>hblanks</em>, one scanline each. The port has no PlayStation CPU to time, so it replaces the measurement with an estimated price. Every later step works as in retail.</p>
   <figure class="diagram" data-fold="none">
   <svg viewBox="0 0 880 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="How a battle frame's cost becomes its length. The port counts what the frame links (the census), prices it in hblanks, and pushes the total into retail's ring of the last sixteen frame costs. The step is read from the ring's highest entry and applies from the next pass; the span is the larger of the step and the frame's own cost in vsyncs. Below, the step thresholds: under 0xF1 hblanks step 1, under 0x1FF step 2, under 0x2D1 step 3, otherwise step 4.">
     <defs><marker id="fc-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -42,15 +42,15 @@
     <text class="dg-sub" x="40" y="248">0</text>
     <text class="dg-sub dg-start" x="40" y="176">the ring's highest cost, in hblanks (263 to a vsync)</text>
   </svg>
-  <figcaption>The census and the price are the port&rsquo;s; the ring, the step thresholds and the span are retail&rsquo;s frame driver <code>FUN_80016B6C</code> (<code>0x80017098..0x800171D8</code>), ported as <code>frame_clock::FrameCostRing</code>. A cost of <code>0x2D0</code> or more is stored in the ring as <code>0x2BC</code> but compared raw.</figcaption>
+  <figcaption>The census and the price are specific to the port; the ring, the step thresholds and the span are retail&rsquo;s frame driver <code>FUN_80016B6C</code> (<code>0x80017098..0x800171D8</code>), ported as <code>frame_clock::FrameCostRing</code>. A cost of <code>0x2D0</code> or more is stored in the ring as <code>0x2BC</code> but compared raw.</figcaption>
   </figure>
   <ol class="steps">
     <li><b>Count</b><span>the census reads world state and counts the primitives retail would link (<a href="#counting">counting</a>)</span></li>
     <li><b>Price</b><span>each unit costs a number of hblanks on top of a base; a voice clip&rsquo;s CD polls multiply the work (<a href="#unit-prices">unit prices</a>, <a href="#loaded-frames">long frames</a>)</span></li>
     <li><b>Step</b><span>the ring&rsquo;s highest entry against <code>0xF1</code> / <code>0x1FF</code> / <code>0x2D1</code> gives one to four vsyncs, used from the next pass</span></li>
-    <li><b>Span</b><span>a frame whose work runs past its step lasts to the first blank after the work ends</span></li>
+    <li><b>Span</b><span>a frame whose work takes longer than its step lasts until the first blank after the work ends</span></li>
   </ol>
-  <p>A pricing error matters only where it moves a frame across a threshold. A frame within a few hblanks of one is a <em>knife edge</em>, and most of the remaining differences against retail&rsquo;s films are such frames. The <a href="battle-frame-cost-case-notes.html">case notes</a> record the step rules of individual casts and the measurements behind the prices.</p>
+  <p>A pricing error matters only where it moves a frame across a threshold. A frame within a few hblanks of one is a <em>knife edge</em>, and most of the remaining differences from the retail recordings are such frames. The <a href="battle-frame-cost-case-notes.html">case notes</a> record the step rules of individual casts and the measurements behind the prices.</p>
 </section>
 
 <section class="doc-section" id="timings">
@@ -67,13 +67,13 @@
   </table>
   </div>
   <p>The last column differs because the game asks the CD drive for its position for as long as a clip plays, and sends the next request as soon as the last is answered. PCSX-Redux answers fastest, so on it those requests take about two thirds of the CPU. The console's figure is an average from hardware documentation, and no recording from a real console has confirmed it (<a href="../reference/open-rev-eng-threads.html#battle-rendering">open thread</a>).</p>
-  <p>The films use PCSX-Redux's timing because their recordings come from that emulator. Frame lengths quoted on this page and in the <a href="battle-frame-cost-case-notes.html">case notes</a> are PCSX-Redux's unless the text names another machine. How the console's clock is applied is under <a href="battle-frame-cost-case-notes.html#the-consoles-clock">console timing</a>.</p>
+  <p>The films use PCSX-Redux's timing because their recordings come from that emulator. Frame lengths on this page and in the <a href="battle-frame-cost-case-notes.html">case notes</a> are PCSX-Redux's unless the text names another machine. How the console's clock is applied is under <a href="battle-frame-cost-case-notes.html#the-consoles-clock">console timing</a>.</p>
 </section>
 
 <section class="doc-section" id="counting">
   <h2>Counting a frame's work</h2>
-  <p>Every polygon of a battle object goes through one routine, <code>FUN_80043390</code>, which hands it to a <em>leaf</em>: a short routine for that kind of primitive, which links it into the frame's draw list or drops it. The CPU time of a battle frame therefore follows the number of primitives much more than what the characters are doing.</p>
-  <p>The port counts the primitives that retail would link. This count is the <em>census</em>. It is taken from the state of the battle and not from what the host draws, so the desktop window, the browser and a test without a window all get the same frame lengths. It covers:</p>
+  <p>Every polygon of a battle object goes through one routine, <code>FUN_80043390</code>, which passes it to a <em>leaf</em>, a short routine for that kind of primitive. The leaf links the primitive into the frame's draw list or drops it. The CPU time of a battle frame therefore depends mostly on the number of primitives and much less on what the characters are doing.</p>
+  <p>The port counts the primitives that retail would link. This count is the <em>census</em>. It is computed from the state of the battle and not from what the port draws, so the desktop window, the browser and a test without a window all get the same frame lengths. It covers:</p>
   <ul class="bullets">
     <li>the backdrop pair and the visible cells of the ground grid;</li>
     <li>each body on stage, the summoned creature and the ground shadows;</li>
@@ -82,8 +82,8 @@
   </ul>
   <p>For each primitive the census applies the leaf's own tests, on the geometry coprocessor's whole-pixel corners: whether it faces the camera, whether it is behind the near plane, and whether it is off screen. Dropped primitives are counted too, because retail spends time on them before it drops them.</p>
   <h3 id="the-frame-it-drew">When the count is taken</h3>
-  <p>In retail, the effect-script walk (<code>FUN_801DEA50</code>, from the anim tick) passes its spawns to the effect pool before the battle draw tick <code>FUN_800480D8</code>, so the frame on which a hit lands also links its spark burst.</p>
-  <p>The port routes those spawns, runs the hit bursts and places the parts in the frame tail, after the scene host&rsquo;s tick (<code>World::route_battle_effect_spawns</code>). On both hosts the scene host therefore closes a pass at the start of its next tick, using the census of the frame that was drawn (<code>SceneHost::tick</code>). If the count were taken at the end of the tick, the spawn pass would be priced with the previous pass&rsquo;s effects and its own parts would reach the ring one pass late. A strike&rsquo;s spark pass, which in retail costs more than <code>0x2D0</code> hblanks and puts the next pass on step 4, would then be priced below that.</p>
+  <p>In retail, the effect-script walk (<code>FUN_801DEA50</code>, from the anim tick) passes its spawns to the effect pool before the battle draw tick <code>FUN_800480D8</code>, so the spark burst of a hit is linked in the same frame as the hit.</p>
+  <p>The port routes those spawns, runs the hit bursts and places the parts at the end of the frame, after the scene host&rsquo;s tick (<code>World::route_battle_effect_spawns</code>). On both hosts the scene host therefore closes a pass at the start of its next tick, using the census of the frame that was drawn (<code>SceneHost::tick</code>). If the count were taken at the end of the tick, the spawn pass would be priced with the previous pass&rsquo;s effects and its own parts would reach the ring one pass late. A strike&rsquo;s spark pass, which in retail costs more than <code>0x2D0</code> hblanks and puts the next pass on step 4, would then be priced below that.</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 214" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One battle pass in retail and in the port. Retail: the anim tick, then the effect-script walk spawns the hit's sparks, then the draw tick links them, and the frame is priced on what it linked. Port: the world tick, then the frame tail routes the spawns and seats the parts, then the host draws, and the next tick's head closes the pass on the census of that drawn frame.">
       <defs><marker id="bsc-fd-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -134,7 +134,7 @@
     </tbody>
   </table>
   </div>
-  <p>The prices are a least-squares fit on the arts, strike and enemy film recordings, and they also hold on films left out of the fit:</p>
+  <p>The prices are a least-squares fit to the recordings of arts, strikes and enemy casts. They also work on recordings left out of the fit:</p>
   <figure class="diagram">
     <svg viewBox="0 0 760 254" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Held-out frame-cost error in hblanks, rms, for three battle film sets, a single price per link against unit prices: party arts 30 against 24, monster strikes 27 against 14, enemy casts 39 against 30.">
       <rect x="170" y="8" width="12" height="12" rx="2" fill="var(--dg-ink-dim)" opacity="0.55"/><text class="dg-sub dg-start" x="188" y="18">single price per link</text>
@@ -164,27 +164,27 @@
     <figcaption>Error on each film set when that set is left out of the fit, against its PCSX-Redux recordings. Hover over a bar for the share of frames with retail&rsquo;s step.</figcaption>
   </figure>
   <h3 id="other-work">Work that is not a primitive</h3>
-  <p>Some work has no primitive to count, or costs far more than its primitives suggest. Each kind has a term of its own, measured in the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/retail-frame-cost.md">retail frame runner</a> or on the films. Most are on by default.</p>
+  <p>Some work has no primitive to count, or costs far more than its primitives suggest. Each kind has a separate term, measured in the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/retail-frame-cost.md">retail frame runner</a> or on the films. Most are on by default.</p>
   <div class="table-wrap">
   <table>
-    <thead><tr><th>Work</th><th>Why it needs its own term</th><th>Default</th></tr></thead>
+    <thead><tr><th>Work</th><th>Why it needs a separate term</th><th>Default</th></tr></thead>
     <tbody>
       <tr><td><a href="battle-frame-cost-case-notes.html#the-backdrop-share-is-the-grids-walk">Ground grid</a></td><td>Its first pass transforms all 28 &times; 28 cells before it drops any</td><td>on</td></tr>
-      <tr><td><a href="battle-frame-cost-case-notes.html#the-walker-at-its-own-cycles">Effect pool</a></td><td>A finished effect part is the most expensive kind to step over</td><td>on</td></tr>
+      <tr><td><a href="battle-frame-cost-case-notes.html#the-walker-at-its-own-cycles">Effect pool</a></td><td>A finished effect part is the most expensive kind to skip</td><td>on</td></tr>
       <tr><td><a href="battle-frame-cost-case-notes.html#a-weapon-trails-sweep">Weapon trails, ring effects</a></td><td>A trail decodes the body's pose up to sixteen times a frame; a ring's mesh is rebuilt every frame</td><td>on</td></tr>
       <tr><td><a href="battle-frame-cost-case-notes.html#sinking-body-walk">Sinking bodies</a></td><td>A defeated monster goes through a slower renderer that cuts it at the floor</td><td>on</td></tr>
       <tr><td><a href="battle-frame-cost-case-notes.html#short-party">Short parties</a></td><td>The base price includes the work of three members</td><td>on</td></tr>
-      <tr><td><a href="battle-frame-cost-case-notes.html#the-hud-a-frame-shows">HUD</a></td><td>The base holds one fixed amount, and frames show between none and 171 HUD packets</td><td>off</td></tr>
+      <tr><td><a href="battle-frame-cost-case-notes.html#the-hud-a-frame-shows">HUD</a></td><td>The base price includes one fixed amount, but frames show between none and 171 HUD packets</td><td>off</td></tr>
       <tr><td><a href="battle-frame-cost-case-notes.html#a-body-on-bank-2">Second set of leaves</a></td><td>A struck monster can switch to slightly shorter routines</td><td>off</td></tr>
     </tbody>
   </table>
   </div>
-  <p>A term that is off is usually correct on its own and still lowers some films, because the fitted prices already make up for part of it elsewhere.</p>
+  <p>A term that is off is usually correct on its own but lowers the score of some recordings, because the fitted prices already make up for part of it elsewhere.</p>
 </section>
 
 <section class="doc-section" id="loaded-frames">
   <h2>Frames longer than their step</h2>
-  <p>A frame that has not finished at the end of its step runs on to the next vertical blank. No battle overlay waits in <code>VSync</code> or <code>DrawSync</code>, so this happens only when the frame's own cost exceeds its step. Two kinds of frame do it often:</p>
+  <p>A frame that has not finished at the end of its step continues until the next vertical blank. No battle overlay waits in <code>VSync</code> or <code>DrawSync</code>, so this happens only when the frame's own cost exceeds its step. Two kinds of frame do it often:</p>
   <ul class="bullets">
     <li>frames under a voice clip, whose work runs in the time that the CD requests leave;</li>
     <li>the slow motion of a Super Art, where every after-image repeats the draw of the body.</li>
@@ -205,12 +205,12 @@
     </tbody>
   </table>
   </div>
-  <p>The grounded table is nearer to retail on average and still lowers some films, because one frame priced across a threshold changes the next sixteen.</p>
+  <p>The grounded table is nearer to retail on average but still lowers the score of some recordings, because one frame priced across a threshold changes the next sixteen.</p>
 </section>
 
 <section class="doc-section" id="what-is-left">
   <h2>Remaining differences</h2>
-  <p>A pricing error matters only where it moves a frame across a step threshold. Most of the timing differences left between the port and the recordings are frames within a few hblanks of one. The <a href="../reference/open-rev-eng-threads.html#battle-rendering">open threads</a> list them with what would settle each.</p>
+  <p>A pricing error matters only where it moves a frame across a step threshold. Most of the timing differences left between the port and the recordings are frames within a few hblanks of one. The <a href="../reference/open-rev-eng-threads.html#battle-rendering">open threads</a> list them with the evidence that would resolve each.</p>
 </section>
 
 <section class="doc-section" id="see-also">

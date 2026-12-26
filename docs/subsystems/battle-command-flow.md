@@ -20,7 +20,7 @@ Sections of this page:
 | Driver | `FUN_801D0748`, battle overlay (PROT 0898, base `0x801CE818`); 2781 instructions |
 | State byte | `ctx[+0x06]` (context pointer `_DAT_8007BD24`). Dispatch is a comparison tree at `0x801D0C84..0x801D0DC8`, not a jump table |
 | Hand-off to the action SM | `0xFE` stores `ctx[+0x06] = 0xFF`, `ctx[+0x07] = 0` |
-| Hand-back from the action SM | its `0xFF` arm stores `ctx[+0x06] = 0x14` and bumps the round index `ctx[+0x28A]` |
+| Hand-back from the action SM | its `0xFF` arm stores `ctx[+0x06] = 0x14` and increments the round index `ctx[+0x28A]` |
 | Input word | `s2`, the **packed** pad: Left `0x8000`, Right `0x2000`, Down `0x4000`, Up `0x1000`; confirm mask `_DAT_800846D0`, cancel mask `_DAT_800846D4` |
 | Command-step helper | `FUN_801D388C(step)` (window choreography per step), cursor step `FUN_801D32BC` |
 | Next-member scans | `FUN_801DB81C` (from the current member), `FUN_801DBA04` (from zero) |

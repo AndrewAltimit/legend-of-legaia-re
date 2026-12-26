@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; battle frame</div>
   <h1>Battle frame overview</h1>
-  <p class="lede">A battle frame is one pass through the battle code. The fight moves on by one step, every fighter and effect is turned into drawing commands, the commands are sorted by depth, and the graphics chip draws them from far to near. This page follows one frame through these stages. The order matters because it decides whether a change shows in the same frame or in the next one.</p>
+  <p class="lede">A battle frame is one pass through the battle code. The fight advances by one step, every fighter and effect is turned into drawing commands, the commands are sorted by depth, and the graphics chip draws them from far to near. This page follows one frame through these stages. Their order determines whether a change is visible in the same frame or in the next one.</p>
 </header>
 
 <section class="doc-section" id="the-frame">
@@ -107,7 +107,7 @@
   <ol class="seq">
     <li><strong>Action state machine</strong> <code>FUN_801E295C</code>. It runs one state of the acting seat's turn and reduces its timers by the frame step.</li>
     <li><strong>Separation, stage colour and camera.</strong> The separation pass pushes overlapping bodies apart, the stage colour pass advances the ambient ramp, and the camera applies the framing the state requested.</li>
-    <li><strong>Anim tick</strong> <code>FUN_80047430</code>, once for each body. It advances the clip cursor by <code>(step * rate * clip_rate) &gt;&gt; 1</code>, applies the clip's root motion, walks the clip's hit events, and then commits a clip that was staged.</li>
+    <li><strong>Anim tick</strong> <code>FUN_80047430</code>, once for each body. It advances the clip cursor by <code>(step * rate * clip_rate) &gt;&gt; 1</code>, applies the clip's root motion, processes the clip's hit events, and then commits a clip that was staged.</li>
   </ol>
   <p>This order has three effects:</p>
   <ul class="bullets">
@@ -127,7 +127,7 @@
   <table>
     <thead><tr><th>Action of the cast tick on pass N</th><th>Visible or read on</th></tr></thead>
     <tbody>
-      <tr><td>Draws or stores something itself: flight ribbons, the victim's tint, the landing cue</td><td>Pass N</td></tr>
+      <tr><td>Draws or stores something directly: flight ribbons, the victim's tint, the landing cue</td><td>Pass N</td></tr>
       <tr><td>Recounts the census (bodies still mid-animation, live spell children, the sole-survivor latches)</td><td>Pass N+1, by the state machine</td></tr>
       <tr><td>Stages the victim's reaction clip</td><td>Pass N+1, when that seat's anim tick commits it. The reaction cue plays one frame after the landing cue</td></tr>
       <tr><td>Links the landing flash's fade actor</td><td>Pass N+1, when it is first updated</td></tr>
@@ -212,7 +212,7 @@
     </svg>
     <figcaption>Top: contents of a battle frame's ordering table. Bottom: the dither bit, which is part of the GPU's draw mode. A draw-mode packet in the table changes it for everything drawn afterwards.</figcaption>
   </figure>
-  <p>By default the port uses a depth buffer for 3D geometry. <a href="../reference/glossary.html#t-psx-mode">PSX mode</a> draws the field's primitives at their retail table links. The screen-space pass (<code>screen_prim::order_primitives</code>) reproduces the table's order exactly on both hosts: descending buckets, and last-in first-out inside a bucket.</p>
+  <p>By default the port uses a depth buffer for 3D geometry. <a href="../reference/glossary.html#t-psx-mode">PSX mode</a> draws the field's primitives at their retail table links. The screen-space pass (<code>screen_prim::order_primitives</code>) reproduces the table's order on both hosts: descending buckets, and last-in first-out inside a bucket.</p>
 </section>
 
 <section class="doc-section" id="dither">
@@ -358,7 +358,7 @@
 <section class="doc-section" id="measured">
   <h2>Verification</h2>
   <ul class="bullets">
-    <li><strong>Update order.</strong> The camera and the anim tick both write the close-up accumulator. It gains <code>8 * step</code> in the state machine's framing prologue, and a clip commit sets it to zero. Retail save states hold the pair of values that only one order produces.</li>
+    <li><strong>Update order.</strong> The camera and the anim tick both write the close-up accumulator. It gains <code>8 * step</code> in the state machine's framing prologue, and a clip commit sets it to zero. Retail save states contain a pair of values that only this order produces.</li>
     <li><strong>Clip commits.</strong> The commit sites of the anim tick are compared with retail's own routine in the <a href="../tooling/retail-kernel-differential.html">retail kernel differential</a>.</li>
     <li><strong>Cast tick.</strong> In a <a href="../tooling/cast-sequence-oracle.html">cast-sequence film</a>, the landing cue, the reaction cue and the flash each fall on the pass given in the <a href="#cast-tick">cast tick table</a>.</li>
     <li><strong>Picture.</strong> The <a href="../tooling/retail-compare.html">retail comparison corpus</a> scores it in PSX mode at the native 320x240, where the dither pattern is part of the image.</li>
@@ -371,7 +371,7 @@
     <dt>Update</dt><dd>The action state machine <code>FUN_801E295C</code>, then the per-body anim tick <code>FUN_80047430</code> (<a href="battle-action.html">action state machine</a>, <a href="battle-actor-rendering.html">actor rendering</a>)</dd>
     <dt>Cast tick</dt><dd>The cast tick <code>FUN_801E09F8</code>, called from the draw, after every body's tick (<a href="battle-action-helpers.html">action helpers</a>)</dd>
     <dt>Draw</dt><dd>The per-body draw <code>FUN_80048A08</code> and the per-primitive dispatch <code>FUN_80043390</code> through the GTE (<a href="renderer.html">renderer</a>)</dd>
-    <dt>Ordering</dt><dd>One ordering table for 3D primitives and screen-space packets alike, walked far bucket first (<a href="renderer-internals.html">renderer internals</a>)</dd>
+    <dt>Ordering</dt><dd>One ordering table for both 3D primitives and screen-space packets, processed from the far bucket (<a href="renderer-internals.html">renderer internals</a>)</dd>
     <dt>GPU</dt><dd>Texel, palette from VRAM, <code>texel * colour / 128</code>, blend, then the 4x4 dither into 15 bits (<a href="shading.html">shading</a>)</dd>
     <dt>Frame length</dt><dd>The frame step <code>DAT_1F800393</code>: one pass spans one to four vsyncs (<a href="battle-frame-step.html#frame-step">frame step</a>)</dd>
   </dl>

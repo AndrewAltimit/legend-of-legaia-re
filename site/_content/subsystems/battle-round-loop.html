@@ -26,7 +26,7 @@
     </div>
     <figcaption>One round with three party members and one monster, with made-up keys. The number beside a name is its initiative key: speed plus a random amount. No key is left after the last turn, so the next round begins.</figcaption>
   </figure>
-  <p>Around the rounds is a second loop, between the field and the battle:</p>
+  <p>The battle is part of a larger loop between the field and the battle:</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 470" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Field to battle loop: a field tick either rolls a region encounter on a new tile or runs a scripted entry op; both go through the transition bracket to battle entry, which fills the formation cell. A round alternates a command band, where each member commits, and an execution band, where the highest initiative key acts. The end-of-action gate or an escape hands off to the results sequencer; at phase 0x43 the game mode returns to main init, which reloads the field or, on an unscripted wipe, goes to the title screen with the cursor on Continue.">
       <defs><marker id="brl-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -81,7 +81,7 @@
     <h2>Encounters</h2>
   <p>A battle starts either from a random roll while the player walks or from an op in the scene&rsquo;s script. Both go through the same confirm routine.</p>
   <h3>Random encounters</h3>
-  <p>A scene rolls only when its MAN (the scene&rsquo;s script and actor container, <a href="../formats/scene-bundles.html">scene bundles</a>) carries encounter regions. Each step onto a new tile then updates three things (record layout on the <a href="../formats/encounter.html#random-encounter">encounter record</a> page):</p>
+  <p>A scene rolls only when its MAN (the scene&rsquo;s script and actor container, <a href="../formats/scene-bundles.html">scene bundles</a>) contains encounter regions. Each step onto a new tile then updates three things (record layout on the <a href="../formats/encounter.html#random-encounter">encounter record</a> page):</p>
   <ul class="bullets">
     <li>a per-region rate counter;</li>
     <li>a formation-range pick;</li>
@@ -97,7 +97,7 @@
     <h3>Scripted battles</h3>
   <p>Boss battles are started by field-VM op <code>0x3E</code> with a first operand of <code>0xFF</code>. Any first operand below 100 runs the same body; 100 and up is the door warp.</p>
   <p>The op points the system entity's encounter-record slot at formation row <code>op1</code> of the scene's own table and requests the battle mode switch.</p>
-    <p>Boss rows are outside the range of rows any region can roll, so only the op reaches them. Their first header byte is non-zero. The confirm routine then sets bit <code>0x80</code> in the per-battle flags byte <code>DAT_8007BD60</code>. The bit selects the boss intro and, at battle init, becomes the scripted-fight byte <code>ctx[+0x287]</code>.</p>
+    <p>Boss rows are outside the range of rows any region can roll, so they can be started only by the op. Their first header byte is non-zero. The confirm routine then sets bit <code>0x80</code> in the per-battle flags byte <code>DAT_8007BD60</code>. The bit selects the boss intro and, at battle init, becomes the scripted-fight byte <code>ctx[+0x287]</code>.</p>
   <p>There is no separate global for a boss battle id. <code>DAT_8007B7FC</code> looks like one, but it is a value of the debug menu.</p>
 </section>
 
@@ -105,10 +105,10 @@
     <h2>Round structure</h2>
   <p>A round has two parts, called <strong>bands</strong>:</p>
   <ul class="bullets">
-    <li>In the <strong>command band</strong> the flow SM walks every living party member through the command ring while the action SM idles.</li>
+    <li>In the <strong>command band</strong> the flow SM opens the command ring for every living party member in turn while the action SM idles.</li>
         <li>In the <strong>execution band</strong> the action SM runs the action of every combatant, party and monsters. The combatant with the highest unused initiative key goes next, and the key is cleared when its turn starts.</li>
   </ul>
-  <p>Initiative affects only the order within the execution band. A fast monster does not act until every party member has chosen a command. The exception is a back attack, where the round starts directly after the intro. The party's keys are zero in that case, so only the monsters act.</p>
+  <p>Initiative affects only the order within the execution band. A fast monster does not act until every party member has chosen a command. In a back attack the round starts directly after the intro. The party's keys are zero in that case, so only the monsters act.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One round as two cursor bytes. The flow byte ctx[+0x06] walks 0x14 round setup, 0x1E Begin or Run, 0x28 command ring, 0x6E Begin or Reselect and 0xFE round armed, which stores the flow byte to 0xFF idle and the action byte ctx[+0x07] to 0. The action state machine then repeats: the max-key pick FUN_801DABA4, the 0x0C dispatch that spends the key, the action and its Done states 0x50 to 0x52, and the 0x5A end-of-action gate. While a key is unspent the gate leads to the next pick; with none left the 0xFF arm stores the flow byte back to 0x14 and bumps the round index. The gate can also raise the battle-end signal.">
       <defs><marker id="brl-band-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -159,14 +159,14 @@
       <text class="dg-sub dg-start" x="722" y="221">the battle-end signal</text>
       <text class="dg-sub dg-start" x="722" y="236">(battle end, below)</text>
     </svg>
-        <figcaption>The two state bytes during one round. The flow SM runs the top row once. <code>0xFE</code> sets it to the idle value <code>0xFF</code> and starts the action SM, which repeats pick, dispatch, action and gate until no living actor has a key. Its <code>0xFF</code> arm then writes the flow byte back to <code>0x14</code>. A back attack enters the top row at <code>0xFE</code>: the intro state <code>0x0B</code> stores it directly.</figcaption>
+        <figcaption>The two state bytes during one round. The flow SM runs the top row once. <code>0xFE</code> sets it to the idle value <code>0xFF</code> and starts the action SM, which repeats pick, dispatch, action and gate until no living actor has a key. Its <code>0xFF</code> state then writes the flow byte back to <code>0x14</code>. A back attack enters the top row at <code>0xFE</code>: the intro state <code>0x0B</code> stores it directly.</figcaption>
   </figure>
 
     <h3>Initiative keys</h3>
   <dl class="kv">
     <dt>Key seed</dt><dd><code>(speed + rand() % (speed/2 + 1) + 1) &amp; 0xFFFF</code>, stored in 16 bits with no ceiling, plus a wounded bonus that grows as HP falls, then halved under Slow</dd>
-    <dt>Pick</dt><dd>Highest unspent key over the seven pool seats 0 to 6: the running maximum starts at seat 0 and the loop walks seats 1 to 6. The comparison mixes signed and unsigned values, so a key of <code>0x8000</code> or more is never selected</dd>
-    <dt>Round end</dt><dd>No living actor holds a key: the action SM's <code>0xFF</code> arm bumps the round index and returns the flow byte to <code>0x14</code></dd>
+    <dt>Pick</dt><dd>Highest unspent key over the seven pool seats 0 to 6: the running maximum starts at seat 0 and the loop goes through seats 1 to 6. The comparison mixes signed and unsigned values, so a key of <code>0x8000</code> or more is never selected</dd>
+    <dt>Round end</dt><dd>When no living actor has a key left, the action SM's <code>0xFF</code> state increments the round index and returns the flow byte to <code>0x14</code></dd>
     <dt>Round start</dt><dd>Actor sweep <code>FUN_801D88CC</code>, key re-seed if none is live, the per-round poison ticker <code>FUN_801E752C</code> on every round but the first</dd>
   </dl>
     <p>The loop does not test whether a seat is occupied or alive. When every remaining key is zero, it makes a random draw over all the seats. This causes a known <a href="../writeups/glitches/turn-order-and-arts.html">turn-order glitch</a>.</p>
@@ -201,7 +201,7 @@
     <summary>How the port runs the loop</summary>
     <div class="disclosure-body">
     <h3>Port implementation</h3>
-  <p>One per-frame <code>World::tick</code> drives the whole Field &rarr; Battle &rarr; Field round trip. Both play hosts arm it through one kernel, <code>World::arm_live_loop</code>, which sets the scene label, the loop and player-battle flags, the Seru registry and the battle-music swap.</p>
+  <p>One per-frame <code>World::tick</code> runs the field, the battle and the return to the field. Both play hosts start it with the same function, <code>World::arm_live_loop</code>, which sets the scene label, the loop and player-battle flags, the Seru registry and the battle-music swap.</p>
   <p>Each frame runs one of three steps.</p>
   <p><strong>Field tick.</strong> A step is the player crossing into a new 128-unit tile, and each step drives one region roll. When the roll triggers, four things happen in order:</p>
   <ol class="seq">
@@ -236,7 +236,7 @@
     </tbody>
   </table>
   </div>
-  <p><strong>Arts.</strong> The entry takes one d-pad press per command until the AP pool cannot afford the next. The entered buffer is tokenised, learn-on-use checked, and has its Miracle / Super finishes applied. Each swing, starter and art is then its own staged clip whose hit events land the damage. The port&rsquo;s older saved-chain list stays behind the <em>Saved-chain Arts list</em> toggle.</p>
+  <p><strong>Arts.</strong> The entry takes one d-pad press per command until the AP pool cannot afford the next. The entered buffer is tokenised, learn-on-use checked, and has its Miracle / Super finishes applied. Each swing, starter and art is then a separate animation clip, and the hit events in the clip apply the damage. The port&rsquo;s older saved-chain list is still available through the <em>Saved-chain Arts list</em> toggle.</p>
     <p><strong>Magic.</strong> A cast can do damage, heal, cure, revive, apply timed buffs, capture or escape.</p>
   <p><strong>Item.</strong> The cursor moves only over the side the item can be used on, as in retail. The number shown depends on the item:</p>
   <ul class="bullets">
@@ -245,7 +245,7 @@
     <li>The port&rsquo;s <em>Heal numbers</em> enhancement, off by default, shows a number when turned on.</li>
           <li>The Point Card and offensive items show a damage number.</li>
     </ul>
-  <p><strong>Spirit.</strong> The guard stance starts when the command is chosen, so it is active against monsters that act before the member does. The gauge is charged when the member&rsquo;s turn comes (<a href="#ap-gauge">below</a>).</p>
+  <p><strong>Spirit.</strong> The guard stance starts when the command is chosen, so it also protects against monsters that act before the member does. The gauge is charged when the member&rsquo;s turn comes (<a href="#ap-gauge">below</a>).</p>
   <p><strong>Run.</strong> Choosing Run applies to the whole party and starts the round at once.</p>
   <ul class="bullets">
     <li>The first member to act rolls the escape once for the whole party and takes the others out of the round. A line at the top of the screen says whether the party got away.</li>
@@ -256,7 +256,7 @@
 
 <section class="doc-section" id="status" data-doc="status-effects">
   <h2>Status effects</h2>
-  <p>Each actor carries its ailments as one packed halfword at <code>+0x16E</code>, mirrored for party slots into the character record.</p>
+  <p>Each actor's ailments are stored in one packed halfword at <code>+0x16E</code>, mirrored for party slots into the character record.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Status</th><th>Bits</th><th>Effect</th></tr></thead>
@@ -283,12 +283,12 @@
 
     <h3>Status rules in battle</h3>
   <h4 id="once-a-round">Once a round</h4>
-  <p>The ticker runs at the round boundary, just before the keys re-seed, with the never-kill clamp.</p>
+  <p>The ticker runs at the round boundary, just before the new keys are drawn, and leaves at least 1 HP.</p>
   <h4 id="lost-turns">Lost turns</h4>
-  <p>An actor carrying Numb, Sleep, Stone or Faint loses its turn when it comes up. The turn arms category <code>0</code>, so it still runs the opening states, the Done band (action states <code>0x50..0x52</code>, the action&rsquo;s cleanup) and the <code>0x5A</code> gate, with no action.</p>
-  <p>A party member whose raw status word carries Stone / Numb / Sleep committed no command, since the ring refuses it. Its turn arms category <code>0</code>, which the action seed sends straight to Done.  It is not given a default strike.</p>
+  <p>An actor with Numb, Sleep, Stone or Faint loses its turn when it comes up. The turn gets category <code>0</code>, so it still runs the opening states, the Done band (action states <code>0x50..0x52</code>, the action&rsquo;s cleanup) and the <code>0x5A</code> gate, with no action.</p>
+  <p>A party member with Stone, Numb or Sleep in its raw status word has chosen no command, because the ring refuses it. Its turn gets category <code>0</code>, which the action seed sends straight to Done. It does not get a default strike.</p>
   <h4 id="on-hit-strip">On-hit strip</h4>
-  <p>A landed melee hit clears the target&rsquo;s delegation bits, Numb and Sleep (<code>FUN_801EC3E4</code>), unless the target is Stone; a Stone target takes no damage.</p>
+  <p>A melee hit clears the target&rsquo;s delegation bits, Numb and Sleep (<code>FUN_801EC3E4</code>), unless the target is Stone; a Stone target takes no damage.</p>
   <h4 id="magic-blocked">Magic blocked</h4>
   <p>A cursed or fainted monster caster falls back to a physical strike;  a party member in that state is returned to the command menu when choosing Magic.</p>
   <h4 id="confuse">Confuse</h4>
@@ -297,7 +297,7 @@
   <p>Stone lifts when the party escapes:  the escape states set every member with 0 HP to 1.</p>
   <h4 id="the-guard-sweep">Guard accessories</h4>
   <p>On every battle frame, the per-frame actor pass removes from each party member, living or not, the status bits that member&rsquo;s guard accessories protect against. It also keeps the gauge of a living Maximum AP wearer at 100.</p>
-  <p>Most code that sets a status (the melee status rolls, an enemy special&rsquo;s Venom and Toxic, a cast&rsquo;s raw bits) does not check what the target wears. Poison Guard, Curse Guard, Numb Guard and Master Guard therefore depend on this pass. The port runs it at the start of each battle frame (<code>World::tick_battle_passive_sweep</code>).</p>
+  <p>Most code that sets a status (the melee status rolls, an enemy special&rsquo;s Venom and Toxic, a cast&rsquo;s raw bits) does not check the target's equipment. Poison Guard, Curse Guard, Numb Guard and Master Guard therefore work only because of this pass. The port runs it at the start of each battle frame (<code>World::tick_battle_passive_sweep</code>).</p>
   <h4 id="the-numb-waker">Recovery from Numb</h4>
   <p>At each round&rsquo;s end every afflicted actor draws one <code>rand()</code> and wakes from Numb on a one-in-eight roll (<code>FUN_801F45A4</code>).</p>
     <p>A monster that is still Numb when its turn comes does nothing. The turn picker makes all its random draws and then clears the action.</p>
@@ -319,11 +319,11 @@
     <h2>AP and Spirit</h2>
   <p>The arts entry spends a per-turn budget of action points (<a href="../reference/glossary.html#t-ap-gauge">AP</a>), and the port uses the same budget as retail.</p>
   <dl class="rpe">
-    <dt class="rpe-retail">Retail</dt><dd>What the entry spends is the battle actor&rsquo;s action gauge, seeded at battle setup from the character&rsquo;s live AGL (<a href="arts-command-gauge.html#status-limb-gating">arts command gauge</a>).</dd>
+    <dt class="rpe-retail">Retail</dt><dd>The entry spends the battle actor&rsquo;s action gauge, seeded at battle setup from the character&rsquo;s live AGL (<a href="arts-command-gauge.html#status-limb-gating">arts command gauge</a>).</dd>
     <dt class="rpe-port">Port</dt><dd>The entry seeds its pool from the actor&rsquo;s live AGL gauge and subtracts each direction&rsquo;s weapon cost, as retail does (<code>World::battle.arts_input</code>).</dd>
   </dl>
-  <p>The port also keeps a separate small counter per member, <code>ApGauge</code>, which the Arts entry does not spend. It holds 4 AP at level 1 and one more per ten levels, up to 10, and refills at the start of each round.</p>
-  <p>The Spirit command and the Fury Boost item raise it, and the HUD slot data reads it. Its cost function charges one for each art starter and art body and nothing for system actions and direction bytes. These figures are the port&rsquo;s own approximation of how many commands a level buys, and no retail routine computes them.</p>
+  <p>The port also keeps a separate small counter per member, <code>ApGauge</code>, which the Arts entry does not spend. It is 4 AP at level 1 and one more per ten levels, up to 10, and refills at the start of each round.</p>
+  <p>The Spirit command and the Fury Boost item raise it, and the HUD slot data reads it. Its cost function charges one for each art starter and art body and nothing for system actions and direction bytes. These figures are the port&rsquo;s approximation of how many commands a level allows, and no retail routine computes them.</p>
   <p>A <strong>Spirit</strong> turn extends that gauge in three steps, all inside the <a href="battle-action.html">action state machine</a>:</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A Spirit turn. The action seed sends category 4 straight to state 0x46, which sets the Spirit close-up camera and stages an extended gauge of seven fifths of the base plus eight, capped. State 0x47 grows the AP bar one frame step at a time and climbs the plate; 0x48 finishes the plate. The Done band then pays the action accumulator into Spirit, and the next round boundary restores the actor's gauge to the extended value, which the next arts entry opens on.">
@@ -345,7 +345,7 @@
     </svg>
     <figcaption>The extended gauge is <code>min(base &times; 7 / 5 + 8, 0x120)</code>. A Spirit turn raises the AP bar and its plate but not the status bar that an item turn shows, because it skips the item state that raises it. The Done band adds 8 to Spirit for every action and 0x20 for a Spirit turn, capped at 100.</figcaption>
   </figure>
-  <p>The port draws the bar through the arts-entry chrome builders on both hosts, so the Spirit bar is the arts bar, one pixel per AP between its end pieces.</p>
+  <p>The port draws the bar through the arts-entry chrome builders on both hosts, so the Spirit bar looks the same as the arts bar, with one pixel per AP between its end pieces.</p>
 </section>
 
 <section class="doc-section" id="ai" data-doc="monster-ai-fun_801e9fd4-action-picker--fun_801e7320-target-resolver">
@@ -357,7 +357,7 @@
   <ol class="seq">
     <li>It counts the filled magic slots in the monster record and rolls <code>rand % (1 + count)</code>. Zero is a physical strike on a random party seat.</li>
     <li>Anything else rolls again to choose a slot and  searches the monster's animation entries for the cast, checks that the monster has enough MP, and resolves the target from the spell's shape byte.</li>
-          <li>The search continues after a match, so each later cast entry also matches and draws a new target. If a cast has no valid target, the whole pick starts again.</li>
+          <li>The search does not stop at a match, so each later cast entry also matches and draws a new target. If a cast has no valid target, the whole pick starts again.</li>
     <li>The flee roll comes next, on every monster turn.</li>
     <li>A large switch on the monster id can then override the choice with scripted casts on cooldowns. Each case applies to one monster.</li>
   </ol>
@@ -383,7 +383,7 @@
       <text x="20" y="306" class="dg-sub dg-start">Tower Guardian: slots 0x57, 0x34, cast entries 0x0A and 0x0B. Both spells play entry 0x0B, the last match,</text>
       <text x="20" y="322" class="dg-sub dg-start">which is what both of its retail Windhash captures hold - not the first entry 0x0A a stop-at-first-match walk would stage.</text>
     </svg>
-    <figcaption>The generic core of <code>FUN_801E9FD4</code>. A re-match also re-runs the MP test and the target arm with its draws, and the heal and all-ally arms leave the slot counter where the walk next reads it, so a later match can read another slot.</figcaption>
+    <figcaption>The generic core of <code>FUN_801E9FD4</code>. Each further match also repeats the MP test and the target selection with its random draws. The heal and all-ally cases change the slot counter that the search reads next, so a later match can read another slot.</figcaption>
   </figure>
   <details class="disclosure">
     <summary>Failed picks, and a constraint on modified data</summary>
@@ -410,8 +410,8 @@
   <h4 id="the-battle-mode-byte-is-a-round-counter">Round counter</h4>
   <p>The byte <code>ctx[+0x28A]</code>, called the battle-mode byte in some notes, counts rounds. It is zero in the first round and is written only at the end of a round. Bosses with scripted casts use it to select the cast for the round.</p>
   <h4 id="the-delegation-bits-are-not-a-monster-flag">Delegation bits</h4>
-  <p>The delegation bits <code>0x380</code> are set only on party members whose record has the Rage passive. The command ring skips such a member, and at the start of the round the game fills its turn with a random combo of its learned arts. Monsters have the bits clear, and the scripted casts above are used only in that case.</p>
-  <p>The cooldown latches behind those scripted casts are cleared only at battle init, so a boss self-heals at most once per fight.</p>
+  <p>The delegation bits <code>0x380</code> are set only on party members whose record has the Rage passive. The command ring skips such a member, and at the start of the round the game fills its turn with a random combo of its learned arts. Monsters have the bits clear, and the scripted casts above are used only when they are clear.</p>
+  <p>The cooldown flags of those scripted casts are cleared only at battle init, so a boss heals itself at most once per fight.</p>
 
   <details class="disclosure">
     <summary>The picker in the port</summary>
@@ -420,9 +420,9 @@
   <p>In the port the picker is three separate pieces:</p>
   <div class="table-wrap">
   <table class="data-table">
-    <thead><tr><th>Piece</th><th>Where</th><th>What it holds</th></tr></thead>
+    <thead><tr><th>Piece</th><th>Where</th><th>Contents</th></tr></thead>
     <tbody>
-      <tr><td>Generic core</td><td><code>engine-battle::monster_ai::generic_core</code></td><td>the gate, the walk with its re-matches and the redrawn pass</td></tr>
+      <tr><td>Generic core</td><td><code>engine-battle::monster_ai::generic_core</code></td><td>the first roll, the search with its repeated matches, and the retry</td></tr>
       <tr><td>Driver</td><td><code>World::pick_monster_action</code></td><td>swing budget, flee checkpoint, ring</td></tr>
       <tr><td>Per-monster switch</td><td><code>engine-battle::monster_ai</code></td><td>the scripted cases</td></tr>
     </tbody>
@@ -463,7 +463,7 @@
     <li id="the-results-take-no-input"><strong>Input.</strong> The results read no button. Pressing or holding one does not shorten them. A level-up adds its window and jingle on the results frame and takes no extra time.</li>
     <li id="the-hold-counts-vsyncs-and-its-first-count-is-the-results-frame"><strong>Hold.</strong> The hold is 256 <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a> long, for a win and for a party wipe. The results frame is included in the count, so the fade starts <code>255</code> vsyncs after it.</li>
     <li id="the-exit-fade-darkens-on-the-pass-that-starts-it"><strong>Exit fade.</strong> The fade takes its first step on the pass that creates it, so that frame is already one step darker. The sequencer runs at the start of the actor list, and the fade is added at the end of the same list.</li>
-    <li id="the-load-window-camera-turns-with-the-action-sm-on-the-signals-pass"><strong>Camera.</strong> During the loading wait the camera turns slowly around the posing member. It holds still while the win-pose archive is read and starts again on the pass after the read has finished. After a party wipe it starts on the first pass.</li>
+    <li id="the-load-window-camera-turns-with-the-action-sm-on-the-signals-pass"><strong>Camera.</strong> During the loading wait the camera turns slowly around the posing member. It stops while the win-pose archive is read and starts again on the pass after the read has finished. After a party wipe it starts on the first pass.</li>
     <li id="the-level-up-jingle-keys-a-vsync-after-the-results-frame"><strong>Level-up jingle.</strong> The jingle starts one vsync after the results frame and the victory voice 21 vsyncs later. The battle music continues at normal volume.</li>
   </ul>
     </div>
@@ -514,7 +514,7 @@
   <h4 id="hp-and-mp-persist">HP and MP persist</h4>
   <p>HP and MP persist from the battle actors into the roster records, and back onto the restored field party.</p>
     <h4 id="the-windows">Result windows</h4>
-  <p>A victory raises retail&rsquo;s two framed result windows (<a href="level-up.html#windows">level-up</a>); a wipe raises the loss window and hands the title screen its Continue cursor.</p>
+  <p>A victory raises retail&rsquo;s two framed result windows (<a href="level-up.html#windows">level-up</a>); a wipe raises the loss window and sets the title screen's cursor to Continue.</p>
     <h4 id="spoils">Rewards</h4>
   <p>Only monsters that were defeated and not captured count. A captured Seru gives nothing, and neither does a monster that ran away.</p>
   <p>The rewards are computed in a fixed order (<a href="battle-formulas.html#victory-spoils">battle formulas</a>):</p>
@@ -544,14 +544,14 @@
 
 <section class="doc-section" id="capture" data-doc="seru-capture--spell-learning">
   <h2>Seru capture</h2>
-  <p>A party member learns a <a href="../reference/glossary.html#t-seru">Seru</a>&rsquo;s spell  by landing the blow that kills it. This is the only capture method in the retail game. The port also has capture spells and items, for use with modified data.</p>
+  <p>A party member learns a <a href="../reference/glossary.html#t-seru">Seru</a>&rsquo;s spell by striking the blow that kills it. This is the only capture method in the retail game. The port also has capture spells and items, for use with modified data.</p>
   <h3 id="the-retail-capture-roll-fun_801ec3e4">Capture on a killing blow</h3>
   <p>The capture is rolled in the physical damage routine, <code>FUN_801EC3E4</code>.</p>
   <dl class="kv">
-    <dt>Eligible hit</dt><dd>Killing blows only, by a party attacker, on a monster whose record carries a Seru id</dd>
+    <dt>Eligible hit</dt><dd>Killing blows only, by a party attacker, on a monster whose record has a Seru id</dd>
     <dt>Chance</dt><dd>A percent byte in the monster record, plus a flat 30 points when the attacker holds the Magic Boost passive</dd>
     <dt>Roll</dt><dd><code>rand() % 100 &lt; chance</code>, drawn on every Seru kill, before the check for whether the character already knows the spell</dd>
-    <dt>Grant</dt><dd>In the same action: the Done band of the action SM reads the captured id, prepends the spell to the character's list and holds the learn banner</dd>
+    <dt>Grant</dt><dd>In the same action: the Done band of the action SM reads the captured id, prepends the spell to the character's list and shows the learn banner</dd>
   </dl>
     <p>A combo applies its total damage on its last hit, and the capture is rolled there. A combo whose second hit would already have been enough therefore rolls once, after all the damage rolls.</p>
   <p>The check for a known spell also returns yes if the character does not have their Ra-Seru, and in battles without rewards.</p>
@@ -618,14 +618,14 @@
   <h3 id="results-measurements">Results sequence recordings</h3>
   <ul class="bullets">
     <li><strong>Disc waits.</strong> On PCSX-Redux, whose drive seeks instantly, the three waits take about <code>30</code>, <code>16</code> to <code>21</code> and <code>34</code> vsyncs. The wait for the voice clip depends on its length, <code>6</code> to <code>21</code> sectors, which the port reads from <code>monster.snd</code>&rsquo;s table. On Mednafen, where each wait begins with a seek, three recordings give <code>44</code>, <code>26</code> to <code>28</code> and <code>44</code> to <code>45</code>, for totals of <code>114</code>, <code>117</code> and <code>117</code>. The port has a setting for each drive. In play, the result windows open a little over half a second later than in a PCSX-Redux film.</li>
-    <li><strong>Input.</strong> Three films of the same win, with no input, with Cross tapped throughout and with Cross held, have the same length in every state. The disassembly shows no button read.</li>
-    <li><strong>Hold after a wipe.</strong> A party wipe&rsquo;s results frame is the pass of the end signal itself, and a recording shows the hold at the value of the step on its first vsync. The port adds the frame step once per sequencer pass, and its exit counter also increases by the step, so the battle leaves on the same pass as retail.</li>
+    <li><strong>Input.</strong> Three recordings of the same win, with no input, with Cross tapped throughout and with Cross held, have the same length in every state. The disassembly shows no button read.</li>
+    <li><strong>Hold after a wipe.</strong> A party wipe&rsquo;s results frame is the pass of the end signal itself, and a recording shows the hold counter equal to the step on its first vsync. The port adds the frame step once per sequencer pass, and its exit counter also increases by the step, so the battle leaves on the same pass as retail.</li>
     <li><strong>Exit fade.</strong> The screen brightness of the battle-end films matches the port&rsquo;s pass for pass.</li>
-    <li><strong>Camera.</strong> The pass that ends the battle still runs the action SM, which turns the camera at its own rate before it sets the signal. The pass in which the archive read finishes has already seen it as busy, so the turn resumes on the pass after. The camera columns of the battle-end films agree exactly through both waits on every film whose framing agreed when the battle ended. The order comes from the frame driver&rsquo;s disassembly.</li>
+    <li><strong>Camera.</strong> The pass that ends the battle still runs the action SM, which turns the camera at its own rate before it sets the signal. In the pass in which the archive read finishes, the read was still seen as busy, so the turn resumes on the pass after. The camera columns of the battle-end films agree exactly through both waits on every film whose framing agreed when the battle ended. The order comes from the frame driver&rsquo;s disassembly.</li>
     <li><strong>Jingle.</strong> A count of voice key-ons in a retail victory, with one member set one point short of a level, shows two voices of the reward bank one vsync after the results frame, the victory voice 21 vsyncs later, and nothing else until the field returns.</li>
     <li><strong>Posing member.</strong> Captures of wins finished by different members each show that member posing.</li>
     <li><strong>Pose selection.</strong> At two vsyncs per pass the pose is selected 30 vsyncs after the signal, and at three it is 33. The port selects it on the same pass at either rate. A different pass would draw a different random number and could show another pose. In a retail Muscle Dome match the sequencer waits sixteen passes before it stores the pose.</li>
-    <li><strong>Escape.</strong> A PCSX-Redux recording of an escape shows the camera moving in as described, pass for pass. While the walk around the party is still running, the depth reaches its endpoint less the pull; after that it continues to decrease during the fade. A film of an escape and the frame driver&rsquo;s disassembly show the wait for the disc read.</li>
+    <li><strong>Escape.</strong> A PCSX-Redux recording of an escape shows the camera moving in as described, pass for pass. While the walk around the party is still running, the depth reaches its endpoint less the pull; after that it continues to decrease during the fade. A recording of an escape and the frame driver&rsquo;s disassembly show the wait for the disc read.</li>
   </ul>
     </div>
   </details>

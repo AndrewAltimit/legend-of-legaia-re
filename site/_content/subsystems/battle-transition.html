@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; battle &middot; transition from the field</div>
   <h1>Field-to-battle transition</h1>
-  <p class="lede">When a battle starts, the picture of the field breaks apart, the screen goes black while the fight is read from the disc, and the battle fades in. This page covers those few seconds: the five styles the picture can break apart in, what is loaded behind the black screen, and how the port reproduces an effect that relies on a screen that is never cleared.</p>
+  <p class="lede">When a battle starts, the picture of the field breaks apart, the screen goes black while the fight is read from the disc, and the battle fades in. This page describes the five transition styles, what is loaded during the black screen, and how the port reproduces an effect that depends on the screen not being cleared.</p>
 </header>
 
 <section class="doc-section" id="intro" data-doc-sub="field-to-battle-intro-presentation">
@@ -70,7 +70,7 @@
 <section class="doc-section" id="entry-fade">
   <h2>Fade into the fight</h2>
   <span id="the-battle-entry-fade"></span>
-  <p>Every fight starts with a full-screen fade. Battle init holds the screen on one colour until the stage loads, four counter units into the <a href="battle-stage-camera.html#the-battle-entry-sweep">entry sweep</a>, the camera's opening move. The stage loader then fades the fight in over <code>0x14</code> frames. The colour matches the end of the <a href="#styles">transition</a>: white after the spin-up and swirl styles and the scatter style's third form, and black after every other.</p>
+  <p>Every fight starts with a full-screen fade. Battle init keeps the screen at one colour until the stage loads, four counter units into the <a href="battle-stage-camera.html#the-battle-entry-sweep">entry sweep</a>, the camera's opening move. The stage loader then fades the fight in over <code>0x14</code> frames. The colour matches the end of the <a href="#styles">transition</a>: white after the spin-up and swirl styles and the scatter style's third form, and black after every other.</p>
   <p>The same loader pass hides the evolved Cort until his arrival module places him, and that module waits for the sweep to end.</p>
 </section>
 
