@@ -162,6 +162,7 @@
   --ok-line:       rgba(70, 201, 141, 0.4);
   --ip-n:          #86aef2;
   --ip-b:          #c3d6f8;
+  --cmp-same:      #2f8f68;
   --cmp-1:         #3a62ad;
   --cmp-2:         #5a8de8;
   --cmp-3:         #8fb5f7;
@@ -242,6 +243,7 @@
   --ok-line:       rgba(23, 118, 75, 0.4);
   --ip-n:          #7ea6f0;
   --ip-b:          #b4c9f4;
+  --cmp-same:      #4fae86;
   --cmp-1:         #8fb0ee;
   --cmp-2:         #5a8ae6;
   --cmp-3:         #2b66d4;
@@ -3900,6 +3902,7 @@ details.series-box[open] > summary { display: none; }
 .cmp-bar { display: flex; gap: 2px; height: 12px; border-radius: 4px; overflow: hidden; }
 .cmp-bar i { display: block; flex: 1 1 0; min-width: 3px; }
 .cmp .l0, .cmp-detail .l0 { background: var(--track); fill: var(--track); }
+.cmp .cmp-bar .l0, .cmp .cmp-key .l0, .cmp-detail .cmp-bar .l0, .cmp-detail .cmp-key .l0 { background: var(--cmp-same); }
 .cmp .l1, .cmp-detail .l1 { background: var(--cmp-1); fill: var(--cmp-1); }
 .cmp .l2, .cmp-detail .l2 { background: var(--cmp-2); fill: var(--cmp-2); }
 .cmp .l3, .cmp-detail .l3 { background: var(--cmp-3); fill: var(--cmp-3); }

@@ -39,10 +39,10 @@ the work as a whole.
 
 ## What the headline numbers show
 
-The site's home page counts the recordings that differ from retail, in six
+The site's home page counts the recordings that match retail, in six
 groups: playing to the end, pictures, movement, sound, behaviour and speed. Each
 count states what was compared and what it leaves out, and
-[score distribution](score-distribution.md) lists the recordings behind it.
+[score distribution](score-distribution.md) lists the recordings that do not match.
 
 The table below covers the project's totals. Each checks one property over a
 defined set. None of them, alone or together, establishes that the port behaves

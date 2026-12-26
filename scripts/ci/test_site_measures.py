@@ -89,8 +89,8 @@ class Moving(unittest.TestCase):
                     v.update(off=[], fault=[])
             return d
         said = text(self.render(perfect))
-        self.assertRegex(said, r"None of [\d,]+ battle recordings have at least one picture that differs")
-        self.assertRegex(said, r"None of [\d,]+ conversations differ")
+        self.assertRegex(said, r"All [\d,]+ battle recordings are identical in every picture")
+        self.assertRegex(said, r"All [\d,]+ conversations have everyone")
         self.assertNotIn("Cort's Mystic Shield", said)
 
     def test_files_missing(self):
@@ -109,7 +109,7 @@ class Moving(unittest.TestCase):
         with mock.patch.object(m.timelines, "load", lambda: {}):
             page = m.home_section()
         self.assertNotIn("<svg", page)
-        self.assertIn("still pictures differ", text(page))
+        self.assertIn("still pictures match", text(page))
 
 
 class Strips(unittest.TestCase):

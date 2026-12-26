@@ -3,7 +3,7 @@
 The site's [score distribution page](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/score-distribution.html)
 lists how the port scores against the original game, measure by measure, with
 the recordings that differ most first. The home page gives the count of
-recordings that differ in each measure; that page has the recordings behind it.
+recordings that match in each measure; that page lists the ones that do not.
 
 The page is generated every time the site is built, so this document has no
 figures. In a checkout, `python3 site/_scores.py` prints the score tables as
@@ -25,7 +25,7 @@ Only the retail-disc states are read; the states made on a patched disc
 
 `site/_measures.py` builds the home page's comparison section and the measure
 sections of the score page. Its groups are questions a player would ask, and
-each measure counts recordings that differ out of the recordings compared.
+each measure counts the recordings that match, out of the recordings compared.
 
 | Group | Measures | Clock and random numbers |
 |---|---|---|

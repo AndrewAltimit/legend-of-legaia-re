@@ -3,7 +3,7 @@ and the timelines of the score page.
 
 Every figure is read at build time from a committed file under `scripts/ci/` or `scripts/replays/`,
 so the pages move when a baseline does and nothing here is typed by hand. A `Measure` counts the
-recordings of one set that differ from the original, says in words what was compared and what that
+recordings of one set that match the original, says in words what was compared and what that
 leaves out, and lists the recordings that differ, worst first. The words for single recordings and for
 the largest gaps are in `differences.toml`.
 
@@ -58,7 +58,7 @@ class Row:
 class Measure:
     id: str
     noun: str                 # "battle recordings"
-    differ: str               # what "differ" means here, after "N of M battle recordings ..."
+    same: str                 # what the matching ones do, after "N of M battle recordings ..."
     compared: str
     not_shown: str
     href: str
@@ -132,7 +132,7 @@ def story() -> Measure | None:
            f"Where it finds no way to an object it may move or turn the player directly; the main run is "
            f"allowed {plural(lad['shortcuts'], 'such move')}.")
     return Measure(
-        "story", "complete playthroughs", "stop before the credits",
+        "story", "complete playthroughs", "reach the credits",
         f"A test program plays from New Game to the credits, through {n} story milestones, once on fixed "
         f"random numbers and {lad['seeds']} times on others. {how}",
         "Whether anything looks, sounds or behaves as it did: nothing here is compared with the original. "
@@ -173,7 +173,7 @@ def stills() -> Measure | None:
         notes.append(f"Not counted: {plural(unscored, 'saved moment')} with no usable picture and "
                      f"{patched} made on modified discs.")
     return Measure(
-        "stills", "still pictures", "differ from the original",
+        "stills", "still pictures", "match the original exactly",
         "The port is put in the same situation as a saved game from the original, draws one picture at the "
         "console's 320x240 resolution, and every pixel is compared. One differing pixel counts.",
         "Movement, or the port's default enhancements. What a saved game does not hold, such as how far an "
@@ -194,7 +194,7 @@ def battle() -> Measure | None:
     lost = sum(p - i for _, _, i, p in films)
     worst = max((max(1 - e, 1e-9) for _, e, _, _ in off), default=0)
     return Measure(
-        "battle", "battle recordings", "have at least one picture that differs",
+        "battle", "battle recordings", "are identical in every picture",
         "Spells, summons, arts, strikes and items, picture by picture. "
         f"{n_of(lost)} of {n_of(pairs)} pictures differ. The port is given the original's frame lengths and random "
         "numbers, so this tests only the drawing and the animation.",
@@ -218,7 +218,7 @@ def motion() -> Measure | None:
     off = {k: v for k, v in films.items() if v["identical"] < v["passes"]}
     alone = sum(v["engine_alone"] + v["retail_alone"] for v in films.values())
     return Measure(
-        "motion", "recordings of walks, menus and minigames", "have at least one picture that differs",
+        "motion", "recordings of walks, menus and minigames", "are identical in every picture",
         "Walking, menus, shops and minigames, picture by picture, also on the original's frame lengths and random "
         "numbers. One differing pixel counts.",
         "Speed. "
@@ -244,7 +244,7 @@ def cutscenes() -> Measure | None:
     off = {k: v for k, v in films.items() if v["camera"]}
     cam, all_ = sum(v["camera"] for v in films.values()), sum(v["vsyncs"] for v in films.values())
     return Measure(
-        "cutscenes", "cutscenes", "have the camera in another place at some point",
+        "cutscenes", "cutscenes", "keep the camera in the same place throughout",
         "The camera's position, direction and zoom, compared 60 times a second. Together the cutscenes run for "
         f"{all_ / VSYNC / 60:.0f} minutes, and the camera differs for {cam / VSYNC:.0f} seconds of that. The port "
         "keeps its own time here, as it does for a player.",
@@ -268,7 +268,7 @@ def mix() -> Measure | None:
     off = {k: v for k, v in films.items() if v["within"] < 1}
     level = max((abs(v["level"]) for v in films.values()), default=0)
     return Measure(
-        "mix", "sound recordings", "have a second that sounds different",
+        "mix", "sound recordings", "sound alike in every second",
         "Everything heard during a door, a walk, a talk, a fight, a menu or a minigame, one second at a time. A second "
         f"counts when its bass, middle and treble are on average more than {timelines.SOUND_ALIKE:g} dB louder or "
         f"quieter. Over a whole recording the volume is at most {level:.2f} dB away.",
@@ -292,7 +292,7 @@ def cues() -> Measure | None:
     total = sum(v["retail_cues"] for v in films.values())
     voices = sum("voice" in v for v in films.values())
     return Measure(
-        "cues", "battle recordings", "miss a sound effect, add one, or play one at the wrong time",
+        "cues", "battle recordings", "play every sound effect at the right time",
         f"Which sound effect starts and when, over {n_of(total)} sounds the original starts. "
         f"{n_of(voices)} of the recordings also hold the voice lines.",
         "What the sounds are like once they start. Most recordings run on the original's action timing.",
@@ -320,7 +320,7 @@ def events() -> Measure | None:
     if not total:
         return None
     return Measure(
-        "events", "other recordings", "have a sound or music change that only one side makes",
+        "events", "other recordings", "make the same sounds and music changes",
         f"Every start, stop and change of a sound or a piece of music while walking, going through doors, watching "
         f"cutscenes and playing minigames: {n_of(made)} on the original's side.",
         "What the sounds are like once they start, or how long a gap was between the two sides.",
@@ -338,7 +338,7 @@ def tracks() -> Measure | None:
     notes_ = _json("cue-differential-baseline.json").get("seq", {})
     wrong = sum(any(r.values()) for r in notes_.values())
     return Measure(
-        "tracks", "saved places", "play different music",
+        "tracks", "saved places", "play the same music",
         "Which piece of music plays, its speed and its volume, in every saved game from the original. In battles "
         "only the choice of the track is compared.",
         "How the music sounds. Some of these places were reached by moving the player directly to them.",
@@ -369,7 +369,7 @@ def talks() -> Measure | None:
     words = {"before": "before the talk", "opens": "whether it opens", "heading": "the talker's turns", "clip": "the talker's animation",
              "player": "the player's turns", "after": "the talker afterwards", "others": "a bystander"}
     return Measure(
-        "talks", "conversations", "differ in how someone turns, moves or stands",
+        "talks", "conversations", "have everyone turn, move and stand the same way",
         "The player talks to one person after another. The turns, animations and final positions of the "
         "talker, the player and everyone else in view are compared. The port keeps its own time and random numbers.",
         "The words, which come from the disc, and people whose talk needs a story event that no saved game has.",
@@ -389,7 +389,7 @@ def casts() -> Measure | None:
     fresh = sum(k.startswith("cast ") for k in films)
     fresh_off = sum(k.startswith("cast ") for k in off)
     return Measure(
-        "casts", "scenes", "have a person or object placed differently",
+        "casts", "scenes", "have every person and object placed the same",
         "Where everyone in a scene stands, which way they face, and their animation, colour and visibility, "
         "for many points of the story.",
         "People who walk about: their position depends on random numbers, so only the rest of their state is compared.",
@@ -405,7 +405,7 @@ def blocks() -> Measure | None:
         return None
     off = {k: v for k, v in films.items() if v["off"]}
     return Measure(
-        "blocks", "recordings of someone walking into the player", "take another path",
+        "blocks", "recordings of someone walking into the player", "take the same path",
         "The player stands in the way of someone who walks, and then pushes into them. Every step of both is compared, "
         "on the original's frame lengths and random numbers.",
         "People who never meet the player.", "tooling/walk-film.html", "How walks are recorded", len(films), len(off),
@@ -438,7 +438,7 @@ def pace() -> Measure | None:
         notes.append(f"{plural(other, 'action')} rolled another hit or reaction than the recording and so played out "
                      "differently. They are counted as differing.")
     return Measure(
-        "pace", "battle actions", "drift from the recording at some point",
+        "pace", "battle actions", "keep time with the recording throughout",
         "The battle recordings again, now with the port keeping its own time and drawing its own random numbers, as it "
         "does for a player. Both sides start together and are never lined up again. Moments when the game waits, mostly for "
         "the disc, are left out on both sides.",
@@ -457,7 +457,7 @@ def scene_length() -> Measure | None:
         return None
     off = {k: v for k, v in films.items() if v["last"]}
     return Measure(
-        "scene-length", "cutscenes", "end at another moment",
+        "scene-length", "cutscenes", "end at the same moment",
         "The time from the start of a cutscene's script to the last step that both sides reach.",
         "Scenes that wait for a button press at a different moment.",
         "subsystems/cutscene.html", "How cutscenes work", len(films), len(off),
@@ -621,16 +621,23 @@ def strip_key(kind: str) -> str:
     return f'<ul class="cmp-key cmp-key-strip"><li>Bar height in a strip:</li>{items}</ul>'
 
 
+def tally(m: Measure) -> tuple[str, str]:
+    """How many recordings match, and what they are a count of: `("790 of 833", "battle recordings ...")`."""
+    good = f"{n_of(m.total - m.misses)} of {n_of(m.total)}" if m.misses else f"All {n_of(m.total)}"
+    return good, f"{m.noun} {m.same}"
+
+
 def count_html(m: Measure) -> str:
-    """The count of what differs first, then what it is a count of."""
-    n = n_of(m.misses) if m.misses else "None"
-    zero = "" if m.misses else " cmp-zero"
-    return (f'<p class="cmp-count{zero}"><b>{n}</b> of {n_of(m.total)} {html.escape(m.noun)} '
-            f'{html.escape(m.differ)}</p>')
+    """The count of what matches first, then what it is a count of."""
+    good, what = tally(m)
+    lead, _, rest = good.partition(" of ")
+    return f'<p class="cmp-count"><b>{lead}</b>{" of " + rest if rest else ""} {html.escape(what)}</p>'
 
 
 def _more_line(m: Measure, prefix: str) -> str:
-    return (f'<li><b>{n_of(m.misses) if m.misses else "None"}</b> of {n_of(m.total)} {html.escape(m.noun)} {html.escape(m.differ)}. '
+    good, what = tally(m)
+    lead, _, rest = good.partition(" of ")
+    return (f'<li><b>{lead}</b>{" of " + rest if rest else ""} {html.escape(what)}. '
             f'<a href="{prefix}tooling/score-distribution.html#{m.id}">What was compared</a></li>')
 
 
@@ -723,7 +730,7 @@ def home_section(prefix: str = "") -> str:
     return "\n".join([
         '<div class="cmp">', '<h2 id="how-it-compares">How it compares with the original</h2>',
         '<p class="cmp-lede">The port is tested against recordings of the original game. Each figure counts the '
-        "recordings that <em>differ</em>, so lower is better. Open <em>What this compares</em> to see how it was "
+        "recordings that <em>match</em>, so higher is better, and the bar under it shows how far off the others are. Open <em>What this compares</em> to see how it was "
         "measured and what it leaves out. The recordings were "
         "made in emulators, not on a console, and most were chosen by the project, so a count describes this set and "
         "not the whole game.</p>",
@@ -776,7 +783,7 @@ def text_report() -> str:
         for i in (*g.lead, *g.more):
             if i in ms:
                 m = ms[i]
-                lines.append(f"  {m.misses} of {m.total} {m.noun} {m.differ}")
+                lines.append(f"  {' '.join(tally(m))}")
                 lines += [f"      {r.score:44} {r.id}" for r in m.rows[:3]]
     old = outdated(ms)
     return "\n".join(lines + (["", "No longer apply in site/differences.toml:"] + [f"  {x}" for x in old] if old else [])) + "\n"
