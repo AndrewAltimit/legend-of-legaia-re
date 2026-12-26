@@ -87,7 +87,7 @@
   </ul>
   <p>On a transition the field controller sets the VM bytecode base to <code>man_base + data_region + partition2[slot]</code> and runs that record's small script from the start: <code>SysFlag.Set; CFlag.Set; EFFECT; yield; 0x3F; entry-trailer; JmpRel-1 self-loop</code>. The <code>0x3F</code> op warps to the scene with that name.</p>
   <p>A door is selected by its <strong>slot index</strong> in the offset table, which does not change when a record is resized. So a resized record works once the table is correct.</p>
-  <p>A trace of the running game in PCSX-Redux confirms this (<code>autorun_door_dispatch_trace.lua</code> on the <code>drake_castle_to_worldmap</code> capture): the executing op's bytecode base minus the MAN base equals <code>data_region + partition2[0]</code>. On the whole disc there are 160 destination ops in 48 scenes, 153 of them in partition 2.</p>
+  <p>A trace of the running game in PCSX-Redux confirms this (<code>autorun_door_dispatch_trace.lua</code> on the <code>drake_castle_to_worldmap</code> capture): the executing op's bytecode base minus the MAN base equals <code>data_region + partition2[0]</code>. On the whole disc there are 445 destination ops in 86 scenes, 414 of them in partition 2.</p>
   <aside class="callout callout-warn"><p class="callout-title">Record headers</p>
     <p>One table covers the three partitions (<code>[P0..P1..P2]</code>), and <code>FUN_8003C8F0</code> indexes it that way. The records of each partition start with a <em>different</em> header, so the start of a script also depends on the partition. The headers are listed on <a href="../subsystems/script-vm-records.html#record-headers-are-per-partition-the-record-index-space-is-flat">field VM</a>.</p></aside>
 </section>
@@ -108,7 +108,7 @@
   <h3 id="validate-footprint-carrier">Editing procedure</h3>
   <ul class="bullets">
     <li>Validation: <code>man_edit::validate</code> parses the rebuilt MAN and checks that each edited op decodes as a <code>0x3F</code> with the intended name.</li>
-    <li>Size: the recompressed MAN must fit in the space of the original on the disc (up to the next descriptor). A scene without enough space, such as the big overworld hubs, where the next asset follows directly after the MAN, is skipped and reported. The bundle is not moved.</li>
+    <li>Size: the recompressed MAN must fit in the space of the original on the disc (up to the next descriptor). A scene without enough space, where the next asset follows directly after the MAN, is skipped and reported. The bundle is not moved.</li>
     <li>Edits are identified by the PROT entry that contains the MAN. A scene may have no MAN of its own, one bundle MAN, or a bundle MAN and a second one in a streaming entry; <code>legaia_scene_formats::man_section</code> parses all of them in the same way, and they are listed by <code>legaia_engine_scene::man_census::scene_man_carriers</code>.</li>
   </ul>
   <aside class="callout callout-trap"><p class="callout-title">Two scene names that seem to have the same MAN</p>
@@ -197,7 +197,7 @@
       <tr><td>Warp packet</td><td><code>FUN_8001FD44</code></td><td>Receives the op's <code>index</code> as a destination-scene id, not as a record selector</td></tr>
       <tr><td>Record lookup</td><td><code>FUN_8003C8F0</code></td><td>Indexes records by partition slot through the record-offset tables</td></tr>
       <tr><td>Trace of the running game</td><td>PCSX-Redux breakpoint trace of a door transition out of Drake Castle (<code>autorun_door_dispatch_trace.lua</code>, capture <code>drake_castle_to_worldmap</code>)</td><td>The executing op's bytecode base minus the MAN base equals <code>data_region + partition2[0]</code></td></tr>
-      <tr><td>Search of the disc</td><td>all partitions of every MAN</td><td>160 destination ops in 48 scenes, 153 in partition 2; 37 are in a record with a relative jump across the name</td></tr>
+      <tr><td>Search of the disc</td><td>all partitions of every MAN</td><td>445 destination ops in 86 scenes, 414 in partition 2; 256 are in a record with a relative jump across the name</td></tr>
     </tbody>
   </table>
     </div>

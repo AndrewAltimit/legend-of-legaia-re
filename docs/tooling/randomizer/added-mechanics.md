@@ -33,7 +33,7 @@ gauge and icon primitives, so it adds no art.
 ## Enemy ally (charm)
 
 `--enemy-ally` gives a per-battle chance (`--enemy-ally-pct N`, default 20%)
-that a random enemy fights on the player's side as an uncontrolled ally. It
+that the frontmost enemy fights on the player's side as an uncontrolled ally. It
 applies to multi-enemy fights only: charming the lone enemy of a scripted or
 tutorial fight would stall it.
 [Internals](../randomizer-internals.md#enemy-ally-charm).

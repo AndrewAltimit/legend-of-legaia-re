@@ -184,8 +184,8 @@ with stubbed retail helpers; the runtime check is the PCSX-Redux probe
 
 ## Enemy ally (charm)
 
-`enemy_ally` module. On a per-battle chance (`--enemy-ally`, `--enemy-ally-pct`%, default 20) a
-random enemy fights on the player's side ([internals](randomizer-internals.md#enemy-ally-charm)).
+`enemy_ally` module. On a per-battle chance (`--enemy-ally`, `--enemy-ally-pct`%, default 20) the
+frontmost enemy fights on the player's side ([internals](randomizer-internals.md#enemy-ally-charm)).
 Battles are fixed at 3 party and 4 monster slots, so the module uses the game's AI-delegated flag
 instead of adding a combatant: with `+0x16E |= 0x380` the action state machine retargets an actor
 to the opposite side. The routine does nothing when there is no second monster

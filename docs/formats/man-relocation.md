@@ -31,7 +31,7 @@ passed to the warp packet (`FUN_8001FD44`), not a record selector.
 This was pinned by a live PCSX-Redux dispatch trace (`autorun_door_dispatch_trace.lua`
 on the `drake_castle_to_worldmap` capture): the executing op's bytecode base
 minus the MAN base equals `data_region + partition2[0]`. Search of the disc
-(all partitions of every MAN): 160 destination ops across 48 scenes, 153 in
+(all partitions of every MAN): 445 destination ops across 86 scenes, 414 in
 partition 2.
 
 The practical consequence: the destination "index" *is* a structural offset
@@ -55,7 +55,7 @@ fixups (all offsets per [`man_section`](../../crates/scene-formats/src/man_secti
    straddle the edit: `field_disasm` `0x26 JMP_REL`, `0x42 COND_JMP`,
    `0x4D BBOX_TEST`, `0x4E` conditional sub-ops, `0x70` SystemFlag-test. The
    stored u16 delta is recomputed; other jumps do not change, because both ends move together. The delta field sits exactly at the jump's relative
-   base (`target - delta`), so the rewrite is op-agnostic. (37 of 160 corpus ops
+   base (`target - delta`), so the rewrite is op-agnostic. (256 of 445 corpus ops
    have such a jump.)
 4. External descriptor (`scene_asset_table`): the MAN's *decompressed* size
    is stored only in the scene-bundle descriptor word `(type<<24)|size`. Rewrite
@@ -75,7 +75,7 @@ fixups (all offsets per [`man_section`](../../crates/scene-formats/src/man_secti
   `apply_trigger`.
 - Validate-or-skip: `man_edit::validate` parses the rebuilt MAN and checks that each edited op decodes as a `0x3F` with the intended name.
 - Footprint: the recompressed MAN must fit the original asset's on-disc
-  footprint (the gap to the next descriptor). A scene without enough space, such as the big overworld hubs, where the next asset follows directly after the MAN, is skipped and reported. The bundle is not moved.
+  footprint (the gap to the next descriptor). A scene without enough space, where the next asset follows directly after the MAN, is skipped and reported. The bundle is not moved.
 - Identify edits by the carrier entry. An edit is keyed to the PROT
   entry the MAN actually lives in. A scene may have no MAN of its own, one
   bundle MAN, or a bundle MAN plus a streaming variant carrier

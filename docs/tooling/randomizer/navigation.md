@@ -4,8 +4,9 @@ Part of [the randomizer / disc patcher](../randomizer.md): scene doors, house do
 
 ## Doors (scene transitions)
 
-`--doors shuffle|random` changes where the exits between scenes lead. On the retail disc there are
-160 doors in 48 scenes; the overworld scenes (`map01`/`map02`/`map03`) are the hubs.
+`--doors shuffle|random` changes where the exits between scenes lead. The retail disc has
+445 such exits in 86 scenes, and 221 of them, in 55 scenes, are shuffled. The overworld scenes
+(`map01`/`map02`/`map03`) are the hubs.
 
 A scene leads to another through the field-VM `0x3F` named-scene-change op, which holds its
 destination inline: `[i16 index] [u8 name_len][name][entry_x][entry_z][dir]`. These ops are
@@ -59,8 +60,8 @@ rewrites the descriptor's decompressed-size word.
   return the player. Any door can take a destination of any name length.
 
 In `decoupled` mode, a scene whose rebuilt MAN does not fit its space on the disc is skipped,
-keeps its original doors and is reported. This affects the large overworld hubs, whose next asset
-follows the MAN directly. In `coupled` mode, if a recompressed MAN did not fit, every connection
+keeps its original doors and is reported. This affects `kor`, `kor3` and `kor4`, with forty shuffled
+doors each, and on some seeds a few small scenes. In `coupled` mode, if a recompressed MAN did not fit, every connection
 in the same cycle would be reverted together, in both the new and the original pairing.
 
 ## House doors (intra-town)

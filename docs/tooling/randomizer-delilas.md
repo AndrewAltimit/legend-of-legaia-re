@@ -796,8 +796,9 @@ which has now changed.
   are spread over the wind-up and the strike, most of them come during the wind-up. Burning
   Flare's four hits at frames 11-14 of its own 21-frame clip become 42-53 of a
   75-frame chain whose strike begins at frame 52.
-- Placing them at the *start* of the final stage is wrong too, because that stage begins with
-  an approach: the first hit comes 1.1-3.0 seconds after the contact, in all nine pairings.
+- Placing them at the *start* of the final stage is wrong too: the stages before it have
+  already struck, and it begins with an approach of its own, so the first hit comes 1.1-3.0 seconds
+  after the first contact in all nine pairings.
 - `delilas_party::chain_contacts` finds the contact frames of each stage, in the rebuilt
   stream's coordinates. A stage in the damaging tag band (`0x0C..=0x1F`) has contact frames on
   the disc, and these are used (Lu's three strike stages). Gi's and Che's stages have tag `0x23`

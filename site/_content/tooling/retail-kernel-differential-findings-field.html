@@ -768,7 +768,7 @@
     <summary><h3 id="man-installer">MAN installer</h3><p class="knob-what"><code>FUN_8003AEB0</code> (<code>man_install</code>) runs whole over a generated MAN, with the scene control block reset and the map-install tail live beneath it.</p></summary>
     <div class="knob-body">
   <p>It matches the port's functions in the order in which it does the same work: the entry flag, the save permission, the flag stores after a battle with the change to game over and the escape clock's penalty, and the place-name banner with the flag that it clears.</p>
-  <p>One write has no port. System flag <code>0x16</code> is cleared on every scene load and set only if the boot latch <code>DAT_8007B71C</code> is set, so it means "the first scene since boot". It is set in a card save made in such a scene, and no scene script on the disc reads it. The test checks this rule in retail and leaves the bit out of the comparison.</p>
+  <p>System flag <code>0x16</code> is cleared on every scene load and set only if the boot latch <code>DAT_8007B71C</code> is set, so it means "the first scene since boot". It is set in a card save made in such a scene, and no scene script on the disc reads it. In the port the latch is <code>World::man_load_boot_latch</code>. The test sets it to the value of each case and compares the bit with the rest.</p>
   <p>The MAN section-0 carve <code>FUN_8003A110</code> and the motion-script installer <code>FUN_8003A9D4</code> match over every scene.</p>
     </div>
   </details>

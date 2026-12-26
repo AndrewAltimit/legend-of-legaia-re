@@ -402,7 +402,7 @@ destination scene name inline and is selected by partition-2 slot, never by abso
   the VM bytecode base to `man_base + data_region + partition2[slot]` and runs the record by
   fall-through (`a0 - man_base == data_region + partition2[0]` exactly).
 - The op's `index` field is only the destination-scene id passed to the warp packet (`FUN_8001FD44`).
-- **Census** (clean partition walk): 160 destination ops in 48 scenes, 153 in partition 2, zero
+- **Census** (clean partition walk): 445 destination ops in 86 scenes, 414 in partition 2, zero
   absolute-reference ops at or after any destination op.
 - **Consequence.** Variable-length door editing is safe: resizing a destination name is a
   partition-table + section-offset + intra-record-jump-delta + descriptor-size fixup, implemented in

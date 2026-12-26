@@ -634,7 +634,7 @@
 
 <section class="doc-section" id="enemy-ally">
   <h3>Enemy ally (charm)</h3>
-  <p>Some battles open with one enemy already on your side, attacking the other enemies. It stays charmed for that fight and does not join the party. This does not happen in fights with one enemy.</p>
+  <p>Some battles open with the front enemy already on your side, attacking the other enemies. It stays charmed for that fight and does not join the party. This does not happen in fights with one enemy.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody>
@@ -823,18 +823,18 @@
 
 <section class="doc-section" id="doors">
   <h3>Doors (scene transitions)</h3>
-  <p>Doors between areas lead to different places. By default they are changed in pairs, so if you turn around you go back to where you came from. The three overworld maps keep their doors, because their data cannot grow in place.</p>
+  <p>Doors between areas lead to different places. By default they are changed in pairs, so if you turn around you go back to where you came from. Doors on or to the three overworld maps stay as they are, because most of the maps' own door records belong to the story.</p>
   <table class="layout">
     <thead><tr><th>Flag</th><th>Values</th><th>Notes</th></tr></thead>
     <tbody>
-      <tr><td>--doors</td><td>shuffle / random / none</td><td>160 doors across 48 scenes on the retail disc.</td></tr>
+      <tr><td>--doors</td><td>shuffle / random / none</td><td>221 doors in 55 scenes on the retail disc. Doors started by a script and doors that touch an overworld map are left out.</td></tr>
       <tr><td>--door-coupling</td><td>coupled (default) / decoupled</td><td>Doors in two-way pairs, or an independent one-way destination for each door.</td></tr>
     </tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
     <p><a href="#how">Tier D</a> (MAN relocation) - the only randomizer that resizes an asset. The field VM's <code>0x3F</code> named-scene-change op carries <code>[i16 index][u8 name_len][name][entry_x][entry_z][dir]</code> inline in partition-2 MAN records; the destination name is variable length, so the op is rewritten through the <a href="../formats/man-relocation.html">relocation engine</a>, the MAN recompressed and the descriptor's size word updated.</p>
     <p>The whole destination (scene + entry tile + facing) moves as one unit, so a changed door always leads to a valid place.</p>
-    <p>Doors without a matching door in the other direction become one-way and are reported. A scene whose MAN has no space to grow keeps its doors.</p>
+    <p>Doors without a matching door in the other direction become one-way and are reported. With <code>decoupled</code>, a scene whose MAN has no space to grow keeps its doors; this affects the scenes <code>kor</code>, <code>kor3</code> and <code>kor4</code> and, on some seeds, a few small ones.</p>
   </div></details>
 </section>
 

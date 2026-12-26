@@ -21,8 +21,8 @@ fn doors_enumerate_across_the_disc() {
     let patcher = DiscPatcher::open(image).expect("open disc");
     let doors = apply::current_doors(&patcher).expect("enumerate doors");
 
-    // A healthy corpus: many doors across many scenes (the retail disc has 160
-    // across 48 scenes; assert comfortably under that so the test is stable).
+    // A healthy corpus: many doors across many scenes (the retail disc has 445
+    // across 86 scenes; assert comfortably under that so the test is stable).
     assert!(doors.len() >= 120, "found only {} doors", doors.len());
     let scenes: std::collections::BTreeSet<&str> =
         doors.iter().map(|d| d.home_scene.as_str()).collect();

@@ -127,7 +127,7 @@ listed here because they take a value:
 | `--equipment-drops` | one extra random equipment piece per battle, on top of `--drops` and never disturbing it | `--equipment-drop-chance N` (default 5) | [Equipment drops](loot-economy.md#equipment-drops) |
 | `--enemy-hp-bar` | a red HP gauge and numeral over every living monster in battle | - | [Enemy HP bars](added-mechanics.md#enemy-hp-bars) |
 | `--flee-exp` | a successful escape banks a slice of the fled fight's experience | `--flee-exp-pct N` (default 5) | [Run-away EXP](added-mechanics.md#run-away-exp) |
-| `--enemy-ally` | a random enemy is charmed onto the party's side as an uncontrolled ally (multi-enemy fights only) | `--enemy-ally-pct N` (default 20) | [Enemy ally (charm)](added-mechanics.md#enemy-ally-charm) |
+| `--enemy-ally` | the frontmost enemy is charmed onto the party's side as an uncontrolled ally (multi-enemy fights only) | `--enemy-ally-pct N` (default 20) | [Enemy ally (charm)](added-mechanics.md#enemy-ally-charm) |
 | `--shiny-seru` | a capturable enemy spawns shiny: +35% stats, and its captured Seru deals +35% damage forever | `--shiny-pct N` (default 2) | [Shiny Seru](added-mechanics.md#shiny-seru) |
 | `--seru-trade` | vendors swap one of a character's seru for another, reseeding every two in-game hours | `--seru-trade-offers N` caps offers per vendor | [Seru trading](added-mechanics.md#seru-trading) |
 | `--jewel-fix` | the boss cinematic casts (Xain, Cort, the Delilas trio) respect elemental guards like every other special | - | [Jewel fix](added-mechanics.md#jewel-fix) |
