@@ -493,7 +493,7 @@ impl WalkFilm {
             // standing move, `town01`'s villagers on `11` where the entry
             // bound the walk `12`) is bound to the state's clip first, so
             // the cursor seat below lands on it.
-            seat_npc_clip_ids(session, retail);
+            seat_npc_clip_ids(session, &retail.object_clips_ram);
             for c in &retail.object_clips_ram {
                 session.host.world.seed_object_prop_clip(
                     usize::from(c.record),
@@ -2244,12 +2244,42 @@ fn seat_player_clip(session: &mut NativeSession, c: ObjectClipSeed) {
     }
 }
 
-fn seat_npc_clip_ids(session: &mut NativeSession, retail: &RetailObs) {
+/// Stand the hall a settled contest hands back to where the parked actor pool
+/// holds it: its lamps' programs, its wanderers' streams and every clip run
+/// on from the player's walk to the counter, which a seed's entry does not
+/// replay.
+pub(super) fn seat_parked_hall(session: &mut NativeSession, retail: &RetailObs) {
+    let world = &mut session.host.world;
+    let rows = &retail.return_streams;
+    world.seed_ambient_order(&rows.iter().map(|s| s.seat.flat).collect::<Vec<_>>());
+    for s in rows {
+        world.seed_ambient_walker(s.seat.flat, s.x, s.z, s.heading);
+        world.seed_ambient_stream(&s.seat);
+    }
+    let mut parts = retail.return_part_vm.clone();
+    if world.rebase_part_vm_seeds(&mut parts).is_some() {
+        world.seat_ambient_part_vm(&parts);
+    }
+    let field = &retail.return_field;
+    seat_npc_clip_ids(session, &field.object_clips);
+    let world = &mut session.host.world;
+    for c in &field.object_clips {
+        world.seed_object_prop_clip(usize::from(c.record), c.clip, c.cursor, c.flags, c.rate);
+    }
+    for m in &field.morphs {
+        world.seed_field_morph(m.flat, &m.weights, &m.lanes, m.done_mask, m.env);
+    }
+    if let Some(c) = field.player_clip {
+        seat_player_clip(session, c);
+    }
+}
+
+fn seat_npc_clip_ids(session: &mut NativeSession, clips: &[ObjectClipSeed]) {
     let Some(banks) = session.host.headless_clip_banks.clone() else {
         return;
     };
     let world = &mut session.host.world;
-    for c in &retail.object_clips_ram {
+    for c in clips {
         let Some(slot) = world
             .field_vm
             .channels

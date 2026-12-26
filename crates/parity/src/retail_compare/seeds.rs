@@ -3658,11 +3658,11 @@ pub fn retail_stashed_field(ram: &[u8], vram: &[u8]) -> RetailStashedField {
 }
 
 /// A battle state's RAM with the field's parked actor-pool block copied back
-/// over it, as the return does; `None` when the re-entry word is not `1` or
-/// no VRAM is at hand.
+/// over it, as the return does; `None` when the re-entry word is neither a
+/// battle's `1` nor a minigame's `2`, or no VRAM is at hand.
 fn stashed_field_ram(ram: &[u8], vram: &[u8]) -> Option<Vec<u8>> {
     use legaia_engine_mode::mode_transition::{ACTOR_POOL_BYTES, ACTOR_POOL_STASH_RECT};
-    if game_anchors::u32_at(ram, FIELD_REENTRY_WORD) != 1 {
+    if !matches!(game_anchors::u32_at(ram, FIELD_REENTRY_WORD), 1 | 2) {
         return None;
     }
     let (x, y, w, h) = ACTOR_POOL_STASH_RECT;

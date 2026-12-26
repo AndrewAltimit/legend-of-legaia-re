@@ -166,6 +166,8 @@ def run_engine(film, retail, out, extra):
                    LEGAIA_SEAT_MINIGAME_FIELD_PAD=film["pad"],
                    LEGAIA_RC_MINIGAME_FILM_POLICY=film.get("policy", ""), LEGAIA_RC_MINIGAME_FILM_OUT=str(out / "engine.csv"),
                    LEGAIA_RC_MINIGAME_FILM_TICKS=str(film["frames"]))
+        if film.get("first"):
+            env["LEGAIA_SEAT_MINIGAME_FIELD_STEPS"] = f"{retail / 'passes.csv'}@{film['first']}"
         if film["kind"] == "fishing":
             # The pond on retail's own frames, steps and pad words.
             env["LEGAIA_SEAT_POND_FRAMES"] = str(film_rows(retail))

@@ -95,6 +95,9 @@ pub(super) fn hand_over_minigame(
     // The hall's light show recolours the palettes its cyclers captured on
     // the way in, which the walk to the door painted.
     session.host.world.ambient.cell_source_seed = retail.cell_sources.clone();
+    if mg.dome_end.is_some() {
+        super::walk_film::seat_parked_hall(session, retail);
+    }
     hand_over(session, || {
         Film::Minigame(Box::new((
             film.clone(),
@@ -138,6 +141,8 @@ pub struct FilmWindow {
     stepped: bool,
     /// The scene stood under its field init on the last tick.
     held: bool,
+    /// The tick the field behind a minigame ran its first frame on.
+    field_from: Option<u64>,
     passes: std::io::BufWriter<std::fs::File>,
     /// `cues.csv`: the sound cues the window's own screens ask for.
     cues: std::io::BufWriter<std::fs::File>,
@@ -214,6 +219,7 @@ impl FilmWindow {
             fired: false,
             stepped: false,
             held: false,
+            field_from: None,
             passes,
             frames,
             cues,
@@ -329,6 +335,9 @@ impl FilmWindow {
                         write_words(self.words.as_mut(), 1, mg, session);
                     }
                 }
+                if let Some(from) = self.field_from {
+                    session.host.world.seated_frame = film.field_frame(self.t - from);
+                }
                 film.seat_pond(session, mg, self.t)
                     .or_else(|| film.seat_baka(session, self.t))
                     .unwrap_or_else(|| {
@@ -438,6 +447,14 @@ impl FilmWindow {
                 let _ = writeln!(w, "{},{}", self.drawn, recs.join(" "));
                 let _ = w.flush();
             }
+        }
+        if matches!(self.film, Film::Minigame(_))
+            && self.field_from.is_none()
+            && !self.held
+            && world.mode == legaia_engine_mode::mode::SceneMode::Field
+            && world.clock.game_tick_fired
+        {
+            self.field_from = Some(self.t);
         }
         self.t += 1;
         if let Film::Minigame(f) = &self.film {

@@ -1643,9 +1643,11 @@ impl RetailObs {
             self.entry_vram = v.to_vec();
         }
         // The field the battle returns to keeps its ambient parts parked in
-        // VRAM ([`retail_stashed_part_vm`]).
+        // VRAM ([`retail_stashed_part_vm`]), and so does the hall a settled
+        // contest hands back to.
         if let Some(v) = vram
-            && self.class == StateClass::Battle
+            && (self.class == StateClass::Battle
+                || self.minigame.is_some_and(|m| m.dome_end.is_some()))
         {
             self.return_part_vm = retail_stashed_part_vm(ram, v);
             self.return_streams = retail_stashed_streams(ram, v);
