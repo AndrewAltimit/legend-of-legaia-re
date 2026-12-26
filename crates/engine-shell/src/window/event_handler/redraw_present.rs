@@ -3163,24 +3163,17 @@ impl PlayWindowApp {
     /// state's bar. A play host never sets it.
     pub(super) fn seat_state_track(&mut self) {
         static TRACK: std::sync::OnceLock<Option<u16>> = std::sync::OnceLock::new();
-        let world = &self.session.host.world;
-        if world.mode != legaia_engine_mode::mode::SceneMode::Battle
-            || AUDIO_WAV_STARTED.load(std::sync::atomic::Ordering::Relaxed)
-        {
-            return;
-        }
         let playing = self.session.bgm.as_ref().and_then(|d| d.last_started);
-        if TRACK.get().is_some_and(|t| t.is_none() || *t == playing) {
-            return;
+        let waits = self.session.host.world.mode == legaia_engine_mode::mode::SceneMode::Battle
+            && !AUDIO_WAV_STARTED.load(std::sync::atomic::Ordering::Relaxed)
+            && TRACK.get().is_none_or(|t| t.is_some() && *t != playing);
+        if waits && let Some(path) = std::env::var_os("LEGAIA_SEAT_SCORE_STATE") {
+            let track = legaia_parity::audio_sweep::start_state_track(
+                &mut self.session,
+                std::path::Path::new(&path),
+            );
+            let _ = TRACK.set(track);
         }
-        let Some(path) = std::env::var_os("LEGAIA_SEAT_SCORE_STATE") else {
-            return;
-        };
-        let track = legaia_parity::audio_sweep::start_state_track(
-            &mut self.session,
-            std::path::Path::new(&path),
-        );
-        let _ = TRACK.set(track);
     }
 
     /// [`Self::seat_film_score`] on the recording's first tick.

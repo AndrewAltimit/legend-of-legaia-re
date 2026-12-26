@@ -52,7 +52,7 @@ fn the_pad_walks_every_sample_map_and_back_again() {
         m.enter_cutscenes.clear();
         m.encounters.clear();
     }
-    let only = std::env::var("LEGAIA_DIAG_WALK_MAP").ok();
+    let only = std::env::var("LEGAIA_WALK_MAP").ok();
     let mut host = SceneHost::open_disc(disc).expect("open the disc");
     host.quiet_expansion_arrivals = true;
     host.activate_expansion_pack(Arc::new(quiet))

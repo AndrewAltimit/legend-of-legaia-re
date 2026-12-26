@@ -111,9 +111,9 @@ class Waivers(unittest.TestCase):
 
 class Scope(unittest.TestCase):
     def test_scope(self):
-        for p in ("README.md", "crates/README.md", "crates/lzs/README.md", "docs/a/b.md", "site/_content/home.html", "site/_gen.py"):
+        for p in ("README.md", "crates/README.md", "crates/lzs/README.md", "docs/a/b.md", "docs/reference/re-settled-threads.md", "site/_content/home.html", "site/_gen.py"):
             self.assertTrue(c.in_scope(p), p)
-        for p in ("site/index.html", "crates/lzs/src/lib.rs", "docs/reference/re-settled-threads.md", "crates/x/y/README.md"):
+        for p in ("site/index.html", "crates/lzs/src/lib.rs", "crates/x/y/README.md"):
             self.assertFalse(c.in_scope(p), p)
 
 
