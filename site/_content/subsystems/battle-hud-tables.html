@@ -6,7 +6,7 @@
 
 <section class="doc-section" id="one-record">
   <h2>Example: four pieces and their places</h2>
-  <p>Every piece of the battle screen has two places, A and B, stored in the game&rsquo;s executable. A piece moves by sliding from one to the other. For the four below, A is at or past the edge of the screen and B is where the piece is read.</p>
+  <p>Every piece of the battle screen has two places, A and B, stored in the game&rsquo;s executable. A piece moves by sliding from one to the other. For the four below, A is at or past the edge of the screen and B is the visible position.</p>
   <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 860 370" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Four pieces of the battle screen, each at the two places its record stores: one at or past the edge of the screen, dashed, and one on it. The name plaque comes from the top, the Item chip and the target plaque from the right, the status bar from the bottom.">
       <defs><marker id="hudsl" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs><rect class="dg-group" x="30" y="52" width="368.0" height="276.0"/><text class="dg-sub dg-start" x="38" y="196">screen, 320 x 240</text><rect class="dg-node" x="39.2" y="17.5" width="90.8" height="23.0" style="stroke-dasharray:4 3"/><rect class="dg-node-accent" x="39.2" y="61.2" width="90.8" height="23.0"/><text class="dg-sub" x="84.6" y="76.7">name plaque</text><path class="dg-edge" marker-end="url(#hudsl)" d="M84.6,40.5 V59.2"/><rect class="dg-node" x="448.6" y="84.2" width="73.6" height="23.0" style="stroke-dasharray:4 3"/><rect class="dg-node-accent" x="255.4" y="84.2" width="73.6" height="23.0"/><text class="dg-sub" x="292.2" y="99.7">Item chip</text><path class="dg-edge" marker-end="url(#hudsl)" d="M448.6,95.7 H332.0"/><rect class="dg-node" x="398.0" y="231.4" width="128.8" height="23.0" style="stroke-dasharray:4 3"/><rect class="dg-node-accent" x="250.8" y="231.4" width="128.8" height="23.0"/><text class="dg-sub" x="315.2" y="246.9">target plaque</text><path class="dg-edge" marker-end="url(#hudsl)" d="M398.0,242.9 H382.6"/><rect class="dg-node" x="39.2" y="316.5" width="349.6" height="23.0" style="stroke-dasharray:4 3"/><rect class="dg-node-accent" x="39.2" y="268.2" width="349.6" height="23.0"/><text class="dg-sub" x="214.0" y="283.7">status bar</text><path class="dg-edge" marker-end="url(#hudsl)" d="M214.0,316.5 V293.2"/><text class="dg-label dg-start" x="560" y="70">name plaque, record 0x44</text><text class="dg-sub dg-start" x="560" y="90">A (16, -24)   B (16, 14)</text><text class="dg-sub dg-start" x="560" y="108">slides down from the top</text><text class="dg-label dg-start" x="560" y="138">Item chip, record 0x08</text><text class="dg-sub dg-start" x="560" y="158">A (372, 34)   B (204, 34)</text><text class="dg-sub dg-start" x="560" y="176">from the right</text><text class="dg-label dg-start" x="560" y="206">target plaque, record 0x29</text><text class="dg-sub dg-start" x="560" y="226">A (328, 162)   B (200, 162)</text><text class="dg-sub dg-start" x="560" y="244">from the right</text><text class="dg-label dg-start" x="560" y="274">status bar, record 0x07</text><text class="dg-sub dg-start" x="560" y="294">A (16, 236)   B (16, 194)</text><text class="dg-sub dg-start" x="560" y="312">up from the bottom</text>
@@ -73,7 +73,7 @@
   <p>Each arm then starts a glide toward the other seat. <code>FUN_801DB7B0</code> takes the target as arguments: <code>(+0x0A, +0x0C - 2)</code> on the A path (<code>0x801D9344</code>) and <code>(+0x02, +0x04 - 2)</code> on the B path (<code>0x801D93B8</code>). The glide's own <code>+0x08</code> / <code>+0x0A</code> start fields are read from the <em>spawned text actor</em>, not the placement record: <code>0x801DB7F4..0x801DB818</code> dereferences <code>ctx[+0x1074 + slot*4]</code> first.</p>
 
   <h4 id="the-string-being-drawn">String pointer <code>+0x14</code></h4>
-  <p>The move name stays centred on the screen whatever its length, because its width is measured before it is placed. <code>FUN_80035F04</code> measures the rendered width for every name banner, and its callers store the result in <code>+0x06</code>.</p>
+  <p>The move name stays centred on the screen at any length, because its width is measured before it is placed. <code>FUN_80035F04</code> measures the rendered width for every name banner, and its callers store the result in <code>+0x06</code>.</p>
   <p>The SCUS site at <code>0x8004AF44..0x8004AF88</code> is a clear example: it measures one string, writes <code>0xA0 - width/2</code> into both seats' x of records 76 and 77, and writes the string pointer into both records' <code>+0x14</code>. The top row of the label's glyphs is at <code>150</code>.</p>
   <p>A summon module that prints its own line at the label's place calls <code>FUN_8003541C</code> itself with <code>y = 0x96</code> (PROT 0923, <code>0x801F7240..0x801F7270</code>), and its glyphs are two rows lower, top row <code>152</code> (<code>gimard_burning_attack</code>'s <code>Burning Attack</code>, Gilium's <code>Space Cannon</code>). The port draws that line two rows under the label (<code>BattleHudFrame::move_name_module_line</code>).</p>
   <p>A party art's name appears when its clip commits: the anim commit's art-constant arm (<code>FUN_8004AD80</code>, <code>0x8004BB5C..0x8004BC40</code>) places and opens the move name. An art staged behind its starter waits out the starter's clip with no name on screen, so a Hyper Art's name appears as the art itself begins (<a href="battle-hud-action.html#action-phase-records">action-phase records</a>).</p>
@@ -103,18 +103,18 @@
   <table class="stack">
     <thead><tr><th>Routine</th><th>Role</th><th>Fields written into <code>dst</code></th></tr></thead>
     <tbody>
-      <tr><td><code>FUN_801D5718</code></td><td><strong>lands</strong> an element: both seats become the source's seat B, so nothing is left to glide</td><td><code>+0x02 &lt;- src+0x0A</code>, <code>+0x04 &lt;- src+0x0C</code>, <code>+0x06</code>, <code>+0x0A &lt;- src+0x0A</code>, <code>+0x14</code></td></tr>
+      <tr><td><code>FUN_801D5718</code></td><td><strong>lands</strong> an element: both seats become the source's seat B, so it does not glide</td><td><code>+0x02 &lt;- src+0x0A</code>, <code>+0x04 &lt;- src+0x0C</code>, <code>+0x06</code>, <code>+0x0A &lt;- src+0x0A</code>, <code>+0x14</code></td></tr>
       <tr><td><code>FUN_801D57E8</code></td><td><strong>adopts</strong> a source's whole geometry into a row that keeps its identity</td><td><code>+0x02</code>, <code>+0x04</code>, <code>+0x06</code>, <code>+0x0A</code>, <code>+0x0C</code>, <code>+0x14</code> - a straight clone</td></tr>
       <tr><td><code>FUN_801D5778</code></td><td><strong>launches</strong> it: seat A becomes the source's seat B, seat B that point minus one display width</td><td><code>+0x02 &lt;- src+0x0A</code>, <code>+0x04 &lt;- src+0x0C</code>, <code>+0x06</code>, <code>+0x0A &lt;- src+0x0A - 0x140</code>, <code>+0x0C &lt;- src+0x0C</code>, <code>+0x14</code></td></tr>
     </tbody>
   </table>
   </div>
-  <p>None of the three writes <code>+0x00</code>, <code>+0x08</code>, <code>+0x0E</code>, <code>+0x10</code> or <code>+0x12</code>, so a destination keeps its own id, box height and frame; only geometry and content move. The literal <code>0x140</code> is 320, the PSX display width, so a launched element glides a screen to the left.</p>
+  <p>None of the three writes <code>+0x00</code>, <code>+0x08</code>, <code>+0x0E</code>, <code>+0x10</code> or <code>+0x12</code>, so a destination keeps its id, box height and frame, and only geometry and content are copied. The literal <code>0x140</code> is 320, the PSX display width, so a launched element glides one screen width to the left.</p>
   <p>The commit log, which lists what each member has been told to do, uses all three. Each committed member's name, command and target are landed into a row of three records, and earlier rows are launched off as the party commits. The call sites are inside the battle animation dispatcher <a href="../reference/functions.html"><code>FUN_801D388C</code></a>:</p>
   <ul class="bullets">
     <li><strong>Adopt.</strong> <code>FUN_801D57E8(0x29, 0x3D)</code> at <code>0x801D4414</code> and <code>FUN_801D57E8(0x29, 0x3E)</code> at <code>0x801D4434</code>, each immediately after <code>FUN_801D5854(0, 4)</code> / <code>(0, 5)</code>. Records 61 and 62 are the two fixed target-scope labels: <code>+0x14</code> points at the <code>All</code> / <code>All Allies</code> strings and their widths are already filled in. The pair therefore swaps the target-select plaque's content from a measured actor name to a preset label.</li>
     <li><strong>Launch.</strong> <code>FUN_801D5778</code> in two identical loops (<code>0x801D50A0</code>, <code>0x801D50F8</code>) over <code>i</code> in <code>0..3*ctx[+0x1F]</code>, copying record <code>0x2B + i</code> into <code>0x35 + i</code> and arming each with <code>FUN_801D8DE8(0x35 + i, ...)</code> on the same pass. Each unit is three consecutive records; with a three-member party the loop writes <code>0x35..0x3D</code>, and <code>0x3D</code> is the straight copy's source.</li>
-    <li><strong>Land.</strong> <code>FUN_801D5718(0x2B + 3n, 0x1A)</code> at <code>0x801D4458</code>, with <code>n = ctx[+0x1F]</code>. This is the landing counterpart at the end of the same run.</li>
+    <li><strong>Land.</strong> <code>FUN_801D5718(0x2B + 3n, 0x1A)</code> at <code>0x801D4458</code>, with <code>n = ctx[+0x1F]</code>. It runs at the end of the same sequence.</li>
   </ul>
 
   <h3 id="the-record-4142-shift-inside-fun_801d5854">Target-select plaque records</h3>
@@ -131,7 +131,7 @@ rec41[+0x02] = max(rec41[+0x0A] + 0x80, 0x148)</pre>
   <ul class="bullets">
     <li><strong>Rest position.</strong> The content box is centred on x = 232 while it fits and right-aligned at <code>x + w = 304</code> when it does not.</li>
     <li><strong>Starting position.</strong> Seat A is at least 8 pixels past the right edge of the 320-wide display, so the plaque slides in from the right.</li>
-    <li><strong>Source of the name.</strong> This is the only difference between the two arms: one resolves the actor through the 8-slot table at <code>0x801C9370</code> by <code>actor[+0x1DD]</code>, the other takes the actor it was given.</li>
+    <li><strong>Source of the name.</strong> The two arms differ only here: one resolves the actor through the 8-slot table at <code>0x801C9370</code> by <code>actor[+0x1DD]</code>, the other takes the actor it was given.</li>
     <li><strong>Exit of the old name.</strong> Record 42's seat B keeps the disc's <code>x = 328</code> (the arm writes its seat A alone, <code>sh a0,0x3f2(s1)</code> at <code>0x801D5B24</code>), so a mode-<code>0</code> open moves the outgoing name off the right edge.</li>
   </ul>
   <p>The initialised bytes also show that 41 and 42 are a current / previous pair. Their seats are mirror images (41 is <code>328</code> at A and <code>200</code> at B, 42 is <code>200</code> at A and <code>328</code> at B) and their id pairs are each other's byte swap (<code>0x150F</code> / <code>0x0F15</code>).</p>
@@ -139,7 +139,7 @@ rec41[+0x02] = max(rec41[+0x0A] + 0x80, 0x148)</pre>
 
 <section class="doc-section" id="widgets">
   <h2>Widget-class table</h2>
-  <p>Every sprite the chrome draws comes from the widget-class table, the second of the HUD's two tables: <code>SCUS_942.54</code> address <code>0x800732A4</code>, <code>0x0C</code> bytes per record, <code>0x9D</code> records. The end of the table is fixed by what follows it: <code>0x800732A4 + 0x9D * 0x0C</code> is <code>0x80073A00</code>, the frame tile-set pool the class arms read next. Parser: <code>legaia_ui_formats::ui_widgets</code>; disc-gated test <code>crates/ui-formats/tests/ui_widgets_real.rs</code>.</p>
+  <p>Every sprite the chrome draws comes from the widget-class table, the second of the HUD's two tables: <code>SCUS_942.54</code> address <code>0x800732A4</code>, <code>0x0C</code> bytes per record, <code>0x9D</code> records. The end of the table is known from the data after it: <code>0x800732A4 + 0x9D * 0x0C</code> is <code>0x80073A00</code>, the frame tile-set pool the class arms read next. Parser: <code>legaia_ui_formats::ui_widgets</code>; disc-gated test <code>crates/ui-formats/tests/ui_widgets_real.rs</code>.</p>
   <p>A placement record's two frame-style bytes are indices into this table. Style <code>0x01</code> is widget record <code>0x01</code>, the blue plate body; style <code>0x02</code> is record <code>0x02</code>, the carved-gold one. This holds for all 103 initialised placement records: every style byte names a real widget record, and each named surface resolves to the art in the captured packets.</p>
 
   <h3 id="record-layout">Record layout</h3>
@@ -180,7 +180,7 @@ rec41[+0x02] = max(rec41[+0x0A] + 0x80, 0x148)</pre>
     <li>the plate run's <code>(-8, -4)</code> takes the plaque's pen <code>(16, 12)</code> to the plate at <code>(8, 8)</code>;</li>
     <li>the framed window's <code>(-8, -8)</code> takes a banner pen <code>(16, 12)</code> to a frame at <code>(8, 4)</code>.</li>
   </ul>
-  <p>This difference explains two offsets. The status marker lands at <code>pen + (0x3B, 2)</code> because its caller <code>FUN_8002C2E4</code> supplies the offset. The roster panel's <code>HP</code> label lands at <code>pen + (-1, 17)</code> because record <code>0x07</code> carries it.</p>
+  <p>This difference explains two offsets. The status marker lands at <code>pen + (0x3B, 2)</code> because its caller <code>FUN_8002C2E4</code> supplies the offset. The roster panel's <code>HP</code> label lands at <code>pen + (-1, 17)</code> because the offset is in record <code>0x07</code>.</p>
 
   <h3 id="the-palette-byte-is-a-packed-clut-address">Palette byte</h3>
   <p>Both routines decode <code>+0x03</code> with the same six instructions. Bit 6 chooses between two forms:</p>
@@ -248,19 +248,19 @@ bit 6 set:    fb_y = 498 + ((b &amp; 0x3F) &gt;&gt; 2)
   <p>This reproduces every captured pair: <code>u = 6</code> with <code>(896, 498)</code>, <code>38</code> with <code>(912, 498)</code>, <code>166</code> with <code>(912, 499)</code>, <code>230</code> with <code>(944, 499)</code>. The low two bits of the index pick the column and the next two the row, so the elements differ in colour and share one shape.</p>
 
   <h4 id="winged-badges">Winged badges</h4>
-  <p>A sibling strip of eight <em>winged</em> badges is at <code>0x94..=0x9B</code>, <code>28 x 12</code> from <code>u = 2</code> on row <code>v = 208</code>, on the second CLUT block (<code>0x48 + index</code>, rows 500 / 501, byte-identical to 498 / 499 in a live frame).</p>
-  <p>Record <code>0x9B</code> is an exception. It reads <code>v = 192</code>, so the eighth wide badge samples the square-framed art on the plain row. The winged eighth badge exists in VRAM and no record selects it.</p>
+  <p>A second strip of eight <em>winged</em> badges is at <code>0x94..=0x9B</code>, <code>28 x 12</code> from <code>u = 2</code> on row <code>v = 208</code>, on the second CLUT block (<code>0x48 + index</code>, rows 500 / 501, byte-identical to 498 / 499 in a live frame).</p>
+  <p>Record <code>0x9B</code> is an exception. It reads <code>v = 192</code>, so the eighth wide badge samples the square-framed art on the plain row. The winged eighth badge is in VRAM, but no record selects it.</p>
 
   <h4 id="badge-texels">Texture source</h4>
   <p>Rows <code>v = 192</code> and <code>v = 208</code> are past that TIM's 192 and belong to the <strong>extension strip</strong> that continues the page at VRAM <code>(896, 448)</code> (<code>title_pak::OVERLAY_SYSTEM_UI_EXT_TIM_OFFSET</code>, strip <code>v</code> = sheet <code>V - 192</code>).</p>
   <p>Each of the four CLUT rows <code>498..501</code> is a separate TIM (<code>0x10178</code> / <code>0x100D0</code> / <code>0x10028</code> / <code>0xFF80</code>), so a badge's palette is <code>(row TIM, index &amp; 3)</code>. The port bakes the plain eight from the first two (<code>save_menu_atlas::add_element_badge_sprites</code>); the winged four on row 500 are already baked as the status screen's ATR icons, which is the same art.</p>
 
   <h4 id="badge-selector">Selection</h4>
-  <p>The badge comes from the monster's name. No code computes a badge id: the badge is the <code>^</code>-plus-letter escape the monster archive's name carries (<a href="battle-internals.html#monster-record-source-layout">monster record</a>), so the plaque draws whatever badge its string names and nothing when the string has none. A census of the decoded blocks (<code>asset monster-archive --dump-block</code>, all 186 populated slots) confirms this:</p>
+  <p>The badge comes from the monster's name. No code computes a badge id. The badge is the <code>^</code>-plus-letter escape in the monster archive's name (<a href="battle-internals.html#monster-record-source-layout">monster record</a>), so the plaque draws the badge named by its string, or no badge if the string has none. A census of the decoded blocks (<code>asset monster-archive --dump-block</code>, all 186 populated slots) confirms this:</p>
   <ul class="bullets">
     <li><strong>64 of 186</strong> names begin with <code>5E</code> (<code>^</code>) plus a letter; the other <strong>122</strong> do not, and those actors have no badge.</li>
     <li>The caret letter maps one to one onto the record's element byte <code>+0x1D</code>, with no exceptions (table below).</li>
-    <li>Thirteen records carry element <code>7</code>. One of them carries <code>^H</code>, and the other twelve carry no escape and draw nothing. The badge therefore follows the name and not the element byte.</li>
+    <li>Thirteen records have element <code>7</code>. One of them has <code>^H</code>, and the other twelve have no escape and draw nothing. The badge therefore follows the name and not the element byte.</li>
   </ul>
   <div class="table-wrap">
   <table class="compact narrow">
@@ -280,11 +280,11 @@ bit 6 set:    fb_y = 498 + ((b &amp; 0x3F) &gt;&gt; 2)
   <p>Two escape encodings coexist:</p>
   <ul class="bullets">
     <li>The <strong>archive name's</strong> badge prefix is plain ASCII <code>^</code> (<code>5E</code>) plus a letter, verbatim in the decoded block and copied verbatim into the actor's display-name buffer <code>+0x1BC</code>.</li>
-    <li>The <code>0xCE</code>-lead form is the <em>runtime-composed</em> HUD label string (actor <code>+0x29</code>, an icon index then the text), where the text engine carries the leading <code>^X</code> as the <code>0xCE</code> icon escape (<code>0xCE 0x14 0x20 'G' ...</code> for <code>^A Gimard</code>).</li>
+    <li>The <code>0xCE</code>-lead form is the <em>runtime-composed</em> HUD label string (actor <code>+0x29</code>, an icon index then the text), where the text engine stores the leading <code>^X</code> as the <code>0xCE</code> icon escape (<code>0xCE 0x14 0x20 'G' ...</code> for <code>^A Gimard</code>).</li>
   </ul>
   <dl class="rpe">
-    <dt class="rpe-retail">Retail</dt><dd>The plaque draws the badge its name string carries and widens by <code>20 + 5</code> for it. A monster with no escape, such as <code>Skeleton A</code>, is drawn bare.</dd>
-    <dt class="rpe-port">Port</dt><dd>The plaque widens by <code>20 + 5</code> as <code>name_plaque</code> lays out, and the geometry and palette decode are disc-read. Both plaques that carry a badge, the top-left actor plaque (<code>battle_hud::battle_plaque_element_badge</code>) and the bottom-right target plaque (<code>battle_hud::battle_target_plaque</code>), read the caret letter <code>legaia_actor_formats::monster_archive</code> lifts off the name (<code>MonsterDef::plaque_badge</code>), never the <code>+0x1D</code> element byte.</dd>
+    <dt class="rpe-retail">Retail</dt><dd>The plaque draws the badge in its name string and widens by <code>20 + 5</code> for it. A monster with no escape, such as <code>Skeleton A</code>, is drawn bare.</dd>
+    <dt class="rpe-port">Port</dt><dd>The plaque widens by <code>20 + 5</code> as <code>name_plaque</code> lays out, and the geometry and palette decode are disc-read. Both plaques that can show a badge, the top-left actor plaque (<code>battle_hud::battle_plaque_element_badge</code>) and the bottom-right target plaque (<code>battle_hud::battle_target_plaque</code>), read the caret letter <code>legaia_actor_formats::monster_archive</code> lifts off the name (<code>MonsterDef::plaque_badge</code>), never the <code>+0x1D</code> element byte.</dd>
     <dt class="rpe-evidence">Element byte not used</dt><dd>Reading the element byte would give Fire Gimard (element <code>2</code>) strip cell <code>2</code>, the green Wind badge, and would badge every unescaped monster where retail draws none.</dd>
   </dl>
 
@@ -293,7 +293,7 @@ bit 6 set:    fb_y = 498 + ((b &amp; 0x3F) &gt;&gt; 2)
   <ul class="bullets">
     <li>they draw through texture page <code>0x1F</code> (VRAM <code>(960, 256)</code>) instead of <code>0x1E</code> (<code>(896, 256)</code>);</li>
     <li>they take their CLUT from the four-word side table at <code>0x80073DB8</code> instead of their palette byte;</li>
-    <li>they are the only ids whose <code>+0x08</code> / <code>+0x0A</code> bias appears on the single-sprite path. Only <code>0x8A</code> carries a non-zero one, <code>(-8, -8)</code>, which centres the 32x32 frame on the seat a 16x16 face takes.</li>
+    <li>they are the only ids whose <code>+0x08</code> / <code>+0x0A</code> bias appears on the single-sprite path. Only <code>0x8A</code> has a non-zero one, <code>(-8, -8)</code>, which centres the 32x32 frame on the seat of a 16x16 face.</li>
   </ul>
   <p>The side table reads <code>(976, 304)</code>, <code>(976, 305)</code>, <code>(976, 306)</code>, <code>(976, 307)</code>. The records' rects (<code>(64|80|96, 0, 16, 16)</code> and <code>(64, 16, 32, 32)</code>) address VRAM <code>x = 976 + u/4</code> at 4bpp, i.e. <code>(976..988, 256..272)</code> and <code>(976..984, 272..304)</code>.</p>
   <p>Those are the framebuffer coordinates of the four load-screen TIMs at <code>PROT.DAT[0x1AC90]</code> and <code>[0x1AED0]</code>: the three party-member face portraits and the empty-cell frame that the save-slot grid draws (<code>title_pak::OVERLAY_LOAD_PORTRAIT_TIM_OFFSET</code>, port <code>engine-ui::title_save::slot_grid</code>; see <a href="../formats/save-icon.html">save-slot portraits</a>).</p>

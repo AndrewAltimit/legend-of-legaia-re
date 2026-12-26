@@ -160,7 +160,7 @@
     <li><strong>As an action starts,</strong> the name plaque slides in from above and the target plaque from below, over sixteen vsyncs. The name of a monster&rsquo;s spell appears one battle frame later.</li>
     <li><strong>For an action on the whole party,</strong> the roster panels slide up in the same way.</li>
     <li><strong>On an item turn,</strong> the bar shows the target and not the user. A Fury Boost shows the target&rsquo;s AP bar and plate instead.</li>
-    <li><strong>As the action ends,</strong> its elements slide out again: the name plaque up, the bar or the panels down, the AP bar of a Spirit turn down and its plate to the right. The next turn starts while they are still moving and removes whatever is left.</li>
+    <li><strong>As the action ends,</strong> its elements slide out again: the name plaque up, the bar or the panels down, the AP bar of a Spirit turn down and its plate to the right. The next turn starts while they are still moving and removes any that are left.</li>
     <li><strong>The trail</strong> starts at the command ring. The <em>Begin</em> plate moves to the top left as a gold tab, the name plaque sits beside it, and the chosen command follows as a third tab: <em>Attack</em>, <em>Item</em>, or the name of the member&rsquo;s Ra-Seru for magic. Other pages call it the breadcrumb trail.</li>
   </ul>
   <p>A status such as Venom replaces the level on the member&rsquo;s panel with a word badge and changes the colour of the figures. A monster&rsquo;s element is a small icon in front of its name. Terra is an exception to all of this: her HP and MP are shown as question marks (<a href="battle-hud-chrome.html#terras-readout-is--cells">why</a>).</p>
@@ -431,7 +431,7 @@
     <dt><code>ctx</code></dt><dd>The battle context, one struct that holds the fight's state; <code>ctx[+0x06]</code> is the byte at offset 6 of it.</dd>
     <dt>Menu SM, action SM</dt><dd>The two battle state machines. The menu SM <code>FUN_801D0748</code> runs the command menus, using the flow byte <code>ctx[+0x06]</code>; the action SM <code>FUN_801E295C</code> plays one chosen action, using the action-state byte <code>ctx[+0x07]</code>. States are written in hex (<code>0x1E</code> is the round prompt, <code>0x28</code> the command ring). An <a href="../reference/glossary.html#t-arm">arm</a> is one case of such a machine.</dd>
     <dt>Text actor</dt><dd>A retained UI node: a string, a box and an optional frame, kept in a list and drawn every frame until it is destroyed.</dd>
-    <dt>Seat</dt><dd>The screen position of an element. A placement record carries two, seat A and seat B, and the one off screen is the element's <em>parked</em> seat.</dd>
+    <dt>Seat</dt><dd>The screen position of an element. A placement record has two, seat A and seat B, and the one off screen is the element's <em>parked</em> seat.</dd>
     <dt>Content box, pen, plate</dt><dd>The content box is the rectangle an element's text occupies. The pen is where its glyphs start, two rows above the box. The plate is the framed strip drawn around the box.</dd>
     <dt>Sheet, CLUT, sub-palette</dt><dd>A sheet is a texture of UI art in video memory (VRAM), addressed by the page it was uploaded to. A CLUT is a colour look-up table, also in VRAM; a sub-palette is one 16-entry palette of a CLUT row.</dd>
     <dt>Pass, vsync, frame step</dt><dd>A pass is one run of the battle's main loop. It spans one or more vsyncs (display refreshes), and the frame step <code>*(0x1F800393)</code> is that number.</dd>
