@@ -46,8 +46,10 @@ import csv
 import hashlib
 import json
 import os
+import signal
 import subprocess
 import sys
+import time
 import tomllib
 from pathlib import Path
 
@@ -60,9 +62,16 @@ CACHE = REPO / "captures/film-retail/npc-talks"
 # box inside the ground pass left the placement culled, and nobody answered.
 # New recordings go here.
 CACHE_MORE = REPO / "captures/film-retail/npc-talks-region"
+# The talks `--plan` added from the casts of scripts/ci/npc-casts.py and from
+# the rooms of scenes no other state stands in.
+CACHE_CASTS = REPO / "captures/film-retail/npc-talks-casts"
 BASELINE = REPO / "scripts/ci/npc-talks-baseline.json"
 MANIFEST = REPO / "scripts/scenarios.toml"
 LIBRARY = REPO / "saves/library"
+# The scenes scripts/ci/npc-casts.py entered on retail under another state's
+# story: a label `<scene>@<story>` of the set is one of them.
+CASTS = REPO / "captures/film-retail/npc-casts"
+CAST_SET = REPO / "scripts/ci/film-sets/npc-casts.txt"
 PAGE_AFTER = 25
 # Vsyncs the two sides' passes may open apart: an end value is read once both
 # have held it this long.
@@ -84,6 +93,14 @@ def talks(path):
         if len(f) == 2:
             out += [(f[0], int(n)) for n in f[1].split(";")]
     return out
+
+
+def cast_print(label):
+    return hashlib.sha256(label.encode()).hexdigest()
+
+
+def cast_state(label):
+    return CASTS / "pcsx-redux" / f"{cast_print(label)}.sstate"
 
 
 # ---- the plan --------------------------------------------------------------
@@ -116,59 +133,110 @@ def field_candidates(backup):
     return scene, sorted(flats)
 
 
+def cover(todo, found, done):
+    """`[(label, [flat])]`: the talks that reach every placement `done` lacks,
+    the state that adds the most first."""
+    left = [(label, {(hit[0], f) for f in hit[1]} - done) for label, hit in zip(todo, found) if hit]
+    out = []
+    while left:
+        label, new = max(left, key=lambda x: len(x[1]))
+        if not new:
+            break
+        out.append((label, sorted(f for _, f in new)))
+        left = [(name, more - new) for name, more in left]
+    return out
+
+
 def plan():
-    """One talk a placement: the fresh card-load states first, then the rest
-    for the placements no earlier state holds up."""
+    """One talk a placement. The lines of the set stay as they are: their
+    recordings are kept. Behind them stand the library's other states, for the
+    placements no line holds yet, and then the casts, for the placements that
+    stand on no story the library was saved on."""
+    kept = SET.read_text() if SET.is_file() else ""
     scen = tomllib.loads(MANIFEST.read_text())["scenarios"]
     base = json.loads((REPO / "scripts/ci/retail-compare-baseline.json").read_text())["states"]
     todo = [s for s in scen if s["label"] in base and "npcs" in base[s["label"]]
             and "resident_patch" not in s and s.get("backup_fingerprint")
             and s["label"] not in TRANSITIONS]
-    todo.sort(key=lambda s: ("field_card_boot" not in s["label"], s["label"]))
-    paths = {s["label"]: LIBRARY / "pcsx-redux" / f"{s['backup_fingerprint']}.sstate" for s in todo}
-    todo = [s for s in todo if paths[s["label"]].is_file()]
+    states = {s["label"]: LIBRARY / "pcsx-redux" / f"{s['backup_fingerprint']}.sstate" for s in todo}
+    names = ["@".join(line.split()[:2]) for line in CAST_SET.read_text().splitlines() if line[:1] not in ("#", "")]
+    casts = {n: cast_state(n) for n in names}
+    states, casts = ({k: p for k, p in d.items() if p.is_file()} for d in (states, casts))
     with cf.ProcessPoolExecutor(6) as ex:
-        found = list(ex.map(field_candidates, [paths[s["label"]] for s in todo]))
-    print("# NPC talks: `<capture label> <flat MAN index>;...`, one talk a placement.")
-    print("# Chosen by `scripts/ci/npc-talks.py --plan`: the card-load states first, then")
-    print("# the placements only a later state holds. See docs/tooling/walk-film.md.")
-    done = set()
-    for s, hit in zip(todo, found):
-        new = [f for f in (hit[1] if hit else []) if (hit[0], f) not in done]
-        done |= {(hit[0], f) for f in new} if hit else set()
-        if new:
-            print(s["label"], ";".join(map(str, new)))
+        found = dict(zip([*states, *casts], ex.map(field_candidates, [*states.values(), *casts.values()], chunksize=8)))
+    done = {(found[label][0], f) for label, f in talks(SET) if found.get(label)} if kept else set()
+    print(kept, end="")
+    for some in (states, casts):
+        for label, flats in cover(some, [found[n] for n in some], done):
+            done |= {(found[label][0], f) for f in flats}
+            print(label, ";".join(map(str, flats)))
 
 
 # ---- the recordings --------------------------------------------------------
 
-def record(todo, cache, iso):
-    by_state, refused = {}, set()
-    for label in {l for l, _ in todo}:
-        log = cache / label / "all.log"
+# A scene that hangs once every cell of its map is drawn stops the recorder's
+# log; the rest of the state is then recorded with the box this many tiles
+# either side of the player.
+STALL, NEAR = 90, 6
+
+
+def refusals(caches, label):
+    """The placements that answered from no side: the last side's line is the
+    placement's."""
+    out = set()
+    for log in (c / label / "all.log" for c in caches):
         for line in log.read_text().splitlines() if log.is_file() else []:
             f = line.split()
-            # The last side's refusal is the placement's.
             if len(f) > 2 and f[0].isdigit() and " ok " not in line and "another" not in line and (f[-1] == "4" or "absent" in line):
-                refused.add((label, int(f[0])))
+                out.add(int(f[0]))
+    return out
+
+
+def sweep(label, flats, out, iso, near):
+    """One emulator run over `flats`; whether it reached the end."""
+    env = dict(os.environ, LEGAIA_TALKS=";".join(map(str, flats)), LEGAIA_PAGE_AFTER=str(PAGE_AFTER),
+               LEGAIA_TALK_MAX="520", LEGAIA_TALK_TAIL="60", **({"LEGAIA_TALK_REGION": str(NEAR)} if near else {}))
+    log = out / "talks.log"
+    log.unlink(missing_ok=True)
+    start = time.time()
+    p = subprocess.Popen(
+        ["bash", str(REPO / "scripts/pcsx-redux/run_probe.sh"), "--turbo", "--iso", iso,
+         *(("--sstate", str(cast_state(label))) if "@" in label else ("--scenario", label)),
+         "--lua", str(REPO / "scripts/pcsx-redux/autorun_field_talk_sweep.lua"),
+         "--frames", "999999", "--out-dir", str(out)],
+        cwd=REPO, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    while p.poll() is None:
+        time.sleep(1)
+        if time.time() - max([start] + [f.stat().st_mtime for f in out.iterdir()]) > STALL:
+            os.killpg(p.pid, signal.SIGKILL)
+            p.wait()
+    text = log.read_text() if log.is_file() else "no log\n"
+    with open(out / "all.log", "a") as f:
+        f.write(text)
+    return "done" in text.splitlines()
+
+
+def record(todo, caches, iso):
+    """The talks no cache holds, into the last of `caches`."""
+    by_state = {}
     for label, flat in todo:
-        if not (cache / label / f"{flat}.poke").is_file() and (label, flat) not in refused:
-            by_state.setdefault(label, []).append(flat)
+        by_state.setdefault(label, []).append(flat)
     for label, flats in by_state.items():
-        out = cache / label
-        out.mkdir(parents=True, exist_ok=True)
-        env = dict(os.environ, LEGAIA_TALKS=";".join(map(str, flats)), LEGAIA_PAGE_AFTER=str(PAGE_AFTER),
-                   LEGAIA_TALK_MAX="520", LEGAIA_TALK_TAIL="60")
-        subprocess.run(
-            ["timeout", "--kill-after=5", str(60 + 25 * len(flats)), "bash",
-             str(REPO / "scripts/pcsx-redux/run_probe.sh"), "--turbo", "--iso", iso, "--scenario", label,
-             "--lua", str(REPO / "scripts/pcsx-redux/autorun_field_talk_sweep.lua"),
-             "--frames", "999999", "--out-dir", str(out)],
-            cwd=REPO, env=env, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        log = (out / "talks.log").read_text() if (out / "talks.log").is_file() else "no log\n"
-        with open(out / "all.log", "a") as f:
-            f.write(log)
-        print(f"{label}: {sum(' ok ' in x for x in log.splitlines())} of {len(flats)}", flush=True)
+        out, near = caches[-1] / label, False
+
+        def due():
+            no = refusals(caches, label)
+            return [f for f in flats if f not in no and not any((c / label / f"{f}.poke").is_file() for c in caches)]
+        left = due()
+        while left:
+            out.mkdir(parents=True, exist_ok=True)
+            if sweep(label, left, out, iso, near):
+                break
+            now = due()
+            # A placement that hangs the near box too is given up.
+            left = now[1:] if near and now == left else now
+            near = True
+        print(f"{label}: {sum((out / f'{f}.poke').is_file() for f in flats)} of {len(flats)}", flush=True)
 
 
 # The seats a differing talk is filmed again on, and the cause each names. The
@@ -194,9 +262,16 @@ def film(job, seats=(), early=0):
                LEGAIA_RC_WALK_PAGE=str(PAGE_AFTER), LEGAIA_RC_WALK_TICKS=str(n + 1),
                LEGAIA_RC_WALK_OUT=str(dst / f"{flat}.csv"))
     env.update({f"LEGAIA_SEAT_WALK_{k}": str(src / f"{flat}.p.csv") for k in seats if k != "PRESS"})
+    library, manifest = LIBRARY, MANIFEST
+    if "@" in label:
+        library, manifest = CASTS, dst / f"{flat}.toml"
+        manifest.write_text(f'[[scenarios]]\nlabel = "{label}"\nbackup_fingerprint = "{cast_print(label)}"\n'
+                            'description = "cast"\nphase = "field"\ntopics = ["field"]\n')
+        # The walk-on trigger under the arrival has fired by the save.
+        env["LEGAIA_DIAG_CAST_ARRIVAL"] = "1"
     r = subprocess.run(
-        [str(exe), "retail-compare", "--out", str(dst / "rc" / str(flat)), "--library", str(LIBRARY),
-         "--extracted-root", str(REPO / "extracted"), "--manifest", str(MANIFEST), "--filter", f"={label}"],
+        [str(exe), "retail-compare", "--out", str(dst / "rc" / str(flat)), "--library", str(library),
+         "--extracted-root", str(REPO / "extracted"), "--manifest", str(manifest), "--filter", f"={label}"],
         cwd=REPO, env=env, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     if not (dst / f"{flat}.csv").is_file():
         return f"{label}:{flat}: {r.stderr.strip()[-300:]}"
@@ -347,7 +422,7 @@ def compare(cache, out, label, flat):
     # it: nothing of it is drawn, so it has no pose to pair.
     # Nor does a placed object the talk ran through (a shop counter): the
     # engine's film holds the placements.
-    if all(not (r["x"] or r["z"]) for _, r in talker_r) or (not talker_e and row["opens"] == [True, True] and "placed" in kinds):
+    if all(not (r["x"] or r["z"]) for _, r in talker_r) or (not talker_e and row["opens"][0] == row["opens"][1] and "placed" in kinds):
         row["heading"], row["clip"] = [[], []], [[], []]
         talker_r = talker_e = []
     a, b = at(talker_r, end), at(talker_e, end)
@@ -486,7 +561,7 @@ def main():
     ap.add_argument("--record", action="store_true")
     ap.add_argument("--iso", default=os.environ.get("LEGAIA_DISC_BIN"))
     ap.add_argument("--set", default=str(SET))
-    ap.add_argument("--cache", type=Path, help="one cache in place of the two under captures/film-retail")
+    ap.add_argument("--cache", type=Path, help="one cache in place of the three under captures/film-retail")
     ap.add_argument("--baseline", type=Path, default=BASELINE)
     ap.add_argument("--out", type=Path, default=REPO / "target/npc-talks")
     ap.add_argument("--only", default="", help="labels, or label:flat, comma-separated")
@@ -504,10 +579,10 @@ def main():
         return plan()
     only = [s for s in a.only.split(",") if s]
     todo = [(l, f) for l, f in talks(a.set) if not only or l in only or f"{l}:{f}" in only]
-    caches = [c.resolve() for c in ([a.cache] if a.cache else [CACHE, CACHE_MORE])]
+    caches = [c.resolve() for c in ([a.cache] if a.cache else [CACHE, CACHE_MORE, CACHE_CASTS])]
     out = a.out.resolve()
     if a.record:
-        record([(l, f) for l, f in todo if not any((c / l / f"{f}.poke").is_file() for c in caches)], caches[-1], a.iso)
+        record([(l, f) for l, f in todo if not any((c / l / f"{f}.poke").is_file() for c in caches)], caches, a.iso)
     kept = {(l, f): c for l, f in todo for c in reversed(caches) if (c / l / f"{f}.poke").is_file()}
     have = [t for t in todo if t in kept]
     if not have:
