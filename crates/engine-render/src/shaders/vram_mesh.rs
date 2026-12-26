@@ -492,9 +492,16 @@ fn vs_main(
             );
         }
     }
-    if prim_near_rejected(u.mvp, prim_c0, prim_c1, prim_c2, prim_c3)
-        || masked_flat_quad_dropped(u.mvp, prim_c0, prim_c1, prim_c2, cba_tsb_in.y) {
-        clip = PRIM_REJECTED_CLIP;
+    // Each verdict sets a value and the position takes it once, below. With
+    // the verdicts joined by `||` over a branch that moved the vertex, the
+    // Adreno 830's compiler moved primitives no test rejects (a summon's light
+    // beam). Docs: knobs-faithful.md.
+    var gone = 0.0;
+    if prim_near_rejected(u.mvp, prim_c0, prim_c1, prim_c2, prim_c3) {
+        gone = 1.0;
+    }
+    if masked_flat_quad_dropped(u.mvp, prim_c0, prim_c1, prim_c2, cba_tsb_in.y) {
+        gone = 1.0;
     }
     out.wound = vec4<u32>(overworld_unbent_winding(prim_c0, prim_c1, prim_c2, prim_c3, ground), 0u, 0u, 0u);
     let dropped = out.wound.x == WOUND_DROPPED;
@@ -502,9 +509,9 @@ fn vs_main(
         out.wound.x = out.wound.x | QUAD_HALVES_APART;
     }
     if dropped || (ground && overworld_ground_dropped(flat_a, flat_b)) {
-        clip = PRIM_REJECTED_CLIP;
+        gone = 1.0;
     }
-    out.clip_pos = clip;
+    out.clip_pos = select(clip, PRIM_REJECTED_CLIP, gone > 0.5);
     out.world_pos = position;
     out.uv_affine = vec2<f32>(f32(uv_in.x), f32(uv_in.y));
     // A corner that leaves the draw's cue out (`VERTEX_CUE_SKIP` in the third

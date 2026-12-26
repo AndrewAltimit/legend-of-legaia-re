@@ -129,6 +129,12 @@ rasteriser does not divide by `1/w`.
   pixels at every guard level, and a pipeline takes that compiler 0.8 to 1.6 s
   instead of 5 to 10 s. The stage-effect shaders (`renderer/stage_links.rs`),
   which draw the shadows, are built for the clean picture alone.
+- Android, a reject inside a branch: in PSX mode the same compiler dropped
+  primitives that no reject test drops, a summon's light beam among them, where
+  `vs_main` moved the vertex inside `if near_rejected(..) || masked(..)`. Each
+  test now sets a value and one `select` at the end moves the vertex
+  (`vram_mesh.rs`, `PRIM_REJECTED_CLIP`). The desktop's picture is the same
+  either way.
 - Android, two constant tables in one stage: the same compiler reads one
   function-local `array` of constants through another of the same size. PSX
   mode's dither took the instrument's offsets for the console's, half a 5-bit

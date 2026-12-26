@@ -2886,3 +2886,18 @@ fn a_gt4_with_an_edge_on_half_is_kept_on_both_hosts() {
         }
     }
 }
+
+/// A rejected primitive's vertices leave the stage by one `select` over the
+/// collected verdicts. Moved inside a branch on `a || b`, primitives nothing
+/// rejects went missing on an Adreno 830 in PSX mode, a summon's light beam
+/// first; no desktop driver shows it.
+#[test]
+fn a_rejected_vertex_moves_by_one_select() {
+    let vs = VRAM_MESH_SHADER_SRC
+        .split("fn vs_main(")
+        .nth(1)
+        .and_then(|s| s.split("\n}\n").next())
+        .expect("the vertex entry");
+    assert_eq!(vs.matches("PRIM_REJECTED_CLIP").count(), 1);
+    assert!(vs.contains("out.clip_pos = select(clip, PRIM_REJECTED_CLIP, gone > 0.5);"));
+}
