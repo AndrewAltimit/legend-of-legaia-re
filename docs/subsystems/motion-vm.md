@@ -407,7 +407,7 @@ raises the touched bit (`0x801DEDCC..0x801DEDD4`), so a record that hands its ta
 (`B1 <id> 08`) saves that speaker too. `uru`'s seven name plates hand theirs to placement `46`, which
 turns to the player and back. The port saves the speaker's heading in `World::snap_talker_to_player`.
 
-Its argument order is the load-bearing detail. `0x4C` calls
+Its argument order matters. `0x4C` calls
 `FUN_80019B28(self.z, self.x, tgt.z, tgt.x)` and adds `0x800`; this arm calls
 it `(player.z, player.x, self.z, self.x)` and stores the result with **no**
 `0x800`. Swapping the endpoints *is* the half-turn, so the two agree - a port
@@ -493,7 +493,7 @@ position write-through, and no heading derivation (facings come from
 
 **A placement's own `0x4C 0x51` ops are not a route.** Each is an instant seat (the op writes `+0x14`/`+0x18` outright), and a record carries one per story-flag branch, so the entry pre-run's executed branch is the whole of their effect.
 Looping the seats as a patrol walks an NPC between story stations retail never connects: town01's gate guards (placements 32 and 33, beside the exit to the world map) stand on their seats in every catalogued town01 field-run state, across both emulators and the whole chapter, while the ambient-stream wanderers beside them move.
-A villager's free-roam movement is its [tail-section-1 stream](#the-walk-half---the-directional-steps-and-the-aabb-wander) and nothing else. `man_field_scripts::placement_motion_route` still decodes the seats, but nothing in the live path reads it (only its tests do); glide pace comes from `placement_glide_speed` below. Disc oracle: [`field_npc_motion_disc.rs`](../../crates/engine-scene-host/tests/field_npc_motion_disc.rs) (town01's guards hold still; across every field scene, nothing without a walking ambient stream moves in free roam).
+A villager's free-roam movement is its [tail-section-1 stream](#the-walk-half---the-directional-steps-and-the-aabb-wander) only. `man_field_scripts::placement_motion_route` still decodes the seats, but nothing in the live path reads it (only its tests do); glide pace comes from `placement_glide_speed` below. Disc oracle: [`field_npc_motion_disc.rs`](../../crates/engine-scene-host/tests/field_npc_motion_disc.rs) (town01's guards hold still; across every field scene, nothing without a walking ambient stream moves in free roam).
 
 - **Not interaction-prologue `0x4C 0x51`s.** When the field-VM dialogue runner executes an NPC's record and the prologue hits a `0x4C 0x51` with the NPC arm, the host hook (`vm_hosts::FieldHostImpl::run_to_tile`) seats the actor on the tile, exactly as the entry pre-run and a spawned-record poke do: the case-5 sub-1 body stores the tile into `+0x14` / `+0x18` (`0x801E1880`, `0x801E1898`) and the LUT heading into `+0x26` (`0x801E1900`) and arms no walk kernel.
 - **Window-script VM `slide_to`** (ops `0x01` / `0x02`, retail `FUN_800357fc`): on the field-actor demo host, `World::start_actor_motion` records the glide target and steps the actor's sprite position toward it through the same pursue kernel (`World::tick_actor_motions`). The snap ops (`0x09` / `0x0A`, `FUN_800358c0`) write the position directly.
@@ -1092,7 +1092,7 @@ which passes the slot over on the next tick (the player's tweens, the NPCs'
 fall a vsync off the pool's, such as the touched record's inline runner,
 steps on the next frame's visit too. A port that
 ticks ahead of them (the floor-ladder rungs, the camera offsets) installs
-plainly and gets the same frame for free. A tween's length in vsyncs is the same either way; what the one
+plainly and gets the same frame without this. A tween's length in vsyncs is the same either way; what the one
 clock fixes is where its values land: on game frames, as retail's do, and
 not on the vsyncs between them.
 
@@ -1484,7 +1484,7 @@ runs only for `*(gp+0x6AC) in {0, 2}` (`beq v1,zero` / `bne v1,v0` at
 `0x8001EA4C`/`0x8001EA54`), and `0x8001EAFC` - where the bank base and the
 registration loop begin - is that `bne`'s own target, so it is reached on both
 sides of the test.
-The scene bank is then registration order and nothing else: the bundle's
+The scene bank is then in plain registration order: the bundle's
 descriptors in table order (each type-`0x02` contributing its whole pack, each
 type-`0x09` one model), then any type-`0x02` / type-`0x09` DATA_FIELD chunk in
 the block's streaming entries. `scene_tmd_stream` entries contribute nothing.

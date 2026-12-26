@@ -758,7 +758,7 @@ stager part draws its own staged vertices (`World::part_morphed_tmd`, which
 both hosts' field-FX passes take), whatever the placed objects sharing its
 slot draw.
 
-**rikuroa's rockfall rocks** are the case where that is the whole picture.
+**rikuroa's rockfall rocks** are an example in which that is all that is drawn.
 The two rockfall records install effect trees (`P2[44]` and `P2[45]`, both
 `34 30 0D`) whose mesh parts are stager records `54` / `55` (`model_sel` `63`
 / `64`, pack slots `58` / `59`). Each mesh at rest is a stalactite hanging
@@ -1042,7 +1042,7 @@ corrected follow-ease seat is itself a sweep result.
 `garmel`'s cave mist is the same family on a different tree: stager record
 `14` re-seats itself at `(3008, y, 8128)` with a random `y` and a random yaw
 (`2F 05` writes `rand` into the `07` and `06` operands that follow it) and
-spawns record `15`, a sheet that sets a `+0x98` speed and nothing else. Forty
+spawns record `15`, a sheet that sets only a `+0x98` speed. Forty
 of them drift out from the one spawn point in every direction because the
 stager seeds a child's **motion heading** `+0x96` from the yaw it inherits:
 `FUN_80021B04` copies its second argument (`actor+0x24`) into the child's
@@ -1228,7 +1228,7 @@ visible-tile window, but the update frees a record whose two halves both cull
 (`0x8003F7E0..0x8003F804`), so a sheet that projects off the screen lives one
 walk. A scripted shot that frames a small part of the window therefore keeps
 few sheets however fast the emitter spawns. `urudre2`'s dark-floor shot (camera
-`H = 240`, pitch `470`) is the case: its state holds the gate up, the scene's
+`H = 240`, pitch `470`) is an example: in its state the gate is up, the scene's
 one region enabled, the live word at `0` and no alive record, with 33 slots
 written earlier in the beat. A PCSX-Redux probe from that state counts, over the
 next 29 walks, 67 slot pops and 67 frees, and of the 172 halves those walks

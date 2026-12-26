@@ -55,7 +55,7 @@ Only those draws may dissolve: the hosts stage every other environment draw
 the walk ground included. The circle and the depth test cannot make this
 cut on their own: a cliff beside the character projects inside the circle
 and stands nearer the lens than the character, exactly as the wall in front
-does. The set rides the strength ramp (`FadeFrame`): it holds
+does. The set follows the strength ramp (`FadeFrame`): it holds
 while the fade eases out and empties at zero.
 The set also carries the size of the hole each draw opens
 ([below](#two-hole-sizes)).
@@ -131,7 +131,7 @@ character heights) and projected to pixels per frame at the focus's own view
 depth (`occlusion_fade::radius_px`, JS twin `occlRadiusPx`), so the hole
 covers the same share of the character at every camera distance - about 4.8x
 the character's on-screen height across the play page's zoom range. A
-fraction of the viewport is zoom-invariant by construction and cannot serve
+fraction of the viewport does not change with zoom and cannot serve
 two framings. The projection needs the frame camera's vertical scale
 `P[1][1]`, which each host recovers from the view-projection it already
 holds: `view_proj = P * V` with `V` rigid, so the length of the product's
@@ -195,7 +195,7 @@ of that file, in lockstep with `occlusion_fade.rs`), staged through
 `TmdRenderer.setOcclusionFocus(world_pos, strength, feet_pos)` with strength
 and both points from the engine's `play_occlusion_fade` export.
 `renderAssembled` projects the focus with the view-projection it builds for
-the scene draws, and the per-draw word rides the `u_occl_allow` uniform:
+the scene draws, and the per-draw word is in the `u_occl_allow` uniform:
 `0` on the player / NPC placements (`noOccl`), `2` on environment outside
 this frame's mesh set (`occlSolid`, from the engine's
 `field_occlusion_fade_draws` mask), `3` on a draw that opens the small hole

@@ -208,7 +208,7 @@ word, frame by frame. `LockstepSession<S: Simulation>` is the core:
   `engine-modes` sessions support AI seats; an AI seat's pad word is zero
   and ignored.
 
-### What a simulation owes
+### Requirements for a simulation
 
 `state_hash()` must be equal for equal states on every platform: no
 pointer values, no `HashMap` iteration order, no floating point that a

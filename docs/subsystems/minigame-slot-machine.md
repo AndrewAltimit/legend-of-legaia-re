@@ -147,7 +147,7 @@ display[reel][row] = (feature_mode == 6 ? bonus : symbols)[reel][row];
 So a bonus round does not relabel symbols or swap a strip in one frame. The numerals **rotate into** the reels from off-screen as they turn, and rotate back out when the round ends. Three consequences:
 
 - The refilled row is `0x19 - 0x10 = 9` rows ahead of the payline row `(pos >> 8) + 0x10`, so a row is converted well before it can be paid on.
-- A reel has to travel about 9 rows before the conversion reaches the payline. State `1` therefore forces `DAT_801d3c90 = 0x18` (24 extra spin frames) when `DAT_801d3cac == 6` **or** when the "bonus just ended" flag `DAT_801d3798` is set. The long spin-up on both edges of the bonus round is load-bearing.
+- A reel has to travel about 9 rows before the conversion reaches the payline. State `1` therefore forces `DAT_801d3c90 = 0x18` (24 extra spin frames) when `DAT_801d3cac == 6` **or** when the "bonus just ended" flag `DAT_801d3798` is set. The long spin-up on both edges of the bonus round is needed.
 - During the rotation the strip is legitimately **mixed**, some rows symbols and some numerals. The renderer copes because it switches artwork per *row*, not per mode ([symbol art](#symbol-art)).
 
 ### The cash-out submenu
@@ -334,7 +334,7 @@ Details:
 
 On each of the five paylines it tests the reel pairs `(0,1)`, `(1,2)`, `(0,2)`, each only when both reels have landed (the landed flags `DAT_801d3d10` / `14` / `18`, set by `FUN_801d0554` and ANDed per pair), for an equal pair of `9`s (punch) or `8`s (kick). A punch pair writes `DAT_801d3ca4 = 1`, else a kick pair writes `2`. The first sighting per spin also raises SFX cue `_DAT_8007b6dc = 0x200` behind the guard `DAT_801d3ca8`.
 
-State 3 zeroes the latch every frame before the scanner runs. The store sits in the delay slot of the Stop-0 test at `0x801CF71C`, so it runs whatever the pad holds. State 2 clears latch and guard on entry (`0x801CF600` / `0x801CF608`). **Confirmed.** Port: `SlotMachine::anticipation_scan`; the sting and the reach-loop key ride `SlotMachine::tick` behind the same guard.
+State 3 zeroes the latch every frame before the scanner runs. The store sits in the delay slot of the Stop-0 test at `0x801CF71C`, so it runs regardless of the pad. State 2 clears latch and guard on entry (`0x801CF600` / `0x801CF608`). **Confirmed.** Port: `SlotMachine::anticipation_scan`; the sting and the reach-loop key ride `SlotMachine::tick` behind the same guard.
 
 ### Bonus round
 
@@ -679,7 +679,7 @@ clut  = (v >= 0x10 ? 0x7AC0 : 0x7A80) + (v & 0xF);
 U, V  = (v & 3) * 0x40, (v & 0xC) * 0x10;         // a 4x4 grid of 64x64 cells
 ```
 
-- The ten **symbols** live on art page 0 with a per-symbol CLUT at `0x7A80 + sym` (row 490, column = symbol). The palette is load-bearing: symbol ids 0 / 1 / 2 are *one* cell of artwork recoloured three ways, as are 4 / 5. A renderer that ignores the CLUT draws three identical reels.
+- The ten **symbols** live on art page 0 with a per-symbol CLUT at `0x7A80 + sym` (row 490, column = symbol). The palette matters: symbol ids 0 / 1 / 2 are *one* cell of artwork recoloured three ways, as are 4 / 5. A renderer that ignores the CLUT draws three identical reels.
 - The ten **bonus numerals** `1..=10` live on art page 1 with CLUT `0x7AC0 + (v & 0xF)` (row 491, one column per numeral), so every numeral on the bonus reels is a different colour and one strip can carry both kinds mid-rotation. The 4x4 grid goes blank past the tenth cell. The bonus reels are not the coin font scaled up.
 
 Decoders: [`legaia_minigame_formats::minigame_art::slot_symbol` / `slot_bonus_number`](../../crates/minigame-formats/src/minigame_art.rs).

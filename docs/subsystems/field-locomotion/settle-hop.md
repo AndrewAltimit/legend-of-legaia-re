@@ -119,7 +119,7 @@ Both ticks are template words invoked by the actor-list walk; neither has a call
 
 1. `+0x9c += (s16)(+0x9e) * DAT_1f800393`, stored back with `sh`. The scalar **multiplies** here where the phase tick adds it, which keeps the two in step at any cadence.
 2. While `(s16)+0x9c < 0x1000`, it evaluates the Bezier at the cursor (control point `+0x3c`, start `+0x14`, end `+0x24`) through the shared fixed-point evaluator `FUN_801e45bc` (file `0x15DA4`) and copies the result into the **parent's** `+0x14..+0x1b`.
-3. At `0x1000` or past it, `+0x9c` is clamped, the end point is copied into the parent verbatim (the landing is exact by construction), and the helper sets its own tear-down bit. A non-player parent additionally gets `-P2y` written to its `+0x8e`.
+3. At `0x1000` or past it, `+0x9c` is clamped, the end point is copied into the parent verbatim (so the landing is exact), and the helper sets its own tear-down bit. A non-player parent additionally gets `-P2y` written to its `+0x8e`.
 
 `FUN_801e45bc` splits each basis coefficient into integer and fractional halves (`sra 12` / `andi 0xfff`) so the accumulator fits 32 bits, folds the fractional sum down by `sra 12` and shifts once more: `floor(numerator / 0x1000^2)`. Floor, not truncate, matters because world Y is routinely negative. The same evaluator is a **linear blend** for a caller that seeds the control point with the plain midpoint - the move VM's [ext sub-ops `0x0E` / `0x12`](../move-vm-overlay-ext.md) and the [cutscene position tween](../cutscene.md) use it that way. The hop's one overwritten Y midpoint is the whole difference between a slide and an arc.
 

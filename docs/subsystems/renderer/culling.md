@@ -235,7 +235,7 @@ fans read `0x00044800` beside `+0x52 = 0x780` in a `--retail-parts` recording
 `.985`). The depth is the world position's under the camera
 (`0x8001AE0C..0x8001AE34`), not the draw's camera-relative placement. So a cast's ring, fan or tube whose origin the camera
 passes is dropped whole, in battle as on the field. Nova's whirlwind wall (PROT
-0913, records `0x801F87F0` / `0x801F8790`, a cloud-textured tube) is the case: a
+0913, records `0x801F87F0` / `0x801F8790`, a cloud-textured tube) is an example: a
 `--retail-parts` recording reads the wall's `+0x34` falling through `129` and on to
 `-1089` as arm 16's camera rises up the tube, and a RAM image of that arm holds
 no packet of it. Both hosts

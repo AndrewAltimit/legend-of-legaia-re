@@ -22,11 +22,11 @@ That window is the whole story behind the "divided" inventory players describe. 
 - [Memory layout](#memory-layout)
 - [Accessors](#accessors)
 - [The active window](#the-active-window)
-- [Adjacent divisions people conflate with the halves](#adjacent-divisions-people-conflate-with-the-halves)
+- [Adjacent divisions people conflate with the halves](#other-divisions-of-the-items)
 - [The add helper's off-by-one](#the-add-helpers-off-by-one)
 - [Every reference to the array](#every-reference-to-the-array)
-- [The menu list and slot identity](#a-list-rows-payload-is-a-slot-and-the-bag-is-not-compacted-first)
-- [Two use legs that are not a heal](#two-use-legs-that-are-not-a-heal)
+- [The menu list and slot identity](#list-rows-store-slots-and-the-bag-is-not-compacted-first)
+- [Two use legs that are not a heal](#items-that-do-not-act-on-a-target)
 - [What the port does](#what-the-port-does)
 - [Function map](#function-map)
 - [Provenance](#provenance)
@@ -130,7 +130,7 @@ The span also lands in `gp[+0x2D6]`, so `gp[+0x2D4]` is only ever `128` or `256`
 
 **Design intent.** The game has story segments where the party splits and the player controls one character alone. The window gives that character an isolated pocket. Vahn owns the lower half because the game opens with Vahn alone: the early-game bag is `[0, 128)` until the party forms. Once two or more members are present the full 256 opens and the halves stop mattering.
 
-## Adjacent divisions people conflate with the halves
+## Other divisions of the items
 
 Three unrelated boundaries get called "divided inventory". Only the first is the window mechanic.
 
@@ -182,7 +182,7 @@ Exactly two of the 125 are absolute rather than indexed, and both are the new-ga
 
 **The `& 0x3ff` slot mask** belongs to 4 sites only: the SCUS packed-handle decoders `FUN_8002FF8C` / `FUN_800302E4` / `FUN_80032A44`, where the handle's low bits are the slot and its high nibble is a tag (`0x800302F4 andi v1,a1,0xf000`). The mask is not a 256-slot bound: `0x3FF` admits slot 1023, `0x5FE` past the array's end. The code that builds the handle has to keep the slot in range.
 
-## A list row's payload is a slot, and the bag is not compacted first
+## List rows store slots, and the bag is not compacted first
 
 The menu's selected payload `_DAT_8007BB88` is a **bag slot index**. The pause item list hides empty slots, so the row ordinal and the slot agree only while nothing above the selection is a hole. Holes do reach the list, because nothing compacts the bag when a menu opens.
 
@@ -197,7 +197,7 @@ Two consequences for anything reading this list:
 - **Removing by row ordinal is wrong** as soon as a hole sits above the selection.
 - **Removing by item id is wrong** as soon as one id occupies two slots: an id-keyed scan finds the first, which is not the stack the player pointed at.
 
-## Two use legs that are not a heal
+## Items that do not act on a target
 
 The item-use applier `FUN_800402F4` dispatches on the descriptor's **class** byte, and two of its arms are not target effects. The engine runs both through `World::use_item`.
 
@@ -240,7 +240,7 @@ PROT 0941's enemy Steal ([cast-module.md](cast-module.md)) is a rejection sample
 | re-draw while `slot < window start` when the second party member is character `4` | `0x801F77E8` arms on `DAT_8007BD10[1]`, floor `*(i16*)0x8007B5EA` | the `min_slot` argument |
 | the removal scans only the **window** and returns `0x100` outside it | `FUN_80042310`, miss arm `0x80042374` | `ItemBag::consume_returning_slot` |
 
-**The third rule is a shop price**, not an "item table knows this id" test. The halfword at `0x80074368 + id*0xC + 2` is the field the shop prices a purchase from, so a quest or found-only item, which has no price, cannot be stolen. Over the 256 ids the table carries, **96 are priced `0`**: more than a third of the id space is unstealable by construction.
+**The third rule is a shop price**, not an "item table knows this id" test. The halfword at `0x80074368 + id*0xC + 2` is the field the shop prices a purchase from, so a quest or found-only item, which has no price, cannot be stolen. Over the 256 ids the table carries, **96 are priced `0`**: more than a third of the ids can never be stolen.
 
 **The fourth rule is an asymmetry, and it is retail's.** The draw is over the whole array while the removal is window-bounded, so a steal that lands in the half the active window does not cover announces an item the party keeps.
 

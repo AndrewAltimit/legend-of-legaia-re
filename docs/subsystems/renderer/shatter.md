@@ -46,7 +46,7 @@ the saved word on exit (`0x80043554..0x8004357C`), and the word it restores read
 `0x155` in the GTE control file of every catalogued battle and field state. So a
 shard links only while `0x155 * sum SZ >> 12` lies in `0xA1..0x4000`: a mean
 depth of about `645` in battle, ten times the plain near floor. Palma's
-(PROT 0928) arm 6 is the case: the four shell nodes it breaks on the zero row
+(PROT 0928) arm 6 is an example: the four shell nodes it breaks on the zero row
 fly toward the lens, and from `v = 48` retail's frame holds none of the near
 ones (without the window they paint an orange sheet across half the screen;
 the film reads `.999`).

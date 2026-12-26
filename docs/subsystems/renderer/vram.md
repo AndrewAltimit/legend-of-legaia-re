@@ -308,7 +308,7 @@ through the ladder the bound objects were spawned against
 (`World::sample_field_floor_height_spawned`, the MAN header's), whenever the
 host builds the layer, and the follower's per-frame displacement carries the
 rest: the floor under the actor now, through the live rungs, less the floor
-under its seat through the spawn ones. `rikuroa`'s summit is the case. Its
+under its seat through the spawn ones. `rikuroa`'s summit is an example. Its
 system script installs rung 8 at `-920` (header `-256`) when the player enters
 the zone the cave out of `rikuroa2` opens onto; in the capture of that arrival
 the cliff with the cave mouth (record `P0[0]`'s object at `(8768, 4800)`, pack

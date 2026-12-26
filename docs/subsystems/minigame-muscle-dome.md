@@ -1195,7 +1195,7 @@ opens at once.
 
 The leg's fighter is Vahn alone: the hub's prologue stores the present-party list `DAT_8007BD10 = [1, 0, 0]` every frame (`0x801CF884..0x801CF8A0`), so retail offers no fighter pick *(disassembly)*. The port swaps the party list for one record and puts it back at the exit; the record is `World::muscle_fighter_record`, retail's Vahn unless a host picks Noa or Gala (`World::set_muscle_fighter`, the minigames page's "Fight as" through `play_mg_set_muscle_fighter`) - a port option, refused for a record the roster does not fill.
 
-The same word picks the body the dome surface assembles (`MuscleDomeSurface::frame_at`'s battle-file slot) on both play hosts, so the hub and the leg session draw the fighter the battle seats, not Vahn's file whatever the pick.
+The same word picks the body the dome surface assembles (`MuscleDomeSurface::frame_at`'s battle-file slot) on both play hosts, so the hub and the leg session draw the fighter who is in the battle, and not always Vahn's file.
 
 The special-battle word is the arena's (`dome_special_word`, so the battle's own ring crosses out Item / Ra-Seru and its spoils gates read non-zero), and the door adds the rung's PROT 867 record to the monster catalog.
 

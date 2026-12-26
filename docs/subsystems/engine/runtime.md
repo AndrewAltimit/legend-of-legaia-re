@@ -110,7 +110,7 @@ The Baka Fighter cabinet's floor is `1`, and its step is the law over each frame
 ## Architectural principles
 
 - **Deterministic gameplay.** RNG is seeded from a known value and the simulation ticks on a fixed timestep; the same input file produces bit-identical state traces.
-- **Fixed-timestep tick, display-rate render.** The window presents with `wgpu::PresentMode::AutoVsync`; `SimStepper` keeps game logic at 60 Hz whatever the display refresh.
+- **Fixed-timestep tick, display-rate render.** The window presents with `wgpu::PresentMode::AutoVsync`; `SimStepper` keeps game logic at 60 Hz at any display refresh rate.
 - **Mockable I/O.** The disc read path is abstracted behind `psx_iso::raw::RawDisc`, so tests run without a disc.
 - Quirks are preserved in the faithful mode, fixable outside it. Quirky damage rounding and oddly-timed cutscenes are replicated where the oracles measure. Changing them lands as a toggle over the faithful path, never a silent edit to it.
 - Behaviour is tested against runtime captures. Inputs, RNG and frame outputs captured from the original replay through the engine and diff against it.

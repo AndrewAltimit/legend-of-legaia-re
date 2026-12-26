@@ -51,7 +51,7 @@ The record's own MOVE_TO (`23 <x> <z>`, no target byte) seats the prop actor its
 
 A move made **from another context** carries the box too. `FUN_801CFC40` centres a static-class box on the actor's live `+0x14` / `+0x18` plus the record's footprint offset (`0x801CFCF4..0x801CFD6C`), so whatever seats the object's actor - a cross-context `A3 <obj> <x> <z>`, a `4C C3` re-seat, a park at the hide box - moves what the player collides with on the same frame it moves what is drawn. The engine carries each placement's rows by its object-bind channel's displacement from the bind seat, the displacement the draw reads (`World::sync_prop_colliders_to_object_actors`, once per field tick).
 
-`nilboa`'s ice gate `P0[4]` is the case: the beat that raises `0x456` re-seats it off the walkable map, and a row left at the `.MAP` seat kept the way west to Koru shut until the scene was entered again.
+`nilboa`'s ice gate `P0[4]` is an example: the beat that raises `0x456` re-seats it off the walkable map, and a row left at the `.MAP` seat kept the way west to Koru shut until the scene was entered again.
 
 Disc-gated `engine-scene-host/tests/field_prop_anim_disc.rs`: a closed door blocks at the retail standoff, opens on the blocked step's touch and stops blocking via its `31 00`; the cupboard blocks silently, opens only on interact, grants once under its `70 xx` guard, and swings shut when the box is dismissed.
 

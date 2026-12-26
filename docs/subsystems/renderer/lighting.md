@@ -69,7 +69,7 @@ The field object and decoration passes emit through `FUN_80043390`, and flags
 `0x10..=0x17` are its kinds `8..=11`, the `NCCS` / `NCCT` handlers. Those are
 descriptor-table rows 0 / 1: textured rows with a normal index per prim or per
 corner and no colour word ([`tmd.md`](../../formats/tmd.md)). Most scene packs
-hold few or none; `cave01`'s rock columns are nothing else.
+hold few or none; `cave01`'s rock columns consist only of them.
 
 A lit-row corner's colour is the GTE's `NCCS` / `NCCT` (`sf = 1`, `lm = 1`):
 

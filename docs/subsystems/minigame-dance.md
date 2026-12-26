@@ -288,7 +288,7 @@ The competitors run the same award routine off a pad word synthesised from the s
 
 A rival that repeats its press while the window is open closes more chains than a player who presses once per note. On the retail qualifier chart, with no missed notes, the port ends at 960 and 864 for the rivals. The human ends at 448 with one press per note, 628 with three on-slot Triangles in lane 2 added, 796 with two presses per note four game frames apart, and 990 with both (`DanceGame::from_overlay`, stepped at the hall's frame delta of 3).
 
-The feed sits inside the award routine, so its schedule pauses while a move plays, but advances whatever the latch and the stock are. A triangle that is due while the latch is set is lost. The read is unbounded (`0x801D18DC..0x801D18F8`), so a free-play Disco King (kind `4`, past the table) reads on into the actor templates that follow it and spends at every combo slot. Free play's rivals copy the lead's gauge each frame and bank nothing (`0x801D1394..0x801D13BC`). A rival's spend arms the feedback window `DAT_801d5144` as the human's does.
+The feed sits inside the award routine, so its schedule pauses while a move plays, but advances regardless of the latch and the stock. A triangle that is due while the latch is set is lost. The read is unbounded (`0x801D18DC..0x801D18F8`), so a free-play Disco King (kind `4`, past the table) reads on into the actor templates that follow it and spends at every combo slot. Free play's rivals copy the lead's gauge each frame and bank nothing (`0x801D1394..0x801D13BC`). A rival's spend arms the feedback window `DAT_801d5144` as the human's does.
 
 All of the Disco King's move clips are his own loop, so a judged press holds him for no time.
 
@@ -316,7 +316,7 @@ Mode 2 is driven by a dedicated actor script: the Disco King's per-frame state m
 
 **Timers.** Case `7`'s scold window `DAT_801d5140` counts **up** and snaps back to zero past `0x20` (a blink). Case `0xd`'s feedback window `DAT_801d5144` counts **down** to a floor of zero (a decay), and that case is its only decay: outside the lesson a spent triangle leaves the word at `0x3c` until the next spend. Both countdown holds seed `DAT_801d6080 = 0x3c` and advance only once it goes **negative**, so they run one frame longer than the seed reads.
 
-The gate measures time. `DAT_801d5150` is raised by the frame step in the hall's state `10` and by nothing else, and both free-dance cases clear the score on every frame they run. A lesson step therefore ends after `900` units of dancing whatever the player presses.
+The gate measures time. `DAT_801d5150` is raised only by the frame step in the hall's state `10`, and both free-dance cases clear the score on every frame they run. A lesson step therefore ends after `900` units of dancing, regardless of what the player presses.
 
 The opening prompt raises the song hold `DAT_801d5138`, which keeps the song timer `DAT_801d5820` still for the whole lesson. The pages at states `8`, `9` and `0xe` raise the load gate `DAT_801d5830`; with it up the award routine takes no press and the hall waits on state `2`. Four advances fade the song through `FUN_80062004` (to a half of the BGM volume from state `0xb`, a quarter from `7`, `0xe` and `0x10`).
 

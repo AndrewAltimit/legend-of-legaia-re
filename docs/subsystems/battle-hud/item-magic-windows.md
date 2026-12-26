@@ -37,7 +37,7 @@ window slot holding the id, not necessarily the row's.
 
 Two stacks of one id meet only in one place: Vahn's and Noa's halves of the bag
 once both are in the party. Retail closes that case at the join itself, which
-[normalizes the bag](../inventory.md#a-list-rows-payload-is-a-slot-and-the-bag-is-not-compacted-first),
+[normalizes the bag](../inventory.md#list-rows-store-slots-and-the-bag-is-not-compacted-first),
 so the pair's Caruban fight lists one Healing Leaf stack.
 
 ### Cursor

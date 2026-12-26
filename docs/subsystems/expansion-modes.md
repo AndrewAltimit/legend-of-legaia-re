@@ -26,7 +26,7 @@ A mode session is a pure function of three things: its config (including the see
 
 A host draws only from `view()`, an owned snapshot, and changes the session only through `tick` (each mode also exposes its rule entry points, such as `PokerSession::act` or `GolfSession::strike`, which the pad code calls; tests and other hosts can use them directly). When `is_finished()` returns true, `results()` gives the placements (1-based, ties sharing a place) and each seat's rewards: a currency change, a booster pack or a card, all by pack id. The host adds them to the save.
 
-### Why lockstep holds
+### How lockstep stays in step
 
 Lockstep netplay sends only pad words between peers; every peer runs the full session and must arrive at the same state after every tick. The kernels hold to the rules that make that true:
 
@@ -161,7 +161,7 @@ A race's `pickups` lie on and beside the course. A racer with nothing in hand ta
 
 | Power-up | Effect |
 |---|---|
-| Boost | 100 frames at boost speed, on top of whatever the meter holds |
+| Boost | 100 frames at boost speed, in addition to the meter |
 | Hop | 40 frames in the air: no bumps either way, and the track edge lets the racer run a full half-width wider, so a hop cuts a corner or reaches a pickup lying off the course. Landing, the extra room shrinks back three units a frame, easing the racer onto the track |
 | Shield | 600 frames in which a bump costs no speed; it blocks the next slow aimed at the racer, and is spent doing so |
 | Slow | Every rival not yet finished runs for 120 frames at 55% of its top speed; a shielded rival loses its shield instead |
@@ -393,7 +393,7 @@ Both hosts draw the field under the seat as they draw any field scene, the leade
 | Body | A stand-in figure facing the camera - legs, a tunic in the seat's colour with a belt, arms, a head with hair - over a blob shadow; a body under way swings its legs and arms with the ground it covers |
 | Boost trail | A translucent cyan ribbon |
 
-The hole and the track come from the session (`StageFrame::course` off `ActiveMode::golf_course`, `StageFrame::track` off `ActiveMode::race_track`), so they mark exactly where the ball rolls and the racers are held, whatever the map draws under them; they link in one ground band past every standing piece and draw first.
+The hole and the track come from the session (`StageFrame::course` off `ActiveMode::golf_course`, `StageFrame::track` off `ActiveMode::race_track`), so they mark exactly where the ball rolls and the racers are held, regardless of what the map draws under them; they link in one ground band past every standing piece and draw first.
 
 They are built in code from no disc bytes. `screen_layers::compose_screen_prims` puts them, with the drop shadows, under the seat's HUD, which is `ModeScreen::InWorld`: the hole, par and whose stroke, a compact scorecard, the power meter; or the lap (a sprint's gates passed) and place, what runs on the racer (a hop, a shield's and a slow's seconds left), the running order, the boost gauge and the power-up slot beside it (the one carried, in its colour, with the shield's time under it); and the stage's banner.
 

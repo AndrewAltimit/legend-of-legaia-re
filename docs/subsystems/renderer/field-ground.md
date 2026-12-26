@@ -166,7 +166,7 @@ the floor loses to the cell or beats it whole. PSX mode links the meshes the
 same way ([the draw order on the field](../renderer-port/link-order.md#the-field-sorts-by-each-primitives-link));
 the clean rasteriser depth-tests a mesh per pixel, so the near edge of a
 buried face wins against the bucket even where retail's slot for the whole
-face loses. `bylon`'s fan pits are the case: pack mesh `82` is a box whose
+face loses. `bylon`'s fan pits are an example: pack mesh `82` is a box whose
 top, the grate, lies on the floor plane and whose walls run 96 units under
 it. In the dialogue shot at the east fan room (`P2[7]`, Gala's report), the
 clean rasteriser stood the pit's inner side walls over the floor as spikes
@@ -218,7 +218,7 @@ links the meshes per primitive there too, and a dropped floor does not mix
 with a linked mesh: the floor is tested per pixel, the primitive at its one
 link depth, so wherever the floor's pixel stands nearer than the primitive's
 mean the floor wins. A flat sheet lying on far-bucket ground then shows the
-ground over its near half. `town01`'s tide is the case: placed objects on the
+ground over its near half. `town01`'s tide is an example: placed objects on the
 beach's far-bucket cells (object words `0x102C` / `0x103C`, no sort bit),
 drawn as stripes of sand across the sea, one per tide strip, as the tide
 rolled; `jou`'s water did the same. Retail paints the sea whole over the
@@ -235,7 +235,7 @@ which no link word equals (a draw's own word is `-1..=-16`, an entry-linked
 one below `-64`); on the page the near word marked with bit `16`
 (`meanDepth` `23`), which no link word carries.
 
-Natively the word rides the scene-lights block (`Renderer::set_field_ground_drop`,
+Natively the word is in the scene-lights block (`Renderer::set_field_ground_drop`,
 `ground_drop_param` in the WGSL); the play page stages it as `u_ground_drop`
 (`play_render_ground_drop` -> `setGroundDrop`). The retail-compare corpus
 frames at retail's vantage under PSX mode, so its frames keep the buckets. Pins:
@@ -247,7 +247,7 @@ spot through the native vertex stage at every yaw of the follow camera and
 fails when a cell farther along a pixel's ray wins the pixel.
 The play window reproduces a swung view with `LEGAIA_CAPTURE_FIELD_KNOBS=orbit,tilt,zoom`
 (and a spot with `LEGAIA_START_TILE=x,z`) on a capture run, and `LEGAIA_DIAG_NO_GROUND_DROP` stages the buckets
-whatever the vantage.
+from any viewpoint.
 
 <a id="no-draw-channel-is-gated-on-object-grid-bit-0x0800"></a>
 

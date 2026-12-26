@@ -37,7 +37,7 @@ out  = baked * emissive_gain                         (emissive)
 facet normal for the normal-less colour-mesh prims); `abs` because the
 corpus' prim winding is mixed. The daylight mood is tuned to sit close to the
 baked brightness on average; night drops the ambient to a blue moonlight and
-lets the lamps carry the scene. The ambient word rides the per-frame
+lets the lamps carry the scene. The ambient word is part of the per-frame
 scene-lights block, not `MeshUniforms`, which stays one 256-byte
 dynamic-offset slot; the single-mesh pipelines' stub reads the daylight mood.
 

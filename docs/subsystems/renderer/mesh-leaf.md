@@ -146,7 +146,7 @@ at `0x8001B590` and `0x8001B540`).
 
 So a raised `+0x42` node, or one with `+0x7A` set, at level `0` draws its baked
 colours uncued whatever its mode byte. Kemaro's cave floor (PROT 0918's record
-`0x801F8C40`, `+0x42 = 1`, word `0x68000000`, level `0`) is the worked case: a
+`0x801F8C40`, `+0x42 = 1`, word `0x68000000`, level `0`) is an example: a
 retail ordering table holds its rows at `0x30`, `0x44`, `0x58`, `0x6C` and
 `0x80`, where the raise drew each a unit low and dither spread that over an
 eighth of the floor's pixels. A battle body is the same: `FUN_80048A08` hands
@@ -231,7 +231,7 @@ uncut corner reads `95`). Grade `disassembly` + `capture`.
 The
 renderer's quad arm hands every primitive to the clip as the ring
 `(v0, v1, v3, v2)` (`a0 = 4` at `0x80027864`), and the packet call
-`FUN_80027C6C` fans whatever the clip keeps from its first corner: one `GT3`
+`FUN_80027C6C` turns what the clip keeps into a fan from its first corner: one `GT3`
 (or `FT3`) per triangle, each linked at its own `AVSZ3`
 (`jal 0x80027C6C` at `0x80027894`; the packet stores at `0x80027CD8` /
 `0x80027E68`). A kept quad is therefore cut along `v0 - v3`, where the

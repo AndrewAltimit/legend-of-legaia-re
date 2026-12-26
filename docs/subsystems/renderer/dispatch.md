@@ -163,7 +163,7 @@ there under a double-sided colour word (`leaf_links` in `effect_draws.rs`, both 
 
 ## Per-primitive TMD render helpers (`FUN_8002735C` family)
 
-Three helpers hang off the table-driven renderer `FUN_8002735C`. None is
+Three helpers belong to the table-driven renderer `FUN_8002735C`. None is
 ported as a routine: the port projects and rasterises through wgpu, and the
 one visible effect of the clip - the object-effect slab - is reproduced on the
 CPU for a raised battle body in PSX mode and as a fragment discard elsewhere ([effect of `+0x42`](mesh-leaf.md#what-a-raised-0x42-draws)).
