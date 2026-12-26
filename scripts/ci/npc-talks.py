@@ -222,11 +222,11 @@ def record(todo, caches, iso):
     for label, flat in todo:
         by_state.setdefault(label, []).append(flat)
     for label, flats in by_state.items():
-        out, near = caches[-1] / label, False
+        out, near, hung = caches[-1] / label, False, set()
 
         def due():
             no = refusals(caches, label)
-            return [f for f in flats if f not in no and not any((c / label / f"{f}.poke").is_file() for c in caches)]
+            return [f for f in flats if f not in no | hung and not any((c / label / f"{f}.poke").is_file() for c in caches)]
         left = due()
         while left:
             out.mkdir(parents=True, exist_ok=True)
@@ -234,7 +234,9 @@ def record(todo, caches, iso):
                 break
             now = due()
             # A placement that hangs the near box too is given up.
-            left = now[1:] if near and now == left else now
+            if near and now == left:
+                hung.add(now[0])
+            left = due()
             near = True
         print(f"{label}: {sum((out / f'{f}.poke').is_file() for f in flats)} of {len(flats)}", flush=True)
 
