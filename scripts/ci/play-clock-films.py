@@ -328,12 +328,14 @@ def arm_rows(path: Path, timing: str) -> None:
     """A recording's arms as rows of the console's or Mednafen's cost tails
     (`cast_module_frame_step.rs`): `(module, arm, pass, step)` wherever the step differs from the table's.
 
-    A frame's first row shows the pass that just ran, as in `cast-arm-cost-rows.py`: its arm and its
-    words. The arm a recording opens in, or resumes in behind frames it missed, has no first pass to
+    A frame's last row holds its own pass's words. On its first the frame's CPU word is already its
+    own while the total and the ring entry can still be the frame's before. The arm a recording opens in, or resumes in behind frames it missed, has no first pass to
     count from, so it takes a row only where all its passes read one step."""
     rows: list[dict] = []
     for r in read(path):
-        if not rows or rows[-1]["frame"] != r["frame"]:
+        if rows and rows[-1]["frame"] == r["frame"]:
+            rows[-1] = dict(r, phase=rows[-1]["phase"], st7=rows[-1]["st7"])
+        else:
             rows.append(r)
     name = path.stem.removesuffix("_mid_cast").removesuffix("_pre").removesuffix("_summon")
     capture = not path.stem.endswith("_summon_mid_cast")

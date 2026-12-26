@@ -79,12 +79,12 @@ run on the randomizer disc their menu state was saved on, whose arts table is sh
 | `noa_levelup_fight_pre` | battle end with a level-up | `.773` | `.474` | `.773` | `+2` | `7` |
 | `party_battle_noa_spirit_pre` | Spirit, voiced | `.308` | `.337` | `.935` | - | `4` |
 | `battle_gimard_tail_fire_a` | enemy cast | `.973` | `.973` | `.973` | - | `0` |
-| `gizam_summon_mid_cast` | Seru summon | `.965` | `.965` | `.965` | - | `2` |
-| `orb_summon_mid_cast` | Seru summon | `.952` | `.952` | `.952` | - | `0` |
-| `swordie_summon_mid_cast` | Seru summon | `.599` | `.599` | `.695` | - | `0` |
-| `vera_summon_mid_cast` | Seru summon | `.922` | `.922` | `.922` | - | `0` |
+| `gizam_summon_mid_cast` | Seru summon | `.962` | `.965` | `.962` | - | `2` |
+| `orb_summon_mid_cast` | Seru summon | `.964` | `.952` | `.964` | - | `0` |
+| `swordie_summon_mid_cast` | Seru summon | `.619` | `.599` | `.786` | - | `0` |
+| `vera_summon_mid_cast` | Seru summon | `.905` | `.922` | `.905` | - | `0` |
 | `viguro_summon_mid_cast` | Seru summon | `.956` | `.956` | `.956` | - | `0` |
-| `zenoir_summon_mid_cast` | Seru summon | `.856` | `.856` | `.875` | - | `0` |
+| `zenoir_summon_mid_cast` | Seru summon | `.898` | `.856` | `.989` | - | `0` |
 
 `noa_levelup_fight_pre` opens inside a Done band on another `rand()` word than the recording, so its
 hits are its own and its score moves with any change of a pass count. Gala's string rolls retail's
@@ -93,6 +93,47 @@ and falls to `2` on the port (`478`).
 
 The battle's opening (`v0_1_battle_start_tetsu`) and running away have no action state to pair on, so
 the tool does not score them.
+
+### Casts on their arms' cost rows
+
+The share of vsyncs on the recording's step for each cast whose arms take [cost
+rows](#rows-of-an-arms-cost), with one step an arm and with the rows. The rows are read off the same
+recordings, so the table shows how well they reproduce a recording. It says nothing of another fight
+or party, and no second recording of a cast holds it to that.
+
+| Film | Console, one step | Console, rows | Mednafen, one step | Mednafen, rows |
+|---|---:|---:|---:|---:|
+| `aluru_summon_mid_cast` | `.664` | `.727` | `.664` | `.981` |
+| `barra_summon_mid_cast` | `.671` | `.900` | `.671` | `.990` |
+| `cort_guilty_cross_mid_cast` | `.714` | `.928` | `.945` | `.945` |
+| `cort_mystic_circle_mid_cast` | `.833` | `.420` | `.846` | `.846` |
+| `cort_mystic_shield_mid_cast` | `.858` | `.903` | `.858` | `.972` |
+| `freed_summon_mid_cast` | `.663` | `.839` | `.663` | `.893` |
+| `gilium_summon_mid_cast` | `.710` | `.855` | `.710` | `.861` |
+| `gizam_summon_mid_cast` | `.965` | `.962` | `.965` | `.962` |
+| `gola_gola_summon_mid_cast` | `.418` | `.739` | `.418` | `.781` |
+| `horn_summon_mid_cast` | `.465` | `.977` | `.465` | `.983` |
+| `iota_summon_mid_cast` | `.732` | `.946` | `.732` | `.984` |
+| `jedo_summon_mid_cast` | `.753` | `.834` | `.753` | `.919` |
+| `juggernaut_summon_mid_cast` | `.774` | `.860` | `.774` | `.978` |
+| `mule_summon_mid_cast` | `.576` | `.688` | `.576` | `.834` |
+| `mushura_summon_mid_cast` | `.651` | `.535` | `.651` | `.954` |
+| `nova_summon_mid_cast` | `.618` | `.894` | `.618` | `.985` |
+| `orb_summon_mid_cast` | `.952` | `.964` | `.952` | `.964` |
+| `palma_summon_mid_cast` | `.628` | `.814` | `.628` | `.893` |
+| `puera_summon_mid_cast` | `.648` | `.735` | `.648` | `.948` |
+| `slippery_summon_mid_cast` | `.852` | `.862` | `.852` | `.908` |
+| `swordie_summon_mid_cast` | `.599` | `.619` | `.695` | `.786` |
+| `vera_summon_mid_cast` | `.922` | `.905` | `.922` | `.905` |
+| `zenoir_summon_mid_cast` | `.856` | `.898` | `.875` | `.989` |
+| `zeto_big_wave_mid_cast` | `.749` | `.633` | `.749` | `.956` |
+| `zeto_call_wave_mid_cast` | `.788` | `.838` | `.788` | `.809` |
+| Mean | `.722` | `.811` | `.737` | `.921` |
+
+The recordings hold Mednafen's steps, so the console columns also carry the difference between the
+two machines. Mystic Circle's arm `4`, Big Wave's arms `7` and `8` and Mushura's arms `4` and `5`
+stand on a threshold. A console's smaller poll share puts many of their passes under it, and their
+console score falls while their Mednafen score holds or rises. No recording from hardware settles which step a console runs.
 
 ### Length of the wait ahead of an action
 

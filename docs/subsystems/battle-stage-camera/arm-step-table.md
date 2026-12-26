@@ -91,7 +91,9 @@ recordings](../../tooling/cast-sequence-oracle/play-clock.md#rows-of-an-arms-cos
 polls in place of Mednafen's, or the GPU's wait where the ring's entry stands on it. Without them an
 arm that starts cheap and turns expensive ran at one step throughout. Guilty Cross's arm 4 ran `3`
 for `255` vsyncs where the recording runs `2` for its first `32` passes. A module with no recording
-keeps its one step an arm. Grade `capture`, on an emulator.
+keeps its one step an arm. The rows hold one fight's costs, and [how well they
+reproduce it](../../tooling/cast-sequence-oracle/play-clock.md#casts-on-their-arms-cost-rows) says
+nothing of another's. Grade `capture`, on an emulator.
 
 ### Floor under an arm's step
 
@@ -103,10 +105,10 @@ arm costs at least what the census prices its frame at (`WorldToggles::battle_ar
 [console table's](frame-cost-console.md#pricing-on-the-console-table-alone) on a console's.
 
 Arms `1` and `2` of a summon's band draw the stage and the enemies and nothing of the module's. Over
-twenty-two full-party recordings the grounded price of those frames stands `-2` and `+7` hblanks from
-retail's at the median (`145` to `332` hblanks), where the table's `200` holds the step at `1`. A frame whose floor runs past its step's
-vsyncs also takes the extra one, as retail's first frame with the enemies back up does (`285`
-hblanks on step `1`, two vsyncs).
+eighteen and seventeen full-party recordings the grounded price of those frames stands `2` over and
+`7` under retail's at the median (`147` to `333` hblanks, tenth to ninetieth percentile), where the table's `200` holds the step at `1`.
+A frame whose floor runs past its step's vsyncs also takes the extra one, as retail's first frame
+with the enemies back up does (`285` hblanks on step `1`, two vsyncs).
 
 The rule stops at a lone caster. The table holds those frames already, and one summon's price is too
 high there: Jedo's summon (`0x9D`) draws a breaking body and eleven rings in its arm `30`, which the
