@@ -1,18 +1,18 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="script-vm.html">field VM</a> &middot; scheduling</div>
   <h1>Script scheduling</h1>
-  <p class="lede">When the scripts of a scene run, and for how long. The <a href="script-vm.html">field VM</a> gives every running script one turn per game frame, in a fixed order, and runs each scene&rsquo;s opening instructions during the load. This page starts with four frames of three small scripts and then covers waits, order, scene load, and how one instruction is decoded.</p>
+  <p class="lede">This page describes when the scripts of a scene run, and for how long. The <a href="script-vm.html">field VM</a> gives every running script one turn per game frame, in a fixed order, and runs each scene&rsquo;s opening instructions during the load. The page starts with an example of three small scripts over four frames. It then covers waits, order, scene load, and how one instruction is decoded.</p>
 </header>
 
 <section class="doc-section" id="example" data-doc="-">
-  <h2>Four frames, three scripts</h2>
-  <p>A scene usually has several scripts running at once: the scene&rsquo;s own system script, whatever the player last touched, and any cutscene script. There are no threads. Once per game frame the game walks its list of actors, and each one whose script is running gets one turn, called a <em>slice</em>. A slice runs instruction after instruction until one of them gives a reason to stop.</p>
+  <h2>## Example: three scripts over four frames</h2>
+  <p>A scene usually has several scripts running at once: the scene's own system script, the script of the object the player last touched, and any cutscene script. There are no threads. Once per game frame the game goes through its list of actors, and each one whose script is running gets one turn, called a <em>slice</em>. A slice runs instruction after instruction until one of them gives a reason to stop.</p>
   <figure class="diagram step-figure" id="four-frames">
     <ol class="sf-steps">
       <li>
         <p class="sf-title"><strong>Game frame 1.</strong> The player has just touched the lever, and a gate script is already waiting.</p>
         <div class="table-wrap"><table class="data-table compact stack">
-          <thead><tr><th>Script, in walk order</th><th>What it runs</th><th>Why it stops</th></tr></thead>
+          <thead><tr><th>Script, in list order</th><th>What it runs</th><th>Why it stops</th></tr></thead>
           <tbody>
             <tr><td>System script</td><td>nothing</td><td>Another script is running, so no new pass may start</td></tr>
             <tr><td>Gate</td><td><code>4C&nbsp;C5&nbsp;40&nbsp;01</code>: is flag <code>0x140</code> set? No</td><td>The PC did not move</td></tr>
@@ -23,20 +23,20 @@
       <li>
         <p class="sf-title"><strong>Game frame 2.</strong> The lever&rsquo;s wait is over, so it runs three instructions in one frame.</p>
         <div class="table-wrap"><table class="data-table compact stack">
-          <thead><tr><th>Script, in walk order</th><th>What it runs</th><th>Why it stops</th></tr></thead>
+          <thead><tr><th>Script, in list order</th><th>What it runs</th><th>Why it stops</th></tr></thead>
           <tbody>
-            <tr><td>System script</td><td>nothing</td><td>Still held</td></tr>
+            <tr><td>System script</td><td>nothing</td><td>Still blocked</td></tr>
             <tr><td>Gate</td><td><code>4C&nbsp;C5&nbsp;40&nbsp;01</code>: the flag is still clear when the gate has its turn</td><td>The PC did not move</td></tr>
             <tr><td>Lever</td><td><code>4A&nbsp;04&nbsp;00</code>: the counter reaches 4<br><code>51&nbsp;40</code>: set flag <code>0x140</code><br><code>21</code>: end</td><td>Ran a <code>21</code>, which also ends its engagement</td></tr>
           </tbody>
         </table></div>
       </li>
       <li>
-        <p class="sf-title"><strong>Game frame 3.</strong> The gate sees the flag one frame after the lever set it, because the gate comes first in the walk.</p>
+        <p class="sf-title"><strong>Game frame 3.</strong> The gate sees the flag one frame after the lever set it, because the gate comes first in the list.</p>
         <div class="table-wrap"><table class="data-table compact stack">
-          <thead><tr><th>Script, in walk order</th><th>What it runs</th><th>Why it stops</th></tr></thead>
+          <thead><tr><th>Script, in list order</th><th>What it runs</th><th>Why it stops</th></tr></thead>
           <tbody>
-            <tr><td>System script</td><td>nothing</td><td>Still held by the gate</td></tr>
+            <tr><td>System script</td><td>nothing</td><td>Still blocked by the gate script</td></tr>
             <tr><td>Gate</td><td><code>4C&nbsp;C5&nbsp;40&nbsp;01</code>: the flag is set<br><code>23&nbsp;0A&nbsp;0C</code>: stand on tile (10, 12)<br><code>21</code>: end</td><td>Ran a <code>21</code>. No script is running now</td></tr>
             <tr><td>Lever</td><td>nothing</td><td>Not engaged</td></tr>
           </tbody>
@@ -45,7 +45,7 @@
       <li>
         <p class="sf-title"><strong>Game frame 4.</strong> Nothing else is running, so the system script gets a pass.</p>
         <div class="table-wrap"><table class="data-table compact stack">
-          <thead><tr><th>Script, in walk order</th><th>What it runs</th><th>Why it stops</th></tr></thead>
+          <thead><tr><th>Script, in list order</th><th>What it runs</th><th>Why it stops</th></tr></thead>
           <tbody>
             <tr><td>System script</td><td><code>71&nbsp;40&nbsp;06&nbsp;00</code>: the flag is set, so jump ahead<br><code>61&nbsp;40</code>: clear it<br><code>21</code>: end</td><td>Ran a <code>21</code>. The next pass continues after it, with a jump back to the test</td></tr>
             <tr><td>Gate</td><td>nothing</td><td>Its record has ended</td></tr>
@@ -54,21 +54,21 @@
         </table></div>
       </li>
     </ol>
-    <figcaption>Three invented scripts over four game frames, at two vsyncs a frame. The byte values and results come from running the scripts through the port&rsquo;s interpreter (<code>legaia_engine_vm::field::step</code>); the turn order and the hold on the system script follow the rules on this page.</figcaption>
+    <figcaption>Three invented scripts over four game frames, at two vsyncs a frame. The byte values and results come from running the scripts through the port&rsquo;s interpreter (<code>legaia_engine_vm::field::step</code>); the turn order and the blocking of the system script follow the rules on this page.</figcaption>
   </figure>
   <p>Three rules explain all four frames:</p>
   <ul class="bullets">
     <li><strong>An instruction that has to wait leaves the PC where it is.</strong> The slice ends, and the same instruction is tried again next frame.</li>
     <li><strong>Instruction <code>21</code> ends the slice and the script&rsquo;s turn to run.</strong> A touched object&rsquo;s script then sleeps until the next touch.</li>
-    <li><strong>The order of the walk matters.</strong> A script sees a change in the same frame only if its turn comes after the script that made it.</li>
+    <li><strong>The order of the list matters.</strong> A script sees a change in the same frame only if its turn comes after the script that made it.</li>
   </ul>
-  <p>What starts and stops a script, and how one script acts on another&rsquo;s actor, is on <a href="script-vm-engagement.html">engagement and targets</a>. Where these scripts sit among the game&rsquo;s other interpreters is on the <a href="vm-inventory.html#which-one">inventory</a>.</p>
+  <p>The page on <a href="script-vm-engagement.html">engagement and targets</a> describes what starts and stops a script, and how one script acts on another's actor. The <a href="vm-inventory.html#which-one">inventory</a> compares this interpreter with the others in the game.</p>
 </section>
 
 <section class="doc-section" id="per-frame-scheduling">
   <h2>Per-frame scheduling</h2>
-  <p>Every live script context runs one slice per game frame. There is no scheduler above the VM: retail walks its actor lists in full every frame.</p>
-  <p><code>FUN_8002519C</code> iterates the five lists at <code>_DAT_8007C34C..._DAT_8007C36C</code> once per frame and dispatches each node through <code>jalr node[+0x0C]</code>. Field actors land on <code>FUN_8003BC08</code>, which makes these four tests in order. They are not exclusive: a node can run all four in one tick.</p>
+  <p>Every live script context runs one slice per game frame. There is no scheduler above the VM. Retail goes through all of its actor lists every frame.</p>
+  <p><code>FUN_8002519C</code> iterates the five lists at <code>_DAT_8007C34C..._DAT_8007C36C</code> once per frame and dispatches each node through <code>jalr node[+0x0C]</code>. For field actors this is <code>FUN_8003BC08</code>, which makes these four tests in order. More than one can apply, so a node can run all four in one tick.</p>
   <table class="data-table">
     <thead><tr><th>Condition on the node</th><th>What runs</th></tr></thead>
     <tbody>
@@ -80,7 +80,7 @@
   </table>
 
   <h3 id="a-frame-is-a-game-frame">Game frames and vsyncs</h3>
-  <p>The lists are walked once per pass of the frame loop, and a pass spans the adaptive frame step <code>DAT_1F800393</code> vsyncs:</p>
+  <p>The lists are walked once per pass of the frame loop, and a pass takes <code>DAT_1F800393</code> vsyncs, the adaptive frame step:</p>
   <table class="data-table compact narrow">
     <thead><tr><th>Frame step</th><th>Where</th></tr></thead>
     <tbody>
@@ -89,10 +89,10 @@
       <tr><td>4</td><td>The worst case</td></tr>
     </tbody>
   </table>
-  <p>A field scene never runs at step 1: the scene loader <code>FUN_801D6704</code> floors the step at 2.</p>
-  <p>A script context therefore runs one slice every <code>DAT_1F800393</code> vsyncs, and an op that times itself credits the step's worth at each visit. Op <code>0x4A</code> adds <code>DAT_1F800393</code> to <code>ctx[+0x54]</code>.</p>
+  <p>A field scene never runs at step 1: the scene loader <code>FUN_801D6704</code> sets a minimum of 2.</p>
+  <p>A script context therefore runs one slice every <code>DAT_1F800393</code> vsyncs, and an op that measures time adds the step at each visit. Op <code>0x4A</code> adds <code>DAT_1F800393</code> to <code>ctx[+0x54]</code>.</p>
   <dl class="rpe">
-    <dt class="rpe-retail">Retail</dt><dd>Every dispatcher entry falls on a vsync the walk ran on, and there is one walk every <code>DAT_1F800393</code> vsyncs.</dd>
+    <dt class="rpe-retail">Retail</dt><dd>Every dispatcher entry falls on a vsync in which the lists were walked, which happens once every <code>DAT_1F800393</code> vsyncs.</dd>
     <dt class="rpe-port">Port</dt><dd>The port steps every script runner (the system script, spawned records, the prop runner and the talk runner) on the game frames only (<code>FrameClock::script_slice_due</code>).</dd>
     <dt class="rpe-evidence">Evidence</dt><dd>A PCSX-Redux count of <code>FUN_801DE840</code> entries against vsyncs (<code>scripts/pcsx-redux/autorun_field_script_cadence.lua</code>) across <code>bubu2</code>, <code>dolk2</code>, <code>jiji</code>, <code>map01</code>, <code>nilboa</code>, <code>stone</code> (whose step moves between 3 and 4 inside the capture) and <code>town0b</code>.</dd>
   </dl>
@@ -103,14 +103,14 @@
     <li>writes the returned PC back to <code>ctx[+0x9E]</code>;</li>
     <li>repeats while the opcode byte still has <code>(byte &amp; 0x7F) &gt;= 0x20</code>.</li>
   </ol>
-  <p>It stops on opcode <code>0x21</code>, on a PC that did not advance, or on a byte below the opcode range. A script therefore yields for the frame only when an op tells it to.</p>
+  <p>It stops on opcode <code>0x21</code>, on a PC that did not advance, or on a byte below the opcode range. A script therefore gives up the frame only at an op that ends the slice.</p>
 
   <h3 id="waits">How long a wait lasts</h3>
-  <p>Op <code>0x4A</code> counts vsyncs, but it can only look at its counter once per game frame. Each visit adds the frame step to the counter, and the script runs on at the first visit whose sum reaches the operand.</p>
-  <p>A wait of <code>N</code> at step <code>s</code> therefore holds its context for this many display frames:</p>
+  <p>Op <code>0x4A</code> counts vsyncs, but it can only look at its counter once per game frame. Each visit adds the frame step to the counter, and the script continues at the first visit where the sum reaches the operand.</p>
+  <p>A wait of <code>N</code> at step <code>s</code> therefore lasts this many display frames:</p>
   <figure class="formula">
     <pre class="formula"><code>s * (ceil(N / s) - 1)</code></pre>
-    <figcaption>The wait is <code>N</code> to within one game frame, and never more.</figcaption>
+    <figcaption>The wait is at most <code>N</code>, and shorter than <code>N</code> by at most one game frame.</figcaption>
   </figure>
   <figure class="diagram timing-strip" id="wait-timing" style="--ticks: 12">
     <div class="ts-axis"><span class="ts-name">vsync</span><span style="--at:0">0</span><span style="--at:2">2</span><span style="--at:4">4</span><span style="--at:6">6</span><span style="--at:8">8</span><span style="--at:10">10</span></div>
@@ -129,31 +129,31 @@
       <span class="ts-bar ts-accent" style="--at:0; --len:4">4</span>
       <span class="ts-mark" style="--at:4">8: runs on</span>
     </div>
-    <figcaption>A wait of 8 at each frame step. A box is one game frame, and the number in it is the sum in <code>ctx[+0x54]</code> after that visit. The script runs on at the visit whose sum reaches 8: vsync 6 at step 2, vsync 6 at step 3 (the sum is then 9), and vsync 4 at step 4.</figcaption>
+    <figcaption>A wait of 8 at each frame step. A box is one game frame, and the number in it is the sum in <code>ctx[+0x54]</code> after that visit. The script continues at the visit where the sum reaches 8: vsync 6 at step 2, vsync 6 at step 3 (the sum is then 9), and vsync 4 at step 4.</figcaption>
   </figure>
-  <p>An engine that steps a context every vsync credits the step on the vsyncs that are game frames and credits nothing between them (<a href="cutscene-internals.html#pacing">cutscenes: record pacing</a>).</p>
+  <p>An engine that steps a context every vsync must add the step on the vsyncs that are game frames and nothing on the others (<a href="cutscene-internals.html#pacing">cutscenes: record pacing</a>).</p>
 
   <h3 id="three-consequences">Consequences for a port</h3>
   <dl class="kv stack terms">
-    <dt>No time budget</dt><dd>Contexts are not time-sliced against each other. The only limit is the length of the list. A live capture of the opening chain shows ~30-40 nodes across the two populated lists, of which the ones carrying bit <code>0x100</code> each run their own slice every frame.</dd>
-    <dt>Presenters are contexts too</dt><dd>The narration crawl roller (<code>FUN_80037174</code>) and the cutscene camera mover (<code>FUN_801DC0BC</code>) are ordinary actors in <code>_DAT_8007C34C</code> with their own tick fns, so they advance in parallel with the script that spawned them. The script does not wait for either. See <a href="cutscene-internals.html#record-spawn-mechanisms-live-probe-pinned">cutscenes</a>.</dd>
-    <dt>Durations are display frames</dt><dd>Op <code>0x4A</code> <code>WAIT_FRAMES</code> adds <code>DAT_1F800393</code> to <code>ctx[+0x54]</code> per visit, the visit that reaches the op included, and passes on the first visit whose sum reaches the operand (<code>0x801E09CC..0x801E0A00</code>). <code>DAT_1F800393</code> is the adaptive frame-skip factor, i.e. the logic tick's <code>dt</code> in display frames.</dd>
+    <dt>No time budget</dt><dd>Contexts have no time budget and do not interrupt each other. The only limit is the length of the list. A live capture of the opening shows ~30-40 nodes in the two lists in use. Each of those with bit <code>0x100</code> set runs its own slice every frame.</dd>
+    <dt>Text crawl and camera movers are separate actors</dt><dd>The narration crawl roller (<code>FUN_80037174</code>) and the cutscene camera mover (<code>FUN_801DC0BC</code>) are ordinary actors in <code>_DAT_8007C34C</code> with their own tick functions, so they run in parallel with the script that spawned them. The script does not wait for either. See <a href="cutscene-internals.html#record-spawn-mechanisms-live-probe-pinned">cutscenes</a>.</dd>
+    <dt>Durations are display frames</dt><dd>Op <code>0x4A</code> <code>WAIT_FRAMES</code> adds <code>DAT_1F800393</code> to <code>ctx[+0x54]</code> per visit, including the first, and passes on the first visit where the sum reaches the operand (<code>0x801E09CC..0x801E0A00</code>). <code>DAT_1F800393</code> is the adaptive frame-skip factor, i.e. the logic tick's <code>dt</code> in display frames.</dd>
   </dl>
   <details class="disclosure">
-    <summary>Slices that do not wait for a game frame, and the held field init</summary>
+    <summary>Slices that do not wait for a game frame, and the field init</summary>
     <div class="disclosure-body">
-  <p>Three things in the port run on the next tick and do not wait for a game frame, because retail runs them inside the frame that caused them:</p>
+  <p>Three things in the port run on the next tick and do not wait for a game frame, because retail runs them in the frame that caused them:</p>
   <ul class="bullets">
     <li>a freshly loaded system script's install slice;</li>
     <li>a freshly spawned record's first slice;</li>
     <li>the dialog box, which reads the pad every vsync.</li>
   </ul>
-  <p>A script that is waiting on a player arc, a walk leg or the halt bit resumes on the next game frame, not on a vsync between two.</p>
-  <p>A record spawned by the install slice during a held field init gets no first slice there.</p>
+  <p>A script that is waiting for a player jump, a walk or the halt bit resumes on the next game frame and not on a vsync in between.</p>
+  <p>A record spawned by the install slice during the field init does not get its first slice there.</p>
   <dl class="rpe">
-    <dt class="rpe-retail">Retail</dt><dd>The spawner <code>FUN_8003BDE0</code> only links the record onto the actor list (<code>FUN_80020DE0</code>); its first slice is the actor walk <code>FUN_8002519C</code> reaching it. The field init <code>FUN_801D6704</code> runs the install slice from the MAN loader (<code>FUN_8003AEB0</code> -&gt; <code>FUN_8003AB2C</code>) and calls no actor walk, so the record first runs on the first mode-<code>3</code> frame.</dd>
-    <dt class="rpe-port">Port</dt><dd>The record is installed during the hold and stepped first on the field's first tick (<code>SceneHost::install_pending_record_spawns</code>). Its writes come after those of the install slice, which the hold also delays until that tick. For example, <code>map01</code>'s system script sets the overworld window (<code>46 24 EE F4 12 20</code>) and the credits record widens it (<code>46 24 D7 F6 10 28</code>) for the walk-away, whose 4020-cell sweep runs every frame at step 4.</dd>
-    <dt class="rpe-evidence">Evidence</dt><dd>PCSX-Redux films: the credits record behind <code>town0e</code> <code>P2[6]</code> leaves the player at <code>(16320, 16320)</code> through the black and teleports him on the first field frame; <code>uru</code> -&gt; <code>urudre1</code> holds him at <code>(8256, 8256)</code> until its first frame.</dd>
+    <dt class="rpe-retail">Retail</dt><dd>The spawner <code>FUN_8003BDE0</code> only links the record onto the actor list (<code>FUN_80020DE0</code>); its first slice runs when the actor walk <code>FUN_8002519C</code> reaches it. The field init <code>FUN_801D6704</code> runs the install slice from the MAN loader (<code>FUN_8003AEB0</code> -&gt; <code>FUN_8003AB2C</code>) and calls no actor walk, so the record first runs on the first mode-<code>3</code> frame.</dd>
+    <dt class="rpe-port">Port</dt><dd>The record is installed during the load and first stepped on the field's first tick (<code>SceneHost::install_pending_record_spawns</code>). Its writes come after those of the install slice, which is also delayed until that tick. For example, <code>map01</code>'s system script sets the overworld window (<code>46 24 EE F4 12 20</code>) and the credits record widens it (<code>46 24 D7 F6 10 28</code>) for the walk-away, whose 4020-cell sweep runs every frame at step 4.</dd>
+    <dt class="rpe-evidence">Evidence</dt><dd>PCSX-Redux films: the credits record behind <code>town0e</code> <code>P2[6]</code> leaves the player at <code>(16320, 16320)</code> while the screen is black and teleports him on the first field frame; <code>uru</code> -&gt; <code>urudre1</code> holds him at <code>(8256, 8256)</code> until its first frame.</dd>
   </dl>
     </div>
   </details>
@@ -161,7 +161,7 @@
   <p>The frame hands <code>FUN_8002519C</code> its lists in a fixed order (<code>FUN_80016444</code>, <code>0x800165A0..0x8001661C</code>): list 0 at <code>0x8007C34C</code> (the player's tick, the camera, the script handlers and every record context), then the effect parts on list 1, then lists 3 and 2, the placements on <code>0x8007C354</code>. A node's position in that order affects two timings in the field.</p>
   <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="walk-pass-title">
-      <title id="walk-pass-title">One pass of the actor walk FUN_8002519C, left to right. List 0 runs first: the player's tick, whose tile compare can spawn a walk-on record; the camera and script handlers; the record contexts, the new record among them, which takes its first slice in this pass; and behind the records the submode driver FUN_801F159C. Then list 1's effect parts, list 3, and list 2's placements. So a walk-on record's first slice runs before any placement is driven, and a record parked on op 0x49 reads the driver's Done one pass after the driver writes it.</title>
+      <title id="walk-pass-title">One pass of the actor walk FUN_8002519C, left to right. List 0 runs first: the player's tick, whose tile compare can spawn a walk-on record; the camera and script handlers; the record contexts, including the new record, which takes its first slice in this pass; and after the records the submode driver FUN_801F159C. Then list 1's effect parts, list 3, and list 2's placements. So a walk-on record's first slice runs before any placement runs, and a record waiting on op 0x49 reads the driver's Done one pass after the driver writes it.</title>
       <defs><marker id="walk-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <text class="dg-edge-label" x="20" y="22">one pass of FUN_8002519C, in walk order</text>
       <rect class="dg-group" x="14" y="34" width="432" height="96" rx="6"/>
@@ -195,37 +195,37 @@
       <path class="dg-edge" d="M72 112 C72 146, 266 146, 266 116" marker-end="url(#walk-arrow)"/>
       <text class="dg-edge-label" x="166" y="152" text-anchor="middle">1</text>
       <text class="dg-edge-label" x="24" y="184">1. the compare spawns a walk-on record into list 0; its first slice</text>
-      <text class="dg-edge-label" x="24" y="200">runs this pass, before any placement's driver: a lock it raises stands them</text>
+      <text class="dg-edge-label" x="24" y="200">runs this pass, before any placement's driver: a lock it sets stops them</text>
       <path class="dg-edge" d="M388 112 C388 146, 296 146, 296 116" marker-end="url(#walk-arrow)"/>
       <text class="dg-edge-label" x="342" y="152" text-anchor="middle">2</text>
       <text class="dg-edge-label" x="24" y="226">2. the driver writes Done (0x8007B450 = 1) behind the records, so a record</text>
       <text class="dg-edge-label" x="24" y="242">parked on op 0x49 reads it on the next pass and leaves the op there</text>
       <text class="dg-edge-label" x="24" y="284">grade: disassembly (walk order, list membership) + capture (bubu1 P2[1], the cutscene films)</text>
     </svg>
-    <figcaption>A node's position in the walk decides when it sees another node's write. A record spawned by the player's tile compare runs ahead of every placement in the same pass. The submode driver runs after the records, so a parked record reads its retire a pass late. The port keeps both: the placements' streams wait for a spawning crossing's first slice (<code>World::walk_on_spawn_due</code>), and the op <code>0x49</code> park stays Armed for the pass in which its screen retires (<code>SubmodeScreen::retired_this_pass</code>).</figcaption>
+    <figcaption>A node's position in the walk decides when it sees another node's write. A record spawned by the player's tile compare runs before every placement in the same pass. The submode driver runs after the records, so a waiting record sees that a screen has closed one pass late. The port reproduces both: the placements' streams wait for the first slice of a record spawned by a tile crossing (<code>World::walk_on_spawn_due</code>), and the op <code>0x49</code> wait stays Armed for the pass in which its screen closes (<code>SubmodeScreen::retired_this_pass</code>).</figcaption>
   </figure>
   <ol class="dg-alt-narrow">
-    <li>List 0 runs first: the player's tick, the camera and script handlers, every record context, and behind the records the submode driver <code>FUN_801F159C</code>.</li>
+    <li>List 0 runs first: the player's tick, the camera and script handlers, every record context, and after the records the submode driver <code>FUN_801F159C</code>.</li>
     <li>Then the effect parts on list 1, list 3, and the placements on list 2.</li>
-    <li>A walk-on record the player's tile compare spawns takes its first slice in that pass, ahead of every placement's driver.</li>
-    <li>The submode driver writes Done behind the records, so a record parked on op <code>0x49</code> reads it on the next pass. A talk runs from its placement&rsquo;s node on a later list and reads it on the same one.</li>
+    <li>A walk-on record spawned by the player's tile compare takes its first slice in that pass, before every placement's driver.</li>
+    <li>The submode driver writes Done after the records have run, so a record waiting on op <code>0x49</code> reads it on the next pass. A talk runs from its placement's node on a later list and reads it in the same pass.</li>
   </ol>
 
   <h3 id="a-touchs-first-slice">Touch input</h3>
   <dl class="rpe">
-    <dt class="rpe-retail">Retail</dt><dd>A touched record reads the pad word of the pass that posted the touch. The player's tick posts it, and the touched record's context runs later in the same walk of the actor lists, so its first slice reads the pass's own held word <code>_DAT_8007B850</code>. <code>town01</code> P2[12] tests it first (<code>42 01 00 05 00</code>, Down, and hops off the ledge).</dd>
-    <dt class="rpe-port">Port</dt><dd>The port runs that slice a tick after the touch, when the pad can have changed, so the record carries the touch tick's pad (<code>CutsceneTimeline::touch_pad</code>) into its first slice.</dd>
+    <dt class="rpe-retail">Retail</dt><dd>A touched record reads the pad word of the pass that posted the touch. The player's tick posts it, and the touched record's context runs later in the same walk of the actor lists, so its first slice reads the held buttons of the same pass, <code>_DAT_8007B850</code>. <code>town01</code> P2[12] tests it first (<code>42 01 00 05 00</code>, Down) and makes the player hop off the ledge.</dd>
+    <dt class="rpe-port">Port</dt><dd>The port runs that slice a tick after the touch, when the pad can have changed, so the record keeps the pad state of the touch tick (<code>CutsceneTimeline::touch_pad</code>) for its first slice.</dd>
   </dl>
-  <p>A touched record's poke of the player's clip (<code>A2 F8 &lt;id&gt;</code>) binds and steps it in the op's own consumer call (<code>jal 0x800204F8</code> at <code>0x801DEAB4</code>), after the player's tick has run in that walk, so the clip takes exactly one step on the op's frame.</p>
-  <p><code>retock</code>'s innkeeper nods the player with <code>A2 F8 04</code>: retail's cursor reads <code>16</code> on that frame and the record's <code>AD F8 08</code> spin releases <code>14</code> vsyncs later. The talk runner steps the bound cursor and the drawn clip at the op.</p>
+  <p>When a touched record changes the player's clip (<code>A2 F8 &lt;id&gt;</code>), the clip is bound and stepped in the op's own consumer call (<code>jal 0x800204F8</code> at <code>0x801DEAB4</code>), after the player's tick has run in that walk, so the clip takes exactly one step on the op's frame.</p>
+  <p><code>retock</code>'s innkeeper makes the player nod with <code>A2 F8 04</code>: retail's cursor reads <code>16</code> on that frame and the record's <code>AD F8 08</code> wait ends <code>14</code> vsyncs later. The talk runner steps the bound cursor and the drawn clip at the op.</p>
   <h3 id="a-touchs-first-slice-actors">Actors engaged during the first slice</h3>
-  <p>A spawned record&rsquo;s first slice runs early in the walk, so an actor that it animates or places still takes its own tick in the same pass.</p>
+  <p>A spawned record's first slice runs early in the pass, so an actor that it animates or places still gets its own tick in the same pass.</p>
   <details class="disclosure">
     <summary>The clip steps that this produces, in retail and in the port</summary>
     <div class="disclosure-body">
   <dl class="rpe">
-    <dt class="rpe-retail">Retail</dt><dd>Every actor that a spawned record's first slice binds or starts still takes its own tick in that pass.<ul class="bullets"><li>The record links into list <code>0x8007C34C</code>, which the walk runs ahead of the placements (<code>_DAT_8007C354</code>) and the placed objects.</li><li>The clip consumer <code>FUN_800204F8</code> re-points a new clip and steps it in the same call (<code>0x80020584..0x80020690</code>); the <code>4C 51</code> seat calls it (<code>0x801E1A98</code>) before <code>FUN_801D81E0</code> relinks the actor to the list's tail, so a seated actor's first frame shows two steps of its new clip.</li><li><code>town01</code> P2[4]'s <code>CC 46 51 ..</code> reads cursor <code>32</code> on retail's first frame, and its release of Vahn's front door puts the door's first step in the same pass, which times the record's <code>AD 00 08</code> spin on the door's end latch.</li></ul></dd>
-    <dt class="rpe-port">Port</dt><dd>The walk-on record's first slice runs after the world's frame, past its clip ticks (<code>World::step_walk_on_first_slice</code>). A placement whose clip the slice binds takes the bind's step at the op. Its tick for the frame runs when the slice ends under the control word the slice left; a placed object the slice releases or binds takes its tick there too (<code>World::tick_late_started_props</code>). A record op <code>44</code> spawns is treated the same way in the frame that spawns it (<code>World::step_last_helper_in_spawn_pass</code>).</dd>
+    <dt class="rpe-retail">Retail</dt><dd>Every actor that a spawned record's first slice binds or starts still gets its own tick in that pass.<ul class="bullets"><li>The record is linked into list <code>0x8007C34C</code>, which runs before the placements (<code>_DAT_8007C354</code>) and the placed objects.</li><li>The clip consumer <code>FUN_800204F8</code> re-points a new clip and steps it in the same call (<code>0x80020584..0x80020690</code>); the <code>4C 51</code> op calls it (<code>0x801E1A98</code>) before <code>FUN_801D81E0</code> moves the actor to the end of the list, so the first frame of an actor placed this way shows two steps of its new clip.</li><li><code>town01</code> P2[4]'s <code>CC 46 51 ..</code> reads cursor <code>32</code> on retail's first frame, and because it releases Vahn's front door, the door takes its first step in the same pass. This sets the length of the record's <code>AD 00 08</code> wait for the door to finish.</li></ul></dd>
+    <dt class="rpe-port">Port</dt><dd>The walk-on record's first slice runs after the world's frame and its clip ticks (<code>World::step_walk_on_first_slice</code>). When the slice binds a placement's clip, the clip takes the step that belongs to the bind at the op. The placement's tick for the frame runs when the slice ends, with the control word the slice left. A placed object that the slice releases or binds also takes its tick there (<code>World::tick_late_started_props</code>). A record spawned by op <code>44</code> is treated the same way in the frame that spawns it (<code>World::step_last_helper_in_spawn_pass</code>).</dd>
   </dl>
     </div>
   </details>
@@ -233,7 +233,7 @@
 
 <section class="doc-section" id="scene-load" data-doc="-">
   <h2>Scripts at scene load</h2>
-  <p>Scripts also run once while a scene is loading, before anything is drawn. A script whose first byte is <code>24</code> or <code>25</code> begins with a <em>spawn section</em>: the instructions up to its first executed <code>21</code>. The loader runs that section straight away, so a script can move its actor, hide it or start the music before the first frame.</p>
+  <p>Scripts also run once while a scene is loading, before anything is drawn. A script whose first byte is <code>24</code> or <code>25</code> begins with a <em>spawn section</em>: the instructions up to its first executed <code>21</code>. The loader runs that section immediately, so a script can move its actor, hide it or start the music before the first frame.</p>
   <ol class="seq">
     <li><strong>Placements.</strong> <code>FUN_8003A1E4</code> spawns each one and runs its spawn section, if the scene&rsquo;s script file was loaded on this entry.</li>
     <li><strong>Placed objects.</strong> <code>FUN_8003A55C</code> binds the doors and props.</li>
@@ -242,54 +242,54 @@
   </ol>
   <h3 id="the-system-script-install-slice">System script at scene load</h3>
   <p>The <strong>scene system script</strong> (the per-scene <code>P1[0]</code>, context id <code>0xFB</code>) runs as an ordinary context, and also runs a slice during the scene load. <code>FUN_8003AB2C</code> allocates its context at scene load, sets <code>ctx[+0x90]</code> to the record's script start and <code>ctx[+0x9E]</code> to its first opcode, and then runs the same three-condition loop inline.</p>
-  <p>A scene's whole entry prologue therefore executes inside the load frame, and its per-frame body (the tail that jumps back over a <code>0x21</code>) executes once per frame after that.</p>
-  <p>The install slice carries one extra gate the per-frame runner does not. <code>0x8003AD18</code> enters the loop only when that first opcode is <code>0x24</code> or <code>0x25</code>, so a record opening on anything else runs no load-frame slice at all.</p>
-  <p><code>town01</code>'s system script is a readable example:</p>
+  <p>All of a scene's entry prologue therefore runs in the load frame, and its per-frame body (the tail that jumps back over a <code>0x21</code>) runs once per frame after that.</p>
+  <p>The install slice has one condition that the per-frame runner does not have. <code>0x8003AD18</code> enters the loop only when that first opcode is <code>0x24</code> or <code>0x25</code>, so a record that starts with any other byte runs no slice in the load frame.</p>
+  <p><code>town01</code>'s system script is a clear example:</p>
   <ul class="bullets">
     <li>The prologue starts BGM 2016, clears the two story-flag banks, and 32 instructions later stops the BGM again on a first visit, all before anything is drawn.</li>
-    <li>The body that follows is a 20-instruction loop of player bbox tests choosing the scene's camera parameters.</li>
+    <li>The body that follows is a 20-instruction loop that tests which box the player is in and chooses the camera parameters.</li>
   </ul>
   <p>Stepping the system script one instruction per frame would therefore be wrong in both cases: the track would be audible, and the camera zones would update at 3 Hz. Port: <code>World::step_field_frame_slice</code>.</p>
 
   <h3 id="the-install-slice-comes-first">Install slice order</h3>
-  <p>The install slice has the same three stops as an ordinary slice. It runs after the player is seated, so its position tests read the arrival tile.</p>
+  <p>The install slice has the same three stops as an ordinary slice. It runs after the player is placed, so its position tests read the arrival tile.</p>
   <details class="disclosure">
     <summary>Call order, addresses and the port&rsquo;s timing</summary>
     <div class="disclosure-body">
-  <p>When the scene loads, <code>FUN_8003AB2C</code> runs <code>P1[0]</code> straight through the dispatcher, only when its first byte is <code>0x24</code> / <code>0x25</code>. It leaves on one of three conditions:</p>
+  <p>When the scene loads, <code>FUN_8003AB2C</code> runs <code>P1[0]</code> through the dispatcher, but only when its first byte is <code>0x24</code> / <code>0x25</code>. It stops on one of three conditions:</p>
   <ul class="bullets">
     <li>after the op it ran was <code>0x21</code> (<code>0x8003AD58</code>);</li>
     <li>on a PC that did not move (<code>0x8003AD68</code>);</li>
     <li>on a text byte (<code>0x8003AD84</code>).</li>
   </ul>
-  <p>The loader <code>FUN_8003AEB0</code> calls it (<code>0x8003BAD8</code>) after the spawn loop, the object binds and the player's entry seat (<code>0x8003BAA4..0x8003BAC4</code>, from <code>_DAT_80073EF4</code> / <code>_DAT_80073EF8</code>). The slice's <code>CD F8</code> box tests therefore read the arrival position.</p>
-  <p>Everything after that <code>0x21</code> waits for the state machine's passes: an entry's per-frame body, the region selector <code>0x19B..0x1AA</code>, an op-<code>0x44</code> spawn placed in the body. The first frame runs the script's second pass.</p>
+  <p>The loader <code>FUN_8003AEB0</code> calls it (<code>0x8003BAD8</code>) after the spawn loop, the object binds and the placing of the player (<code>0x8003BAA4..0x8003BAC4</code>, from <code>_DAT_80073EF4</code> / <code>_DAT_80073EF8</code>). The slice's <code>CD F8</code> box tests therefore read the arrival position.</p>
+  <p>Everything after that <code>0x21</code> runs in later passes of the state machine: an entry's per-frame body, the region selector <code>0x19B..0x1AA</code>, an op-<code>0x44</code> spawn placed in the body. The first frame runs the script's second pass.</p>
   <dl class="rpe">
     <dt class="rpe-retail">Retail</dt><dd>The install slice runs inside the load, and the first frame's system pass is the script's second.</dd>
-    <dt class="rpe-port">Port</dt><dd>The engine's scene entry hands the world on to its host's staging (the live loop, a card load's hydration, a door's seat) before anything ticks.<ul class="bullets"><li>The slice therefore runs at the head of the first tick (<code>World::run_entry_script_install_slice</code>, from <code>World::step_install_slice_ahead_of_records</code>), ahead of the records and the player tick, and that tick's own system pass is the script's second, as retail's first frame is.</li><li>If it were that tick's only pass, the engine would be one pass behind retail for the whole visit.</li></ul></dd>
-    <dt class="rpe-evidence">Evidence</dt><dd><code>balden</code>'s slice seats <code>P1[62]</code> at tile <code>(10, 105)</code> (<code>A3 55 0A 69</code>, <code>+0x1A8</code>) and sets <code>0x5B3</code> (<code>55 B3</code>, <code>+0x1F5</code>).</dd>
+    <dt class="rpe-port">Port</dt><dd>In the port, the host sets up the world after the scene entry and before the first tick (the live loop, the state restored from a memory card, the position at a door).<ul class="bullets"><li>The slice therefore runs at the head of the first tick (<code>World::run_entry_script_install_slice</code>, from <code>World::step_install_slice_ahead_of_records</code>), before the records and the player tick. That tick's own system pass is the script's second, as in the first frame of retail.</li><li>If it were that tick's only pass, the engine would be one pass behind retail for the whole visit.</li></ul></dd>
+    <dt class="rpe-evidence">Evidence</dt><dd><code>balden</code>'s slice places <code>P1[62]</code> at tile <code>(10, 105)</code> (<code>A3 55 0A 69</code>, <code>+0x1A8</code>) and sets <code>0x5B3</code> (<code>55 B3</code>, <code>+0x1F5</code>).</dd>
   </dl>
-  <p>The three opening legs install their cutscene records at scene entry, so <code>World::pre_run_entry_script</code> runs those legs' passes in the load frame up to the one that spawns the record. <code>opdeene</code> ends at PC <code>0x99</code>, as the <code>s1_newgame_field</code> capture does.</p>
+  <p>The three scenes of the opening install their cutscene records at scene entry, so <code>World::pre_run_entry_script</code> runs their passes in the load frame up to the one that spawns the record. <code>opdeene</code> ends at PC <code>0x99</code>, as the <code>s1_newgame_field</code> capture does.</p>
     </div>
   </details>
   <h3 id="flag-dispatched-spawns">Spawn sections that move an actor</h3>
-  <p>An actor can be moved by its spawn section before the first frame draws. The same install slice runs over every <strong>placement</strong> record (<code>FUN_8003A1E4</code>, with the same <code>0x24</code>/<code>0x25</code> first-opcode gate). A spawn prologue's <code>SysFlag.Test</code> chain picks an arm, and an arm ending in an own-context move (<code>0x4C 0x51</code> NPC run, or a bare <code>0x23</code>) teleports the actor off its header tile.</p>
-  <p>The header tile of such a <strong>flag-dispatched spawn</strong> is only a staging square. town01 places its two running kids on the standing kids' tiles and immediately sends them across town, and parks its dev flag-controller record the same way.</p>
+  <p>An actor can be moved by its spawn section before the first frame draws. The same kind of install slice runs for every <strong>placement</strong> record (<code>FUN_8003A1E4</code>, with the same <code>0x24</code>/<code>0x25</code> condition on the first opcode). A chain of <code>SysFlag.Test</code> ops in the prologue selects a branch, and a branch ending in a move of its own context (<code>0x4C 0x51</code> NPC run, or a bare <code>0x23</code>) teleports the actor off its header tile.</p>
+  <p>The header tile of such a <strong>flag-dispatched spawn</strong> is only a temporary position. town01 places its two running children on the tiles of the standing children and immediately sends them across town. It moves its developer flag-controller record off the map in the same way.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">Header tiles without the pre-run</p>
-    <p>A consumer that reads the header tile without the pre-run draws pairs of actors on one tile, and dev records that retail never shows.</p>
+    <p>A consumer that reads the header tile without the pre-run draws pairs of actors on one tile, and developer records that retail never shows.</p>
   </aside>
-  <p class="provenance">Static resolver (branch-following, cold or supplied flags): <code>man_field_scripts::placement_spawn_relocation</code>, applied by <code>npc_catalog</code>; roster pinned against a live fresh-game capture's actor list (<code>_DAT_8007C354</code>).</p>
+  <p class="provenance">Static resolver (branch-following, cold or supplied flags): <code>man_field_scripts::placement_spawn_relocation</code>, applied by <code>npc_catalog</code>; the result is checked against the actor list of a live capture of a new game (<code>_DAT_8007C354</code>).</p>
 
   <h3 id="a-spawn-section-can-end-in-a-compass-walk">Spawn sections that end in a walk</h3>
-  <p>A spawn section that contains a walk runs on into the ops after it. The <code>0x37</code> / <code>0x41</code> arm halts the context and stores the op at <code>+0x94</code>, but it returns the PC past the op. The load slice stops only on an executed <code>0x21</code>, an unmoved PC or a sub-<code>0x20</code> byte (<code>0x8003A4C4..0x8003A4F4</code>).</p>
-  <p>The walk kernel then performs the walk. <code>FUN_8003BC08</code> runs <code>FUN_8003774C</code> on every tick the halt bit is set, and the landing clears it.</p>
-  <p>Shop and counter staff use this to stand on a tile corner the <code>0x23</code> grid cannot name. <code>dolk</code> <code>P1[21]</code> is:</p>
+  <p>A spawn section that contains a walk continues with the ops after it. The <code>0x37</code> / <code>0x41</code> handler halts the context and stores the op at <code>+0x94</code>, but it returns the PC past the op. The load slice stops only on an executed <code>0x21</code>, an unmoved PC or a sub-<code>0x20</code> byte (<code>0x8003A4C4..0x8003A4F4</code>).</p>
+  <p>The walk kernel then performs the walk. <code>FUN_8003BC08</code> runs <code>FUN_8003774C</code> on every tick the halt bit is set, and the end of the walk clears it.</p>
+  <p>Shop and counter staff use this to stand between tiles, at positions that op <code>0x23</code> cannot express. <code>dolk</code> <code>P1[21]</code> is:</p>
   <table class="data-table compact narrow">
     <thead><tr><th>Bytes</th><th>Effect</th></tr></thead>
     <tbody>
       <tr><td><code>25</code></td><td>Spawn-section marker</td></tr>
-      <tr><td><code>23 64 4D</code></td><td>Seated on tile <code>(100, 77)</code> at <code>(12864, 9920)</code></td></tr>
+      <tr><td><code>23 64 4D</code></td><td>Placed on tile <code>(100, 77)</code> at <code>(12864, 9920)</code></td></tr>
       <tr><td><code>41 06 01</code></td><td><code>0x40</code> units along <code>+X</code>, to <code>(12928, 9920)</code></td></tr>
       <tr><td><code>38 80 00</code></td><td>Turned to compass index <code>0</code></td></tr>
     </tbody>
@@ -297,27 +297,27 @@
   <details class="disclosure">
     <summary>More scenes, and the same walk inside a talk</summary>
     <div class="disclosure-body">
-  <p>The ropeway's two shopkeepers (<code>41 05 01</code>, <code>+X +Z</code>) and <code>izumi</code> <code>P1[1]</code> (<code>41 01 01</code> from its header tile, <code>-X -Z</code>) do the same. Retail RAM holds each node on the walked position with <code>+0x8C</code> / <code>+0x8D</code> still on the seat tile.</p>
-  <p>A parked placement's walk lands it one step short of the park seat. <code>town01</code> <code>P1[36]</code> parks on <code>4C 51 7F 7F</code> and then runs <code>41 00 01</code>, so retail holds it at <code>(16320, 16256)</code>.</p>
-  <p>A talk record's own walk is the same kind of leg on the talker, but there the record does wait. The dispatcher refuses an extended op whose resolved target carries <code>0x400</code> (<code>0x801DE90C..0x801DE944</code>; a plain op branches past the test at <code>0x801DE88C</code>), so the talk's next op on itself waits until the kernel lands it. <code>tunnelc</code> <code>P1[4]</code>, Xain's <code>41 07 C1</code>, is an example.</p>
-  <p>Port: the pre-run and the talk runner arm the leg (<code>FieldNpcState::glide_legs</code>), <code>World::tick_field_npc_face_legs</code> steps it, and a talk holds on <code>InlineDialogue::own_turn</code> until it lands.</p>
+  <p>The ropeway's two shopkeepers (<code>41 05 01</code>, <code>+X +Z</code>) and <code>izumi</code> <code>P1[1]</code> (<code>41 01 01</code> from its header tile, <code>-X -Z</code>) do the same. In retail RAM each node is at the walked position while <code>+0x8C</code> / <code>+0x8D</code> still contain the original tile.</p>
+  <p>A placement that is moved off the map and then walks ends up one step away from the off-map tile. <code>town01</code> <code>P1[36]</code> goes to <code>4C 51 7F 7F</code> and then runs <code>41 00 01</code>, so in retail it is at <code>(16320, 16256)</code>.</p>
+  <p>A walk in a talk record works the same way on the talker, but there the record does wait. The dispatcher refuses an extended op whose target has <code>0x400</code> set (<code>0x801DE90C..0x801DE944</code>; a plain op branches past the test at <code>0x801DE88C</code>), so the talk's next op on itself waits until the kernel has finished the walk. <code>tunnelc</code> <code>P1[4]</code>, Xain's <code>41 07 C1</code>, is an example.</p>
+  <p>Port: the pre-run and the talk runner start the walk (<code>FieldNpcState::glide_legs</code>), <code>World::tick_field_npc_face_legs</code> steps it, and a talk waits on <code>InlineDialogue::own_turn</code> until it ends.</p>
     </div>
   </details>
   <h3 id="the-spawn-bracket">Spawn bracket</h3>
   <p>The halted-target test is suspended while placements are being spawned. It reads the scene word <code>*(_DAT_801C6EA4) + 8</code> before the caller's id (<code>0x801DE920..0x801DE930</code>) and lets the op through while that word is non-zero. This page calls the word the <em>spawn bracket</em>.</p>
   <ul class="bullets">
-    <li><code>FUN_8003AEB0</code> holds it at <code>1</code> around the whole spawn loop and the object binds (raised at <code>0x8003B73C</code>, dropped at <code>0x8003B928</code>).</li>
-    <li>Op <code>4C D2</code>'s respawn and op <code>4C C3</code>'s re-seat raise it the same way.</li>
+    <li><code>FUN_8003AEB0</code> keeps it at <code>1</code> during the whole spawn loop and the object binds (set at <code>0x8003B73C</code>, cleared at <code>0x8003B928</code>).</li>
+    <li>The respawn of op <code>4C D2</code> and the repositioning of op <code>4C C3</code> set it in the same way.</li>
   </ul>
-  <p><code>suimon</code>'s Water Gate Controller (<code>P1[4]</code>) depends on it. Its spawn section is <code>41 05 01</code>, then <code>CC 0E 40 00 00 00 00</code> (render scale <code>0</code>) and <code>B1 0E 15</code> (no drop shadow) on its own id, then the <code>0x21</code> that ends the slice in front of the talk text at <code>+0x28</code>. A retail capture of the scene shows no figure at the controller.</p>
-  <p class="provenance">Port: <code>FieldHaltHost::spawn_bracket</code>, up while <code>entry_prerun</code> or <code>object_prerun</code> is; disc-gated in <code>engine-scene-host/tests/suimon_controller_disc.rs</code>.</p>
+  <p><code>suimon</code>'s Water Gate Controller (<code>P1[4]</code>) depends on this. Its spawn section is <code>41 05 01</code>, then <code>CC 0E 40 00 00 00 00</code> (render scale <code>0</code>) and <code>B1 0E 15</code> (no drop shadow) on its own id, then the <code>0x21</code> that ends the slice before the talk text at <code>+0x28</code>. A retail capture of the scene shows no figure at the controller.</p>
+  <p class="provenance">Port: <code>FieldHaltHost::spawn_bracket</code>, set while <code>entry_prerun</code> or <code>object_prerun</code> is set; disc-gated test in <code>engine-scene-host/tests/suimon_controller_disc.rs</code>.</p>
   <details class="disclosure">
     <summary>Two other spawn sections that depend on it</summary>
     <div class="disclosure-body">
-  <p>Two other spawn sections on the disc target their own halted actor inside the bracket. Both reach the state a later frame would have given them:</p>
+  <p>Two other spawn sections on the disc act on their own halted actor inside the bracket. The result is the same as if the ops had run in a later frame:</p>
   <dl class="kv stack terms">
-    <dt><code>jagaroom</code>'s six statue triggers (<code>P1[2..=7]</code>)</dt><dd>They seat themselves with a run-to-tile, aim the halt-acquire at their own id (<code>CC &lt;self&gt; 85 00 00 26</code>, facing flat <code>0x26</code>) and raise their no-shadow bit (<code>B1 &lt;self&gt; 15</code>). The capture <code>jagaroom_field_door_hop</code> holds all six with <code>+0x10</code> bits 21 and 22 up, the halt down, each heading the bearing to that figure (<code>engine-scene-host/tests/jagaroom_statue_spawn_disc.rs</code>).</dd>
-    <dt><code>geremi</code> <code>P1[58]</code></dt><dd>With <code>0x1C3</code> up, it steps a compass leg (<code>41 02 01</code>) and then clears its party-bank bit and binds scene clip <code>31</code> on its own id.</dd>
+    <dt><code>jagaroom</code>'s six statue triggers (<code>P1[2..=7]</code>)</dt><dd>They place themselves with a run-to-tile, use the halt-acquire on their own id (<code>CC &lt;self&gt; 85 00 00 26</code>, facing flat <code>0x26</code>) and set their no-shadow bit (<code>B1 &lt;self&gt; 15</code>). The capture <code>jagaroom_field_door_hop</code> shows all six with <code>+0x10</code> bits 21 and 22 set and the halt bit clear, each facing that figure (<code>engine-scene-host/tests/jagaroom_statue_spawn_disc.rs</code>).</dd>
+    <dt><code>geremi</code> <code>P1[58]</code></dt><dd>With <code>0x1C3</code> set, it takes a compass step (<code>41 02 01</code>) and then clears its party-bank bit and binds scene clip <code>31</code> on its own id.</dd>
   </dl>
   <p>A sweep of every scene's entry under five flag sets finds no fourth record.</p>
     </div>
@@ -328,12 +328,12 @@
     <li>When it is zero, <code>FUN_8003AEB0</code> skips the <code>FUN_8003A1E4</code> loop at <code>0x8003B8A0</code>.</li>
     <li>The scene system script (<code>FUN_8003AB2C</code>, <code>0x8003BAD8</code>) and the object binds (<code>FUN_8003A55C</code>) run either way.</li>
   </ul>
-  <p>A spawn section's story-flag write therefore happens on every entry that loads the MAN, and not on a same-scene reload that keeps the MAN resident. Captures show both for <code>kor5</code>'s <code>P1[2]</code> <code>SET 0x619</code>: it is set at the card-boot entry, then cleared by <code>P2[4]</code> and never re-set across two post-battle reloads.</p>
+  <p>A spawn section's story-flag write therefore happens on every entry that loads the MAN, but not on a reload of the same scene that keeps the MAN in memory. Captures show both for <code>kor5</code>'s <code>P1[2]</code> <code>SET 0x619</code>: it is set at the card-boot entry, then cleared by <code>P2[4]</code> and not set again in two reloads after battles.</p>
 </section>
 
 <section class="doc-section" id="dispatch-at-a-glance">
   <h2>Dispatch of one instruction</h2>
-  <p>One call to <code>FUN_801DE840</code> executes one instruction and returns the new program counter (PC). The loop is in the caller: a <em>runner</em> re-enters the dispatcher until the script yields for the frame. In order, one instruction goes through these steps:</p>
+  <p>One call to <code>FUN_801DE840</code> executes one instruction and returns the new program counter (PC). The loop is in the caller. A <em>runner</em> calls the dispatcher repeatedly until the script stops for the frame. In order, one instruction goes through these steps:</p>
   <ol class="seq">
     <li><strong>Fetch.</strong> The runner takes its slice once per frame per context, and the dispatcher fetches the byte at <code>buffer + pc</code>.</li>
     <li><strong>Resolve the target</strong>, if bit <code>0x80</code> is set. The next byte is a target id, resolved by <code>FUN_8003C83C</code>.
@@ -343,9 +343,9 @@
         <li>Otherwise the op goes on to the decode with the target's context.</li>
       </ul>
     </li>
-    <li><strong>Decode <code>byte &amp; 0x7F</code>.</strong> <code>0x21..0x4F</code> selects an opcode arm, which may dispatch again on an operand. <code>0x5x</code> / <code>0x6x</code> / <code>0x7x</code> is the system-flag SET / CLEAR / TEST route.</li>
-    <li><strong>Leave or wait.</strong> An arm that completes returns <code>pc + width</code> or a jump target. It leaves through a shared epilogue, adding its own width to the PC register <code>s8</code>, usually in a branch-delay slot (<a href="script-vm-decoding.html#intra-function-label-catalogue">the label catalogue</a>). An arm that cannot complete, because of a busy flag, a walk in flight or a load that has not settled, returns the entry PC. There is no separate &ldquo;blocked&rdquo; state.</li>
-    <li><strong>Stop test.</strong> The runner ends the slice when the op was <code>0x21</code>, when the PC did not move, or when the next byte is below <code>0x20</code>. Otherwise it fetches again in the same frame. A yielded context resumes next frame.</li>
+    <li><strong>Decode <code>byte &amp; 0x7F</code>.</strong> <code>0x21..0x4F</code> selects the handler of an opcode, which may dispatch again on an operand. <code>0x5x</code> / <code>0x6x</code> / <code>0x7x</code> is the system-flag SET / CLEAR / TEST group.</li>
+    <li><strong>Leave or wait.</strong> A handler that completes returns <code>pc + width</code> or a jump target. It exits through a shared epilogue, adding its own width to the PC register <code>s8</code>, usually in a branch-delay slot (<a href="script-vm-decoding.html#intra-function-label-catalogue">the label catalogue</a>). A handler that cannot complete, because of a busy flag, an unfinished walk or an unfinished load, returns the entry PC. There is no separate &ldquo;blocked&rdquo; state.</li>
+    <li><strong>Stop test.</strong> The runner ends the slice when the op was <code>0x21</code>, when the PC did not move, or when the next byte is below <code>0x20</code>. Otherwise it fetches again in the same frame. The context resumes in the next frame.</li>
   </ol>
   <h3 id="function-signature">Dispatcher signature</h3>
   <pre><code>int FUN_801DE840(int buffer_base, int pc_offset, int ctx_ptr);</code></pre>
@@ -355,8 +355,8 @@
     <dt><code>ctx_ptr</code></dt><dd>The script execution context (<a href="script-vm-records.html#context-struct">the context record</a>).</dd>
   </dl>
   <h3 id="top-level-dispatch">Target prefix check</h3>
-  <p>Before the opcode switch, the dispatcher handles the extended form.</p>
-  <p>The high bit (<code>0x80</code>) of an opcode means "this instruction targets a different script context". <code>*(pbVar43+1)</code> is the script id, resolved through <code>func_0x8003C83C</code> to a context pointer. The original (caller's) context is preserved; the dispatch operates on the resolved one.</p>
+  <p>The dispatcher handles the extended form before the opcode switch.</p>
+  <p>The high bit (<code>0x80</code>) of an opcode means "this instruction targets a different script context". <code>*(pbVar43+1)</code> is the script id, resolved through <code>func_0x8003C83C</code> to a context pointer. The caller's context is kept, and the dispatch works on the resolved one.</p>
   <details class="disclosure">
     <summary>The check in the dump&rsquo;s own variable names</summary>
     <div class="disclosure-body">
@@ -399,10 +399,10 @@ switch (*pbVar43 &amp; 0x7f) {
       <tr><td>other</td><td>The id is a regular script-table index</td></tr>
     </tbody>
   </table>
-  <p>The port lifts this lookup into the host layer. The caller reads the target id with <code>legaia_engine_vm::field::peek_extended</code> and resolves it, with the special-case branches preserved, before calling <code>step</code> on the target's context. That keeps the VM borrow-free.</p>
+  <p>In the port the host layer does this lookup. The caller reads the target id with <code>legaia_engine_vm::field::peek_extended</code> and resolves it, including the special cases, before calling <code>step</code> on the target's context. The VM then needs no borrow of the actor list.</p>
   <h4 id="halt-test-reads-the-caller">Halt test</h4>
-  <p>The system script is exempt from the halt test. The test reads the caller's id: <code>lhu v1,0x50(s1)</code> at <code>0x801DE938</code>, where <code>s1</code> is the context the dispatcher was entered with. The scene's system script can therefore move an actor or write its flags during a walk, while any other record waits.</p>
-  <p><code>conc2</code>'s entry script uses this. It parks the plaza's light shaft (partition-0 record 11) with <code>A3 0B 7F 7F</code> while the shaft's bind-prologue compass walk (<code>37 02 01</code>) still holds <code>0x400</code>. Retail RAM holds the shaft at <code>(16192, 16320)</code>: it was parked and then walked its two steps. Port: <code>legaia_engine_vm::field::step_from_caller</code>.</p>
+  <p>The halt test does not apply to the system script. The test reads the caller's id: <code>lhu v1,0x50(s1)</code> at <code>0x801DE938</code>, where <code>s1</code> is the context the dispatcher was entered with. The scene's system script can therefore move an actor or write its flags during a walk, while any other record waits.</p>
+  <p><code>conc2</code>'s entry script uses this. It moves the plaza's light shaft (partition-0 record 11) off the map with <code>A3 0B 7F 7F</code> while the compass walk of the shaft's bind prologue (<code>37 02 01</code>) still has <code>0x400</code> set. In retail RAM the shaft is at <code>(16192, 16320)</code>: it was moved off the map and then walked its two steps. Port: <code>legaia_engine_vm::field::step_from_caller</code>.</p>
   <h4 id="a-target-with-no-context-waits">Missing targets</h4>
   <p>An op aimed at an actor that does not exist waits on its own PC. At scene load that includes every placement spawned after the calling script and every <code>.MAP</code> object, because the object sweep <code>FUN_8003A55C</code> runs after the placement loop. A spawn prologue that targets one of them ends its pre-run there. Port: the placement channel stepper in <code>World::pre_run_field_channel_prologues</code>.</p>
 </section>
@@ -426,18 +426,18 @@ switch (*pbVar43 &amp; 0x7f) {
     <dt>Slice</dt><dd>One script's share of a frame: the run of instructions it executes before something stops it.</dd>
     <dt>Vsync, game frame</dt><dd>A vsync is one screen refresh. A game frame is one pass of the game's frame loop, which spans two to four vsyncs (<a href="#a-frame-is-a-game-frame">details</a>).</dd>
   </dl>
-  <p>In the dispatcher's dump, <code>func_0x80xxxxxx</code> names are calls into the main executable <code>SCUS_942.54</code>, and <code>FUN_801xxxxx</code> names are sister functions inside the 0897 overlay. The function is 19 992 bytes: 4998 instructions, with 334 <code>jal</code> call sites over 93 distinct targets. It is one of the largest in the corpus; the dance overlay's <code>FUN_801F90DC</code> is larger, at 22 288 bytes.</p>
+  <p>In the dispatcher's dump, <code>func_0x80xxxxxx</code> names are calls into the main executable <code>SCUS_942.54</code>, and <code>FUN_801xxxxx</code> names are other functions in the 0897 overlay. The function is 19 992 bytes: 4998 instructions, with 334 <code>jal</code> call sites over 93 distinct targets. It is one of the largest in the game; the dance overlay's <code>FUN_801F90DC</code> is larger, at 22 288 bytes.</p>
 </section>
 
 <section class="doc-section" id="case-notes">
   <h2>Case notes</h2>
-  <p>Scenes that depend on the spawn rules above. They are useful as test cases for a decoder or a port. The scenes that depend on engagement and targets are on <a href="script-vm-engagement.html#engagement-case-notes">the engagement page</a>.</p>
+  <p>These scenes depend on the spawn rules above and are useful as test cases for a decoder or a port. The scenes that depend on engagement and targets are on <a href="script-vm-engagement.html#engagement-case-notes">the engagement page</a>.</p>
   <h3 id="case-spawn">Spawn sections</h3>
   <ul class="bullets">
     <li>Rim Elm places its two running children on the tiles of the standing children, and the spawn section's flag-chosen branch sends them across town before the first frame is drawn (<a href="#flag-dispatched-spawns">flag-dispatched spawns</a>).</li>
     <li>Drake Castle's vendors (<code>23 64 4D</code>, <code>41 06 01</code>) are placed on their tile and then step half a tile along <code>+X</code> to stand behind the counter (<a href="#a-spawn-section-can-end-in-a-compass-walk">the spawn-section walk</a>).</li>
     <li>The Water Gate Controller in <code>suimon</code> hides its own figure (render scale <code>0</code>, no drop shadow) directly after the walk that places it. This works only because of <a href="#the-spawn-bracket">the spawn bracket</a>, and a retail visit shows no figure at the controller.</li>
-    <li>Two other records on the disc need the spawn bracket. The six statue triggers in <code>jagaroom</code> place themselves, turn to face the figure they surround and drop their shadows inside the load, and a retail capture of the room holds all six that way. One Jeremi townsperson binds a gesture clip right after a half-tile step.</li>
+    <li>Two other scenes on the disc need the spawn bracket. The six statue triggers in <code>jagaroom</code> place themselves, turn to face the figure they surround and remove their shadows during the load, and a retail capture of the room shows all six in that state. One Jeremi townsperson binds a gesture clip right after a half-tile step.</li>
   </ul>
 </section>
 

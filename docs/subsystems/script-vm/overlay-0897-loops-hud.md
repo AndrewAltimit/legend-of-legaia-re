@@ -10,8 +10,7 @@ Part of [the field script VM](../script-vm.md): the actor-band command loops, th
 
 ### Entry addresses
 
-The body above is real code; the two
-entry points it is filed under are not.
+The code above is real, but the two addresses are not usable as entry points.
 
 - `0x801F71E0`: the field-overlay occupant carries its own
   `addiu sp,sp,-0x40` prologue, but in **PROT 0967** loaded at its own base
@@ -19,7 +18,7 @@ entry points it is filed under are not.
   routine, with the `lui`/`lw` halves of one address load straddling it (scope
   row `worklist_interior`;
   [`functions/battle.md`](../../reference/functions/battle.md#801f71e0-label)).
-  Neither reading generalises past its own image.
+  Each of these is true only for its own image.
 - `0x801F5748`: a phantom VA of PROT 0897's own `0x25000` over-read. File
   `+0x26F30` is PROT 0898's battle dispatcher `FUN_801D0748` printed at the
   field base (scope row `worklist_misbased_print`).
@@ -44,10 +43,8 @@ a caller that already set up the value), runs a reciprocal-multiply `÷10` loop
 (magic constant `0x66666667`, guarded by `break 0x1C00` / `0x1800` for the `÷0`
 and `INT_MIN / -1` cases), stores each `'0' + digit` byte into the stack buffer at
 `sp+0x18`, and bounds the loop by a global digit count (`*(int*)(t2 + 0x2B80)`).
-The tail ends `jal 0x8001AA68` - the block-copy that lands the finished string
-into the draw buffer. `801DA0F0` is the `j`-reached tail of the label-spread pass
-`801F07AC`; `801D9978` / `801D9804` are the same idiom reached from the
-number-draw arms. The classifier marks all three UNCERTAIN because the dumped
+The tail ends `jal 0x8001AA68` - the block copy that puts the finished string into the draw buffer. `801DA0F0` is the `j`-reached tail of the label-spread pass
+`801F07AC`; `801D9978` / `801D9804` use the same code and are reached from the number-draw branches. The classifier marks all three UNCERTAIN because the dumped
 window ends at the `jal` with no `jr ra` - the window is truncated, not the
 function. `see ghidra/scripts/funcs/overlay_0897_801da0f0.txt`.
 
@@ -118,11 +115,9 @@ index bound (46) and each pass walks records **43, 44 and 45** - three records,
 not forty-six.
 
 Read against that table's own field map the loop is a slide-in, not an
-initialiser: `+0x04` / `+0x0C` take the seat pair's y (`0xAA`), `+0x0A` re-parks
-seat B at x `0x148` (328, off the right edge), and `+0x02` - seat A's x -
+initialiser: `+0x04` / `+0x0C` take the seat pair's y (`0xAA`), `+0x0A` puts position B back at x `0x148` (328, off the right edge), and `+0x02` - seat A's x -
 receives whatever seat B's x was on the previous frame. The twelve sibling loops
-differ only in which of those halfwords they write, and one variant biases the
-captured value by `-0x140` instead of re-parking.
+differ only in which of those halfwords they write, and one variant adds `-0x140` to the captured value and does not move position B back.
 
 ## Party-roster panel renderers
 
@@ -164,20 +159,15 @@ stride-`0x414` walk and no number drawer. Its thirteen calls are the global
 ability bit-test `FUN_800431D0`, the icon sprite `FUN_8002C488`, and one GTE
 three-point transform `FUN_8005BA68`.
 
-It draws the small badge column that floats above the
-player's head while an accessory passive is active. Three stack points share
+It draws the small column of badges above the player's head while a passive effect of an accessory is active. Three stack points share
 the player's X (`+0x14`) and Z (`+0x18`) and lift Y (`+0x16`) by three
 fractions of the player's height half-word `+0x72` - `(h*13)>>9`, `h>>6` and
-`(h*43)>>10`. The trio goes through `FUN_8005BA68`, and the anchor retail uses
-afterwards is a **mixed** pair: the X of the first projected point and the Y of
-the third.
+`(h*43)>>10`. The three points go through `FUN_8005BA68`. The anchor that retail then uses combines two of them: the X of the first projected point and the Y of the third.
 
 Two groups hang off that anchor, neither table-driven - every bit and icon id
 is an immediate:
 
-- **Encounter badge.** Retail computes the *parity* of ability bits `0x3B`
-  (High Encounter) and `0x3C` (Low Encounter), not "either": both set draws
-  nothing, because the two accessories cancel. Plate icon `0x4A` at
+- **Encounter badge.** Retail computes the *parity* of ability bits `0x3B` (High Encounter) and `0x3C` (Low Encounter). If both are set, nothing is drawn, because the two accessories cancel. Plate icon `0x4A` at
   `x - 0x14`; chevron `0x4B` at `(x - 0x10, y - 8)` for `0x3B`, `0x4C` at
   `(x - 0x10, y + 0xA)` for `0x3C`; bit `0x3D` adds icon `0x4D` at `x - 0x1E`
   and independently forces the plate.

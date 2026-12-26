@@ -53,8 +53,7 @@ Three exits recur on this page:
 
 - **Advance** - the arm adds its width to the script cursor `s8` and returns
   (often with the `addiu` in a branch-delay slot, which the decompiled C hides).
-- **Halt at PC** - the arm returns the cursor unchanged, so the op re-runs next
-  frame. This is how a sub-op *waits*.
+- **Halt at PC** - the handler returns the cursor unchanged, so the op re-runs next frame. Sub-ops *wait* in this way.
 - **Halt-acquire** - the standard idiom for freezing another actor: on its
   predicate (`saved_pc != 0` or the target is the player, and not already
   halted or the scene busy) the arm writes the target's `+0x94` payload
@@ -258,7 +257,7 @@ Sub-table at `0x801CEF48`, indexed by `op0 & 0xF` under a `sltiu` bound of
 | 7 | `[4C 87]` | Retires every reflection controller. |
 | 9 | `[4C 89 lo hi]` | `_DAT_80073F00 = i16`, the dialog pager's **automatic press** - [below](#4c-89-the-dialog-auto-press). |
 | B | `[4C 8B spell skip:i16]` | "Does a present member know `spell`?": for each present member below character 3, the learned-spell list at record `+0x13C` (count) / `+0x13D` (ids) (`0x801E2320..0x801E23E4`). A hit takes the [relative skip](#the-relative-skip-exit), else PC += 5. |
-| C | `[4C 8C skip:i16]` | `ctx[+0x68]` zero takes the [relative skip](#the-relative-skip-exit) (`pc + 4 + skip - 2`), non-zero advances 4 (`0x801E23EC`). `+0x68` is the actor's clip cursor (`FUN_800204F8`), so the test reads "has its clip moved off frame 0"; the port reads it off the actor's clip state, the prop's or the placement's. |
+| C | `[4C 8C skip:i16]` | `ctx[+0x68]` zero takes the [relative skip](#the-relative-skip-exit) (`pc + 4 + skip - 2`), non-zero advances 4 (`0x801E23EC`). `+0x68` is the actor's clip cursor (`FUN_800204F8`), so the test means "has its clip moved past frame 0"; the port reads it from the clip state of the prop or placement. |
 | D | `[4C 8D char skill skip:i16]` | "Has character `char` learned art `skill`?": the displayed-skill list at record `+0x185` (count) / `+0x186` (ids) (`0x801E2404..0x801E2474`). A match takes the [relative skip](#the-relative-skip-exit) (`pc + 6 + skip - 2`); an empty list or no match advances 6 - there is no halt. `town0c`'s Tetsu (P1[4]) asks it before teaching an art. |
 
 The slot in sub-2 is a literal operand, not "every active member". It is the
@@ -548,12 +547,12 @@ On the disc:
 
 | Sub | Form | What it does |
 |---|---|---|
-| 0 | `[4C C0]` | [Clip-phase randomiser](#4c-c0-seats-the-clip-at-a-random-phase): with a move on `+0x5C`, bind it (`FUN_800204F8`) and seat the cursor at a random frame. |
+| 0 | `[4C C0]` | [Clip-phase randomiser](#4c-c0-seats-the-clip-at-a-random-phase): with a move on `+0x5C`, bind it (`FUN_800204F8`) and set the cursor to a random frame. |
 | 1 | `[4C C1]` | **Fog-region enable reset** - [below](#4c-c1-fog-region-enable-reset). PC += 2. |
 | 3 | `[4C C3]` | Script-table teleport + spawn-section re-run - [below](#4c-c3-script-table-teleport). |
-| 4 | `[4C C4 x z]` | Camera-zone query at an explicit tile: arm `0x801E2878`, `FUN_801DE3E0(x & 0x7F, z & 0x7F)`. Frames a shot from a region record the player is not standing in. |
-| 5 / 6 | `[4C C5\|C6 lo hi]` | Wait on system flag `lo hi` (`FUN_8003CE64`, the `0x7x` test): sub-5 holds until it is set (`0x801E2894` -> `0x801E2A10`), sub-6 until it is clear (`0x801E28B0` / `0x801E28C4`); then PC += 4. The shipped waits are on `0x0A`, `0x0B`, `0x556` and `0x557`, each flipped by a move-VM part the scene's stager table carries (`2F 1C` / `2F 1D`) - see [below](#the-system-flag-waits). |
-| 7 | `[4C C7 char art]` | **Teach a Hyper Art** (arm `0x801E28D4`): `FUN_800402F4(char + 0x0B, art, 0, 0)`, the applier's arts-book arm, inserting `art` into roster slot `char`'s displayed-skill list. PC += 4. Every carrier passes `char` 0..2 - the masters (`town0c`'s Tetsu behind a `4C 8D` test, `geremi`, `son`, `kor5`, ...) and Drake Castle's book (`dolk2`) - and follows it with the [`49 09` notice](script-vm/overlay-0897.md#sub-op-9-the-art-learned-notice). Port: `World::teach_hyper_art`. |
+| 4 | `[4C C4 x z]` | Camera-zone query at an explicit tile: arm `0x801E2878`, `FUN_801DE3E0(x & 0x7F, z & 0x7F)`. Uses the camera of a region in which the player is not standing. |
+| 5 / 6 | `[4C C5\|C6 lo hi]` | Wait on system flag `lo hi` (`FUN_8003CE64`, the `0x7x` test): sub-5 waits until it is set (`0x801E2894` -> `0x801E2A10`), sub-6 until it is clear (`0x801E28B0` / `0x801E28C4`); then PC += 4. The shipped waits are on `0x0A`, `0x0B`, `0x556` and `0x557`, each changed by a move-VM part in the scene's stager table (`2F 1C` / `2F 1D`) - see [below](#the-system-flag-waits). |
+| 7 | `[4C C7 char art]` | **Teach a Hyper Art** (arm `0x801E28D4`): `FUN_800402F4(char + 0x0B, art, 0, 0)`, the arts-book case of the applier, inserting `art` into roster slot `char`'s displayed-skill list. PC += 4. Every script that uses it passes `char` 0..2 - the masters (`town0c`'s Tetsu behind a `4C 8D` test, `geremi`, `son`, `kor5`, ...) and Drake Castle's book (`dolk2`) - and follows it with the [`49 09` notice](script-vm/overlay-0897.md#sub-op-9-the-art-learned-notice). Port: `World::teach_hyper_art`. |
 | 9 | `[4C C9]` | PC += 2 unless `_DAT_8007BAB8 != _DAT_8007BA9C`, then halts. |
 | A / B / C | `[4C CN slot lo hi]` | Slot-table set / add / subtract - [below](#4c-ca--cb--cc-script-counters). |
 | D | `[4C CD]` | [Camera-glide wait](#4c-cd-waits-for-the-camera-glide). |
@@ -718,15 +717,15 @@ Jump table at `0x801CEFC8`.
 | Sub | Form | What it does |
 |---|---|---|
 | 0 | `[4C D0 x_lo x_hi y_lo y_hi]` | Press-a-button prompt (`0x801E2AE4`): a new press (`_DAT_8007B874`) of confirm or cancel (`_DAT_800846D0 \| _DAT_800846D4`) advances 6; otherwise `FUN_8002B994(1, 1, x, y)` draws the selection cursor and the entry PC is restored. `town0c`'s lessons, `balden`, `jou`. |
-| 1 | `[4C D1 skip:i16]` | Gate on `FUN_8003CF04(_DAT_8007C34C, FUN_801DC0BC)` (`0x801E2B3C`): a live camera mover takes the [relative skip](#the-relative-skip-exit) `pc + 4 + skip - 2`; no mover, or a dead one, advances 4. No shipped script issues it. |
-| 2 | `[4C D2 channel]` | Resolve the channel via `FUN_8003C83C`; when nothing answers, spawn the placement through `FUN_8003A1E4` inside the `*(_DAT_801C6EA4) + 8` bracket. PC += 3 (arm `0x801E2B7C`). |
+| 1 | `[4C D1 skip:i16]` | Tests `FUN_8003CF04(_DAT_8007C34C, FUN_801DC0BC)` (`0x801E2B3C`): a live camera mover takes the [relative skip](#the-relative-skip-exit) `pc + 4 + skip - 2`; no mover, or a dead one, advances 4. No shipped script issues it. |
+| 2 | `[4C D2 channel]` | Resolve the channel via `FUN_8003C83C`; if there is no such actor, spawn the placement through `FUN_8003A1E4` inside the `*(_DAT_801C6EA4) + 8` bracket. PC += 3 (arm `0x801E2B7C`). |
 | 3 | 14 bytes | `SCHEDULE_TIMED_FLAGS` - [below](#4c-d3-the-timed-flag-scheduler). |
 | 4 / 5 | `[4C D4\|D5 x_lo x_hi y_lo y_hi]` | [VRAM STP-bit set / clear](#0x4c-nibble-d-sub-4--sub-5---vram-stp-bit-setclear). |
 | 6 | `[4C D6 b1]` | `ctx.field_74`: `b1 == 4` clears the top bit only, else sets `0x80000000` and shifts `b1` into the top byte - the draw's primitive flags, semi-transparency in ABR `b1` ([below](#4c-d6-the-draws-primitive-flags)). PC += 3 (arm `0x801E2D64`). |
 | 7 | `[4C D7]` | Retire every cutscene camera mover `FUN_801DC0BC` on actor list 0 via `FUN_8003CF40`; PC += 2 (arm `0x801E2DB4`). |
 | 8 | 9 bytes | Synchronous morph-actor spawn - [below](#what-the-0x4c-0xd8-spawner-builds). |
-| 9 | `[4C D9 v:i16]` | Raise the height law: `+0x10 \|= 0x20000000`, `+0x8E = v` (`9999` takes the live `-(+0x16)`), `+0x16 = -v`; PC += 4 (`0x801E2E28..0x801E2E6C`). |
-| A | `[4C DA]` | Drop the height law: clear `0x20000000` and snap `+0x16` to the floor sample `FUN_80019278`; PC += 2 (`0x801E2E70..0x801E2E94`). |
+| 9 | `[4C D9 v:i16]` | Hold the actor's height: `+0x10 \|= 0x20000000`, `+0x8E = v` (`9999` takes the live `-(+0x16)`), `+0x16 = -v`; PC += 4 (`0x801E2E28..0x801E2E6C`). |
+| A | `[4C DA]` | Release the height: clear `0x20000000` and snap `+0x16` to the floor sample `FUN_80019278`; PC += 2 (`0x801E2E70..0x801E2E94`). |
 | B | 13 bytes | Calls `FUN_801E57F0(operand)`, then PC += 13 (`LAB_801E2EA0`). |
 | C / E | `[4C DC\|DE needle skip:i16]` (5 bytes) | "Does the party hold `needle`?" Sub-C searches the bag's active window (`FUN_80042EE0`), then the eight equipment bytes (`+0x196..+0x19D`) of each present member's record; sub-E reads the equipment alone. A hit takes the [relative skip](#the-relative-skip-exit) `pc + 5 + skip - 2`, a miss advances 5. |
 
@@ -963,8 +962,8 @@ stride, walking successive `vdf_idx` values.
 
 | Sub | Form | What it does |
 |---|---|---|
-| 0 | `[4C E0 b1]` | Reading-box format: `b1 == 0` raises the instant-page latch `DAT_801F2744` (the pager's next page load enters every line at once and waits, `0x801D8798..0x801D88C4`), `b1 < 100` sets the row capacity `DAT_801F2740` (the pager's resets store `3`), `b1 >= 100` writes the option-cursor preset `picker[+0xE] = b1 - 100`, which the next line load copies into the cursor ([mes.md](../formats/mes.md#the-option-cursor)). PC += 3 on every path (`0x801E306C` exits through the `0x801E00B8` `+3` entry). `izumi`'s help pages issue `4C E0 00` / `4C E0 0C` before each page: twelve-row boxes, loaded whole. Port: `DialogState::window_rows` / `window_instant` / `picker_cursor_preset`, handed to the next box by `World::apply_dialog_window_format`. |
-| 1 | variable | **Text balloon spawn** - the field VM's most visible opcode, alongside [`crates/mes`](../formats/mes.md). PC = `pc + 3 + packet_length(operand+1)` ([`packet_length`](script-vm.md#helper-functions)). |
+| 0 | `[4C E0 b1]` | Reading-box format: `b1 == 0` sets the instant-page latch `DAT_801F2744` (the pager's next page load enters every line at once and waits, `0x801D8798..0x801D88C4`), `b1 < 100` sets the row capacity `DAT_801F2740` (the pager's resets store `3`), `b1 >= 100` writes the option-cursor preset `picker[+0xE] = b1 - 100`, which the next line load copies into the cursor ([mes.md](../formats/mes.md#the-option-cursor)). PC += 3 on every path (`0x801E306C` exits through the `0x801E00B8` `+3` entry). `izumi`'s help pages issue `4C E0 00` / `4C E0 0C` before each page: twelve-row boxes, loaded one full page at a time. Port: `DialogState::window_rows` / `window_instant` / `picker_cursor_preset`, applied to the next box by `World::apply_dialog_window_format`. |
+| 1 | variable | **Text balloon spawn**, used together with [`crates/mes`](../formats/mes.md). PC = `pc + 3 + packet_length(operand+1)` ([`packet_length`](script-vm.md#helper-functions)). |
 | 2 | `[4C E2 lo hi _ _ _]` | **FMV trigger**: `(s16)bytecode[2..3]` -> `_DAT_8007BA78`, `_DAT_8007B83C = 0x1A` (next mode 26 `StrInit`); the trailing 3 bytes are reserved. See [`cutscene.md`](cutscene.md#field-vm-fmv-trigger-op). |
 | 3 | `[4C E3 actor]` | Position-copy teleport - [below](#4c-e3-position-copy-teleport). |
 | 4 | `[4C E4 x0 z0 x1 z1 lo hi]` | World-unit AABB branch - [below](#4c-e4-aabb-branch). |
@@ -972,7 +971,7 @@ stride, walking successive `vdf_idx` values.
 | 6 | 8 bytes | `FUN_801D8280`. |
 | 7 | 7 bytes | Camera animate: 24-bit LE target + 16-bit LE duration; `func_0x8003C5F0` tween, or an instant write when the duration is 0. |
 | 8 | 10 bytes | The crawl roller's control op ([cutscene.md](cutscene/narration.md#narration-playback---the-crawl-roller-fun_80037174)): `w3 = 0` seeds the geometry words `+0x4C/+0x4E/+0x50`, `1` pauses the live roller or writes its release count `+0x52`, `2` resumes it, `3` kills it. Port `FieldHostImpl::configure_crawl_roller`. |
-| 9 | `[4C E9]` | Clear `_DAT_8007B9C4`, the player pack's residency word, so the next field init reads PROT 0874 again (`FUN_8001E890`); PC += 2. `opurud` issues it ahead of its change to `map01`. Port: `World::player_pack_dropped`. |
+| 9 | `[4C E9]` | Clear `_DAT_8007B9C4`, the player pack's residency word, so the next field init reads PROT 0874 again (`FUN_8001E890`); PC += 2. `opurud` issues it before its change to `map01`. Port: `World::player_pack_dropped`. |
 | A | `[4C EA]` | Call `func_0x8003C7EC` and advance past the op. |
 | B | `[4C EB actor lo hi]` | Guard - [below](#4c-eb-actor-guard). |
 | C | `[4C EC]` | [Encounter step-counter reroll](#encounter-step-counter-reroll-fun_801ddf48); no shipped script issues a clean `4C EC`. |
@@ -1280,7 +1279,7 @@ predicate.
 | Sub | Arm | Instruction | What it does |
 |---|---|---|---|
 | 0 | `0x801E17AC` | `[4C, 50, lo, hi]` | Actor model select; `>= 0xF0` sets ctx flag `0x01000000`. See [sub-0](#sub-0-the-model-set-re-stages-the-actor). |
-| 1 | `0x801E1828` | `[4C, 51, x, z, depth, move_id]` | Seat on a tile and bind a looping move clip (always advances). See [sub-1](#sub-1-the-seat-binds-its-move-clip). |
+| 1 | `0x801E1828` | `[4C, 51, x, z, depth, move_id]` | Place on a tile and bind a looping move clip (always advances). See [sub-1](#sub-1-the-seat-binds-its-move-clip). |
 | 2 | `0x801E1ABC` | `[4C, 52, item_id]` | **TAKE_ITEM** - see below. |
 | 3 | `0x801E1AF8` | `[4C, 53]` | Dialog-wait poll, `FUN_801D65D8(1)`. |
 | 4 | `0x801E1B0C` | `[4C, 54]` | Dialog-advance poll, `FUN_801D65D8(0)`. |
@@ -1434,8 +1433,7 @@ executing context, or the `CC <t> 51` target):
    `FUN_801D79E8`.
 
 The clip binds on every path that reaches the op - the install pre-run, a
-cutscene's cross-context poke and a live channel alike. Two shipped
-consequences: `teien`'s Berserker (`P1[6]`, model `0x14`) seats itself
+cutscene's cross-context poke and a live channel alike. Two examples in the game: `teien`'s Berserker (`P1[6]`, model `0x14`) seats itself
 beside its tree with `4C 51 AA 30 00 2A` on its pre-fight arm (system flag
 `0x1C9` clear) and loops scene clip `42`, the tree-eating cycle, instead of
 its header clip `39`; and `korout` `P2[3]` seats Noa and Gala with walk
@@ -1537,15 +1535,15 @@ scheduled actor; **the script never waits on it**.
 
 | Sub | Slot | Notes |
 |---|---|---|
-| 0 | `ctx[+0x72]` | Plain s16 write or ramp. Speed multiplier and draw scale (`0` = not drawn); aimed at `0xF8` it lands on the player ([world-map.md](world-map/walking.md#overworld-walk-speed-and-clip)). The ramp (`0x801E118C`) runs on whichever actor the op resolved, placements and objects included: `stone` P2[6] hides Gi Delilas with `CC 13 40 00 00 00 00` and grows him in with `CC 13 40 00 10 08 00`. |
+| 0 | `ctx[+0x72]` | Plain s16 write or ramp. Speed multiplier and draw scale (`0` = not drawn); aimed at `0xF8` it lands on the player ([world-map.md](world-map/walking.md#overworld-walk-speed-and-clip)). The ramp (`0x801E118C`) runs on the actor the op names, including placements and objects: `stone` P2[6] hides Gi Delilas with `CC 13 40 00 00 00 00` and makes him grow to full size with `CC 13 40 00 10 08 00`. |
 | 1 | `ctx[+0x6A]` | Input is `value >> 1` (signed halve), with a zero result replaced by `1` (`0x801E11B4..0x801E11C0`); a negative rate stays negative. The actor's clip rate - [below](#4c-41-the-clip-rate). |
 | 2 | `ctx[+0x8E]` | When ramp == 0 and `flags & 0x20000000`, also writes `world_y = -value`. |
 | 3 | `ctx[+0x24]` | Plain s16 write or ramp (`0x801E1234`). No jump. The actor's X Euler angle, which the actor draw composes. |
 | 4 | `ctx[+0x28]` | Plain s16 write or ramp (`0x801E126C`). No jump. The Z Euler angle. |
 | 5 | `actor[+0x44].{0x9A,0x94,0x96,0x98}` | 11-byte instruction - [below](#4c-45-the-11-byte-form). |
-| 6 | `_DAT_8007B92C` | Gated by `_DAT_800845A8 == 0`; when set, the gate clears both 6 and 7. The rumble pulse word (`gp+0x614`): port `World::rumble`, which both play hosts hand to the controller ([audio.md](audio/libpad-rumble.md#not-ssapi-the-0x801ce628-cluster-is-libpad)). |
-| 7 | `_DAT_8007B930` | Sister of sub-6: the large motor's level (`gp+0x618`). |
-| 8 | `ctx[+0x26]` | Plain s16 write or ramp. The actor's drawn heading: nilboa's Delilas pair (`P1[4]` / `P1[5]`) stand at `0x300` from their spawn prologue's `4C 48 00 03 00 00`. Port: `FieldActorHost::set_actor_heading` and the sub-8 ramp into `World::npcs.heading_ramps`. |
+| 6 | `_DAT_8007B92C` | Gated by `_DAT_800845A8 == 0`; when that word is set, both 6 and 7 are cleared. The rumble pulse word (`gp+0x614`): port `World::rumble`, which both play hosts send to the controller ([audio.md](audio/libpad-rumble.md#not-ssapi-the-0x801ce628-cluster-is-libpad)). |
+| 7 | `_DAT_8007B930` | Like sub-6, for the large motor's level (`gp+0x618`). |
+| 8 | `ctx[+0x26]` | Plain s16 write or ramp. The actor's drawn heading: nilboa's Delilas pair (`P1[4]` / `P1[5]`) face `0x300` from their spawn prologue's `4C 48 00 03 00 00`. Port: `FieldActorHost::set_actor_heading` and the sub-8 ramp into `World::npcs.heading_ramps`. |
 | 9 | `_DAT_801C6EA4 + 0x4A` *or* player-relative *or* delta-bank | Branched on two bits of `_DAT_1F800394` - see below. |
 | A | `_DAT_8007BCD0` | Plain global write or ramp. |
 | B | `_DAT_8007BCD4` | Sister of A. |
@@ -1864,9 +1862,9 @@ for ground height, and `FUN_8003A55C` adds to every placed object's Y
 
 | Op | What it does |
 |---|---|
-| `4C 9E` | Installs all sixteen rungs: `-words[i]` into `0x1F80035C + i*2`. Its loop (`0x801E24F8..0x801E2538`) also stores each raw word into the MAN-header ladder at `*(_DAT_8007B898) + 2`, the copy the camera composer `FUN_801DAB90` swaps in around its floor sample - so an installed ladder moves the follow camera. |
-| `4C 90..92` | Sets one rung oscillating via `FUN_801DDE34` (live rungs only, so the camera does not follow). |
-| `4C 9F` | Retires every oscillator: `func_0x8003CF40(_DAT_8007C34C, &LAB_801DA930)`, then PC += 2. A retire sweep, not a callback; it does not park. |
+| `4C 9E` | Installs all sixteen rungs: `-words[i]` into `0x1F80035C + i*2`. Its loop (`0x801E24F8..0x801E2538`) also stores each raw word into the MAN-header ladder at `*(_DAT_8007B898) + 2`, the copy that the camera composer `FUN_801DAB90` uses for its floor sample, so an installed ladder moves the follow camera. |
+| `4C 90..92` | Makes one rung oscillate via `FUN_801DDE34` (live rungs only, so the camera does not follow). |
+| `4C 9F` | Retires every oscillator: `func_0x8003CF40(_DAT_8007C34C, &LAB_801DA930)`, then PC += 2. This removes the oscillators and does not wait. |
 
 `jou`'s scene-entry script is the clean example. `P1[0]` installs the linear
 ramp `i * 0x20` with `4C 9E`, sweeps with `4C 9F`, re-installs a second ramp,
