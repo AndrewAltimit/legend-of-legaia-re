@@ -12,7 +12,7 @@
 use legaia_engine_modes::active::ActiveMode;
 use legaia_engine_modes::prop_hunt::{HuntPhase, HuntView, INSPECT_REACH, Role, TAUNT_COOLDOWN};
 
-use super::{Align, Canvas, Fit, STAGE_W, footer, fx, ink, pen, seat_color};
+use super::{Align, Canvas, Fit, STAGE_W, footer, fx, ink, name_wordings, pen, seat_color};
 
 const VIEW: (i32, i32, i32, i32) = (6, 20, 224, 200);
 const PANEL_X: i32 = 236;
@@ -181,7 +181,8 @@ pub(super) fn draw(c: &mut Canvas, mode: &ActiveMode, v: &HuntView, log: &[Strin
         let y = 83 + seat as i32 * 14;
         let ink = if a.out { pen::DIM } else { pen::WHITE };
         c.dot(px + 7, y + 7, 2, seat_color(seat));
-        c.text_in(mode.seat_name(seat), px + 13, y, pw - 42, ink, Align::Left);
+        let name = name_wordings("", &mode.seat_name(seat));
+        c.text_in(name, px + 13, y, pw - 42, ink, Align::Left);
         c.text_right(a.score.to_string(), px + pw - 4, y, ink);
     }
     if let Some(last) = log.last() {

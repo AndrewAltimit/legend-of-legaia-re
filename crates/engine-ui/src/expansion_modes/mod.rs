@@ -410,11 +410,15 @@ pub fn seat_screen(seat: &PackModeSeat) -> ModeScreen<'_> {
 /// `text` as it fits `max_w` pixels in `font`: whole when it fits, else cut
 /// at the longest prefix that leaves room for a `..` mark (trailing spaces
 /// dropped), or nothing when not even the mark fits.
+///
+/// Lines of `text` are wordings of one label, longest first: the first that
+/// fits is drawn, and the last is the one cut.
 pub fn fit_text(font: &legaia_font::Font, text: &str, max_w: i32) -> String {
     let width = |s: &str| font.layout_ascii(s).advance_x as i32;
-    if width(text) <= max_w {
-        return text.to_string();
+    if let Some(whole) = text.split('\n').find(|t| width(t) <= max_w) {
+        return whole.to_string();
     }
+    let text = text.rsplit('\n').next().unwrap_or(text);
     let mark = width("..");
     if mark > max_w {
         return String::new();
@@ -427,6 +431,18 @@ pub fn fit_text(font: &legaia_font::Font, text: &str, max_w: i32) -> String {
         }
     }
     "..".to_string()
+}
+
+/// `name` behind `lead` as [`fit_text`] wordings: whole, else its last word
+/// ("Keeper Odalric", "Odalric"), which tells rivals apart where a cut name
+/// may not.
+pub(crate) fn name_wordings(lead: &str, name: &str) -> String {
+    match name.rsplit_once(' ') {
+        Some((_, last)) if last.starts_with(char::is_alphabetic) => {
+            format!("{lead}{name}\n{lead}{last}")
+        }
+        _ => format!("{lead}{name}"),
+    }
 }
 
 pub(crate) fn labels_to_draws(font: &legaia_font::Font, labels: &[Label]) -> Vec<TextDraw> {

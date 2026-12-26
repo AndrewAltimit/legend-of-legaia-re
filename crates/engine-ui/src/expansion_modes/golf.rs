@@ -5,7 +5,7 @@ use legaia_engine_modes::active::ActiveMode;
 use legaia_engine_modes::golf::course::{Surface, TILE};
 use legaia_engine_modes::golf::{GolfPhase, GolfView};
 
-use super::{Align, Canvas, Fit, STAGE_W, footer, fx, ink, pen, seat_color};
+use super::{Align, Canvas, Fit, STAGE_W, footer, fx, ink, name_wordings, pen, seat_color};
 
 /// The course viewport.
 const VIEW: (i32, i32, i32, i32) = (6, 20, 224, 176);
@@ -203,7 +203,7 @@ pub(super) fn hud(c: &mut Canvas, mode: &ActiveMode, v: &GolfView, log: &[String
         };
         c.dot(x + 6, y + 7, 2, seat_color(seat));
         c.text_in(
-            mode.seat_name(seat),
+            name_wordings("", &mode.seat_name(seat)),
             x + 12,
             y,
             w - 12 - 4 - COUNT_W - 2,
@@ -266,7 +266,6 @@ fn scorecard(c: &mut Canvas, mode: &ActiveMode, v: &GolfView) {
     c.panel(x, 20, w, 176, ink::PANEL, ink::PANEL_EDGE);
     c.text(format!("Hole {}/{holes}", v.hole + 1), x + 4, 21, pen::GOLD);
     c.text(format!("Par {}", v.par), x + 4, 35, pen::DIM);
-    c.text("Now", x + 4, 55, pen::DIM);
     let to_play = match v.phase {
         GolfPhase::Aim { seat } | GolfPhase::Power { seat, .. } | GolfPhase::Rolling { seat } => {
             Some(seat)
@@ -274,28 +273,28 @@ fn scorecard(c: &mut Canvas, mode: &ActiveMode, v: &GolfView) {
         _ => None,
     };
     for (seat, b) in v.balls.iter().enumerate() {
-        let y = 69 + seat as i32 * 14;
+        // Two rows a seat: the name, then this hole's strokes and the
+        // round's.
+        let y = 55 + seat as i32 * 30;
         let ink = if to_play == Some(seat) {
             pen::GOLD
         } else {
             pen::WHITE
         };
         c.dot(x + 6, y + 7, 2, seat_color(seat));
-        c.text_in(mode.seat_name(seat), x + 12, y, w - 42, ink, Align::Left);
-        let s = if b.done {
+        let name = name_wordings("", &mode.seat_name(seat));
+        c.text_in(name, x + 12, y, w - 14, ink, Align::Left);
+        let now = if b.done {
             format!("{} in", b.strokes)
         } else {
             b.strokes.to_string()
         };
-        c.text_right(s, x + w - 4, y, ink);
-    }
-    let ty = 69 + v.balls.len() as i32 * 14 + 8;
-    c.text("Total", x + 4, ty, pen::DIM);
-    for (seat, card) in v.scorecard.iter().enumerate() {
-        let y = ty + 14 + seat as i32 * 14;
-        let total: u32 = card.iter().flatten().map(|&s| u32::from(s)).sum();
-        let name = mode.seat_name(seat);
-        c.text_in(name, x + 12, y, w - 42, pen::WHITE, Align::Left);
-        c.text_right(total.to_string(), x + w - 4, y, pen::WHITE);
+        c.text(now, x + 12, y + 13, ink);
+        let total: u32 = v.scorecard[seat]
+            .iter()
+            .flatten()
+            .map(|&s| u32::from(s))
+            .sum();
+        c.text_right(format!("({total})"), x + w - 4, y + 13, pen::DIM);
     }
 }

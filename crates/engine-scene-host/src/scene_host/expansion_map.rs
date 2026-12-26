@@ -281,10 +281,8 @@ impl SceneHost {
             self.world.retire_map_install_tail();
         }
         // The place-name banner: the loader's balloon, carrying the map's
-        // display name where a retail scene's MAN carries its own. A game
-        // played on the map has its HUD on that row.
+        // display name where a retail scene's MAN carries its own.
         if !self.quiet_expansion_arrivals
-            && self.world.mode != legaia_engine_mode::mode::SceneMode::Expansion
             && let Some(banner) =
                 crate::place_name_banner::man_load_banner(def.name.as_bytes(), true)
         {
@@ -386,6 +384,8 @@ impl SceneHost {
         self.world.expansion.mode_seat = seat;
         if was == legaia_engine_mode::mode::SceneMode::Expansion {
             self.world.mode = legaia_engine_mode::mode::SceneMode::Expansion;
+            // The game's HUD has the place-name banner's row.
+            self.world.cutscene.text_balloon = None;
         }
         if let Err(e) = entered {
             log::warn!("expansion: mode map '{map}' did not enter: {e:#}");

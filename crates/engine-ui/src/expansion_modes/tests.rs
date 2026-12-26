@@ -142,7 +142,7 @@ fn duel_board_shows_both_hands_and_the_score() {
 fn golf_course_draws_its_tiles_and_scorecard() {
     let m = build("builtin-golf");
     let s = strings(&m, false);
-    for needle in ["Hole 1/2", "Par 2", "Power", "Total", "You"] {
+    for needle in ["Hole 1/2", "Par 2", "Power", "(0)", "You"] {
         assert!(has(&s, needle), "`{needle}` missing from {s:?}");
     }
     let prims = mode_screen_prims(&ModeScreen::Playing {

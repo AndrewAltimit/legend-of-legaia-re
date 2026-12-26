@@ -365,7 +365,8 @@ impl GolfSession {
     fn plan_ai_shot(&mut self, seat: usize, tier: AiTier) -> (u16, u32) {
         let course = &self.cfg.holes[self.hole];
         let from = self.balls[seat].pos;
-        let direct = (course.cup - from).angle();
+        let way = course.way_to_cup();
+        let direct = (course.next_target(&way, from) - from).angle();
         let (spread, angles, powers, aim_err, power_err): (i32, i32, u32, i32, i32) = match tier {
             AiTier::Novice => (0, 1, 6, 120, 18),
             AiTier::Regular => (160, 5, 10, 40, 8),
@@ -385,7 +386,7 @@ impl GolfSession {
                 let score = match end {
                     RollEnd::Holed => -1,
                     RollEnd::Hazard => i64::MAX - 1,
-                    RollEnd::Rest => course.distance_to_cup(rest),
+                    RollEnd::Rest => course.way_distance(&way, rest),
                 };
                 if score < best.0 {
                     best = (score, aim, power);
@@ -681,6 +682,39 @@ mod tests {
         }
         // Seat 1 is shorter, so farther away: it plays again.
         assert_eq!(s.phase(), GolfPhase::Aim { seat: 1 });
+    }
+
+    /// A cup right behind a wall: aiming at it leaves the ball under the wall
+    /// for good, so the golfer plays round.
+    #[test]
+    fn a_golfer_goes_round_a_wall_between_it_and_the_cup() {
+        let c = course(&[&[
+            "###########",
+            "#T....,,,,#",
+            "######.,,.#",
+            "#O..ww....#",
+            "#..sss.>>.#",
+            "###########",
+        ]]);
+        for (tier, most) in [(AiTier::Regular, 44), (AiTier::Expert, 34)] {
+            let mut strokes = 0;
+            for seed in 0..8 {
+                let mut cfg = GolfConfig::from_course(&c, &[], seed).unwrap();
+                cfg.seats[0] = SeatKind::Ai(tier);
+                cfg.ai_think_frames = 0;
+                let mut s = GolfSession::new(cfg);
+                for _ in 0..200_000 {
+                    if s.is_finished() {
+                        break;
+                    }
+                    s.tick(&[]);
+                }
+                assert!(s.is_finished());
+                strokes += s.totals()[0];
+            }
+            // Eight rounds that never got round would be 56, the cap each time.
+            assert!(strokes <= most, "{tier:?}: {strokes} strokes");
+        }
     }
 
     #[test]

@@ -7,7 +7,7 @@ use legaia_engine_modes::racing::{
     BOOST_METER, PowerKind, RacePhase, RaceView, Racer, SHIELD_FRAMES, Track,
 };
 
-use super::{Align, Canvas, Fit, STAGE_W, footer, fx, ink, pen, seat_color};
+use super::{Align, Canvas, Fit, STAGE_W, footer, fx, ink, name_wordings, pen, seat_color};
 
 const VIEW: (i32, i32, i32, i32) = (6, 20, 224, 200);
 const PANEL_X: i32 = 236;
@@ -195,7 +195,7 @@ pub(super) fn draw(c: &mut Canvas, mode: &ActiveMode, v: &RaceView, log: &[Strin
         let y = 118 + i as i32 * 14;
         c.dot(px + 7, y + 7, 2, seat_color(seat));
         c.text_in(
-            mode.seat_name(seat),
+            name_wordings("", &mode.seat_name(seat)),
             px + 13,
             y,
             pw - 17,
@@ -310,7 +310,7 @@ pub(super) fn hud(c: &mut Canvas, mode: &ActiveMode, v: &RaceView) -> i32 {
         let y = 6 + i as i32 * 14;
         c.dot(x + 6, y + 7, 2, seat_color(seat));
         c.text_in(
-            format!("{} {}", i + 1, mode.seat_name(seat)),
+            name_wordings(&format!("{} ", i + 1), &mode.seat_name(seat)),
             x + 12,
             y,
             w - 16,
