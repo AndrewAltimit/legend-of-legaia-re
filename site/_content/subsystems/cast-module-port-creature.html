@@ -44,7 +44,7 @@
     </tbody>
   </table>
   </div>
-  <p>A creature therefore first appears on its caster, with the caster's facing. The saved states agree: <code>vera_summon_mid_cast</code> still has the previous cast's Gizam at that cast's caster position and facing (<code>(600, -775)</code>, <code>0xF13</code>), and <code>+0x21D</code> is <code>2</code> in <code>gimard_summon_visible</code>, before a clip is started, and <code>4</code> in <code>gimard_burning_attack</code>, after it (<code>0x8004B080</code>).</p>
+  <p>A creature therefore first appears on its caster, with the caster's facing. The saved states agree: <code>vera_summon_mid_cast</code> still has the previous cast's Gizam at that cast's caster position and facing (<code>(600, -775)</code>, <code>0xF13</code>), and <code>gimard_summon_visible</code> has <code>+0x21D = 2</code>, before the first clip start, while <code>gimard_burning_attack</code> has <code>4</code>, after it (the start of a clip changes the rate at <code>0x8004B080</code>).</p>
 
   <h3 id="stores-by-the-seat-arm">Stores by the seat arm</h3>
   <span id="seat-arm-overwrites"></span>
