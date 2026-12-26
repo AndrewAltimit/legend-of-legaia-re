@@ -240,3 +240,4 @@ nilboa_approach_m182_05 --physical --state battle_nilboa_approach_m182_05 --hit-
 nilboa_approach_m182_06 --physical --state battle_nilboa_approach_m182_06 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w91-kk-swings/nilboa_approach_m182_06/retail
 garmel_approach_m076_08080909 --physical --state battle_garmel_approach_m076_08080909 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w91-kk-swings/garmel_approach_m076_08080909/retail
 garmel_approach_m076_0b0a --physical --state battle_garmel_approach_m076_0b0a --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w91-kk-swings/garmel_approach_m076_0b0a/retail
+town0d_approach_m175_0b --physical --state battle_town0d_tetsu_approach_m175_080b0b09070708 --hit-trace --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/_w91-kk-swings/town0d_approach_m175_0b/retail

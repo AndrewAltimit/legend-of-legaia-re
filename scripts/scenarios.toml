@@ -21197,3 +21197,14 @@ expected_game_mode = 0x15
 expected_active_scene = "chitei2"
 ram_poked = ["Gala's queued action: category 2, spell 0x8D, target 9", "Gala's spell list and spell level"]
 topics = ["battle", "party cast", "Cort", "Mystic Shield", "chitei2", "pre-cast"]
+
+[[scenarios]]
+label = "battle_town0d_tetsu_approach_m175_080b0b09070708"
+backup_fingerprint = "3ae8bbfb399dcde986da33050d3d89cb12080420bf8fb4094d0a982823a84d46"
+film_only = "Starts a film; no still is scored from it."
+description = "town0d battle, the practice bout with Tetsu in the late Rim Elm (formation [175]), the approach of Tetsu (seat 3, monster id 175, swings 080b0b09070708) on Vahn, one vsync into it (action state 0x14). RETAIL disc: town0d_house_free with the player stood beside Tetsu at (2624, 1856) by autorun_field_walk_film.lua, the talk and the pick 'I want to practice with you' by the pad, the rand() seed word 0x80009010 written to 716332617 before the bout loads, then autorun_battle_harvest.lua with LEGAIA_APPROACH=1 and Spirit for the round; the action is the AI's own. Saved 446 vsyncs after the last talk press."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "town0d"
+ram_poked = ["the player's position and heading written before the talk", "the rand() seed word 0x80009010 written once in the talk", "Vahn's HP written back to full at the round prompt"]
+topics = ["battle", "approach", "Tetsu", "town0d", "harvest"]
