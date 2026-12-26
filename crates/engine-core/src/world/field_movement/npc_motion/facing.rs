@@ -129,7 +129,24 @@ impl World {
         if self.npcs.facing_save.is_none() {
             let prev = self.npcs.heading(slot);
             self.npcs.facing_save = Some((slot, prev));
+            self.npcs.touch_headings.insert(slot, prev);
         }
+    }
+
+    /// Placement `slot` speaks for the actor the player touched: its `+0x5A`
+    /// was not written by this touch, so its teardown restores what the word
+    /// holds ([`crate::world::FieldNpcState::touch_headings`]). `uru`'s seven
+    /// name plates hand their talk to flat `46`, which turns to the player
+    /// and back to heading `0`.
+    ///
+    /// REF: FUN_801D5B5C (0x801D5BE4), FUN_80039B7C (0x80039EBC)
+    pub(crate) fn hand_talk_facing(&mut self, slot: u8, own: Option<i16>) {
+        match own {
+            Some(h) => self.npcs.touch_headings.insert(slot, h),
+            None => self.npcs.touch_headings.remove(&slot),
+        };
+        let held = own.unwrap_or(0x800);
+        self.npcs.facing_save = Some((slot, held));
     }
 
     /// The dialog SM's half of [`Self::face_field_npc_at_player`]: the snap
@@ -140,6 +157,11 @@ impl World {
     ///
     /// PORT: FUN_80039B7C (the `0x80039F48..0x80039F80` face-the-player arm)
     pub fn snap_talker_to_player(&mut self, slot: u8) {
+        if self.npcs.facing_save.is_none_or(|(held, _)| held != slot) {
+            self.release_talk_facing();
+            let own = self.npcs.touch_headings.get(&slot).copied();
+            self.hand_talk_facing(slot, own);
+        }
         // Retail's class gate, which the paragraphs above describe and this
         // arm used to skip: the snap runs only for `flags & 0x420000 ==
         // 0x20000`. `FUN_8003A1E4` ORs `0x20000` into every partition-1
