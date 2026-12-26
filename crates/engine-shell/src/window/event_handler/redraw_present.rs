@@ -732,7 +732,9 @@ impl PlayWindowApp {
         // `Renderer::render` leaves nothing a later frame samples - except
         // through a cast module or a Super Art, whose wash frames build on the
         // frames before them (`Renderer::set_frame_persist`).
-        if capture_child_skips_present() && !self.session.host.world.battle_frame_ring_keep() {
+        if capture_child_skips_present()
+            && (cast_seq_rows_only() || !self.session.host.world.battle_frame_ring_keep())
+        {
             r.flush_frame_uploads();
             return;
         }
@@ -751,11 +753,18 @@ fn capture_child_skips_present() -> bool {
     *ON.get_or_init(|| std::env::var_os("LEGAIA_CAPTURE_NO_PRESENT").is_some())
 }
 
+/// `LEGAIA_DIAG_CAST_SEQ_EVERY=0`: the recorder's rows are wanted and no frame
+/// is, so not even a cast module's are kept for the ones after them.
+fn cast_seq_rows_only() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("LEGAIA_DIAG_CAST_SEQ_EVERY").as_deref() == Ok("0"))
+}
+
 /// The `LEGAIA_DIAG_CAST_SEQ` recorder's run state
 /// ([`PlayWindowApp::capture_cast_sequence_frame`]).
 struct CastSeqRecorder {
     dir: std::path::PathBuf,
-    /// Shot interval in ticks (read only by the `oracles` shot path).
+    /// Shot interval in ticks, `0` for the first alone (read only by the `oracles` shot path).
     #[cfg_attr(not(feature = "oracles"), allow(dead_code))]
     every: u64,
     tail: u64,
@@ -1476,7 +1485,8 @@ impl PlayWindowApp {
     /// acting seat `LEGAIA_DIAG_CAST_SEQ_SEAT` when set, it writes one `meta.csv` row per tick - the action
     /// state, the module phase, the countdown and camera clocks the capture
     /// gates read, every seat's HP - and every
-    /// `LEGAIA_DIAG_CAST_SEQ_EVERY` (default `1`) ticks the frame, already
+    /// `LEGAIA_DIAG_CAST_SEQ_EVERY` (default `1`; `0` films the first tick
+    /// alone and draws nothing after it, for a run that is read off its rows) ticks the frame, already
     /// cropped and box-filtered to the compared `320 x 224`
     /// (`e_<tick>.png`). It exits `LEGAIA_DIAG_CAST_SEQ_TAIL` (default `60`)
     /// ticks past the Done band (`0x50` / `0x51` / `0x5A`), or after
@@ -1641,7 +1651,7 @@ impl PlayWindowApp {
                 silent,
                 silent_seen: 0,
                 sfx_seen: 0,
-                every: num("LEGAIA_DIAG_CAST_SEQ_EVERY", 1).max(1),
+                every: num("LEGAIA_DIAG_CAST_SEQ_EVERY", 1),
                 tail: num("LEGAIA_DIAG_CAST_SEQ_TAIL", 60),
                 max: num("LEGAIA_DIAG_CAST_SEQ_MAX", 2000),
                 seat: std::env::var("LEGAIA_DIAG_CAST_SEQ_SEAT")
@@ -2954,7 +2964,9 @@ impl PlayWindowApp {
                 _ => false,
             }
         });
-        if rec.done.is_some_and(|d| tick >= d + rec.tail) || rec.shots >= rec.max || end_over {
+        // With no frame to count (`cast_seq_rows_only`) the cap counts ticks.
+        let capped = rec.shots >= rec.max || (rec.every == 0 && tick - start >= rec.max);
+        if rec.done.is_some_and(|d| tick >= d + rec.tail) || capped || end_over {
             let _ = rec.meta.flush();
             let _ = rec.cam.flush();
             let _ = rec.body.flush();

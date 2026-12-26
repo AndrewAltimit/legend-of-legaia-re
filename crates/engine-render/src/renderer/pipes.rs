@@ -977,13 +977,14 @@ const SLOW_BUILD: std::time::Duration = std::time::Duration::from_millis(500);
 /// a desktop driver with nothing cached) down by about as many times. A third
 /// of the cores, at most four, leaves the game's own loading its share. One
 /// on Android, whose GPU-driver guard names the pipeline a crashing compiler
-/// was building. `LEGAIA_DIAG_PIPELINE_THREADS` sets it (a measurement knob).
+/// was building. `LEGAIA_DIAG_PIPELINE_THREADS` sets it (a measurement knob);
+/// `0` builds none ahead, for a child that draws next to nothing.
 fn warm_threads() -> usize {
     if let Some(n) = std::env::var("LEGAIA_DIAG_PIPELINE_THREADS")
         .ok()
         .and_then(|v| v.parse::<usize>().ok())
     {
-        return n.clamp(1, 16);
+        return n.min(16);
     }
     if cfg!(target_os = "android") {
         return 1;

@@ -5,7 +5,8 @@
     scripts/ci/play-clock-films.py --retail DIR --out WORK                 # every recording in DIR
     scripts/ci/play-clock-films.py --retail DIR --out WORK --timing mednafen --filter zora_glare_petrify_pre
     scripts/ci/play-clock-films.py --retail DIR --out WORK --score-only    # the table off the films WORK holds
-    scripts/ci/play-clock-films.py --retail DIR --arm-costs                # a summon arm's cost on a console
+    scripts/ci/play-clock-films.py --retail DIR --arm-costs                # a module arm's cost on a console
+    scripts/ci/play-clock-films.py --retail DIR --arm-rows                 # the arms as cost-tail rows
 
 A play session, native and page, prices a battle on a console's timing
 (`WorldToggles::battle_cd_timing`, `Console`). The cast-sequence films pair
@@ -36,7 +37,9 @@ import collections
 import csv
 import gzip
 import importlib.util
+import itertools
 import os
+import re
 import statistics
 import subprocess
 import sys
@@ -287,6 +290,84 @@ def console_cost(cpu: int, tot: int, polled: bool) -> float:
     return max(work, tot if tot - cpu > 2 else 0)
 
 
+def console_step(cost: float) -> int:
+    return 1 + sum(cost >= r for r in RUNGS)
+
+
+def closed(steps: list[int], width: int = 16) -> list[int]:
+    """`steps` with each cheap stretch the cost ring cannot show filled in: a frame's step is the
+    dearest of the last sixteen entries, so the least entry that leaves every such maximum as it is.
+    A clamped frame (`4`) reads `3` behind its own, so it stands where it is."""
+    low = [min(s, 3) for s in steps]
+    tops = [max(low[i:i + width]) for i in range(max(1, len(low) - width + 1))]
+    return [4 if s == 4 else min(tops[max(0, i - width + 1):i + 1] or tops[-1:]) for i, s in enumerate(steps)]
+
+
+def folded(steps: list[int], least: int = 3) -> list[list[int]]:
+    """Run-length `[pass, step]`, a run shorter than `least` passes on the clamp's edge (`3` / `4`) in
+    the run before it."""
+    out: list[list[int]] = []
+    runs_ = [(k, len(list(g))) for k, g in itertools.groupby(steps)]
+    at = 0
+    for i, (k, n) in enumerate(runs_):
+        edge = out and {k, out[-1][1]} == {3, 4} and n < least
+        if not (edge or out and out[-1][1] == k):
+            out.append([at, k])
+        at += n
+    return out
+
+
+def arm_rows(path: Path, timing: str) -> None:
+    """A recording's arms as rows of the console's or Mednafen's cost tails
+    (`cast_module_frame_step.rs`): `(module, arm, pass, step)` wherever the step differs from the table's.
+
+    A frame's first row shows the pass that just ran, as in `cast-arm-cost-rows.py`: its arm and its
+    words. The arm a recording opens in has no first pass to count from, so it takes a row only where
+    all its passes read one step."""
+    rows: list[dict] = []
+    for r in read(path):
+        if not rows or rows[-1]["frame"] != r["frame"]:
+            rows.append(r)
+    name = path.stem.removesuffix("_mid_cast").removesuffix("_pre").removesuffix("_summon")
+    capture = not path.stem.endswith("_summon_mid_cast")
+    text = (REPO / "crates/engine-cast/src/cast_module_frame_step.rs").read_text()
+    body = text[text.index("const CONSOLE_CAPTURE_ARM_STEPS" if capture else "const CONSOLE_ARM_STEPS"):]
+    body = body[:body.index("\n];")]
+    hits = [(n, int(e, 0), b) for n, e, b in
+            re.findall(r"// ([a-z_]+)[^\n]*\n\s*\(\s*(0x[0-9A-Fa-f]+|\d+),\s*&\[(.*?)\],?\s*\)(?=,)", body, re.S) if n in name]
+    if not hits:
+        print(f"    // {path.stem}: no module of that name in the table")
+        return
+    _, module, table = max(hits, key=lambda h: len(h[0]))
+    if capture:
+        base = {int(a): int(b) for a, b in re.findall(r"\((\d+),\s*(\d+)\)", table)}
+    else:
+        base = {i: int(v) for i, v in enumerate(x for x in table.split(",") if x.strip()) if int(v)}
+    band = [(int(a["phase"]), a, b) for a, b in zip(rows, rows[1:]) if int(b["st7"]) in ((0x70,) if capture else SUMMON_BAND)]
+    arms, steps = [], []
+    for _, a, b in band:
+        cpu, tot = int(b["cpu"]), int(b["tot"])
+        polled = int(a["xa"]) >= 6 and int(b["xa"]) >= 6
+        cost = console_cost(cpu, tot, polled) if timing == "console" else max(cpu, tot)
+        arms.append(int(b["phase"]))
+        # A seek's wait is the drive's and no cost of the arm.
+        steps.append(console_step(cost) if cpu < 2000 else steps[-1] if steps else 1)
+    steps = closed(steps)
+    print(f"    // {path.stem}")
+    key_ = f"{module:#04X}".replace("0X", "0x") if capture else str(module)
+    first = True
+    for arm, g in itertools.groupby(zip(arms, steps), key=lambda x: x[0]):
+        read_ = folded([k for _, k in g])
+        if first and len(read_) > 1 or arm == 0xFF or not capture and arm not in base:
+            first = False
+            continue
+        first = False
+        if read_[0][1] == base.get(arm):
+            read_ = read_[1:]
+        for at, k in read_:
+            print(f"    ({key_}, {arm}, {at}, {k}),")
+
+
 def arm_costs(path: Path) -> None:
     """Each summon arm's cost on a console, off the recording's own passes: tenth, median and
     ninetieth percentile and the frame steps those read."""
@@ -297,7 +378,7 @@ def arm_costs(path: Path) -> None:
     arms = collections.defaultdict(list)
     for a, b in zip(rows, rows[1:]):
         # The next frame's words are this pass's; a seek's wait is no cost of the arm.
-        if int(a["st7"]) in SUMMON_BAND and int(b["cpu"]) < 2000:
+        if int(a["st7"]) in MODULE_BANDS and int(b["cpu"]) < 2000:
             polled = int(a["xa"]) >= 6 and int(b["xa"]) >= 6
             arms[int(a["phase"])].append(console_cost(int(b["cpu"]), int(b["tot"]), polled))
     for arm, v in sorted(arms.items()):
@@ -326,12 +407,18 @@ def main() -> int:
     ap.add_argument("--score-only", action="store_true")
     ap.add_argument("--states", action="store_true", help="also print each state's row")
     ap.add_argument("--arm-costs", action="store_true",
-                    help="only print what each summon arm of the recordings costs on a console")
+                    help="only print what each module arm of the recordings costs on a console")
+    ap.add_argument("--arm-rows", action="store_true",
+                    help="only print the recordings' arms as rows of --timing's cost tails")
     a = ap.parse_args()
-    if a.out is None and not a.arm_costs:
+    if a.out is None and not (a.arm_costs or a.arm_rows):
         ap.error("--out is required")
     want = [f for f in a.filter.split(",") if f]
     labels = [p.stem for p in sorted(a.retail.glob("*.csv")) if not want or p.stem in want]
+    if a.arm_rows:
+        for label in labels:
+            arm_rows(a.retail / f"{label}.csv", a.timing)
+        return 0
     if a.arm_costs:
         for label in labels:
             print(label)
