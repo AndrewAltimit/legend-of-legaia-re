@@ -61,13 +61,13 @@ fn a_shop_takes_the_field_once_its_curtain_has_closed() {
         assert!(levels.len() < 40, "the field never stops");
     }
     levels.dedup();
-    assert_eq!(levels, [0, 20, 40, 60, 80, 100, 120, 140, 160]);
-    // The overlay's load: the last field frame, then the shut curtain, and
-    // the windows on the overlay's third pass.
+    assert_eq!(levels, [0, 20, 40, 60, 80, 100, 120, 140, 242]);
+    // The overlay's load: black throughout, and the windows on the overlay's
+    // third pass.
     let mut held = 0;
     while let Some(level) = rt.shop_curtain() {
         assert!(rt.suspends_field() && rt.shop_slides().is_empty());
-        assert!([160, 242].contains(&level));
+        assert_eq!(level, 242);
         rt.tick(&mut world, MenuInput::default());
         held += 1;
         assert!(held < 80, "the shop never opens");
