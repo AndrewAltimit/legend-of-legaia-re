@@ -700,9 +700,6 @@ impl SceneHost {
             return false;
         };
         let record = usize::from(*record);
-        if self.world.cutscene_timeline_active() {
-            return true;
-        }
         let Some(man) = self.field_man_cache.clone() else {
             return false;
         };
@@ -716,7 +713,14 @@ impl SceneHost {
             &|idx| self.world.system_flag_test(idx),
         )
         .is_some_and(|t| t.staged);
-        if !staged || !self.world.install_gated_p2_record(&mf, &man, record) {
+        if !staged {
+            return false;
+        }
+        // The record itself, still playing over the tile that started it.
+        if self.world.cutscene_timeline_active() {
+            return true;
+        }
+        if !self.world.install_gated_p2_record(&mf, &man, record) {
             return false;
         }
         if let Some(tl) = self.world.cutscene.timeline.as_mut() {
