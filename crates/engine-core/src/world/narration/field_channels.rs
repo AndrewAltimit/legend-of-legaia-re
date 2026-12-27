@@ -851,6 +851,7 @@ impl World {
     fn drop_respawned_actor_state(&mut self, slot: u8) {
         self.npcs.models.remove(&slot);
         self.npcs.clip_bones.remove(&slot);
+        self.npcs.node_objects.remove(&slot);
         self.npcs.tilts.remove(&slot);
         self.npcs.faces.remove(&slot);
         self.npcs.clip_current.remove(&slot);
@@ -1286,6 +1287,7 @@ impl World {
         self.npcs.face_ramps = legaia_engine_motion_vm::ambient_motion::RampScheduler::new();
         self.npcs.clip_rate_live.clear();
         self.npcs.clip_bones.clear();
+        self.npcs.node_objects.clear();
         // Every placement's actor is a fresh allocation whose model is its
         // header byte: `FUN_8003A1E4` stores the byte (plus the scene-bank
         // base, or the player-bank base at `>= 0xF0`) into the spawn

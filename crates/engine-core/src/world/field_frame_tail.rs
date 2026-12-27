@@ -206,9 +206,11 @@ impl World {
     /// id out of the locomotion bundle: the wrong clip, no clip, or a
     /// two-bone save-crystal record on a ten-bone body.
     ///
-    /// A clip whose bone count differs from the one the slot was bound with
-    /// is refused: the hosts cut the actor's mesh to that count, and a pose
-    /// for another skeleton tears it apart.
+    /// The binder compares no counts, so a slot with a seated node takes any
+    /// clip and [`Self::npc_clip_fits_node`] leaves the body undrawn while
+    /// the counts differ. A slot with no seated node (a party model, whose
+    /// table has more objects than the clips pose) refuses a clip of another
+    /// count than its first: the hosts cut its mesh to that count.
     pub fn drain_field_anim_cues(
         &mut self,
         scene_bundle: Option<&PlayerAnmBundle>,
@@ -296,12 +298,7 @@ impl World {
                 }?;
                 let record = (base_id as usize).checked_sub(1)?;
                 FieldClipPlayer::from_record(bundle, record)
-                    .filter(|p| {
-                        self.npcs
-                            .clip_bones
-                            .get(&slot)
-                            .is_none_or(|&b| p.bone_count() == b)
-                    })
+                    .filter(|p| self.npc_clip_binds(slot, p))
                     .map(|player| (slot, base_id, NpcClipRetarget { slot, player }))
             })
             .collect::<Vec<_>>()
@@ -376,6 +373,47 @@ impl World {
                 r
             })
             .collect()
+    }
+
+    /// Seat the object count of placement `slot`'s model as its render node's
+    /// (`FUN_80024D78`: `count = *(tmd + 8)`). Hosts call it beside the spawn
+    /// clip's bind, for a scene-pool model.
+    ///
+    /// REF: FUN_80024D78
+    pub fn seat_npc_node_objects(&mut self, slot: u8, objects: usize) {
+        self.npcs.node_objects.insert(slot, objects);
+        self.npcs.clip_bones.insert(slot, objects);
+    }
+
+    /// Whether `player`'s clip binds to `slot`
+    /// ([`Self::drain_field_anim_cues`]).
+    pub(crate) fn npc_clip_binds(&self, slot: u8, player: &FieldClipPlayer) -> bool {
+        self.npcs.node_objects.contains_key(&slot)
+            || self
+                .npcs
+                .clip_bones
+                .get(&slot)
+                .is_none_or(|&b| player.bone_count() == b)
+    }
+
+    /// Whether the clip `slot` plays has as many bones as its node has
+    /// objects. The animated renderer compares the two before it poses
+    /// anything and skips the whole body when they differ
+    /// (`bne v1,a0,0x8001bdcc` at `0x8001BAF0`).
+    ///
+    /// REF: FUN_8001B964
+    pub fn npc_clip_fits_node(&self, slot: u8) -> bool {
+        // Draw kind `5` never reaches the animated renderer.
+        if self.field_npc_static_arm(slot) {
+            return true;
+        }
+        match (
+            self.npcs.node_objects.get(&slot),
+            self.npcs.clip_players.get(&slot),
+        ) {
+            (Some(&n), Some(p)) => p.bone_count() == n,
+            _ => true,
+        }
     }
 
     /// Bind NPC `slot`'s world-owned clip cursor to `player`'s clip (anim id
@@ -1536,5 +1574,30 @@ mod tests {
         w.npcs.anim_cues.insert(3, (1, 1, Vec::new()));
         let out = w.drain_field_anim_cues(None, Some(&loco), |_| Some(true));
         assert_eq!(out.len(), 1);
+    }
+
+    /// A seated node takes any clip, and draws only under one with a bone
+    /// for each of its objects: `urudre2`'s slot 7 spawns with a seven-bone
+    /// clip on a six-object model and is posed later by a six-bone one.
+    #[test]
+    fn a_seated_node_binds_any_clip_and_draws_under_a_matching_one() {
+        let loco = legaia_engine_field::field_anim::synth_anm_bundle(&[(7, 2), (6, 3)]);
+        let mut w = World::new();
+        w.mode = SceneMode::Field;
+        w.field_vm.channels.push(party_channel(
+            3,
+            legaia_engine_field::field_player_clip::PARTY_BANK_FLAG,
+        ));
+        w.field_vm.channels[0].ctx.field_72 = 0x1000;
+        w.seat_npc_node_objects(3, 6);
+        let seven = FieldClipPlayer::from_record(&loco, 0).unwrap();
+        w.bind_npc_clip_cursor(3, 1, &seven);
+        w.set_npc_clip_players([(3, seven)].into_iter().collect());
+        assert!(!w.npc_clip_fits_node(3));
+        assert!(w.field_npc_draw_pose(3, (100, 200)).is_none());
+        w.npcs.anim_cues.insert(3, (1, 2, Vec::new()));
+        w.run_field_npc_clips(None, Some(&loco), |_| Some(true));
+        assert!(w.npc_clip_fits_node(3));
+        assert!(w.field_npc_draw_pose(3, (100, 200)).is_some());
     }
 }

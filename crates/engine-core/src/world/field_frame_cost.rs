@@ -2229,7 +2229,7 @@ impl World {
 
     /// Whether the draw walk takes placement `slot` through its static arm
     /// (draw kind `5`) and not the animated renderer.
-    fn field_npc_static_arm(&self, slot: u8) -> bool {
+    pub(crate) fn field_npc_static_arm(&self, slot: u8) -> bool {
         self.field_vm
             .channels
             .iter()
@@ -3299,6 +3299,11 @@ impl World {
                         flags | super::drop_shadow_render::PLACEMENT_CLASS_BIT,
                     ),
             );
+            // A clip of another bone count poses and draws no object
+            // (`0x8001BAF0`): the setup above is all the body costs.
+            if !self.npc_clip_fits_node(slot) {
+                continue;
+            }
             // A raised `+0x42` (`lhu s2,0x42(s0)` at `0x8001B9E0`, kept as
             // `s7` at `0x8001BB00`) takes every object of the model through
             // the clip arm: `FUN_8001C204` (`0x8001BC3C`), then the TMD

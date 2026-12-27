@@ -332,6 +332,7 @@ impl World {
             self.npcs.clip_held.clear();
             self.npcs.clip_rate_live.clear();
             self.npcs.clip_bones.clear();
+            self.npcs.node_objects.clear();
             self.npcs.anim_cues.clear();
             self.npcs.clip_current.clear();
             self.npcs.clip_tick_undo.clear();

@@ -470,11 +470,16 @@ pub struct FieldNpcState {
     /// `AC` / `AB` / `4C 41` ops the record runs after the poke
     /// ([`crate::world::World::drain_field_anim_cues`]).
     pub(crate) poke_flags: std::collections::BTreeMap<u8, (u16, i16)>,
-    /// The bone count each animated NPC's clip was first bound with, keyed
-    /// by placement slot - the count the hosts cut its mesh to. A re-target
-    /// to a clip of another count is refused
-    /// ([`crate::world::World::drain_field_anim_cues`]).
+    /// The part count each animated NPC is posed with, keyed by placement
+    /// slot: its model's object count where a host has seated it
+    /// ([`Self::node_objects`]), else the bone count of the clip it was first
+    /// bound with. A re-target to a clip of another count is refused for the
+    /// second kind ([`crate::world::World::drain_field_anim_cues`]).
     pub clip_bones: std::collections::HashMap<u8, usize>,
+    /// The object count of each placement's render node (`actor[+0x44]`), as
+    /// `FUN_80024D78` writes it from the model's header, for the slots whose
+    /// host seated it ([`crate::world::World::seat_npc_node_objects`]).
+    pub node_objects: std::collections::HashMap<u8, usize>,
     /// Where a compass walk stood before its step, with the display frame it
     /// stepped on: the position a record of that frame reads.
     pub(crate) glide_from: std::collections::HashMap<u8, (u64, i16, i16)>,
@@ -592,6 +597,7 @@ impl FieldNpcState {
             ambient_owed: false,
             poke_flags: std::collections::BTreeMap::new(),
             clip_bones: std::collections::HashMap::new(),
+            node_objects: std::collections::HashMap::new(),
             glide_from: std::collections::HashMap::new(),
             glide_y: std::collections::HashMap::new(),
             cull_view: None,

@@ -91,6 +91,7 @@ impl World {
     pub fn set_field_npc_live_model(&mut self, slot: u8, id: i16) {
         if self.npcs.models.insert(slot, id) != Some(id) {
             self.npcs.clip_bones.remove(&slot);
+            self.npcs.node_objects.remove(&slot);
         }
     }
 

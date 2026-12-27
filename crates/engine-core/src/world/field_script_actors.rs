@@ -269,8 +269,14 @@ impl World {
     /// three `sw` of the word and `jal 0x8005B4E8` at `0x8001B288`). Both
     /// hosts drew every NPC at unit scale and composed the yaw from two
     /// different encodings of the same rule; this is the one rule.
+    ///
+    /// A body whose clip has another bone count than its node has objects is
+    /// not drawn either ([`Self::npc_clip_fits_node`]).
     // REF: FUN_8001ADA4, FUN_80026988
     pub fn field_npc_draw_pose(&self, slot: u8, spawn: (i16, i16)) -> Option<NpcDrawPose> {
+        if !self.npc_clip_fits_node(slot) {
+            return None;
+        }
         let pos = self.field_npc_live_anchor(slot, spawn)?;
         Some(self.npc_pose_at(slot, pos))
     }

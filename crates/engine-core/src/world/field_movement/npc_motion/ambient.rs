@@ -164,12 +164,7 @@ impl World {
             .and_then(|(b, rec)| {
                 legaia_engine_field::field_anim::FieldClipPlayer::from_record(b, rec)
             })
-            .filter(|p| {
-                self.npcs
-                    .clip_bones
-                    .get(&slot)
-                    .is_none_or(|&b| p.bone_count() == b)
-            })
+            .filter(|p| self.npc_clip_binds(slot, p))
         else {
             return false;
         };
