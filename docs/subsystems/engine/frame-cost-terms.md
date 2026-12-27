@@ -121,7 +121,7 @@ Against the fitted model on the frame-cost gates (`scripts/ci/field-cost-films.p
 | `doman_field_card_boot` film rung | `102` / `139` | `130` / `139` |
 | `kor5_post_43a_checkpoint` (ring `220`) | `286` | `219` |
 
-The film frame price error is each retail film frame's measured time against the engine's price at that vsync, with the price limited to the ring’s `0x2BC` clamp, as the pacer stores it. On the walk-film `rand()` gate two films stay low under both models, `doman_field_card_boot` (`118` of `139`) and `field_walled_collision_pin` (`43` of `96`): the first crosses the `0x1FE` rung and the second goes past `0x2D0` on other frames than retail, whose crossings come on a score's note burst ([a frame's interrupts](#a-frames-interrupts)).
+The film frame price error is each retail film frame's measured time against the engine's price at that vsync, with the price limited to the ring’s `0x2BC` clamp, as the pacer stores it. On the walk-film `rand()` gate two films stay low under both models, `doman_field_card_boot` (`118` of `139`) and `field_walled_collision_pin` (`42` of `96`): the first crosses the `0x1FE` rung and the second goes past `0x2D0` on other frames than retail, whose crossings come on a score's note burst ([a frame's interrupts](#a-frames-interrupts)).
 
 The films the derived model still loses frames on:
 - **`kor5_post_436_organic`** (`27` frames): retail's median is `530` against a price of `526`.
