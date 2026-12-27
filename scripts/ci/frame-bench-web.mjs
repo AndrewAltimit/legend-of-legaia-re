@@ -1104,6 +1104,8 @@ async function main() {
         await after(20);
         window.__playRuntime.play_mg_debug_warp(sc.warp);
       }
+      /* A menu a row before left up would be timed in place of this scene. */
+      window.__playRuntime.play_menu_close();
       if (sc.pause) {
         /* Past the map's post-load pad hold, then the menu's slide-in. */
         await new Promise((res) => setTimeout(res, 2500));
