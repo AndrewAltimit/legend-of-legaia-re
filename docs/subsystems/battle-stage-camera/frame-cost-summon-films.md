@@ -6,6 +6,10 @@ Terms: a *hblank* is the unit of cost, `263` to a vsync. A *pass* is one run of 
 
 ## A full party's cost on a summon arm
 
+A summon's band is priced on its frames' counted work, which holds the hidden members' ticks
+([summons on their own cost](arm-step-table.md#a-summon-on-its-own-cost)). What follows measures what
+the party adds and why no separate term is added to a recorded step.
+
 Each hidden party member adds work to every frame of a summon: together `8` to `9` hblanks, which a voiced arm stretches about threefold. A summon that runs at the lone caster's cost can play some of its arms a step too fast in a full party. An *arm* is one state of the cast module's script.
 
 ### Work of the hidden members
@@ -48,7 +52,8 @@ The arms that draw nothing of the module's need no added term. Their frames are 
 enemies and the ticks, which the census prices whole, and with a full party up they run on that price
 ([the floor](arm-step-table.md#floor-under-an-arms-step)).
 
-What would settle the rest is one stage recorded twice, with a lone caster and with a full party.
+The arms that do draw the module's own effects are priced the same way, on the effects' counted
+cycles.
 
 ## A summon's opening on Mednafen
 

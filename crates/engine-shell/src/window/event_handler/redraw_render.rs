@@ -578,8 +578,8 @@ impl PlayWindowApp {
             if self.session.host.world.mode == SceneMode::Battle {
                 c.add_battle_clear();
             }
-            super::redraw_gpu_cost::price_screen_prims(c, &screen_prims);
-            super::redraw_gpu_cost::price_screen_prims(c, &light_prims);
+            let rain = self.session.host.world.module_rain_lines();
+            super::redraw_gpu_cost::price_screen_prims(c, [&screen_prims, &light_prims], rain);
         }
         let capture_target = || {
             capture_layers

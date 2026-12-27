@@ -5,7 +5,7 @@
 //! `LoadImage` buffer it carves out of `*(0x1F8003A0)`.
 
 use crate::common::{Rng, scus_cpu};
-use legaia_engine_field::clut_cell_fx::{ClutCellFx, apply_hsv_cell};
+use legaia_engine_field::clut_cell_fx::{ClutCellFx, apply_hsv_cell, hsv_cell_cycles};
 use psx_retail_exec::{A1, Stop};
 use std::cell::Cell;
 use std::rc::Rc;
@@ -78,6 +78,11 @@ fn the_clut_cell_writer_writes_what_retail_writes() {
         );
         assert_eq!(stop, Stop::Returned);
         assert_eq!(uploaded.get(), PACKETS + 8, "round {round}");
+        assert_eq!(
+            cpu.cost_pcsx(),
+            hsv_cell_cycles(&src, &fx),
+            "round {round}: cycles under {fx:?} of {src:x?}"
+        );
         let port = apply_hsv_cell(&src, &fx);
         for (i, p) in port.iter().enumerate() {
             let r = cpu.mem.rd16(PACKETS + 8 + i as u32 * 2);

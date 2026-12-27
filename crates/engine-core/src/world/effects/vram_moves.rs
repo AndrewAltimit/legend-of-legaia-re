@@ -373,8 +373,28 @@ impl World {
         }
         if let Some(fx) = legaia_engine_field::clut_cell_fx::mode3_integrate(&mut part.state, delta)
         {
-            self.battle.cell_fx.push(fx);
+            self.queue_battle_cell_fx(fx);
         }
+    }
+
+    /// Queue one recolour and note what its call costs the frame. The texels
+    /// are the rect's capture; before the host's VRAM has given one, each is
+    /// taken as lit.
+    fn queue_battle_cell_fx(&mut self, fx: legaia_engine_field::clut_cell_fx::ClutCellFx) {
+        use legaia_engine_field::clut_cell_fx::{HSV_UPLOAD_CYCLES, hsv_cell_cycles};
+        let lit;
+        let src = match self.battle.cell_captures.get(&fx.rect) {
+            Some(src) => src,
+            None => {
+                lit = vec![0x7FFF; usize::from(fx.rect.2) * usize::from(fx.rect.3)];
+                &lit
+            }
+        };
+        let cycles = hsv_cell_cycles(src, &fx) + HSV_UPLOAD_CYCLES;
+        self.battle.uncounted_cycles += cycles;
+        self.battle.uncounted_console_cycles +=
+            cycles * legaia_engine_battle_loop::console_cost::CLUT_CELL_MILLI / 1000;
+        self.battle.cell_fx.push(fx);
     }
 
     /// A seated cycler's run to the cast begin
@@ -422,7 +442,7 @@ impl World {
                     if let Some(fx) =
                         legaia_engine_field::clut_cell_fx::mode3_integrate(&mut shown, 0)
                     {
-                        self.battle.cell_fx.push(fx);
+                        self.queue_battle_cell_fx(fx);
                     }
                     self.battle.stage_cycler_restores.push((rect, kept));
                     true

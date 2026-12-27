@@ -16,6 +16,7 @@ pub mod disc_readers;
 pub mod draw_mode_walk;
 pub mod expansion_preload;
 pub mod fishing_venue;
+mod leaf_walks;
 pub mod place_name_banner;
 pub mod resume;
 pub mod scene_host;

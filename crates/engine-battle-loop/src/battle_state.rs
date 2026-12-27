@@ -1259,6 +1259,14 @@ pub struct BattleState {
     /// The same decodes in PCSX-Redux cycles
     /// (`derived_cost::me_decode_cycles`), for the derived pricing.
     pub me_decode_cycles: u64,
+    /// PCSX-Redux cycles of the frame's routines that link no counted
+    /// primitive: the CLUT-cell recolours of the live parts
+    /// (`clut_cell_fx::hsv_cell_cycles`) and Slippery's rain
+    /// (`cast_rain::RainFrame::cycles`). Taken by the pass that prices them.
+    pub uncounted_cycles: u64,
+    /// [`Self::uncounted_cycles`] on a console's clock
+    /// (`console_cost::CLUT_CELL_MILLI`, `RAIN_MILLI`).
+    pub uncounted_console_cycles: u64,
     /// Cycles the battle seek-ahead selector's seek commands block the pass
     /// that issues them for (`grounded_cost::SELECTOR_SEEK_CYCLES`), until
     /// the push takes them.
@@ -2591,6 +2599,8 @@ impl BattleState {
             link_classes: None,
             floor_clip_walk: 0,
             me_decode_cycles: 0,
+            uncounted_cycles: 0,
+            uncounted_console_cycles: 0,
             selector_seek_cycles: 0,
             clip_issue_cycles: 0,
             selector_seek_charged: false,

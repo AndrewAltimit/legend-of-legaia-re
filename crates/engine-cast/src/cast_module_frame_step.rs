@@ -35,10 +35,9 @@
 /// share from the line's `CdlReadS` to its `Pause`, gives retail's step and
 /// frame length arm by arm in more than the one fight the table was read in.
 /// Gimard's (PROT `0903`) does on the Gobu Gobu opener and on Gaza's second
-/// fight, whose lighter stage retail runs on other steps than the table's. A
-/// module stays on the table until its effects' own work is priced: over
-/// twenty of the casts the census alone reads retail's step on about four
-/// passes in five, the table on nearly all in its own fight.
+/// fight, whose lighter stage retail runs on other steps than the table's. It
+/// is what is left with `WorldToggles::battle_summon_band_cost` down: with it
+/// up, every summon's band runs on its own frames' cost.
 pub const OWN_COST_SUMMONS: &[u32] = &[903];
 
 /// The capture casts whose band runs on its own frames' cost on a console's

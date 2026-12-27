@@ -304,6 +304,7 @@ pub fn sprite_arm_draw_row(
             && crate::part_shatter::part_shatter_word(s) == 0
             && s.field_42 == 0,
         near_buckets: crate::effect_ribbon::links_near_buckets(s.flags),
+        off_screen_test: legaia_render_kernels::sprite_arm::ColourWord::of(s).quads_off_screen,
         // A split quad's sixteen pieces link on their own means; an unsplit
         // one reaches a leaf that tests the word's `0x10000000`.
         far_corner: legaia_render_kernels::sprite_arm::ColourWord::of(s).far_corner

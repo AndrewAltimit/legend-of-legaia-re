@@ -188,7 +188,9 @@ command, its answer and the response dispatcher's work, issued back to back from
 The `75` enemy `--cd-trace` recordings read it: over their `7784` fully polled frames (more than
 `50` polls) a frame costs `2.91` times its work less the CD interrupt spans (quartiles `2.89` and
 `2.95`, film medians `2.88` to `2.99`), one poll every `5440` cycles, and the drive raises almost
-no data interrupt during a line (one to four a recording).
+no data interrupt during a line (one to four a recording). That ratio spreads the vertical blanks'
+handlers over the frame. The polls do not run inside a handler, and the price keeps the two apart
+([the share](frame-cost-grounded.md#polls-share-of-the-time)).
 
 The lines differ only in how far the census's work is from retail's on those frames.
 
@@ -220,7 +222,7 @@ own cycles, unscaled like the walker's (`frame_clock::leaf_build_work` over the 
 (runner).
 
 The builds are on by default with the [weapon trail's
-sweep](frame-cost-hud.md#weapon-trail-sweep); the far-arm parts and the polled-leaf price are off.
+sweep](frame-cost-hud.md#weapon-trail-sweep), and so are the far-arm parts. The polled-leaf price is off.
 The scores are in the [case notes](frame-cost-case-notes.md#ring-builds-on-the-films).
 
 <a id="a-far-arm-part"></a>

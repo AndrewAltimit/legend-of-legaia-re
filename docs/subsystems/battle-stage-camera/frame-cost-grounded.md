@@ -224,18 +224,23 @@ path, so its polls take a fixed share of the time and not of the frame. The tabl
 frame's own cycles by that share (`grounded_cost::polled_hblanks`, `CLIP_POLL_SHARE_MILLI`), from
 where the clip's read opens to where its `Pause` lands. It needs no ratio over a frame's work.
 
-Each vertical blank the frame reaches adds its handler where it lands, `252` hblanks in, `514`, then
-every `263`, and the polls stretch the handler as they stretch the work. A frame that ends ahead of
-its first blank pays for none. With the handlers at a mean rate instead, the share reads `.655`; a
-frame holds half a handler less than that rate, so the share is `.658` with each blank in its place.
+Interrupt handlers are not stretched. The kernel runs a handler with the other interrupts masked, so
+the CD's answer waits until it returns and no poll takes time from it. Each vertical blank the frame
+reaches adds its handler where it lands, `252` hblanks in, `514`, then every `263`. The frame's own
+interrupts add their time once. A frame that ends ahead of its first blank pays for none.
 
-| Measure | Value |
-|---|---|
-| Share of the time, `397` fully polled frames of sixteen arts recordings, handlers at a mean rate | `.655`, quartiles `.653` to `.657` |
-| The sixteen recordings' own medians | `.653` to `.657` |
-| Those frames on retail's vsync count | `.86` (a ratio over the fitted leaves: `.81` at its best) |
-| Share that puts the most polled passes on retail's vsync count, blanks in their places | `.658` on `1562` passes of `66` arts films (`.89`), `.658` on `454` passes of `12` other films (`.91`) |
-| The same share on `8529` polled frames of the enemy casts' own lines | `.72` (the line's ratio: `.50` at `3.0`) |
+The share is `.684` of the time that is left. It is read off `483` polled states of the Seru casts
+seated in the interpreter, whose work is retail's own:
+
+| Law | Entries under the clamp, median error | Longer frames on retail's vsync count |
+|---|---:|---:|
+| Handlers kept whole, share `.684` | `4.1` hblanks of `114` | `306` of `369` |
+| Handlers stretched, the best share for each column | `6.8` | `296` |
+| Handlers stretched, share `.658` | `11.7` | `252` |
+
+The enemy casts had no part in the reading and agree with it. Over their `193` films the casts whose
+game clock matches the recording throughout go from `90` to `106`, and the mean drift from `.42` to
+`.36` vsyncs. Grade `capture` (runner and films).
 
 A shout's read opens behind its commit's `"ME"` decode: the `CdlSetloc` goes out `17`, `20` or `27`
 hblanks into the pass by the party seat, plus the decode, and the clip's load opens `7` hblanks

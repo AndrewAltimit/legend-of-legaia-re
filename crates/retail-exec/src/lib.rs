@@ -640,8 +640,8 @@ pub struct Cpu {
     /// Routines whose inclusive cost [`Cpu::profile`] collects.
     profiled: HashMap<u32, Spent>,
     /// Profiled calls not yet returned: `(entry, return address, steps and
-    /// accesses at entry, mark, clock at entry)`.
-    open_calls: Vec<(u32, u32, u64, Accesses, u32, u64)>,
+    /// accesses at entry, mark, clock at entry, console clock at entry)`.
+    open_calls: Vec<(u32, u32, u64, Accesses, u32, u64, u64)>,
     /// Every profiled call as it closed, since [`Cpu::reset_profile`].
     pub profile_log: Vec<ClosedCall>,
     /// A reading taken as each profiled call opens and closes (the
@@ -736,6 +736,9 @@ pub struct Spent {
     /// Cycles on the clock the run was priced on ([`Memory::clock`]):
     /// PCSX-Redux's interpreter's, its recompiler's or the console's.
     pub clock: u64,
+    /// The same calls on the console clock ([`Cpu::console_clock`]), `0`
+    /// while none is seated.
+    pub console: u64,
 }
 
 impl Spent {
@@ -832,7 +835,7 @@ impl Cpu {
             let mut i = self.open_calls.len();
             while i > 0 {
                 i -= 1;
-                let (entry, ra, steps, acc, mark, clock) = self.open_calls[i];
+                let (entry, ra, steps, acc, mark, clock, con) = self.open_calls[i];
                 if ra == pc && !closed.contains(&entry) {
                     closed.push(entry);
                     self.open_calls.remove(i);
@@ -841,12 +844,14 @@ impl Cpu {
                         steps: self.steps - steps,
                         accesses: self.accesses.since(&acc),
                         clock: self.mem.clock - clock,
+                        console: self.console_cycles() - con,
                     };
                     let s = self.profiled.entry(entry).or_default();
                     s.calls += 1;
                     s.steps += one.steps;
                     s.accesses.add(&one.accesses);
                     s.clock += one.clock;
+                    s.console += one.console;
                     let now = self.profile_mark.map_or(0, |f| f(&mut self.mem));
                     self.profile_log.push(ClosedCall {
                         entry,
@@ -858,6 +863,7 @@ impl Cpu {
         }
         if self.profiled.contains_key(&pc) {
             let mark = self.profile_mark.map_or(0, |f| f(&mut self.mem));
+            let con = self.console_cycles();
             self.open_calls.push((
                 pc,
                 self.regs.r[RA],
@@ -865,8 +871,13 @@ impl Cpu {
                 self.accesses,
                 mark,
                 self.mem.clock,
+                con,
             ));
         }
+    }
+
+    fn console_cycles(&self) -> u64 {
+        self.console_clock.as_ref().map_or(0, |c| c.cycles)
     }
 
     /// Replace the routine at `va` with one that sees the whole CPU.

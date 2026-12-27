@@ -123,6 +123,64 @@ pub fn mode3_integrate(state: &mut ActorState, frame_step: u8) -> Option<ClutCel
     })
 }
 
+/// What the upload `FUN_800583C8` at the end of a [`hsv_cell_cycles`] call
+/// costs on PCSX-Redux's clock: `1517` or `1629` by where the packet lands,
+/// their mean.
+pub const HSV_UPLOAD_CYCLES: u64 = 1573;
+
+/// What one `FUN_80019D50` call over `src` costs on PCSX-Redux's clock (two
+/// cycles an instruction, one a data access), its upload
+/// ([`HSV_UPLOAD_CYCLES`]) apart: the paths of the kernel, of `RGB -> HSV`
+/// and of `HSV -> RGB` counted off the listings. A sixteen-texel row runs
+/// about four hblanks. `retail-exec`'s `clut_cell` test holds it to the
+/// routine's own count, call by call.
+///
+/// REF: FUN_80019D50, FUN_8001A78C, FUN_8001A6C8, FUN_8001A8DC
+pub fn hsv_cell_cycles(src: &[u16], fx: &ClutCellFx) -> u64 {
+    161 + src
+        .iter()
+        .map(|&t| 21 + if t == 0 { 3 } else { hsv_texel_cycles(t, fx) })
+        .sum::<u64>()
+}
+
+/// A non-zero texel's share of [`hsv_cell_cycles`].
+fn hsv_texel_cycles(texel: u16, fx: &ClutCellFx) -> u64 {
+    let on = |b: bool, c: u64| if b { c } else { 0 };
+    let r = i32::from(texel & 0x1F) << 3;
+    let g = (i32::from(texel) >> 2) & 0xF8;
+    let b = (i32::from(texel) >> 7) & 0xF8;
+    let (max, min) = (r.max(g).max(b), r.min(g).min(b));
+    let (h, s, v) = rgb_to_hsv(r, g, b);
+    // `FUN_8001A78C`: the two sorts, the saturation's division, the hue arm
+    // of the largest channel.
+    let mut n = 47 + on(r >= g, 2) + on(r.max(g) < b, 2) + on(g >= r, 2) + on(b < r.min(g), 2);
+    n += if max == 0 { 5 } else { 11 };
+    n += if s == 0 {
+        5
+    } else {
+        let arm = if r == max {
+            (15, (g - b) * 0x100 / (max - min))
+        } else if g == max {
+            (21, 0x200)
+        } else {
+            (25, 0x400)
+        };
+        arm.0 + 22 + on(arm.1 * 0x3C < 0, 5)
+    };
+    // The kernel's own adds, wrap and clamps.
+    let turned = (h + i32::from(fx.h_add)) % 0x168;
+    let (s, v) = (s + i32::from(fx.s_add), v + i32::from(fx.v_add));
+    n += 202 + on(turned < 0, 5) + on(s < 0, 3) + on(s > 0xFF, 3) + on(v < 0, 3) + on(v > 0xFF, 5);
+    n += on(fx.mode == 1, 66);
+    // `FUN_8001A8DC` by its sextant, and `FUN_8001A6C8`'s caps at `0xF8`.
+    let h = turned.rem_euclid(0x168);
+    let (r, g, b) = hsv_to_rgb(h, s.clamp(0, 0xFF), v.clamp(0, 0xFF));
+    n + 131
+        + if h / 60 == 5 { 13 } else { 11 }
+        + 111
+        + [r, g, b].iter().map(|&c| on(c > 0xF8, 3)).sum::<u64>()
+}
+
 /// The `FUN_80019D50` texel kernel: rewrite `src` (15-bit BGR555 halfwords,
 /// the captured cell) through the HSV shift + optional white blend. Zero
 /// texels stay zero and every texel's STP bit is preserved.

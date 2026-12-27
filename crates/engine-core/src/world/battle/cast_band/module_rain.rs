@@ -7,6 +7,10 @@ use legaia_engine_battle_loop::cast_fx_state::RainCall;
 use legaia_engine_mode::mode::SceneMode;
 use legaia_render_kernels::cast_rain::{RainCamera, RainLine};
 
+/// What seating one splash part costs the rain's call (`FUN_80021B04` with
+/// its first move-VM run): `1967..2104` cycles over `130` seatings.
+const RAIN_SPLASH_SEAT_CYCLES: u64 = 2_035;
+
 impl World {
     /// One call of PROT 0920's rain routine (`FUN_801F7B88`) - retail's
     /// per-actor battle draw tick makes it once a battle frame while the
@@ -92,6 +96,11 @@ impl World {
             .step(rain.budget, rate, facing, rain.colour, &cam, || {
                 self.next_rand()
             });
+        let cycles = u64::from(rain.frame.cycles)
+            + rain.frame.splashes.len() as u64 * RAIN_SPLASH_SEAT_CYCLES;
+        self.battle.uncounted_cycles += cycles;
+        self.battle.uncounted_console_cycles +=
+            cycles * legaia_engine_battle_loop::console_cost::RAIN_MILLI / 1000;
         // The splashes are read off the frame just made, so the state goes
         // back first: spawned off the taken (default) state, none ever seated.
         self.casting.module_rain = rain;

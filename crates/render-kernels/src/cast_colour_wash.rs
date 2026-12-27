@@ -363,6 +363,19 @@ pub fn linked_last(prims: &mut [ScreenPrim], link_depth: impl Fn(f32) -> f32) {
     }
 }
 
+/// The strips [`scanline_prims`] links over retail's own lines
+/// (`0..`[`WASH_BOTTOM`]): two a line, and a third where the row's start
+/// offset leaves the first strip short of `0x40`. What the wash's price in a
+/// frame reads. Zero where it links none.
+pub fn scanline_strips(w: &CastColourWash) -> u32 {
+    if !w.armed() || !matches!(w.mode, 1 | 2) || w.height == 0 {
+        return 0;
+    }
+    (0..WASH_BOTTOM)
+        .map(|y| 2 + u32::from(scanline_wobble(w, y).wrapping_add(w.u_base) > 0xBF))
+        .sum()
+}
+
 /// Widescreen (draw-only, not retail): the strips that continue each
 /// scanline row of [`scanline_prims`] past the display, `extra` stage
 /// pixels each side of a `span`-pixel display. The row's texels repeat

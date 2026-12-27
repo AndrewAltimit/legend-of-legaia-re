@@ -1766,6 +1766,9 @@ impl World {
                     shatter_sweep: None,
                     object_effect_kind: s.field_42,
                     near_buckets: legaia_engine_effects::effect_ribbon::links_near_buckets(s.flags),
+                    near_reject_depth: legaia_engine_effects::effect_ribbon::node_near_reject_depth(
+                        s,
+                    ),
                 })
             })
             .collect()

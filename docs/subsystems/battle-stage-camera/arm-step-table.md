@@ -294,34 +294,65 @@ notes](frame-cost-case-notes.md#cadence-scores).
 <a id="a-summon-on-its-own-cost"></a>
 ## Summons priced on their own cost
 
-Gimard's summon does not use the arm table on PCSX-Redux's timing, because his frames' own work
-gives retail's steps in two fights. The table holds what one fight's frames ran at, and retail
-paces a summon by each frame's cost, so on another stage the arms run other steps.
+A summon's band costs what its frames draw, as an [enemy
+cast's](#enemy-casts-priced-on-their-own-cost) does, on PCSX-Redux's timing and on Mednafen's. The arm
+table holds what one fight's frames ran at, and retail paces a summon by each frame's cost, so on
+another stage or with another party the arms run other steps.
 
-What a frame of the band costs is its census work, times the CD stop watch's share while the
-module's line polls. The line is timed as the drive runs it: `CdlSetloc` and `CdlSeekL` go out on
-the cue's pass, `CdlReadS` `3.24` vsyncs later when the seek answers, and the `Pause` where the
-sector law puts it (`World::time_summon_line`). The share is the arts shouts' measured one
-(`frame_clock::ARTS_SHOUT_CENSUS_RATIO_MILLI`). The two fights are compared in the [case
+A frame costs its counted work, times the share of the CPU that the CD stop watch leaves it while the
+module's voice line plays. The line is timed as the drive runs it. `CdlSetloc` and `CdlSeekL` go out
+on the cue's pass, `CdlReadS` follows `3.24` vsyncs later when the seek answers, and the `Pause` lands
+where the sector law puts it (`World::time_summon_line`).
+
+The work of the modules' own effects is counted from retail's routines in the interpreter
+(`retail-exec`), not fitted to a film:
+
+| Routine | Work |
+|---|---|
+| Table renderer `FUN_80043390` on a part whose `+0x42` is raised | the far arm's cycles, by leaf |
+| Parts wholly behind the camera | the near reject, and no primitives |
+| Tessellating quad leaf `0x80045BB4` | the split's cycles, one price a linked quad |
+| Ring builder `FUN_80028158` | its cycles by shape, texture mode and count |
+| Shatter and scanline wash | their loops' steps |
+| CLUT cell recolour and rain streaks | a call's fixed part and its cells or lines |
+
+The step a pass is held in the seek arm is behind it when the pass is priced. The hold goes into the
+cost ring, and the pass does not wait it out again.
+
+`623` states inside `29` Seru and summon casts, seated in the interpreter, check the count: the port's
+work reads retail's within `5` hblanks on `478` of them, `-0.5` at the median. The largest misses are
+bodies cut by the floor and frames a pass out of step.
+
+| Films, PCSX-Redux's timing | Table | Counted work |
+|---|---:|---:|
+| Seru: mean distance from the recording, vsyncs | `79` | `2.6` |
+| Seru: vsyncs on the recording's step | `.819` | `.967` |
+| Summons: mean distance | `462` | `8.5` |
+| Summons: vsyncs on the recording's step | `.758` | `.950` |
+| Ten held-out level-3 casts: mean distance | `84` | `3.5` |
+| Ten held-out level-3 casts: vsyncs on the step | `.821` | `.937` |
+
+Under a voice line a frame outlasts its step, and the table has no length for such a frame. That is
+most of its distance. With those overruns left out on both sides the summons read `1.00` vsyncs on
+the table and `1.22` on the count, because a step that is right on average still falls on the wrong side
+of a threshold for a pass or two.
+
+On Mednafen's timing the `23` recorded summons share `.893` of their steps with the recording, against
+`.878` on tables that were read off the same recordings. Viguro's mid-cast film falls from `.956` to
+`.499`: retail's CPU word reads `94` hblanks where the port counts `126`, and the cause is not known.
+
+A console's timing keeps the arm tables. No console has been recorded, and at the console's smaller
+poll share the long voiced arms run up to a step faster than on Mednafen.
+
+| Toggle | Default | Effect |
+|---|---|---|
+| `WorldToggles::battle_summon_band_cost` | on | `LEGAIA_BATTLE_SUMMON_BAND_COST=0` restores the tables |
+| `WorldToggles::battle_summon_band_console` | off | `LEGAIA_BATTLE_SUMMON_BAND_CONSOLE=1` prices a console's band the same way |
+| `WorldToggles::battle_summon_own_cost` | on | with the first one down, Gimard's module alone runs on its own cost (`OWN_COST_SUMMONS`) |
+
+Port: `World::band_on_own_frames`. Grade `capture` (runner) for the work, `capture` (CD traces) for the
+line's window and `capture` (films) for the steps. Gimard's two fights are compared in the [case
 notes](frame-cost-case-notes.md#gimards-arms-in-two-fights).
-
-The creature [breaking up](frame-cost-census.md#a-body-breaking-up) makes the start of
-arm `12` expensive, and it has to be priced before the arm can leave the table.
-
-`cast_module_frame_step::OWN_COST_SUMMONS` names the modules that run this way, Gimard's alone,
-under `WorldToggles::battle_summon_own_cost` (on; `LEGAIA_BATTLE_SUMMON_OWN_COST=0` restores the
-table). It is not a general switch: the other modules' effects do work the census does not price
-(over twenty of the Seru casts on their recorded fight the census and the polls read retail's step
-on `.78` of the band's passes against the table's `.99`), and each has to be explained before its
-table can go. A console's and Mednafen's timings keep their own tables. Grade `capture` (CD
-traces, runner) for the work and the window, `capture` (films) for the steps.
-
-`WorldToggles::battle_summon_band_cost` (off; `LEGAIA_BATTLE_SUMMON_BAND_COST=1` raises it) puts every
-summon's band on its own frames' cost. It is not the default because the summon films drift further
-with it: over `114` Seru and summon films the two sides share the frame step for `.911` of the vsyncs
-instead of `.792`, but the drift goes from `.64` to `1.20` vsyncs. On the play-clock recordings the
-shared steps fall from `.883` to `.843`. Some of what the summons' parts draw is not yet priced as
-retail's.
 
 <a id="enemy-casts-priced-on-their-own-cost"></a>
 ## Enemy casts priced on their own cost

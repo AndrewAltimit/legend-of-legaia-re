@@ -1537,6 +1537,7 @@ pub fn default_arm_draw_row_in(
             && crate::part_shatter::part_shatter_word(s) == 0
             && s.field_42 == 0,
         near_buckets: crate::effect_ribbon::links_near_buckets(s.flags),
+        off_screen_test: ColourWord::of(s).quads_off_screen,
         far_corner: ColourWord::of(s).links_at_far_corner()
             && crate::effect_ribbon::node_reaches_dispatcher(s),
         object_effect_kind: s.field_42,
@@ -1564,21 +1565,31 @@ pub fn default_arm_draw_row_in(
 /// | `0` | `1` | `1012` | `1580` | `16`, `24` |
 /// | `0` | `2` | `885` | `1466` | `6`, `10`, `12` |
 /// | `0` | `3` | `889` | `1477` | `8`, `16` |
+/// | `0` | `4` | `1030` | `1589` | `6`, `8`, `12`, `32` |
 /// | `1` | | `782` | `989` | `1`, `4`, `10` |
+/// | `2` | | `827` | `673` | `2..96` |
 /// | `3` | | `786` | `983` | `3..32` |
+/// | `4` | | `820` | `474` | `12`, `32`, `48` |
+/// | `7` | | `920` | `291` | `12` |
 ///
-/// No call of shapes `2` or `4..=7` runs on those states; they take shape
-/// `0`'s untextured price.
+/// Shapes `2`, `4`, `7` and texture `4` are off the summon modules' states;
+/// shape `7`'s count price is shape `0`'s, its one count read setting the
+/// fixed part. No call of shapes `5` or `6` runs on any state; they take
+/// shape `0`'s untextured price.
 ///
 /// REF: FUN_80028158
 pub const fn ring_build_cycles(mode: u32, packed: u32) -> u32 {
     let count = packed & 0xFF;
     let (fixed, each) = match ((mode >> 3) & 0xF, (mode >> 8) & 0xF) {
         (1, _) => (782, 989),
+        (2, _) => (827, 673),
         (3, _) => (786, 983),
+        (4, _) => (820, 474),
+        (7, _) => (920, 291),
         (0, 1) => (1012, 1580),
         (0, 2) => (885, 1466),
         (0, 3) => (889, 1477),
+        (0, 4) => (1030, 1589),
         _ => (786, 291),
     };
     fixed + each * count

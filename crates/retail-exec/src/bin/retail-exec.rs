@@ -783,10 +783,11 @@ fn battle_cost(
                 rows.sort_by_key(|r| std::cmp::Reverse(r.1.cycles_pcsx()));
                 for (va, sp, linked) in rows {
                     println!(
-                        "  {va:08X} calls {:>5} {:>9} cycles {:>7.1} hb linked {linked}",
+                        "  {va:08X} calls {:>5} {:>9} cycles {:>7.1} hb linked {linked} console {}",
                         sp.calls,
                         sp.cycles_pcsx(),
-                        sp.hblanks_pcsx()
+                        sp.hblanks_pcsx(),
+                        sp.console
                     );
                 }
             }

@@ -33,12 +33,14 @@
 
 use std::sync::Arc;
 
+use crate::leaf_walks;
 use glam::{Mat3, Mat4, Vec3};
 use legaia_engine_battle_loop::derived_cost::{DerivedUnits, PrimTally};
 use legaia_engine_core::world::World;
 use legaia_engine_system::gpu_draw_cost::{
     Faces, GHOST_BUCKETS, LinkedPacket, PolyKind, TexWords, link_bucket,
 };
+use legaia_render_kernels::shatter::{SweepFrame, bone_sweep_frame};
 
 /// The `SZ` a primitive's corner mean must reach to be linked in battle: the
 /// near floor `0x10` (`0x1F80037E`) on `OTZ = mean SZ >> 2`.
@@ -54,6 +56,14 @@ pub(crate) struct LinkPrim {
     pub(crate) kind: u8,
     /// What the GPU draws of it once linked ([`LinkedPacket`]).
     pub(crate) gpu: PrimGpu,
+}
+
+impl LinkPrim {
+    /// A packet with a colour a corner and a texture (kinds `18` and `19`),
+    /// whose corners the table and shatter renderers cue one by one.
+    pub(crate) fn cued(&self) -> bool {
+        self.gpu.gouraud && self.gpu.textured
+    }
 }
 
 /// A census primitive's packet as the GPU prices it: the group's packet
@@ -93,7 +103,7 @@ pub struct LinkObject {
     pub(crate) prims: Vec<LinkPrim>,
     /// The object's primitive groups, each one a pass of the dispatcher's
     /// group head.
-    groups: u32,
+    pub(crate) groups: u32,
     /// Those of kinds 18 and 19.
     gouraud_textured_groups: u32,
 }
@@ -698,6 +708,7 @@ pub(crate) fn tally_retail(
             // keeps the kind-19 reading of it.
             let dropped = (nclip(c[0], c[1], c[2]) < 0) || off().0;
             t.path_cycles += gc::split_quad_pass_cycles(dropped);
+            t.split_quads += u32::from(!dropped);
         } else if let Some(row) = legaia_engine_battle_loop::derived_cost::leaf_row(p.kind, bank2) {
             let half = second_half && !matches!(path, LeafPath::Winding | LeafPath::Near);
             let pass = leaf_pass_cycles(row, path, half);
@@ -873,6 +884,20 @@ fn count_shatter(mesh: &LinkMesh, drawn: Option<&[bool]>, units: &mut DerivedUni
         shards += o.prims.len() as u32 + quads;
     }
     shards
+}
+
+/// The body-to-view map body `i`'s sweep measures its front through.
+fn body_shatter_view(
+    world: &World,
+    i: usize,
+    pose: &legaia_engine_camera::projection::BattleCamPose,
+) -> [[f32; 3]; 3] {
+    legaia_engine_world_views::battle_draws::battle_shatter_view(
+        world,
+        i,
+        Some(pose),
+        legaia_engine_camera::projection::BATTLE_WORLD_SCALE,
+    )
 }
 
 /// A floor-clipped body's drawn primitives by their posed corners against
@@ -1122,6 +1147,18 @@ pub fn battle_link_count(
             && world.battle_actor_shatter(i).is_some();
         if shatters {
             out.bodies += count_shatter(mesh, drawn.as_deref(), &mut units);
+            if let Some(input) = world.battle_actor_shatter(i) {
+                let view = body_shatter_view(world, i, &pose);
+                leaf_walks::shatter_mesh(
+                    mesh,
+                    drawn.as_deref(),
+                    bones,
+                    &(actor_cam * body_model(a)),
+                    &input,
+                    |o| bone_sweep_frame(bones.unwrap_or(&[]), o, true, &view),
+                    &mut units,
+                );
+            }
         } else {
             out.bodies += nb;
         }
@@ -1149,7 +1186,11 @@ pub fn battle_link_count(
                 gc::morph_cycles(lanes, records, verts),
             );
             units.grounded.decode_cycles += gc::decode_cycles(stream, nibble);
-            units.grounded.shadow_builds += 1;
+            // Behind the skip flag's own branch (`+0x6A` at `0x80049034`): the
+            // summon creature's slot `7` keeps it and builds none.
+            units.grounded.shadow_builds += u32::from(
+                legaia_engine_battle_vm::battle_actor_draw::body_shadow_skip(plan.seat, false) == 0,
+            );
         }
         // A floor-clipped body's objects go through the full-TMD renderer,
         // not the dispatcher.
@@ -1170,6 +1211,21 @@ pub fn battle_link_count(
             units.floor_clip_objects += objects;
             units.floor_clip_kept += f[0];
             units.floor_clip_cut += f[1];
+            let mvp = actor_cam * body_model(a);
+            for (oi, o) in mesh.objects.iter().enumerate() {
+                if drawn
+                    .as_deref()
+                    .is_some_and(|d| !d.get(oi).copied().unwrap_or(false))
+                {
+                    continue;
+                }
+                let pose = leaf_walks::ObjectPose {
+                    bone: bones.and_then(|b| b.get(oi)),
+                    rotate,
+                    mvp: &mvp,
+                };
+                leaf_walks::table_object(o, pose, |p| clip.keeps(p), &mut units);
+            }
         }
         if a.battle.floor_clip {
             out.floor_clip_walk += mesh
@@ -1232,6 +1288,19 @@ pub fn battle_link_count(
         let shatters = world.toggles.battle_leaf_shatter && world.battle_actor_shatter(i).is_some();
         if shatters {
             out.ghosts += count_shatter(mesh, drawn.as_deref(), &mut units);
+            if let Some(input) = world.battle_actor_shatter(i) {
+                let view = body_shatter_view(world, i, &pose);
+                let bones = &g.pose.bone_outputs;
+                leaf_walks::shatter_mesh(
+                    mesh,
+                    drawn.as_deref(),
+                    Some(bones),
+                    &(actor_cam * model),
+                    &input,
+                    |o| bone_sweep_frame(bones, o, true, &view),
+                    &mut units,
+                );
+            }
         } else {
             out.ghosts += n;
         }
@@ -1410,6 +1479,7 @@ fn count_effects(
         let Some((_, mesh)) = geom.parts.get(&p.draw.model_index) else {
             continue;
         };
+        let m = *fx_cam * Mat4::from_cols_array(&p.model);
         // A part with its `+0x42` raised leaves the prim dispatcher for the
         // model loop's far arm (`0x8001B454`): the table renderer
         // `FUN_8002735C` walks its objects whole, as a floor-clipped body's.
@@ -1418,22 +1488,45 @@ fn count_effects(
             *table_walk += prims;
             units.floor_clip_objects += mesh.objects.len() as u32;
             units.floor_clip_kept += prims;
+            let slab = world.object_effect.node_slab(
+                p.draw.object_effect_kind,
+                p.draw.scale,
+                p.draw.world_pos,
+                p.draw.rot,
+            );
+            for o in &mesh.objects {
+                let pose = leaf_walks::ObjectPose {
+                    bone: None,
+                    rotate: false,
+                    mvp: &m,
+                };
+                let keeps = |v: [f32; 3]| {
+                    slab.is_none_or(|s| {
+                        let y = s.effect.y(v.map(|c| c.round() as i32 as i16));
+                        y >= s.lo && y <= s.hi
+                    })
+                };
+                leaf_walks::table_object(o, pose, keeps, units);
+            }
             continue;
         }
         if p.draw.shatter != 0 && world.toggles.battle_leaf_shatter {
             n += count_shatter(mesh, None, units);
+            if let Some(input) = legaia_render_kernels::shatter::ShatterInput::new(
+                p.draw.shatter,
+                p.draw.shatter_row,
+            ) {
+                let sweep = p.draw.shatter_sweep.unwrap_or(SweepFrame::MODEL);
+                leaf_walks::shatter_mesh(mesh, None, None, &m, &input, |_| sweep, units);
+            }
             continue;
         }
-        let m = *fx_cam * Mat4::from_cols_array(&p.model);
         let faces = if p.single_sided { single } else { Faces::Both };
         n += if p.draw.colour.split_quads {
             count_split_mesh(mesh, &m, faces, units, scratch)
         } else {
-            // Counts a part's off-screen quads as linked even under the word's
-            // `0x40` byte (`ColourWord::quads_off_screen`), where retail and
-            // the draw-mode walk drop them. The recorded films' steps read the
-            // same either way, and the count prices every fight's frames.
-            count_mesh(mesh, &m, faces, false, units, scratch)
+            let off_screen = p.draw.colour.quads_off_screen;
+            count_mesh(mesh, &m, faces, off_screen, units, scratch)
         };
     }
     for e in &fx.effect_models {
@@ -1448,16 +1541,21 @@ fn count_effects(
         let tris = (k.mesh.indices.len() / 3) as u32;
         let links = if k.tessellated { tris } else { tris / 2 };
         tally_kind4_build(k.builder, tris, k.tessellated, units);
-        if k.builder == legaia_engine_effects::effect_ribbon::Kind4Builder::Ring {
-            units.effect_build_cycles += k.build_cycles;
-        }
+        units.effect_build_cycles += k.build_cycles;
         // A node with its `+0x7A` up hands the mesh it built to the shatter
         // renderer (`0x8001BD70`), one object of the builder's quads: Water
         // Crystals' shell is `8` nodes of `736` quads.
         if k.shattered && world.toggles.battle_leaf_shatter {
             units.shatter_objects += 1;
             units.shatter_quads += tris / 2;
+            leaf_walks::shatter_node(tris / 2, units);
             n += tris;
+            continue;
+        }
+        // One with its `+0x42` up hands it to the table renderer, as a part.
+        if k.object_effect_kind != 0 && world.toggles.battle_far_arm_parts {
+            units.floor_clip_objects += 1;
+            leaf_walks::table_node(tris / 2, units);
             continue;
         }
         n += links;
@@ -1476,9 +1574,20 @@ fn count_effects(
         if k.shattered && world.toggles.battle_leaf_shatter {
             continue;
         }
+        // The quads the table renderer kept, over the winding's price they
+        // were walked at.
+        if k.far_arm && world.toggles.battle_far_arm_parts {
+            let kept = (k.mesh.indices.len() / 6) as u32;
+            n += kept;
+            leaf_walks::table_node_kept(kept, units);
+            continue;
+        }
         let faces = if k.single_sided { single } else { Faces::Both };
         let m = *fx_cam * Mat4::from_cols_array(&k.model);
-        units.prims.path_cycles += kind4_path_cycles(&k.mesh, &m, faces, k.tessellated);
+        let (cycles, split) =
+            kind4_path_cycles(&k.mesh, &m, faces, k.tessellated, k.off_screen_test);
+        units.prims.path_cycles += cycles;
+        units.prims.split_quads += split;
     }
     n
 }
@@ -1495,7 +1604,8 @@ fn count_effects(
 /// (`legaia_render_kernels::sprite_arm::subdivide_quad`). A plain node's
 /// quad runs the kind-`19` leaf: either half's winding, then the near test.
 /// A mesh the far arm or the shatter renderer cut keeps no quads, and each
-/// pair of its triangles counts as one linked.
+/// pair of its triangles counts as one linked. The second number is the
+/// quads split and linked.
 ///
 /// REF: FUN_80045BB4, FUN_80045584
 fn kind4_path_cycles(
@@ -1503,7 +1613,8 @@ fn kind4_path_cycles(
     m: &Mat4,
     faces: Faces,
     tessellated: bool,
-) -> u32 {
+    off_screen_test: bool,
+) -> (u32, u32) {
     use legaia_engine_battle_loop::grounded_cost as gc;
     use legaia_render_kernels::prim_near_reject::{nclip, quad_off_screen};
     let corner = |i: u32| {
@@ -1526,12 +1637,13 @@ fn kind4_path_cycles(
                     let c = [q[1][0], q[5][0], q[13][0], q[9][0]].map(|i| xy(corner(i)));
                     turns_back(nclip(c[0], c[1], c[2])) || quad_off_screen(c)
                 };
-                gc::split_quad_pass_cycles(dropped)
+                (gc::split_quad_pass_cycles(dropped), u32::from(!dropped))
             })
-            .sum();
+            .fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
     }
     let row = legaia_engine_battle_loop::derived_cost::leaf_row(19, false);
-    tris.chunks(2)
+    let plain = tris
+        .chunks(2)
         .map(|q| {
             let (Some(row), [a, b]) = (row, q) else {
                 return gc::KIND4_QUAD_CYCLES;
@@ -1544,17 +1656,27 @@ fn kind4_path_cycles(
             // The second half's turn runs the other way round.
             let second = !turns_back(-nclip(xy(c[1]), xy(c[2]), xy(c[3])));
             let sz: i64 = c.iter().map(|x| i64::from(x.2)).sum();
+            let off = off_screen_test.then(|| gc::off_screen_test(c.map(|x| (x.0, x.1))));
             let path = if !first && !second {
                 gc::LeafPath::Winding
+            } else if let Some((true, test)) = off {
+                gc::LeafPath::OffScreen { test }
             } else if (0x100 * sz) >> 12 < 0x10 {
                 gc::LeafPath::Near
             } else {
-                gc::LeafPath::Linked { test: None }
+                gc::LeafPath::Linked {
+                    test: off.map(|x| x.1),
+                }
             };
-            let half = !first && matches!(path, gc::LeafPath::Linked { .. });
+            let half = !first
+                && matches!(
+                    path,
+                    gc::LeafPath::Linked { .. } | gc::LeafPath::OffScreen { .. }
+                );
             gc::leaf_pass_cycles(row, path, half)
         })
-        .sum()
+        .sum();
+    (plain, 0)
 }
 
 /// A draw-kind-`4` node's build, by the emitter its `+0x9E` word picks
@@ -2047,10 +2169,10 @@ mod tests {
         }
         let eye = Mat4::from_cols_array(&EYE);
         assert_eq!(
-            kind4_path_cycles(&mesh, &eye, Faces::Both, true),
+            kind4_path_cycles(&mesh, &eye, Faces::Both, true, false).0,
             gc::split_quad_pass_cycles(false) + gc::split_quad_pass_cycles(true),
         );
-        let one_side = |f| kind4_path_cycles(&mesh, &eye, f, true);
+        let one_side = |f| kind4_path_cycles(&mesh, &eye, f, true, false).0;
         assert_ne!(
             one_side(Faces::Cw),
             one_side(Faces::Ccw),

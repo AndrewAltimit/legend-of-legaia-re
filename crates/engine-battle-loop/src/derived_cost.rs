@@ -244,9 +244,109 @@ pub const FLOOR_WALK_KEPT_CYCLES: u32 = 251;
 /// See [`FLOOR_WALK_OBJECT_CYCLES`].
 pub const FLOOR_WALK_CUT_CYCLES: u32 = 556;
 
-/// The cycles of [`DerivedUnits`]'s floor-clipped walk
-/// ([`FLOOR_WALK_OBJECT_CYCLES`]).
+/// An object of the table renderer's walk, in cycles off the retail
+/// interpreter's call spans (`retail-exec battle-cost --mode spans`): the clip
+/// matrix `FUN_8001C204`, `FUN_8002735C` outside its primitives, and each
+/// primitive group.
+///
+/// REF: FUN_8001C204, FUN_8002735C
+pub const TABLE_OBJECT_CYCLES: (u32, u32, u32) = (1610, 129, 149);
+
+/// A primitive the table renderer's winding test drops
+/// (`bltz v0,0x80027be8` at `0x8002792C`), ahead of its transform.
+pub const TABLE_CULLED_CYCLES: u32 = 76;
+
+/// A primitive that passes the winding test (the first three corners' `NCLIP`
+/// alone, a quad's too): its loop, transform and depth cue, the clip
+/// `FUN_80027F00` by the corners it keeps and the edges that cross a bound,
+/// and the fan `FUN_80027C6C` emits of what is left. `cued` is a packet with a
+/// colour a corner and a texture, whose corners are each cued on their own;
+/// `kept` flags the corners inside the slab, in the packet's order. Exact on
+/// the interpreter's spans over ten summon states.
+///
+/// REF: FUN_8002735C, FUN_80027F00, FUN_80027C6C, FUN_80029724
+pub fn table_prim_cycles(quad: bool, cued: bool, kept: [bool; 4]) -> u32 {
+    let k = if quad { 4 } else { 3 };
+    // The packet's corners run in a Z; the clip walks the ring.
+    let ring: [bool; 4] = if quad {
+        [kept[0], kept[1], kept[3], kept[2]]
+    } else {
+        [kept[0], kept[1], kept[2], kept[0]]
+    };
+    let inside = ring[..k].iter().filter(|&&x| x).count() as u32;
+    let crossings = (0..k).filter(|&i| ring[i] != ring[(i + 1) % k]).count() as u32;
+    let out = inside + crossings;
+    let load = match (quad, cued) {
+        (false, false) => 117 + 408,
+        (false, true) => 117 + 436,
+        (true, false) => 134 + 485,
+        (true, true) => 134 + 536,
+    };
+    let clip = if quad { 349 } else { 287 } + 20 * inside + 165 * crossings;
+    let emit = if out < 3 {
+        0
+    } else {
+        30 + 6
+            + if cued {
+                270 + 234 * (out - 3)
+            } else {
+                246 + 210 * (out - 3)
+            }
+    };
+    load + clip + emit
+}
+
+/// An object of the shatter renderer in a fight, outside its primitives: the
+/// prologue, each primitive group, and the scale a shrinking word takes there.
+///
+/// REF: FUN_80029888
+pub const SHATTER_OBJECT_CYCLES: (u32, u32, u32) = (597, 154, 170);
+
+/// What decides one shard's path through `FUN_80029DD8`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Shard {
+    /// Past the sweep front; `None` under a word with no sweep flag.
+    pub past: Option<bool>,
+    /// Inside the depth window, so its packet links.
+    pub linked: bool,
+}
+
+/// A primitive of the shatter renderer: its corner loop and depth cue, the
+/// call, and its shards (a quad's two). A sweep measures each shard against
+/// its front and builds its own matrix, one past it turned and shrunk. Exact
+/// on the interpreter's spans over forty summon states, whose words are the
+/// default and the shrinking sweep; a word that neither spins nor pushes
+/// takes the default's price.
+///
+/// REF: FUN_80029888, FUN_80029DD8
+pub fn shatter_prim_cycles(cued: bool, shards: &[Shard]) -> u32 {
+    let own = match (shards.len() > 1, cued) {
+        (false, false) => 279,
+        (false, true) => 346,
+        (true, false) => 337,
+        (true, true) => 430,
+    };
+    own + 123
+        + shards
+            .iter()
+            .map(|s| {
+                let path = match s.past {
+                    None => 663,
+                    Some(false) => 1011,
+                    Some(true) => 1011 + 240,
+                };
+                path + if s.linked { 82 } else { 0 } + if cued { 28 } else { 0 }
+            })
+            .sum::<u32>()
+}
+
+/// The cycles of [`DerivedUnits`]'s floor-clipped walk: by path
+/// ([`table_prim_cycles`]) where the census counted it, else by the means of
+/// [`FLOOR_WALK_OBJECT_CYCLES`].
 pub const fn floor_walk_cycles(u: &DerivedUnits) -> u64 {
+    if u.table_walk_cycles > 0 {
+        return u.table_walk_cycles as u64;
+    }
     u.floor_clip_objects as u64 * FLOOR_WALK_OBJECT_CYCLES as u64
         + u.floor_clip_prims as u64 * FLOOR_WALK_PRIM_CYCLES as u64
         + u.floor_clip_kept as u64 * FLOOR_WALK_KEPT_CYCLES as u64
@@ -280,8 +380,12 @@ pub const BATTLE_SHATTER_CYCLES: [u32; 3] = [1100, 1095, 2085];
 
 /// The cycles of [`DerivedUnits`]'s shattering bodies
 /// ([`DerivedUnits::shatter_objects`]) through the shatter renderer
-/// `FUN_80029888` / `FUN_80029DD8` ([`BATTLE_SHATTER_CYCLES`]).
+/// `FUN_80029888` / `FUN_80029DD8`: by path ([`shatter_prim_cycles`]) where the
+/// census counted it, else [`BATTLE_SHATTER_CYCLES`].
 pub const fn shatter_walk_cycles(u: &DerivedUnits) -> u64 {
+    if u.shatter_path_cycles > 0 {
+        return u.shatter_path_cycles as u64;
+    }
     u.shatter_objects as u64 * BATTLE_SHATTER_CYCLES[0] as u64
         + u.shatter_tris as u64 * BATTLE_SHATTER_CYCLES[1] as u64
         + u.shatter_quads as u64 * BATTLE_SHATTER_CYCLES[2] as u64
@@ -324,6 +428,56 @@ mod tests {
         // The frame's units and the grounded table both carry it.
         let base = units_cycles(&DerivedUnits::default());
         assert_eq!(units_cycles(&prims) - base, shatter_walk_cycles(&prims));
+    }
+
+    /// The two walks by path against the interpreter's own calls: Gimard
+    /// breaking up (`388051`), one built node of `48` quads (`101532`), and
+    /// the table renderer's calls on Rogue's body.
+    #[test]
+    fn a_walk_by_path_follows_the_runner() {
+        let on = Shard {
+            past: None,
+            linked: true,
+        };
+        let object = |groups: u32| SHATTER_OBJECT_CYCLES.0 + SHATTER_OBJECT_CYCLES.1 * groups;
+        let gimard = (0..11).map(|i| object(1 + u32::from(i < 9))).sum::<u32>()
+            + 182 * shatter_prim_cycles(false, &[on])
+            + 87 * shatter_prim_cycles(false, &[on, on]);
+        assert_eq!(gimard, 388_051);
+        let node = object(1) + 48 * shatter_prim_cycles(true, &[on, on]);
+        assert!(node.abs_diff(101_532) <= 40, "{node}");
+        // A shard past the front, one short of it, and one off the window.
+        let sweep = |past, linked| {
+            shatter_prim_cycles(
+                false,
+                &[Shard {
+                    past: Some(past),
+                    linked,
+                }],
+            ) - 279
+        };
+        assert_eq!(
+            [sweep(true, true), sweep(false, true), sweep(true, false)],
+            [1456, 1216, 1374]
+        );
+        // Every corner kept, none, and a corner either side of the bound.
+        let t = |quad, kept| table_prim_cycles(quad, false, kept);
+        assert_eq!(t(false, [false; 4]), 117 + 408 + 287);
+        assert_eq!(t(true, [false; 4]), 134 + 485 + 349);
+        assert_eq!(t(false, [true; 4]), 117 + 408 + 377 + 6 + 246);
+        assert_eq!(t(true, [true; 4]), 134 + 485 + 459 + 6 + 456);
+        assert_eq!(
+            t(false, [true, false, false, false]),
+            117 + 408 + 667 + 6 + 246
+        );
+        assert_eq!(
+            t(true, [true, true, true, false]),
+            134 + 485 + 769 + 6 + 666
+        );
+        assert_eq!(
+            table_prim_cycles(true, true, [true; 4]),
+            134 + 536 + 459 + 6 + 504
+        );
     }
 
     #[test]
@@ -531,6 +685,10 @@ pub struct PrimTally {
     /// back edge in, in cycles ([`crate::grounded_cost::leaf_pass_cycles`]):
     /// the grounded table's count, filled on the leaves' own rules.
     pub path_cycles: u32,
+    /// The quads the tessellating leaf `0x80045BB4` split and linked, whose
+    /// passes are in [`Self::path_cycles`]: a console runs them at about half
+    /// ([`crate::console_cost::SPLIT_QUAD_CONSOLE_SAVED`]).
+    pub split_quads: u32,
     /// The primitive groups the dispatcher walked.
     pub groups: u32,
     /// Those whose leaf evicts the dispatcher from a console's instruction
@@ -556,6 +714,7 @@ impl PrimTally {
         self.near_culled += o.near_culled;
         self.near_tris += o.near_tris;
         self.path_cycles += o.path_cycles;
+        self.split_quads += o.split_quads;
         self.groups += o.groups;
         self.evicting_groups += o.evicting_groups;
         for (a, b) in self.leaves.iter_mut().zip(o.leaves.iter()) {
@@ -660,6 +819,14 @@ pub struct DerivedUnits {
     pub shatter_tris: u32,
     /// See [`Self::shatter_objects`].
     pub shatter_quads: u32,
+    /// The table renderer's walk over floor-clipped bodies and raised parts,
+    /// primitive by primitive ([`table_prim_cycles`]).
+    pub table_walk_cycles: u32,
+    /// The shatter renderer's, shard by shard ([`shatter_prim_cycles`]).
+    pub shatter_path_cycles: u32,
+    /// Of [`Self::shatter_path_cycles`], the objects under a sweep, which a
+    /// console runs at its own rate.
+    pub shatter_sweep_cycles: u32,
     /// What the grounded table reads beside these
     /// ([`crate::grounded_cost::GroundedCounts`]).
     pub grounded: crate::grounded_cost::GroundedCounts,

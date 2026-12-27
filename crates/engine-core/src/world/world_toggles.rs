@@ -553,8 +553,13 @@ pub struct WorldToggles {
     /// lowers it.
     pub battle_capture_band_cost: bool,
     /// [`Self::battle_capture_band_cost`] for a summon's band.
-    /// `LEGAIA_BATTLE_SUMMON_BAND_COST=1` raises it.
+    /// `LEGAIA_BATTLE_SUMMON_BAND_COST=0` lowers it.
     pub battle_summon_band_cost: bool,
+    /// The same on a console's clock, where the summon arms otherwise keep
+    /// their recorded steps. No console has been recorded, so nothing says
+    /// whether the poll share these frames are priced at is a console's. Off;
+    /// `LEGAIA_BATTLE_SUMMON_BAND_CONSOLE=1` raises it.
+    pub battle_summon_band_console: bool,
     /// [`Self::battle_leaf_bank2`] for every leaf of the dispatcher: each
     /// primitive at its own leaf and path, past what the fitted prices hold
     /// (`frame_clock::leaf_path_work`), in place of the bank-2 term alone.
@@ -1697,13 +1702,14 @@ impl WorldToggles {
             battle_arm_step_floor: true,
             battle_funnel_clip_seek: true,
             battle_capture_band_cost: true,
-            battle_summon_band_cost: false,
+            battle_summon_band_cost: true,
+            battle_summon_band_console: false,
             battle_leaf_hud: false,
             battle_leaf_part_walk: false,
             battle_leaf_builds: true,
             battle_escape_exit_table: true,
             battle_leaf_regrounded: false,
-            battle_far_arm_parts: false,
+            battle_far_arm_parts: true,
             battle_cd_timing: legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux,
             battle_frame_span_law: true,
             battle_poly_frame_cost: true,

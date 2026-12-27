@@ -1799,7 +1799,7 @@ enemy casts `.9774` to `.9773` (Blazing Slash `-.006`, Neo Grude's Power Up `-.0
 (`WorldToggles::battle_polled_leaf_cost`), the line-loaded enemy films read `.9797` against
 `.9802` (`10` up, `4` down): Blazing Slash `+.030`, Megaton Press `+.015`, Lucifer's Cross Beam
 `+.013`, Big Wave `+.013`, Orb's Heal `+.010`; Call Wave `-.046` (lone target) and `-.019` (whole
-party), Spore Gas `-.007`, Astral Wave `-.006`. The far-arm parts and the polled price stay off.
+party), Spore Gas `-.007`, Astral Wave `-.006`. The polled price stays off.
 
 Frost Breath's return (`garmel_noa_frost_breath_open`) is the arts film the builds decide. Its
 `0x20` state holds two texture-`1` rings of `24` for nine frames after the shout's polls end,

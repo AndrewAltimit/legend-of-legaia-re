@@ -674,6 +674,7 @@ impl SummonScene {
                     shatter_sweep: None,
                     object_effect_kind: s.field_42,
                     near_buckets: crate::effect_ribbon::links_near_buckets(s.flags),
+                    near_reject_depth: crate::effect_ribbon::node_near_reject_depth(s),
                 }
             })
             .collect()
@@ -709,11 +710,13 @@ impl SummonScene {
                     crate::part_shatter::part_shatter_word(s),
                     row_of(s.face_rotation),
                 );
+                // Six packets a drawn step, two triangles each.
+                let steps = (mesh.indices.len() / 36) as u32;
                 (!mesh.indices.is_empty()).then(|| crate::effect_ribbon::RibbonDraw {
                     pose: None,
                     builder: crate::effect_ribbon::Kind4Builder::Ribbon,
                     mesh,
-                    build_cycles: 0,
+                    build_cycles: crate::effect_ribbon::ribbon_build_cycles(steps),
                     node: Some(i as u32),
                     world_pos: [s.world_x as f32, s.world_y as f32, s.world_z as f32],
                     rot: crate::effect_ribbon::node_rotation(s),
@@ -723,6 +726,7 @@ impl SummonScene {
                     single_sided: false,
                     tessellated: false,
                     near_buckets: crate::effect_ribbon::links_near_buckets(s.flags),
+                    off_screen_test: false,
                     far_corner: false,
                     object_effect_kind: s.field_42,
                     object_effect_scale: f32::from(s.field_72) / 4096.0,

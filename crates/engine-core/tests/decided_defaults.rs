@@ -33,6 +33,7 @@ fn decided(t: &WorldToggles) -> Vec<(&'static str, bool)> {
         ("battle_funnel_clip_seek", t.battle_funnel_clip_seek),
         ("battle_capture_band_cost", t.battle_capture_band_cost),
         ("battle_summon_band_cost", t.battle_summon_band_cost),
+        ("battle_summon_band_console", t.battle_summon_band_console),
         ("battle_arm_step_floor", t.battle_arm_step_floor),
         ("battle_frame_span_law", t.battle_frame_span_law),
         ("battle_me_decode_cost", t.battle_me_decode_cost),

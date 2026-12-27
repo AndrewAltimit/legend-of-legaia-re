@@ -195,6 +195,7 @@ fn ground_shadow_scaled(
             == 0,
         tessellated: false,
         near_buckets: false,
+        off_screen_test: false,
         far_corner: false,
         object_effect_kind: 0,
         object_effect_scale: 1.0,
