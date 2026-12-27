@@ -89,6 +89,7 @@ def main():
     ap.add_argument('--past-done', type=int, default=0, metavar='N',
                     help="stop N rows into the action's Done band (0x51), whatever --frames has left")
     ap.add_argument('--settle', type=float, default=0.15)
+    ap.add_argument('--ram-from', type=int, default=0, metavar='ROW', help='keep no --ram-out image before this row')
     ap.add_argument('--ram-out', type=Path, help='also keep each frame\'s RAM + scratchpad here, '
                     '<row>.bin.gz (Sony-derived: a gitignored folder); see battle-cost --frame-image')
     a = ap.parse_args()
@@ -97,7 +98,7 @@ def main():
     state = audio_pcm.state_file(a.state, REPO / "saves" / "library", manifest)
     if state is None: print('no state', a.state); return 1
     if a.ram_out: a.ram_out.mkdir(parents=True, exist_ok=True)
-    image = lambda: a.ram_out / f'{len(rows):05d}.bin.gz' if a.ram_out else None
+    image = lambda: a.ram_out / f'{len(rows):05d}.bin.gz' if a.ram_out and len(rows) >= a.ram_from else None
     rows = []
     with tempfile.TemporaryDirectory(prefix="frame-cost-film-") as t:
         tmp = Path(t); stage, home = tmp / "disc", tmp / "home"
