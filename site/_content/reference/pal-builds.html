@@ -35,14 +35,17 @@
       <tr><td>Scene assets load</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
       <tr><td>Desktop engine: logos, title in the disc's language, New Game</td><td>yes</td><td>yes</td><td>yes</td><td>yes, against a retail recording</td></tr>
       <tr><td>Opening narration, in the dialog face with its accents</td><td>yes, against a retail recording</td><td>by the same code</td><td>yes, against a retail recording</td><td>yes, against a retail recording</td></tr>
-      <tr><td>Dialog rows in the disc's language, accents drawn</td><td>yes</td><td>yes</td><td>not captured</td><td>yes, against a retail recording</td></tr>
+      <tr><td>Dialog rows in the disc's language, accents drawn</td><td>yes</td><td>yes</td><td>yes</td><td>yes, against a retail recording</td></tr>
       <tr><td>First town, pause menu, item list</td><td>yes</td><td>yes</td><td>yes</td><td>yes, against a retail recording</td></tr>
       <tr><td>A battle: prompt, command ring, a spell, damage</td><td>yes</td><td>yes</td><td>yes</td><td>yes, against a retail recording</td></tr>
       <tr><td>PAL spoils and unboosted monsters</td><td>by the disc's build</td><td>same</td><td>same</td><td>same</td></tr>
       <tr><td>Name entry: the disc's letter grid and labels</td><td>by the same code</td><td>yes, against a retail recording</td><td>by the same code</td><td>yes, against a retail recording</td></tr>
-      <tr><td>Shops, minigames, the rest of the story</td><td>not verified</td><td>not verified</td><td>not verified</td><td>not verified</td></tr>
+      <tr><td>Shop: every shop found, its window in the disc's words</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+      <tr><td>Save and load from the pause menu</td><td>screens only</td><td>yes</td><td>yes</td><td>yes</td></tr>
+      <tr><td>Level-up and victory windows</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+      <tr><td>Minigames, inns, chests, the rest of the story</td><td>not verified</td><td>not verified</td><td>not verified</td><td>openings of four minigames</td></tr>
       <tr><td>Legaia Explorer, asset viewer</td><td>read through the map</td><td>same</td><td>same</td><td>Explorer launched and looked at</td></tr>
-      <tr><td>Browser play page</td><td>by the same code</td><td>same</td><td>same</td><td>title and opening narration, in headless Chromium</td></tr>
+      <tr><td>Browser play page</td><td>by the same code</td><td>pause menu pages, overworld, a battle's menus</td><td>by the same code</td><td>title and opening narration</td></tr>
       <tr><td>Patcher, randomizer, translation import, disc patches</td><td>USA only</td><td>USA only</td><td>USA only</td><td>USA only</td></tr>
       <tr><td>50 Hz timing (<em>PAL speed</em> row, <code>--pal-50hz</code>; off by default)</td><td>yes</td><td>yes</td><td>yes</td><td>yes, ticks and music timed</td></tr>
     </tbody>
@@ -186,6 +189,7 @@
     <li>The data segment's pointers are moved into that copy, so a table read at its USA address reaches the translated strings.</li>
   </ol>
   <p>The maps are measured with <code>prot-extract build-map</code> from two extracted discs, and a disc-gated test re-measures each one against the committed file.</p>
+  <p>Some strings the USA code names with a <code>lui</code> pair are reached through a pointer table on a PAL build, such as the memory-card notices. A map ends with hand-placed <code>alias</code> lines for those: the table's word is laid over the USA <code>lui</code>, and the string reader takes a word that lies inside the image as the address itself.</p>
 </section>
 
 <section class="doc-section" id="name-entry" data-doc="name-entry">
@@ -246,10 +250,21 @@
   </div>
 </section>
 
+<section class="doc-section" id="menu-text" data-doc="menu-text">
+  <h2>Menu text</h2>
+  <p>A string from the disc is held as one character per font byte, so an accent is never dropped. Screens in a system font, such as the launcher, convert it. Four places depend on the build's own text:</p>
+  <ul class="bullets">
+    <li><strong>Shop names</strong> may be longer than a USA one and carry accents; the shop finder accepts both, and a test checks that each disc has the USA disc's shops with the same goods.</li>
+    <li><strong>Place names</strong> keep their accents on the save screen, in the saved block and on the map labels.</li>
+    <li><strong>Memory-card notices</strong> of two rows get a box two rows tall, sized from the text's width in pixels where the USA one counts letters.</li>
+    <li><strong>The block badge</strong> (<code>No. 1</code>) sits left of the line beside it by that line's width. The USA overlay has it at a fixed place, which the German and Italian write messages would run into.</li>
+  </ul>
+</section>
+
 <section class="doc-section" id="what-remains" data-doc="open-work">
   <h2>Open work</h2>
   <ul class="bullets">
-    <li><strong>Comparison with retail PAL</strong> covers the Spanish and German discs from boot to the first pause menu, the French and Italian openings, and one Spanish battle. No shop or later scene was recorded on any disc.</li>
+    <li><strong>Comparison with retail PAL</strong> covers the Spanish and German discs from boot to the first pause menu, the French and Italian openings, and one Spanish battle. No shop, save or later scene was recorded on any disc.</li>
     <li><strong>The AP gauge's fill</strong> on a PAL disc scales to the shorter trough; the PAL fill routine is not traced.</li>
     <li><strong>50 Hz.</strong> The escape timer keeps its USA limits under the PAL clock.</li>
     <li><strong>The x-tab's typing pace.</strong> The pen escape types as two units of the typewriter, and its place is not compared with a retail recording.</li>

@@ -397,7 +397,7 @@ A cold-boot capture of the French disc confirms it: `autorun_pal_glyph_cells.lua
 
 The code differs from the USA version in two ways:
 
-- The French ligature fold: only the French preprocessor folds the two-letter sequences `oe` to `0x9C` (`œ`) and `OE` to `0x9D` (`Œ`) before drawing (`0x80036D14..0x80036D5C`, and again inside substituted names). The French script spells `coeur` with both letters (no lifted French line carries `0x9C` or `0x9D`), so the ligature exists only on screen; the fold is unconditional, so it applies in any word with that letter pair.
+- The French ligature fold: only the French preprocessor folds the two-letter sequences `oe` to `0x9C` (`œ`) and `OE` to `0x9D` (`Œ`) before drawing (`0x80036D14..0x80036D5C`, and again inside substituted names). The French script spells `coeur` with both letters (no lifted French line carries `0x9C` or `0x9D`), so the ligature exists only on screen; the fold is unconditional, so it applies in any word with that letter pair. The engine folds the same pairs on the French disc, in dialog, item and spell text and the save screens (`legaia_font::fold_oe`).
 - An x-tab escape: in all four PAL renderers `0xC1 n` with `n >= 8` sets the pen to the line's start x plus `n` (French `0x80037138..0x8003714C`); the French and Italian preprocessors pass such a pair through unexpanded (French `0x80036DD0..0x80036DF8`, Italian `0x80037374..0x8003739C`), where `n < 8` and `n = 0x63` still select a name.
 
 ### The layout
