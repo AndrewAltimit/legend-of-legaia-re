@@ -4012,3 +4012,30 @@ changes = [
   ["states/zenoir_summon_mid_cast/cast_corr", 0.9988, 0.453],
   ["states/zeto_big_wave_mid_cast/cast_corr", 0.9866, 0.981],
 ]
+
+[[loosening]]
+file = "scripts/ci/battle-end-baseline.json"
+reason = "The load back to the field after a battle is timed on the console's drive and the field's own frame prices. That brings three of these films onto the recording's length (gobu_s81_kill and jou_gala_ironhead_kill 1 -> 0, rugi_flee 3 -> 0) and puts these three one vsync further off. The remaining vsync is not traced."
+changes = [
+  ["films/garmel_levelup_vahn/states/return_load/gap", 0, 1],
+  ["films/garmel_vahn_tornado_flame_kill/states/return_load/gap", 0, 1],
+  ["films/ropeway_noa_javelin_kill/states/return_load/gap", 1, 2],
+]
+
+[[loosening]]
+file = "scripts/ci/battle-end-baseline.json"
+reason = "Summon bands are priced on their frames' counted work (5f229a904). The battle end itself comes closer (end gate .987 -> 1.000, stream hold .983 -> .999, load hold .974 -> .997), and pictures during the cast fall by more than that gains over the whole film."
+changes = [
+  ["films/gaza2_s81_kill/image", 0.9748, 0.9723],
+]
+
+[[loosening]]
+file = "scripts/ci/battle-end-baseline.json"
+reason = "A voice clip the cue funnel starts now loads the frame from one seek behind its cue (704873eec), on PCSX-Redux's timing alone. In this defeat that moves a frame step, so the results hold runs 267 vsyncs where it ran 268 (the recording's is 267) and the random stream stands apart from the exit fade on. LEGAIA_BATTLE_FUNNEL_CLIP_SEEK=0 gives the old film. A console's timing, which play uses, reads none of it."
+changes = [
+  ["films/map01_gobu_wipe/states/exit_fade/image", 1.0, 0.9965],
+  ["films/map01_gobu_wipe/states/exit_fade/rand", 1, 0],
+  ["films/map01_gobu_wipe/states/results_hold/image", 1.0, 0.9972],
+  ["films/map01_gobu_wipe/states/return_load/rand", 1, 0],
+  ["films/map01_gobu_wipe/states/title/rand", 1, 0],
+]

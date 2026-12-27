@@ -52,7 +52,7 @@
         "return_load": {
           "retail": 307,
           "reached": 1,
-          "gap": 0,
+          "gap": 1,
           "rand": 1
         },
         "field": {
@@ -121,7 +121,7 @@
         "return_load": {
           "retail": 307,
           "reached": 1,
-          "gap": 0,
+          "gap": 1,
           "rand": 1
         },
         "field": {
@@ -140,7 +140,7 @@
     },
     "gaza2_s81_kill": {
       "recording": "8a1b45bc9b8b",
-      "image": 0.9748,
+      "image": 0.9723,
       "states": {
         "end_gate": {
           "retail": 3,
@@ -570,7 +570,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 1.0,
+          "image": 0.9972,
           "cam_yaw": 0,
           "cam_tr": 0
         },
@@ -578,8 +578,8 @@
           "retail": 66,
           "reached": 1,
           "gap": 0,
-          "rand": 1,
-          "image": 1.0,
+          "rand": 0,
+          "image": 0.9965,
           "cam_yaw": 0,
           "cam_tr": 0
         },
@@ -587,13 +587,13 @@
           "retail": 442,
           "reached": 1,
           "gap": 1,
-          "rand": 1
+          "rand": 0
         },
         "title": {
           "retail": 181,
           "reached": 1,
           "gap": 0,
-          "rand": 1,
+          "rand": 0,
           "image": 1.0,
           "cam_yaw": 0,
           "cam_tr": 9424
@@ -724,7 +724,7 @@
         "return_load": {
           "retail": 429,
           "reached": 1,
-          "gap": 1,
+          "gap": 2,
           "rand": 0
         },
         "field": {
