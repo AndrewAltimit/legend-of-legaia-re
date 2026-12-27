@@ -32,6 +32,7 @@ state:
 | `world_mist` | `map01`, walked north from Rim Elm's door to the river, whose mist is 32 field-FX parts drawn through their own GTE registers in the PlayStation look; the plain `world_map` walk never has them on screen. By name only |
 | `bio_castle` | `jouina`, the same walk: every env morph live. By name only (`--scene`), for a change to them |
 | `dance` | `town01`, warped into the dance hall at frame 20 (as host-pair's `dance`), with presses at regular intervals: the hall's record runs, corner stream and ambient VRAM. By name only |
+| `village` | The sample expansion pack's village, walked right, up and left: hundreds of draws with semi-transparent primitives. By name only |
 | `menu` | `town01`, the pause menu opened and each row entered and left. By name only |
 | `dialog` | `town01`, each placement talked to in turn until one answers, then confirm through its pages. By name only |
 | `shop` | `bylon`, the scene's first shop armed, a pick, a close. By name only |
@@ -42,7 +43,8 @@ The overworld pick puts the party on Rim Elm's door (`map01` `P2[0]`), so `world
 
 The last five are the overlay's own screens, where the GL column says little. Each fails its run
 if its screen never came up (`menu` up, `shop` up, a dialog's draws open, a battle over) or if it
-shows too few distinct overlays, and the run prints both figures. The menu opens past the map
+shows too few distinct overlays, and the run prints both figures. The GL column reads
+`covered` under a menu whose picture hides the scene, since the page draws no scene there. The menu opens past the map
 install's post-load pad hold (`FUN_8003ADAC`'s `0x28` frames) and its entry fade, which drop a
 press. `results` and `levelup` hold their confirm six frames (`tapHold`): under the retail mode a
 one-frame tap every 20 frames was never read, so the fight never ended.
