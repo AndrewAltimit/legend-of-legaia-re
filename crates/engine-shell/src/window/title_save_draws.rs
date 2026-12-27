@@ -302,7 +302,11 @@ impl PlayWindowApp {
                 marks = d.sprite_marks();
                 d.sprites
             }
-            None => self.field_menu_root_draws(surface_w, surface_h).sprites,
+            None => {
+                let d = self.field_menu_root_draws(surface_w, surface_h);
+                marks = d.sprite_marks();
+                d.sprites
+            }
         };
         let mut sprites = self.carry_pause_draws(sprites, marks, false, surface_w, surface_h);
         // Windows 7 / 8 - the spell level-up and art-learned notices - are

@@ -781,9 +781,10 @@ pub fn gold_shop_screen(
     );
     let picker = ss::ShopPickerView {
         rows: &picker_rows,
-        // The picker's own dispatcher (`FUN_801DAFD4`) no longer runs once
-        // the exit sub-screen has the pad; the hand leaves with the input.
-        cursor: (windows.contains(&ss::WIN_SHOP_PICKER) && !exiting)
+        // The picker's painter draws the hand for as long as the window is
+        // on the list, the slide out of a shop left included.
+        cursor: windows
+            .contains(&ss::WIN_SHOP_PICKER)
             .then_some(if phase == P::Root { cursor } else { 0 }),
     };
 

@@ -13,8 +13,10 @@ use legaia_engine_expansion::journal::{JournalSession, JournalView};
 use legaia_engine_menu_runtime::field_menu_dispatch::{
     self, ArtsEditorPhaseTag, FieldMenuSubsession,
 };
+use legaia_engine_menus::equip_session::EquipState;
 use legaia_engine_menus::equipment::DiscEquipInfo;
 use legaia_engine_menus::field_menu::FieldMenuSession;
+use legaia_engine_menus::list_frame::ListView;
 use legaia_engine_menus::pause_screens as ps;
 use legaia_engine_menus::spell_menu::{SpellMenuPhase, SpellMenuSession};
 use legaia_engine_ui as ui;
@@ -240,21 +242,71 @@ pub fn field_menu_sub_draws(
         FieldMenuSubsession::Journal { session, view } => journal_draws(ctx, session, view),
     };
     let bob = world.filter(|w| !field_menu_dispatch::pause_screen_requested(w, Some(sub)));
-    let mut draws = bob_pause_hands(draws, bob);
-    // The Status page and the Options row live in the word `DAT_801E46C0`,
-    // which the root list's phase 0 stores `0x1000` over (`0x801D6B6C`): their
-    // windows slide out on page 0, and on row 0 with the hand held.
-    let leaving = match sub {
-        FieldMenuSubsession::Status(s) => Some(status_page_draws(ctx, s, 0)),
-        FieldMenuSubsession::Config(s) if s.key_rebind().is_none() => {
-            Some(options_view_draws(ctx, s, true))
+    // The slot browse's window slides out with its hand held: the candidate
+    // list's phase 0 stores `0x1000` over the slot word (`0x801D9C14`'s
+    // `DAT_801E46C0` store).
+    let slots = match sub {
+        FieldMenuSubsession::Equip { session, .. }
+            if matches!(session.state(), EquipState::SlotPicker { .. })
+                && !session.slot_cursor_hidden() =>
+        {
+            let mut left = draws.clone();
+            left.without_second_pass();
+            if let Some(h) = left.hands.last_mut() {
+                h.mode = 0;
+            }
+            Some(left)
         }
         _ => None,
     };
-    draws.leaving = leaving.map(|l| {
-        let l = bob_pause_hands(l, None);
-        Box::new((l.texts, l.sprites))
-    });
+    let mut draws = bob_pause_hands(draws, bob);
+    let own_leaving = draws.leaving.take().map(|l| *l);
+    draws.cancelled = draws.cancelled.map(|c| Box::new(bob_pause_hands(*c, None)));
+    // The Status page and the Options row live in the word `DAT_801E46C0`,
+    // which the root list's phase 0 stores `0x1000` over (`0x801D6B6C`): their
+    // windows slide out on page 0, and on row 0 with the hand held. So does
+    // the Items command window.
+    let leaving = match sub {
+        FieldMenuSubsession::Status(s) => {
+            // A held word's pager triangles stand still.
+            let mut left = status_page_draws(ctx, s, 0);
+            for h in left.hands.iter_mut().filter(|h| h.kind != 0) {
+                h.mode = 0;
+            }
+            Some(left)
+        }
+        FieldMenuSubsession::Config(s) if s.key_rebind().is_none() => {
+            Some(options_view_draws(ctx, s, true))
+        }
+        FieldMenuSubsession::Items(s) if s.focus == ps::PauseItemsFocus::Command => {
+            let list = ListView {
+                live: false,
+                ..field_menu_dispatch::items_list_view(world, s)
+            };
+            Some(items_list_draws(ctx, s, world, list, ItemsLeft::ForRoot))
+        }
+        // A pick holds the list's hand where it stands (`_DAT_8007BB94 = 2`),
+        // and its window slides out for the target's.
+        FieldMenuSubsession::Items(s) if s.focus == ps::PauseItemsFocus::List => {
+            Some(with_list_hand_held(items_draws(ctx, s, world)))
+        }
+        FieldMenuSubsession::Spells(s)
+            if matches!(s.phase(), SpellMenuPhase::SpellSelect { .. }) =>
+        {
+            Some(with_list_hand_held(magic_draws(ctx, s, world)))
+        }
+        FieldMenuSubsession::Equip { .. } => slots.or(own_leaving),
+        _ => None,
+    };
+    draws.leaving = leaving.map(|l| Box::new(bob_pause_hands(l, None)));
+    draws
+}
+
+/// `draws` with its list's hand - the last a list screen calls - in mode `0`.
+fn with_list_hand_held(mut draws: PauseMenuDraws) -> PauseMenuDraws {
+    if let Some(h) = draws.hands.iter_mut().rfind(|h| h.kind == 0) {
+        h.mode = 0;
+    }
     draws
 }
 
@@ -802,10 +854,33 @@ pub fn magic_draws(
     s: &SpellMenuSession,
     world: Option<&World>,
 ) -> PauseMenuDraws {
+    let list = field_menu_dispatch::spells_list_view(world, s);
+    let mut out = magic_list_draws(ctx, s, world, list);
+    match s.phase() {
+        // A cancel parks the list (`_DAT_8007BB94 = 4` in `FUN_801D9110`'s
+        // state-`3` arm).
+        SpellMenuPhase::SpellSelect { .. } => {
+            let parked = ListView {
+                live: false,
+                ..list
+            };
+            out.cancelled = Some(Box::new(magic_list_draws(ctx, s, world, parked)));
+        }
+        SpellMenuPhase::CharSelect { .. } => out.list_parent = true,
+        _ => {}
+    }
+    out
+}
+
+fn magic_list_draws(
+    ctx: &PauseMenuCtx<'_>,
+    s: &SpellMenuSession,
+    world: Option<&World>,
+    list: ListView,
+) -> PauseMenuDraws {
     // A widened list window (a widescreen layout with room) shows the
     // kernel's pages side by side; one column is retail's page.
     let cols = ctx.rects.list_columns();
-    let list = field_menu_dispatch::spells_list_view(world, s);
     let mut model = ps::magic_screen_model_staged(
         s,
         world.and_then(|w| w.menu.text.as_ref()),
@@ -1009,10 +1084,55 @@ pub fn items_draws(
     s: &ps::PauseItemsSession,
     world: Option<&World>,
 ) -> PauseMenuDraws {
-    let cols = ctx.rects.list_columns();
     let list = field_menu_dispatch::items_list_view(world, s);
-    let model =
+    let mut out = items_list_draws(ctx, s, world, list, ItemsLeft::No);
+    let still = ListView {
+        live: false,
+        ..list
+    };
+    // The two handlers store different states over a cancel: the Use list
+    // stands still (`_DAT_8007BB94 = 0`, `FUN_801D7E50`), the Throw Out list
+    // is parked (`4`, `FUN_801D8734`).
+    let parked = match s.focus {
+        ps::PauseItemsFocus::List if !s.target_select() => Some(ItemsLeft::No),
+        ps::PauseItemsFocus::ThrowOutList => Some(ItemsLeft::Parked),
+        _ => None,
+    };
+    out.cancelled = parked.map(|parked| Box::new(items_list_draws(ctx, s, world, still, parked)));
+    out.list_parent = s.focus == ps::PauseItemsFocus::Command;
+    out
+}
+
+/// How a press that leaves the Items screen changes what it draws.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ItemsLeft {
+    No,
+    /// The list is parked: white rows and no hand.
+    Parked,
+    /// The root list is back: the command word reads row 0.
+    ForRoot,
+}
+
+/// [`items_draws`] with its list in the state `list`.
+fn items_list_draws(
+    ctx: &PauseMenuCtx<'_>,
+    s: &ps::PauseItemsSession,
+    world: Option<&World>,
+    list: ListView,
+    left: ItemsLeft,
+) -> PauseMenuDraws {
+    let cols = ctx.rects.list_columns();
+    let mut model =
         ps::items_screen_model_staged(s, ps::LIST_PAGE_ROWS * usize::from(cols), list.staged);
+    if left == ItemsLeft::ForRoot {
+        model.command_cursor = 0;
+    }
+    if left == ItemsLeft::Parked {
+        model
+            .page_row_inks
+            .fill(legaia_engine_menus::menu_list_rows::LIST_INK_NORMAL);
+        model.focus_list = false;
+    }
     if model.target_select {
         if let Some(panel) = world
             .and_then(|w| legaia_engine_world_views::pause_screens::target_panel_view_model(s, w))
@@ -1270,7 +1390,36 @@ pub fn equip_draws(
             stats: &stats,
         });
     }
-    equip_screen_compose(ctx, &input)
+    let mut out = equip_screen_compose(ctx, &input);
+    if model.phase == ps::EquipScreenPhase::SlotPicker {
+        out.list_parent = true;
+        if session.slot_cursor_hidden() {
+            // Left for the root list, whose phase 0 stores `0x1000` over the
+            // slot word too: the rows slide out with a held hand on row 0.
+            input.slot_cursor = Some(0x1000);
+            let mut left = equip_screen_compose(ctx, &input);
+            // The party list's own hand goes on as it was.
+            if let (Some(l), Some(o)) = (left.hands.first_mut(), out.hands.first()) {
+                l.mode = o.mode;
+            }
+            out.leaving = Some(Box::new(left));
+        } else {
+            // The slot browse's cancel arm empties the item list ahead of the
+            // window walk (`DAT_801E48A8 = 0` in `FUN_801D99F0`), and the
+            // frame that requests another screen has no second pass.
+            input.candidate_names = &[];
+            input.candidate_icons = &[];
+            let mut left = equip_screen_compose(ctx, &input);
+            left.without_second_pass();
+            out.cancelled = Some(Box::new(left));
+        }
+    } else {
+        // Both a cancel and a pick park the candidate list
+        // (`_DAT_8007BB94 = 4` in `FUN_801D9C14`): white rows, no hand.
+        input.list_live = false;
+        out.cancelled = Some(Box::new(equip_screen_compose(ctx, &input)));
+    }
+    out
 }
 
 /// The detail printer's stat line as the info panel draws it.
@@ -1329,6 +1478,22 @@ pub fn bob_pause_hands(mut draws: PauseMenuDraws, world: Option<&World>) -> Paus
     }
     draws.cursor_prim_texels();
     draws
+}
+
+/// The bobs the hands of the screen a press left take while a carry still
+/// draws it (`pause_menu::PauseScreenCarry::set_bobs`), `pending` on the
+/// frame of the press.
+pub fn carried_bobs(world: &World, pending: bool) -> ui::pause_menu::CarriedBobs {
+    let (stayed, moved) = world.pause_cursor_carried(pending);
+    let counter = world.play_vsync_counter();
+    ui::pause_menu::CarriedBobs {
+        stayed,
+        moved,
+        clocked: std::array::from_fn(|kind| {
+            let p = legaia_engine_dialog::cursor_sprite::clocked_pose(kind, counter);
+            (p.dx, p.dy)
+        }),
+    }
 }
 
 fn bob_marked_cursors(draws: &mut PauseMenuDraws, w: &World) {

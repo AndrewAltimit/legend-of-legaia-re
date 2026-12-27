@@ -108,6 +108,12 @@ impl PlayWindowApp {
         let mut carry = carry.borrow_mut();
         carry.set_defer_occlusion(self.pause_menu_placed_by_window(surface_w, surface_h));
         carry.set_marks(marks);
+        if !text && (pending || !closing.is_empty()) {
+            carry.set_bobs(pause_screens::carried_bobs(
+                &self.session.host.world,
+                pending,
+            ));
+        }
         let out = carry.frame(
             now, origins, pending, &closing, &ctx.rects, ctx.origin, ctx.scale,
         );

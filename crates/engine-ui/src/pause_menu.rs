@@ -580,7 +580,14 @@ pub struct PauseMenuDraws {
     /// sprites, where that is not what stood on them: a painter reads its
     /// cursor word every frame, and the root list's phase 0 has just rewritten
     /// it.
-    pub leaving: Option<Box<(Vec<TextDraw>, Vec<SpriteDraw>)>>,
+    pub leaving: Option<Box<PauseMenuDraws>>,
+    /// The screen as it draws on the frame a cancel leaves it for its parent,
+    /// where that is not how it stood: the handler that takes the cancel
+    /// parks its list ahead of the window walk.
+    pub cancelled: Option<Box<PauseMenuDraws>>,
+    /// The screen a cancel out of a list comes back to: on the frame that
+    /// requests it, the list left draws as its [`Self::cancelled`].
+    pub list_parent: bool,
 }
 
 /// What a [`PauseScreenCarry`] has to know of one of a screen's draw lists:
@@ -594,8 +601,19 @@ pub struct CarryMarks {
     pub second_pass: Option<usize>,
     /// Where the panels' strings start ([`PauseMenuDraws::panel_texts`]).
     pub panels: Option<usize>,
-    /// The list the closing windows draw instead ([`PauseMenuDraws::leaving`]).
-    pub leaving: Option<Vec<TextDraw>>,
+    /// The list the closing windows draw instead, with its cursor sprites
+    /// ([`PauseMenuDraws::leaving`]).
+    pub leaving: Option<(Vec<TextDraw>, Vec<HandMark>)>,
+    /// The cursor sprites of a sprite list ([`PauseMenuDraws::hands`]).
+    pub hands: Vec<HandMark>,
+    /// The list on the frame of a cancel, with its cursor sprites
+    /// ([`PauseMenuDraws::cancelled`]).
+    pub cancelled: Option<(Vec<TextDraw>, Vec<HandMark>)>,
+    /// [`PauseMenuDraws::list_parent`].
+    pub list_parent: bool,
+    /// The list is a sprite list, which draws in order: where windows cross,
+    /// it is stacked and not cut.
+    pub sprites: bool,
 }
 
 /// A window drawn over a pause screen ([`is_modal_window`]) and where its
@@ -641,6 +659,20 @@ pub struct HandMark {
     pub mode: u8,
     /// The stage scale the sprite was placed at.
     pub scale: u32,
+    /// The bob it stands moved by ([`PauseMenuDraws::bob_marks`]).
+    pub bob: (i32, i32),
+}
+
+/// The bobs a [`PauseScreenCarry`] moves the hands of the screen a press left
+/// by, per cursor kind (`World::pause_cursor_carried`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CarriedBobs {
+    /// An animated hand on the press frame.
+    pub stayed: [(i32, i32); 4],
+    /// An animated hand in a window that slides.
+    pub moved: [(i32, i32); 4],
+    /// A clocked hand (mode `4`).
+    pub clocked: [(i32, i32); 4],
 }
 
 impl PauseMenuDraws {
@@ -653,6 +685,15 @@ impl PauseMenuDraws {
             sprite: h.sprite + base,
             ..h
         }));
+    }
+
+    /// Drop the draws only the settled screen makes ([`Self::second_pass`]).
+    pub fn without_second_pass(&mut self) {
+        if let Some((texts, sprites)) = self.second_pass.take() {
+            self.texts.truncate(texts);
+            self.sprites.truncate(sprites);
+            self.hands.retain(|h| h.sprite < sprites);
+        }
     }
 
     /// Move each marked hand (kind `0`) by the bob its mode takes:
@@ -694,7 +735,11 @@ impl PauseMenuDraws {
             modal: self.modal.map(|m| (m.window, m.texts)),
             second_pass: self.second_pass.map(|s| s.0),
             panels: self.panel_texts,
-            leaving: self.leaving.as_ref().map(|l| l.0.clone()),
+            leaving: (self.leaving.as_ref()).map(|l| (l.texts.clone(), Vec::new())),
+            hands: Vec::new(),
+            cancelled: (self.cancelled.as_ref()).map(|c| (c.texts.clone(), Vec::new())),
+            list_parent: self.list_parent,
+            sprites: false,
         }
     }
 
@@ -704,15 +749,20 @@ impl PauseMenuDraws {
             modal: self.modal.map(|m| (m.window, m.sprites)),
             second_pass: self.second_pass.map(|s| s.1),
             panels: None,
-            leaving: self.leaving.as_ref().map(|l| l.1.clone()),
+            leaving: (self.leaving.as_ref()).map(|l| (l.sprites.clone(), l.hands.clone())),
+            hands: self.hands.clone(),
+            cancelled: (self.cancelled.as_ref()).map(|c| (c.sprites.clone(), c.hands.clone())),
+            list_parent: self.list_parent,
+            sprites: true,
         }
     }
 
     /// Move each marked sprite by the stage-pixel offset `bob` answers for
     /// it.
     pub fn bob_marks(&mut self, bob: impl Fn(&HandMark) -> (i32, i32)) {
-        for h in &self.hands {
+        for h in &mut self.hands {
             let (dx, dy) = bob(h);
+            h.bob = (h.bob.0 + dx, h.bob.1 + dy);
             if let Some(d) = self.sprites.get_mut(h.sprite) {
                 let k = h.scale.max(1) as i32;
                 d.dst.0 += dx * k;
@@ -1479,7 +1529,10 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                 let modal = v.throw_confirm.is_some() || v.special_confirm.is_some();
                 let live = u8::from(!modal);
                 let mut modes = match v.view.phase {
-                    crate::PauseItemsPhase::Command => vec![live],
+                    crate::PauseItemsPhase::Command => {
+                        // Still while Arrange has the list away.
+                        vec![live & u8::from(v.view.list_live)]
+                    }
                     crate::PauseItemsPhase::List => {
                         vec![0, live & u8::from(v.view.list_live)]
                     }
@@ -1998,6 +2051,8 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
         second_pass,
         panel_texts,
         leaving: None,
+        cancelled: None,
+        list_parent: false,
     }
 }
 
@@ -2027,6 +2082,7 @@ fn mark_hands(
             y: (d.dst.1 - ctx.origin.1) / k,
             mode: modes.get(n).copied().unwrap_or(0),
             scale: ctx.scale,
+            bob: (0, 0),
         });
     }
 }
@@ -2059,6 +2115,7 @@ fn mark_pagers(
             y: (d.dst.1 - ctx.origin.1) / k,
             mode,
             scale: ctx.scale,
+            bob: (0, 0),
         });
     }
 }
@@ -2938,10 +2995,24 @@ pub struct PauseScreenCarry {
     /// Where the next [`Self::frame`]'s info-panel strings start
     /// ([`CarryMarks::panels`]).
     panels: Option<usize>,
+    /// The next [`Self::frame`]'s cursor sprites ([`CarryMarks::hands`]), and
+    /// the last settled frame's.
+    hands: Vec<HandMark>,
+    last_hands: Vec<HandMark>,
+    /// The next [`Self::frame`]'s list on a cancel ([`CarryMarks::cancelled`]),
+    /// and the last settled frame's.
+    cancelled: Option<(Vec<TextDraw>, Vec<HandMark>)>,
+    last_cancelled: Option<(Vec<TextDraw>, Vec<HandMark>)>,
+    /// [`CarryMarks::list_parent`] of the next [`Self::frame`].
+    list_parent: bool,
+    /// The bobs those take now ([`Self::set_bobs`]).
+    bobs: Option<CarriedBobs>,
+    /// The list draws in order ([`CarryMarks::sprites`]).
+    sprites: bool,
     /// The next [`Self::frame`]'s leaving list ([`CarryMarks::leaving`]), and
     /// the last settled frame's.
-    leaving: Option<Vec<TextDraw>>,
-    last_leaving: Option<Vec<TextDraw>>,
+    leaving: Option<(Vec<TextDraw>, Vec<HandMark>)>,
+    last_leaving: Option<(Vec<TextDraw>, Vec<HandMark>)>,
     /// The last [`Self::frame`]'s modal windows' draws ([`Self::modals`]).
     modals: Vec<std::ops::Range<usize>>,
     /// The windows the last [`Self::frame`]'s list stands on, for a notice
@@ -2972,6 +3043,16 @@ type Snapshot = (
     Option<(usize, usize)>,
     usize,
 );
+
+/// Whether `d` is the second draw of the cursor sprite `body`, its doubled
+/// texel column ([`crate::cursor_prim_texel_span`]).
+fn is_hand_edge(body: &TextDraw, d: &TextDraw) -> bool {
+    d.src.1 == body.src.1
+        && d.src.2 + body.src.2 == 16
+        && d.dst.1 == body.dst.1
+        && d.dst.3 == body.dst.3
+        && (d.dst.0 + d.dst.2 as i32 == body.dst.0 || body.dst.0 + body.dst.2 as i32 == d.dst.0)
+}
 
 /// Whether the rect `f` holds the whole of `d`.
 fn holds_whole((fx, fy, fw, fh): StageRect, d: &TextDraw) -> bool {
@@ -3044,6 +3125,8 @@ impl PauseScreenCarry {
             *panels = usize::MAX;
         }
         self.last_leaving = None;
+        self.last_cancelled = None;
+        self.last_hands.clear();
     }
 
     /// Name the marks of the list the next [`Self::frame`] is handed.
@@ -3052,6 +3135,37 @@ impl PauseScreenCarry {
         self.second_pass = marks.second_pass;
         self.panels = marks.panels;
         self.leaving = marks.leaving;
+        self.hands = marks.hands;
+        self.cancelled = marks.cancelled;
+        self.list_parent = marks.list_parent;
+        self.sprites = marks.sprites;
+    }
+
+    /// Name the bobs the hands of the screen a press left take on the next
+    /// [`Self::frame`]. Unset, they stand as they were last drawn.
+    pub fn set_bobs(&mut self, bobs: CarriedBobs) {
+        self.bobs = Some(bobs);
+    }
+
+    /// The snapshot with its hands moved to the bob `pick` answers. A hand is
+    /// one draw, or two with its doubled edge column
+    /// ([`PauseMenuDraws::cursor_prim_texels`]).
+    fn rebob(snap: &mut [TextDraw], hands: &[HandMark], pick: impl Fn(&HandMark) -> (i32, i32)) {
+        for h in hands {
+            let ((x, y), k) = (pick(h), h.scale.max(1) as i32);
+            let (dx, dy) = ((x - h.bob.0) * k, (y - h.bob.1) * k);
+            let Some(body) = snap.get(h.sprite).copied() else {
+                continue;
+            };
+            let n = 1 + usize::from(
+                snap.get(h.sprite + 1)
+                    .is_some_and(|d| is_hand_edge(&body, d)),
+            );
+            for d in &mut snap[h.sprite..h.sprite + n] {
+                d.dst.0 += dx;
+                d.dst.1 += dy;
+            }
+        }
     }
 
     /// The last [`Self::frame`]'s draws that are a modal window's, one range
@@ -3137,6 +3251,10 @@ impl PauseScreenCarry {
         let kept_from = self.second_pass.take().unwrap_or(usize::MAX);
         let panels = self.panels.take().unwrap_or(usize::MAX);
         let leaving = self.leaving.take();
+        let hands = std::mem::take(&mut self.hands);
+        let bobs = self.bobs.take();
+        let cancelled = self.cancelled.take();
+        let list_parent = std::mem::take(&mut self.list_parent);
         let settled = |now: &[TextDraw]| now[..kept_from.min(now.len())].to_vec();
         let Some(origins) = origins else {
             self.last = None;
@@ -3181,6 +3299,8 @@ impl PauseScreenCarry {
             if !pending && closing.is_empty() {
                 self.last = Some((settled(&now), origins, modal, panels));
                 self.last_leaving = leaving;
+                self.last_hands = hands;
+                self.last_cancelled = cancelled;
             }
             return now;
         };
@@ -3188,7 +3308,18 @@ impl PauseScreenCarry {
             self.held = true;
             let listed = list_frames(snap_origins);
             (self.windows, self.modals) = whole(snap, &listed, *snap_modal);
-            let (snap, snap_modal) = (snap.clone(), *snap_modal);
+            let snap_modal = *snap_modal;
+            let (mut snap, hands) = match &self.last_cancelled {
+                Some((list, hands)) if list_parent => (list.clone(), hands),
+                _ => (snap.clone(), &self.last_hands),
+            };
+            if let Some(b) = bobs {
+                Self::rebob(&mut snap, hands, |h| match h.mode {
+                    1 => b.stayed.get(h.kind).copied().unwrap_or_default(),
+                    4 => b.clocked.get(h.kind).copied().unwrap_or_default(),
+                    _ => (0, 0),
+                });
+            }
             self.name_owners(&snap, &listed, snap_modal);
             self.listed = listed;
             return snap;
@@ -3207,6 +3338,8 @@ impl PauseScreenCarry {
             self.listed = open;
             self.last = Some((settled(&now), origins, modal, panels));
             self.last_leaving = leaving;
+            self.last_hands = hands;
+            self.last_cancelled = cancelled;
             return now;
         }
         self.staying.extend(
@@ -3257,6 +3390,9 @@ impl PauseScreenCarry {
             .collect();
         type Moving = (usize, StageRect, (i32, i32));
         let mut prev: Option<usize> = None;
+        // The draw before, for a hand's doubled texel column, which goes
+        // where its body goes.
+        let mut before: Option<TextDraw> = None;
         // Placed by the layout, a modal window's draws are the ones named:
         // the text under it was left whole in the snapshot.
         let snap_modal = snap_modal.filter(|_| defer);
@@ -3264,11 +3400,23 @@ impl PauseScreenCarry {
         // The value popup leaves a screen that stays: what stood on it is the
         // snapshot's, not what the screen draws on its way out.
         let popup_closing = closing.iter().any(|c| c.0 == window_ids::OPTIONS_POPUP);
-        let mut tagged: Vec<(bool, Option<usize>, TextDraw)> = self
-            .last_leaving
-            .as_ref()
-            .filter(|_| !popup_closing)
-            .unwrap_or(snap)
+        let (snap, snap_hands) = match self.last_leaving.as_ref().filter(|_| !popup_closing) {
+            Some((list, hands)) => (list, hands),
+            None => (snap, &self.last_hands),
+        };
+        // The snapshot's hands as their calls draw them in a window that
+        // slides.
+        let rebobbed = bobs.map(|b| {
+            let mut snap = snap.clone();
+            Self::rebob(&mut snap, snap_hands, |h| match h.mode {
+                1 => b.moved.get(h.kind).copied().unwrap_or_default(),
+                4 => b.clocked.get(h.kind).copied().unwrap_or_default(),
+                _ => (0, 0),
+            });
+            snap
+        });
+        let snap = rebobbed.as_ref().unwrap_or(snap);
+        let mut tagged: Vec<(bool, Option<usize>, TextDraw)> = snap
             .iter()
             .enumerate()
             .take(*snap_panels)
@@ -3302,12 +3450,33 @@ impl PauseScreenCarry {
                         .copied()
                 } else {
                     moving
+                        .clone()
                         .rev()
                         .find(|(_, f, _)| inside(*f, d.dst.0, d.dst.1))
                         .filter(|(_, f, _)| {
                             holds_whole(*f, d) || !kept.iter().any(|k| holds_whole(*k, d))
                         })
+                        // A hand on a window's first column stands out over
+                        // its frame with its left edge.
+                        .or_else(|| {
+                            let (w, h) = (d.dst.2 as i32, d.dst.3 as i32);
+                            let (x, y) = (d.dst.0 + w - 1, d.dst.1 + h - 1);
+                            let at = |f| inside(f, x, d.dst.1) && inside(f, x, y);
+                            moving
+                                .clone()
+                                .find(|m| at(m.1))
+                                .filter(|_| !kept.iter().any(|k| at(*k)))
+                        })
                 };
+                let body = before.replace(*d);
+                let pick = pick.or_else(|| {
+                    let body = body.filter(|b| is_hand_edge(b, d))?;
+                    let at = |f: StageRect| {
+                        let x = body.dst.0 + body.dst.2 as i32 - 1;
+                        inside(f, x, body.dst.1)
+                    };
+                    moving.clone().find(|m| Some(m.0) == prev && at(m.1))
+                });
                 prev = pick.map(|m| m.0);
                 let (id, _, (dx, dy)) = pick?;
                 let mut d = *d;
@@ -3316,7 +3485,24 @@ impl PauseScreenCarry {
                 Some((true, Some(*id), d))
             })
             .collect();
-        let ids = tag_windows(&now, &open, modal.filter(|_| defer));
+        let mut ids = tag_windows(&now, &open, modal.filter(|_| defer));
+        // A hand on a window's first column hangs out over its frame: it is
+        // the window's its right edge stands in, and so is its doubled column.
+        for h in &hands {
+            let Some(body) = now.get(h.sprite) else {
+                continue;
+            };
+            if ids[h.sprite].is_none() {
+                let x = body.dst.0 + body.dst.2 as i32 - 1;
+                ids[h.sprite] = open
+                    .iter()
+                    .find(|(_, f)| inside(*f, x, body.dst.1))
+                    .map(|o| o.0);
+            }
+            if now.get(h.sprite + 1).is_some_and(|d| is_hand_edge(body, d)) {
+                ids[h.sprite + 1] = ids[h.sprite];
+            }
+        }
         tagged.extend(now.into_iter().zip(ids).map(|(d, id)| (false, id, d)));
         // Retail's draw walker `FUN_80031D00` walks the list in order, and
         // the create `FUN_80032434` keeps it sorted by ascending id
@@ -3343,6 +3529,23 @@ impl PauseScreenCarry {
             self.owners = tagged.iter().map(|t| t.1).collect();
             self.windows = (self.owners.clone(), frames);
             out.extend(tagged.into_iter().map(|t| t.2));
+            return out;
+        }
+        if self.sprites {
+            // Sprites draw in list order, so the windows stack: a tab's
+            // rounded corners show the window under them, which a cut by its
+            // rect left black. A draw in no window stays with the draw
+            // before it.
+            let mut last = usize::MAX;
+            let mut keyed: Vec<(usize, TextDraw)> = tagged
+                .into_iter()
+                .map(|(_, id, d)| {
+                    last = id.unwrap_or(last);
+                    (last, d)
+                })
+                .collect();
+            keyed.sort_by_key(|&(id, _)| std::cmp::Reverse(id));
+            out.extend(keyed.into_iter().map(|k| k.1));
             return out;
         }
         for (carried, id, d) in tagged {

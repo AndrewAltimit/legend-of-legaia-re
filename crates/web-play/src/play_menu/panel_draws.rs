@@ -158,6 +158,13 @@ impl LegaiaRuntime {
             c.set_defer_occlusion(by_window);
             c.set_marks(marks);
         }
+        if let Some(w) = world
+            && (pending || !closing.is_empty())
+        {
+            menu.sprite_carry
+                .borrow_mut()
+                .set_bobs(pause_screens::carried_bobs(w, pending));
+        }
         let carry = |c: &std::cell::RefCell<legaia_engine_ui::pause_menu::PauseScreenCarry>,
                      now: Vec<TextDraw>| {
             c.borrow_mut().frame(

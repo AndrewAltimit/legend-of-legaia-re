@@ -155,6 +155,11 @@ pub struct PauseHands {
     /// Timers per kind to take on the next step
     /// (`World::seat_pause_cursor_timers`).
     pub seat: Option<[i32; 4]>,
+    /// The last step's calls, which the frame that requests another screen
+    /// makes again ([`World::pause_cursor_carried`]).
+    ///
+    /// [`World::pause_cursor_carried`]: crate::world::World::pause_cursor_carried
+    pub calls: Vec<(usize, legaia_engine_dialog::cursor_sprite::HandCall)>,
     /// The vsync count at the page mark's last step ([`World::pause_page_mark`]).
     ///
     /// [`World::pause_page_mark`]: crate::world::World::pause_page_mark

@@ -14,7 +14,7 @@
 //! - The handler stages the item under the hand (`DAT_801E46B0`, which the
 //!   info panels print) from the selection the previous draw left, so the
 //!   panel follows the hand by a frame, and is first filled one frame after
-//!   the list goes live.
+//!   the list goes live. The Magic list's handler stages it on that frame.
 //! - A confirm or a cancel is taken in the draw (`_DAT_8007BB94 = 2` / `3`)
 //!   and acted on by the handler on the frame after.
 //!
@@ -31,6 +31,12 @@ use crate::menu_slide_lock::MenuScreen;
 /// and candidate list, and the shop's root. The Use and Throw Out lists
 /// (`0x06`, `0x07`) keep it.
 const CLEARS_STAGED: &[u8] = &[0x05, 0x0E, 0x0F, 0x13, 0x14, 0x1A];
+
+/// Sub-screens whose handler stages the row on the frame it makes the list
+/// live: the phase-1 arm of the Magic list (`FUN_801D9110`, `0x801D91BC`)
+/// runs on into the phase-2 store of `DAT_801E46B0`. The other handlers
+/// leave phase 1 for the window walk.
+const STAGES_AT_ONCE: &[u8] = &[0x0F];
 
 /// The row an info panel describes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -104,7 +110,8 @@ impl ListFrame {
         };
         if open {
             self.live = self.live.saturating_add(1);
-            if self.live > 1 {
+            let at_once = screen.is_some_and(|s| STAGES_AT_ONCE.contains(&s.subscreen));
+            if self.live > 1 || at_once {
                 self.staged = Some(row);
             }
         }
