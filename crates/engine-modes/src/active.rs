@@ -903,6 +903,25 @@ impl Namer<'_> {
             _ => seat_name_for(seat, usize::MAX),
         }
     }
+
+    /// The seats named together with their verb: "You win", "Ivo wins",
+    /// "You and Ivo win".
+    pub fn list(&self, seats: &[usize], verb: &str) -> String {
+        let plain = seats.len() > 1 || seats == [self.me];
+        let verb = match (plain, verb) {
+            (true, "be") => "are".to_string(),
+            (false, "be") => "is".to_string(),
+            (true, _) => verb.to_string(),
+            (false, _) => format!("{verb}s"),
+        };
+        let names: Vec<String> = seats.iter().map(|&s| self.name(s)).collect();
+        match names.split_last() {
+            Some((last, rest)) if !rest.is_empty() => {
+                format!("{} and {last} {verb}", rest.join(", "))
+            }
+            _ => format!("{} {verb}", names.concat()),
+        }
+    }
 }
 
 fn poker_line(e: &PokerEvent, n: &Namer<'_>) -> Option<String> {
@@ -924,14 +943,10 @@ fn poker_line(e: &PokerEvent, n: &Namer<'_>) -> Option<String> {
             hand,
             ..
         } => {
-            let who: Vec<String> = winners.iter().map(|&s| n.name(s)).collect();
+            let win = n.list(winners, "win");
             match hand {
-                Some(h) => format!(
-                    "{} win {amount} ({})",
-                    who.join(", "),
-                    category_label(h.category())
-                ),
-                None => format!("{} win {amount}", who.join(", ")),
+                Some(h) => format!("{win} {amount} ({})", category_label(h.category())),
+                None => format!("{win} {amount}"),
             }
         }
         PokerEvent::SeatBusted { seat } => format!("{} busted", n.name(*seat)),
@@ -949,7 +964,7 @@ fn duel_line(e: &DuelEvent, names: &BTreeMap<String, String>, n: &Namer<'_>) -> 
         DuelEvent::GameOver { scores } => format!("Final {} - {}", scores[0], scores[1]),
         DuelEvent::SpoilTaken { seat, card } => {
             let card = names.get(card).map_or(card.as_str(), String::as_str);
-            format!("{} takes {card}", n.name(*seat))
+            format!("{} {card}", n.list(&[*seat], "take"))
         }
         DuelEvent::Placed { .. } => return None,
     })
@@ -989,7 +1004,9 @@ fn race_line(e: &RaceEvent, n: &Namer<'_>) -> Option<String> {
 
 fn hunt_line(e: &HuntEvent, n: &Namer<'_>) -> Option<String> {
     Some(match e {
-        HuntEvent::RoundStarted { round, .. } => format!("Round {}", round + 1),
+        HuntEvent::RoundStarted { round, hunters } => {
+            format!("Round {}: {}", round + 1, n.list(hunters, "hunt"))
+        }
         HuntEvent::HuntersReleased => "Hunters released".to_string(),
         HuntEvent::Found { hunter, hider } => {
             format!("{} found {}", n.name(*hunter), n.name(*hider))
@@ -997,8 +1014,8 @@ fn hunt_line(e: &HuntEvent, n: &Namer<'_>) -> Option<String> {
         HuntEvent::Missed { hunter, health, .. } => {
             format!("{}: just a prop, {health} health left", n.name(*hunter))
         }
-        HuntEvent::HunterOut { seat } => format!("{} is out", n.name(*seat)),
-        HuntEvent::Taunt { seat, .. } => format!("{} taunts", n.name(*seat)),
+        HuntEvent::HunterOut { seat } => format!("{} out", n.list(&[*seat], "be")),
+        HuntEvent::Taunt { seat, .. } => n.list(&[*seat], "taunt"),
         HuntEvent::RoundOver { hunters_won } => if *hunters_won {
             "Hunters win the round"
         } else {
@@ -1013,6 +1030,20 @@ fn hunt_line(e: &HuntEvent, n: &Namer<'_>) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn event_lines_take_the_verb_their_seats_ask_for() {
+        let names = ["", "Ivo", "Sable"].map(String::from);
+        let n = Namer {
+            me: 0,
+            names: &names,
+        };
+        assert_eq!(n.list(&[0], "win"), "You win");
+        assert_eq!(n.list(&[1], "win"), "Ivo wins");
+        assert_eq!(n.list(&[0, 1, 2], "hunt"), "You, Ivo and Sable hunt");
+        assert_eq!(n.list(&[0], "be"), "You are");
+        assert_eq!(n.list(&[2], "be"), "Sable is");
+    }
 
     #[test]
     fn builtin_offers_every_kind_and_builds() {
