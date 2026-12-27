@@ -272,3 +272,33 @@ fn a_first_entry_record_hides_the_plate_and_a_later_visit_shows_it() {
         assert!(SHOWN.contains(&shown), "{scene}: shown in full ({shown})");
     }
 }
+
+/// Four of `map03`'s entrances choose their destination with a flag test and
+/// a jump ahead of their `50 02`; the plate is armed on both arms.
+#[test]
+fn an_entrance_that_branches_first_still_arms_the_plate() {
+    if std::env::var_os("LEGAIA_DISC_BIN").is_none() {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated convention)");
+        return;
+    }
+    let Some(extracted) = extracted_dir() else {
+        eprintln!("[skip] extracted/ missing");
+        return;
+    };
+    let index = ProtIndex::open_extracted(&extracted).expect("open ProtIndex");
+    let man = Scene::load(&index, "map03")
+        .expect("map03")
+        .field_man_payload(&index)
+        .expect("man")
+        .expect("map03 has a MAN");
+    let mf = legaia_scene_formats::man_section::parse(&man).expect("walk map03");
+    for record in [2usize, 3, 5, 7] {
+        let writes = record_leading_flag_writes(&mf, &man, record, |_| false);
+        assert!(
+            writes.contains(&(true, PLACE_NAME_BANNER_FLAG)),
+            "P2[{record}]: {writes:?}"
+        );
+    }
+    let taken = record_leading_flag_writes(&mf, &man, 3, |f| f == 0x378);
+    assert!(taken.contains(&(true, PLACE_NAME_BANNER_FLAG)), "{taken:?}");
+}

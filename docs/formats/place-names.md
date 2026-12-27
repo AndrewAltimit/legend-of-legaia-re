@@ -137,6 +137,13 @@ one shows no banner on that visit. The entrance record of the overworld raises
 the bit itself (`B1 F8 13`), and the install tail `FUN_8003ADAC` clears it on
 arrival (`0x8003ADB8..0x8003ADE0`). *(disassembly)*
 
+The same holds for a record that the arrival tile spawns, even one that is over
+in its first slice: the spawn holds one share of the runner's depth
+(`0x8003C0C0..0x8003C0CC`), so the bit stays up until the new record has run,
+and the balloon's handler reads it before that. Filmed on retail, the doors to
+`stone` (`P2[0]`, a bare `21`) and `bylon` (`P2[19]`) show no plate. Port:
+`FieldVmState::spawn_held_player`.
+
 Each pair below is the same door walked twice on retail, with the story flag the
 entry script reads before its spawn clear, then set *(capture)*:
 
@@ -153,11 +160,23 @@ entry script reads before its spawn clear, then set *(capture)*:
 nothing. The port agrees on every row (`World::player_engaged_bit`;
 `place_name_banner_disc`).
 
-**Under the entry fade.** The install tail also spawns the fade from black, on
-ordering-table bucket `1` (`0x8003AE24`), and the plate's frame links at bucket
-`3` (`0x801DA904`), so the banner fades in with the picture: every pixel of it,
-glyphs included, loses the fade's level. The port draws that fade over its text
-layer while a plate is up (`engine-screens::screen_layers`).
+**The plate and the entry fade.** The install tail also spawns the fade from
+black, on ordering-table bucket `1` (`0x8003AE24`). The loader's own plate is
+spawned after it (`0x8003BB80`, against `jal 0x8003ADAC` at `0x8003BAE0`), so it
+fades in with the picture: every pixel of it, glyphs included, loses the fade's
+level. The port draws that fade over its text layer while such a plate is up
+(`engine-screens::screen_layers`).
+
+A caption the entry script puts up with `4C E1` in its install slice
+(`jal 0x8003AB2C` at `0x8003BAD8`) is spawned ahead of the fade and stands over
+the black at full brightness. The plate at `jiji`'s door, "Ancient Wind Cave",
+is one *(capture)*. Port: `TextBalloon::over_entry_fade`.
+
+**How long it stands.** The handler steps its timer before it draws
+(`0x801DA8D0..0x801DA8E4`): the first pass only takes the timer from `0` to `1`,
+and the last drawn pass is the one whose step reaches the total. It runs once a
+game pass and adds that pass's frame step. Port: `TextBalloon::drew`,
+`World::text_balloon_drawing`.
 
 The gate is **system flag `2`** (`0x80085758` bit `0x20`), which the loader clears after every load. Nothing sets it with a literal
 index in the executable or the field overlay; scripts set it through the general flag routines. A disc-wide walk of every scene MAN's partitions
@@ -173,8 +192,11 @@ draw the result through the shared balloon builders
 (`engine-ui::text_balloon_box`). The engine's overworld entrances do not run
 their records through the field VM - the world-map entity keeps only the
 `0x3F` destination - so the scene change runs the flag operations at the start of the entrance record (`record_leading_flag_writes`: SETs and CLEARs in
-order, TESTs handled as the VM's op `0x70` does, stopping at
-the first other instruction). This raises flag 2 on the crossing. Disc tests: `crates/engine-scene-host/tests/place_name_banner_disc.rs`, including the walk
+order, TESTs handled as the VM's op `0x70` does, relative jumps followed, stopping at
+the first other instruction). Four of `map03`'s entrances (`P2[2]`, `[3]`, `[5]`,
+`[7]`) choose between two forms of a place with a test and a jump before the
+SET. An entrance that plays a scene first runs as a script
+([entity tick](../subsystems/world-map/entity-tick.md#an-entrance-that-plays-a-scene)). This raises flag 2 on the crossing. Disc tests: `crates/engine-scene-host/tests/place_name_banner_disc.rs`, including the walk
 from `map01` into Rim Elm.
 
 Retail draws the balloon with a fixed `0x58 x 0x90` frame, widget record `3`

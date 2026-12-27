@@ -82,9 +82,9 @@ impl<'a> FieldDialogMenuHost for FieldHostImpl<'a> {
         // measurement; the tick lives in `World::tick`
         // (`legaia_engine_dialog::text_balloon::TextBalloon::tick`).
         let _ = script_id;
-        self.world.cutscene.text_balloon = Some(
-            legaia_engine_dialog::text_balloon::TextBalloon::spawn(text_buf),
-        );
+        let mut balloon = legaia_engine_dialog::text_balloon::TextBalloon::spawn(text_buf);
+        balloon.over_entry_fade = self.world.field_vm.in_install_slice;
+        self.world.cutscene.text_balloon = Some(balloon);
     }
 
     fn open_dialog(

@@ -762,16 +762,30 @@ impl World {
         // engaged bit (`_DAT_8007C364 +0x10 & 0x80000`, `0x801DA848..0x801DA860`),
         // which a talk raises and so does every script record that holds the
         // player: the place-name plate of a scene whose arrival record runs
-        // (`kor`) ends on its first frame, before it is ever drawn. The cadence
-        // is the 60 fps sub-clock step, matching the narration roller above.
+        // (`kor`) ends on its first frame, before it is ever drawn. On the
+        // game-frame clock the handler runs once a pass and adds the frame
+        // step (`0x801DA8D4..0x801DA8E4`), so the plate stands a whole number
+        // of passes; off it, once a vsync.
         //
         // A pack's cutscene raises its banners while it holds the player, and
         // they run their length.
+        // A record spawned this pass and over in its first slice held the bit
+        // up while the balloon's handler ran
+        // ([`crate::world::FieldVmState::spawn_held_player`]).
+        let balloon_pass = !live || opened;
+        let spawn_held = balloon_pass && std::mem::take(&mut self.field_vm.spawn_held_player);
         let balloon_engaged = self.dialogue_owns_input()
-            || !self.expansion.cutscene.locks_player() && self.player_engaged_bit();
-        if walks_lists && let Some(balloon) = self.cutscene.text_balloon.as_mut() {
+            || !self.expansion.cutscene.locks_player() && (spawn_held || self.player_engaged_bit());
+        if walks_lists
+            && balloon_pass
+            && let Some(balloon) = self.cutscene.text_balloon.as_mut()
+        {
             let engaged = balloon_engaged;
-            let cadence = self.clock.display_frame_step as i16;
+            let cadence = if live {
+                i16::from(self.clock.frame_step)
+            } else {
+                self.clock.display_frame_step as i16
+            };
             if balloon.tick(engaged, cadence)
                 == legaia_engine_dialog::text_balloon::BalloonTick::Killed
             {

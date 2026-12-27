@@ -128,7 +128,8 @@
     <li>Talking dismisses it: without a parent, the balloon ends early when a new conversation starts.</li>
     <li>So does the pause menu. Opening the menu sets the same "engaged" bit (<a href="../subsystems/field-menu.html">field menu</a>), so the banner disappears during the transition and does not come back when the menu closes (<code>World::end_unlinked_balloon_on_engage</code>, called from the session's <code>open_field_menu</code>).</li>
     <li>A scene that plays an event on arrival shows no banner on that visit: the script runner sets the bit for every record it runs, including those the entry script starts. The first visits to Mt. Rikuroa, Drake Castle and Uru Mais are examples, and later visits show the banner. Walking from <code>korout</code> into <code>kor</code> never does.</li>
-    <li>The banner is drawn under the entry fade, so it fades in from black with the picture.</li>
+    <li>A record on the arrival tile hides it too, even one that ends at once: the doors to <code>stone</code> and <code>bylon</code> show no banner.</li>
+    <li>The banner is drawn under the entry fade, so it fades in from black with the picture. A caption that the scene's own entry script opens during the load is drawn over the fade instead, at full brightness; "Ancient Wind Cave" at <code>jiji</code>'s door is one.</li>
   </ul>
   <p>The balloon itself is on the <a href="../subsystems/cutscene.html">cutscene</a> page and in <code>engine-dialog::text_balloon</code>.</p>
 
@@ -148,7 +149,7 @@
 
   <h3 id="banner-port">The banner in the port</h3>
   <p>The engine port is <code>engine-scene-host::place_name_banner</code>, called from <code>SceneHost::load_scene</code> after the MAN loader has set up the actors. The desktop game and the play page draw the result with the same balloon code (<code>engine-ui::text_balloon_box</code>).</p>
-  <p>The engine's overworld entrances do not run their records through the field VM: the world-map entity keeps only the <code>0x3F</code> destination. The scene change therefore runs the flag operations at the start of the entrance record (<code>record_leading_flag_writes</code>): SETs and CLEARs in order, TESTs handled as the VM's op <code>0x70</code> does, stopping at the first other instruction. This sets flag 2 when the player enters.</p>
+  <p>The engine's overworld entrances do not run their records through the field VM: the world-map entity keeps only the <code>0x3F</code> destination. The scene change therefore runs the flag operations at the start of the entrance record (<code>record_leading_flag_writes</code>): SETs and CLEARs in order, TESTs handled as the VM's op <code>0x70</code> does, relative jumps followed, stopping at the first other instruction. This sets flag 2 when the player enters.</p>
   <p>Disc tests: <code>crates/engine-scene-host/tests/place_name_banner_disc.rs</code>, including the walk from <code>map01</code> into Rim Elm.</p>
 
   <h3 id="the-latch">Saved copy of the name pointer</h3>

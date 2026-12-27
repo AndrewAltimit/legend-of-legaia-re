@@ -48,6 +48,7 @@ impl World {
             && !b.parent_link
         {
             b.timer = b.total;
+            b.drew = false;
         }
     }
 
@@ -55,11 +56,14 @@ impl World {
     /// tick and still running - i.e. exactly the frames retail's handler
     /// reaches `FUN_80036888`. `None` otherwise.
     ///
-    /// The startup band (`timer < 1`) draws nothing in retail, so a host that
-    /// keys on `text_balloon.is_some()` shows the balloon one frame early.
+    /// The startup tick (`timer < 1`) draws nothing in retail and leaves the
+    /// timer at `1`, so a host that keys on `text_balloon.is_some()` shows the
+    /// balloon one frame early. The handler steps the timer ahead of the draw,
+    /// so the last drawn frame's timer already stands at the total
+    /// ([`legaia_engine_dialog::text_balloon::TextBalloon::drew`]).
     pub fn text_balloon_drawing(&self) -> Option<&[u8]> {
         let b = self.cutscene.text_balloon.as_ref()?;
-        (!b.killed && b.timer >= 1 && b.timer < b.total).then_some(b.text.as_slice())
+        (!b.killed && b.timer > 1 && (b.drew || b.timer < b.total)).then_some(b.text.as_slice())
     }
 
     /// Run every live camera-register zone ramp (field-VM op `0x43`

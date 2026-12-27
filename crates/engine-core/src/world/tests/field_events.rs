@@ -961,3 +961,28 @@ fn a_record_that_closes_frees_the_system_pass_on_the_next_frame() {
     world.step_field_frame_slice();
     assert!(world.system_flag_test(0x010), "the next frame's pass opens");
 }
+
+/// A record an arrival tile spawns holds the player engaged while the
+/// balloon's handler runs, even when its first slice is its last, so an
+/// unlinked place plate ends there (`stone` P2[0], a bare `21`).
+#[test]
+fn a_one_slice_arrival_record_ends_the_place_plate() {
+    use legaia_engine_dialog::text_balloon::TextBalloon;
+    let plate = |held: bool| {
+        let mut w = World::new();
+        w.mode = SceneMode::Field;
+        let mut b = TextBalloon::spawn(b"Shadow Gate");
+        b.parent_link = false;
+        w.cutscene.text_balloon = Some(b);
+        w.field_vm.spawn_held_player = held;
+        let mut seen = 0;
+        for _ in 0..60 {
+            let _ = w.tick();
+            seen += usize::from(w.text_balloon_drawing().is_some());
+        }
+        assert!(!w.field_vm.spawn_held_player, "read once");
+        seen
+    };
+    assert_eq!(plate(true), 0);
+    assert!(plate(false) > 0);
+}

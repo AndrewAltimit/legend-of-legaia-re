@@ -402,10 +402,16 @@ fn compose_screen_packets(
     // at `0x8003AE24`) and covers a place-name plate that stands under it:
     // filmed at Mt. Rikuroa's door, every pixel of the plate, its glyphs
     // included, loses the fade's level (`164`, `148`, `123` .. `0`) as the
-    // scene does. The plate's frame links deeper still, at bucket `3`
-    // (`0x801DA904`).
+    // scene does. A caption the entry script's install slice put up links
+    // ahead of the fade and stands over it at full brightness: `jiji`'s
+    // `4C E1` plate over the black, filmed at its door.
     let plate_under_fade = world.mode != legaia_engine_mode::mode::SceneMode::Battle
-        && world.text_balloon_drawing().is_some();
+        && world.text_balloon_drawing().is_some()
+        && !world
+            .cutscene
+            .text_balloon
+            .as_ref()
+            .is_some_and(|b| b.over_entry_fade);
     for (rgb, abr, ot) in world.screen_fade_draws() {
         let p = scene_fade_prim(
             rgb,
@@ -738,7 +744,7 @@ mod tests {
         use legaia_engine_dialog::text_balloon::TextBalloon;
         use legaia_engine_mode::mode::SceneMode;
         let menu = MenuRuntime::new(std::env::temp_dir());
-        let fades = |mode, plate: bool| {
+        let fades = |mode, plate: bool, over_fade: bool| {
             let mut w = World::new();
             w.mode = mode;
             w.presentation.fade = Some(legaia_engine_system::fade::FadeState::load(
@@ -754,6 +760,7 @@ mod tests {
                 let mut b = TextBalloon::spawn(b"x");
                 b.x = Some(0);
                 b.timer = 8;
+                b.over_entry_fade = over_fade;
                 w.cutscene.text_balloon = Some(b);
                 assert!(w.text_balloon_drawing().is_some());
             }
@@ -761,9 +768,11 @@ mod tests {
             let (under, over) = compose_screen_prims(&w, &menu, None, HostScreenPrims::default());
             (under.len(), over.len())
         };
-        assert_eq!(fades(SceneMode::Field, true), (0, 1));
-        assert_eq!(fades(SceneMode::Field, false), (1, 0));
-        assert_eq!(fades(SceneMode::Battle, true), (1, 0));
+        assert_eq!(fades(SceneMode::Field, true, false), (0, 1));
+        assert_eq!(fades(SceneMode::Field, false, false), (1, 0));
+        assert_eq!(fades(SceneMode::Battle, true, false), (1, 0));
+        // A caption of the entry script's install slice stands over the fade.
+        assert_eq!(fades(SceneMode::Field, true, true), (1, 0));
     }
 
     /// The pause wipe lands in the `over` tail, after the transition: the

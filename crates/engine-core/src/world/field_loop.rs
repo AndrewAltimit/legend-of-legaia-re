@@ -1921,7 +1921,9 @@ impl World {
             return false;
         }
         let before = self.queued_sfx_ring_ops();
+        self.field_vm.in_install_slice = true;
         self.step_field_frame_slice();
+        self.field_vm.in_install_slice = false;
         self.settle_load_cues(before);
         true
     }

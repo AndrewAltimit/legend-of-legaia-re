@@ -32,6 +32,9 @@ impl World {
         // record's `44`), and the walk reaches the new actor in that frame.
         let first_slice = !tl.stepped;
         tl.stepped = true;
+        if first_slice && (tl.tile_dispatch_spawn || tl.held_from_install) && !tl.ahead_of_emitter {
+            self.field_vm.spawn_held_player = true;
+        }
         self.field_vm.slice_pad = tl.touch_pad.take().filter(|_| first_slice);
         // A spawned record's actor steps from the actor-list walk, once per
         // game frame (`FrameClock::script_slice_due`): between two game
