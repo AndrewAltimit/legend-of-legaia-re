@@ -14,14 +14,16 @@
 #
 # NPC ids and where they stand:
 #   tower_guide    1F  the Warden's Stone, at the foot of the dais
-#   ember_brazier  2F  the brazier between the middle pillars
-#   vault_heart    4F  the sunken court
 #   rest_keeper    5F  the keeper's counter
 #   regent_seat    6F  the upper alcove
-#   sanctum_echo   7F  the inner hall
 #   hollow_throne  8F  the throne
 
 # --- The main chain ----------------------------------------------------------
+#
+# Each floor's quest starts by itself when the one before it is done, so the
+# Journal always names the next goal and the level it asks for. The keepers'
+# challenges are the floors' own triggers (`maps/genesis_*.toml`), gated on
+# that level and on the keeper still standing.
 
 [[quests]]
 id = "tower_rumour"
@@ -55,12 +57,12 @@ rewards = { gold = 10000, items = [{ item = 121, count = 5 }], set_flags = ["tow
 id = "ember_stair"
 title = "The Ember Stair"
 description = "On the second floor a shape of ash tends a fire that has burned since the Mist came. Put it out."
-giver = "ember_brazier"
-prerequisites = { quests = ["tower_trial"], min_level = 50 }
-start_dialog = "ember_offer"
-active_dialog = "ember_offer"
+auto_start = true
+prerequisites = { quests = ["tower_trial"] }
+ordered = false
 objectives = [
-    { kind = "win_boss", boss = "cinder_warden", text = "Defeat the Cinder Warden" },
+    { kind = "win_boss", boss = "cinder_warden", text = "Defeat the Cinder Warden on the second floor" },
+    { kind = "reach_level", level = 50, text = "Reach level 50, when the brazier wakes" },
 ]
 rewards = { xp = 20000, cards = ["ember-scale"], counters = [{ counter = "bosses_felled" }] }
 
@@ -79,12 +81,12 @@ rewards = { gold = 25000, items = [{ item = 252, count = 1 }] }
 id = "verdant_vault"
 title = "The Verdant Vault"
 description = "Something vast is asleep in the fourth floor's sunken court, and the moss over it is breathing."
-giver = "vault_heart"
-prerequisites = { quests = ["hanging_garden"], min_level = 60 }
-start_dialog = "vault_offer"
-active_dialog = "vault_offer"
+auto_start = true
+prerequisites = { quests = ["hanging_garden"] }
+ordered = false
 objectives = [
-    { kind = "win_boss", boss = "verdant_colossus", text = "Defeat the Verdant Colossus" },
+    { kind = "win_boss", boss = "verdant_colossus", text = "Defeat the Verdant Colossus on the fourth floor" },
+    { kind = "reach_level", level = 60, text = "Reach level 60, when the court stirs" },
 ]
 rewards = { xp = 30000, cards = ["ironhide-brute"], counters = [{ counter = "bosses_felled" }] }
 
@@ -105,15 +107,13 @@ rewards = { set_flags = ["rest_open"] }
 id = "engine_deep"
 title = "The Engine Deep"
 description = "The sixth floor's machines still run for their master. Stop the engine and the one who drives it."
-giver = "regent_seat"
-prerequisites = { quests = ["gamblers_rest"], min_level = 70 }
-# The offer is the alcove's own trigger (maps/genesis_6f.toml), gated
-# on the Regent still standing, so a won fight is not offered again while
-# the gauntlet remains.
+auto_start = true
+prerequisites = { quests = ["gamblers_rest"] }
 ordered = false
 objectives = [
-    { kind = "defeat_formation", formation = "engine_gauntlet", text = "Outlast the Engine Gauntlet" },
+    { kind = "defeat_formation", formation = "engine_gauntlet", text = "Pull the sixth floor's lever and outlast the gauntlet" },
     { kind = "win_boss", boss = "iron_regent", text = "Defeat the Iron Regent" },
+    { kind = "reach_level", level = 70, text = "Reach level 70, when he will stand up for you" },
 ]
 rewards = { xp = 40000, cards = ["rune-sentinel"], counters = [{ counter = "bosses_felled" }] }
 
@@ -121,12 +121,12 @@ rewards = { xp = 40000, cards = ["rune-sentinel"], counters = [{ counter = "boss
 id = "sanctum_echoes"
 title = "The Sanctum of Echoes"
 description = "Every prayer the Mist drowned is still whispering on the seventh floor. One voice speaks over all of them."
-giver = "sanctum_echo"
-prerequisites = { quests = ["engine_deep"], min_level = 80 }
-start_dialog = "seraph_offer"
-active_dialog = "seraph_offer"
+auto_start = true
+prerequisites = { quests = ["engine_deep"] }
+ordered = false
 objectives = [
-    { kind = "win_boss", boss = "azure_seraph", text = "Silence the Azure Seraph" },
+    { kind = "win_boss", boss = "azure_seraph", text = "Silence the Azure Seraph on the seventh floor" },
+    { kind = "reach_level", level = 80, text = "Reach level 80, when the hymn comes near" },
 ]
 rewards = { xp = 50000, cards = ["radiant-warden"], counters = [{ counter = "bosses_felled" }] }
 
@@ -134,12 +134,12 @@ rewards = { xp = 50000, cards = ["radiant-warden"], counters = [{ counter = "bos
 id = "tower_sovereign"
 title = "The Hollow Throne"
 description = "Something hollow sits on the throne at the top of the tower, made of everything the Mist took."
-giver = "hollow_throne"
-prerequisites = { quests = ["sanctum_echoes"], min_level = 88 }
-start_dialog = "guide_sovereign"
-active_dialog = "guide_sovereign"
+auto_start = true
+prerequisites = { quests = ["sanctum_echoes"] }
+ordered = false
 objectives = [
-    { kind = "win_boss", boss = "hollow_sovereign", text = "Defeat the Hollow Sovereign" },
+    { kind = "win_boss", boss = "hollow_sovereign", text = "Defeat the Hollow Sovereign at the top of the tower" },
+    { kind = "reach_level", level = 88, text = "Reach level 88, when it will look at you" },
 ]
 # The ending plays as a cutscene once the party is back on the floor
 # (`cutscenes.toml` `sovereign_falls`); Ysolde's closing words are in it.
@@ -389,7 +389,7 @@ rewards = { gold = 100000, items = [{ item = 235, count = 1 }], counters = [{ co
 #   isles_ferrywoman  isles_beach    by the sea gate's landing
 #   isles_elder       isles_village  the elder's porch
 #   isles_fisher      isles_village  the jetty
-#   isles_hermit      isles_thornwood  the ruins at the path's end
+#   isles_hermit      isles_thornwood  inside the ruins' gate, once the queen falls
 #   isles_pearl       isles_grotto   the pool at the grotto's heart
 
 [[quests]]
@@ -434,7 +434,7 @@ active_dialog = "isles_elder_thorns_active"
 objectives = [
     { kind = "enter_scene", scene = "isles_thornwood", text = "Follow the Thornwood path to the ruins" },
     { kind = "win_boss", boss = "isles_hive_queen", text = "Defeat the Thornwood Queen" },
-    { kind = "talk", npc = "isles_hermit", text = "Tell the hermit at his camp by the fire" },
+    { kind = "talk", npc = "isles_hermit", text = "Speak with the hermit, inside the gate" },
 ]
 complete_dialog = "isles_hermit_done"
 rewards = { gold = 15000, set_flags = ["isles_gate_open"] }

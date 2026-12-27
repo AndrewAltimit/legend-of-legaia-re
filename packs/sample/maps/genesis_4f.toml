@@ -145,8 +145,9 @@ once = true
 [[triggers]]
 id = "sunken_court"
 rect = [23, 19, 25, 21]
-event = { kind = "talk", npc = "vault_heart" }
+event = { kind = "dialog", line = "vault_offer" }
 press = true
+requires = { quests = ["hanging_garden"], min_level = 60, bosses_unbeaten = ["verdant_colossus"] }
 
 [[triggers]]
 id = "sunken_court_still"

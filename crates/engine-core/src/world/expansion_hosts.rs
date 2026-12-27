@@ -10,7 +10,7 @@ use legaia_engine_expansion::entrance::EntranceHit;
 use legaia_engine_expansion::journal::{JournalView, journal_view_with};
 use legaia_engine_expansion::quest::QuestEvent;
 use legaia_engine_expansion::quest_save::ExpansionProgress;
-use legaia_engine_expansion::toast::notice_text;
+use legaia_engine_expansion::toast::{ToastSubject, notice_subject, notice_text};
 use legaia_engine_mode::mode::SceneMode;
 
 use super::World;
@@ -196,8 +196,8 @@ impl World {
     /// Whether the pack's notices (quest, item, level and card lines) wait:
     /// they show only over the walked field or overworld, so never over a
     /// dialogue box, a game's rules, HUD or results, a table still putting
-    /// its cards away, a card or item screen, the pause menu, a fight or a
-    /// cutscene.
+    /// its cards away, a card or item screen, the pause menu, a fight, the way
+    /// into one, or a cutscene.
     pub fn expansion_notices_wait(&self) -> bool {
         !matches!(
             self.mode,
@@ -207,6 +207,10 @@ impl World {
             || self.card_screen_open()
             || self.item_screen_open()
             || self.expansion_cutscene_active()
+            || self.encounters.session.as_ref().is_some_and(|s| {
+                use legaia_engine_battle::encounter::EncounterPhase as P;
+                matches!(s.phase(), P::Transition { .. } | P::Triggered(_))
+            })
     }
 
     /// The id of the pack a loaded save's expansion block belongs to when
@@ -254,13 +258,20 @@ impl World {
                 .iter()
                 .any(|n| matches!(n, QuestNotice::Completed { quest, .. } if quest == q))
         };
-        let lines: Vec<String> = fresh
-            .iter()
-            .filter(|n| !matches!(n, QuestNotice::Updated { quest, .. } if completed(quest)))
-            .filter_map(|n| notice_text(&pack, n))
-            .collect();
-        for line in lines {
-            self.expansion.toasts.push(line);
+        // Nor does the start of a quest, or a step of it, that the player
+        // has not been shown yet: the completion says it all.
+        for n in fresh {
+            if matches!(n, QuestNotice::Updated { quest, .. } if completed(quest)) {
+                continue;
+            }
+            if let QuestNotice::Completed { quest, .. } = n {
+                let toasts = &mut self.expansion.toasts;
+                toasts.drop_unseen(&ToastSubject::QuestStart(quest.clone()));
+                toasts.drop_unseen(&ToastSubject::QuestStep(quest.clone()));
+            }
+            if let Some(line) = notice_text(&pack, n) {
+                self.expansion.toasts.push_about(line, notice_subject(n));
+            }
         }
     }
 

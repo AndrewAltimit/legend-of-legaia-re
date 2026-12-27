@@ -176,13 +176,14 @@ rect = [13, 3, 23, 3]
 event = { kind = "toast", line = "floor_2f_intro" }
 once = true
 
-# The brazier on the dais: the Cinder Warden's quest giver, examined from
-# the dais round it.
+# The brazier on the dais: the Cinder Warden's challenge, examined from the
+# dais round it.
 [[triggers]]
 id = "brazier"
 rect = [18, 32, 18, 32]
-event = { kind = "talk", npc = "ember_brazier" }
+event = { kind = "dialog", line = "ember_offer" }
 press = true
+requires = { quests = ["tower_trial"], min_level = 50, bosses_unbeaten = ["cinder_warden"] }
 
 # Once the Warden has fallen the brazier is only ash.
 [[triggers]]

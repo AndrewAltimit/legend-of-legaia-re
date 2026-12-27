@@ -350,6 +350,12 @@ impl World {
         if !self.expansion_notices_wait() {
             self.expansion.toasts.tick(frames);
         }
+        if self.mode == SceneMode::Battle {
+            // A place's line tells what is ahead; after a fight it is late.
+            self.expansion
+                .toasts
+                .drop_unseen(&legaia_engine_expansion::toast::ToastSubject::Place);
+        }
         self.age_net_podium();
         if !self.expansion.is_active() {
             return;

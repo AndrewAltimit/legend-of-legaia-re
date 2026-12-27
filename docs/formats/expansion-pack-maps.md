@@ -587,7 +587,8 @@ which is saved with the pack's progress, and a trigger whose flag is set does no
 later visits. Quests can read the flag like any other.
 
 `press = true` is for a trigger that the player examines: walking onto it fires nothing, and the action
-button fires it while the player stands on it or faces it from the next tile
+button fires it while the player stands on it or faces it from the next tile, straight on
+or one compass point to the side
 (`ActiveMap::press_gated`, asked by the field interaction probe once no NPC
 or prop answers the press, `World::expansion_press_triggers`). Objects (a
 brazier, a bell, a notice board) and quest givers that are not NPCs should use it. Use

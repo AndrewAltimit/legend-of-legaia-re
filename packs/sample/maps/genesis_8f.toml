@@ -155,6 +155,13 @@ event = { kind = "talk", npc = "hollow_throne" }
 press = true
 
 [[triggers]]
+id = "throne_challenge"
+rect = [13, 32, 17, 33]
+event = { kind = "dialog", line = "guide_sovereign" }
+press = true
+requires = { quests = ["sanctum_echoes"], min_level = 88, bosses_unbeaten = ["hollow_sovereign"] }
+
+[[triggers]]
 id = "throne_still"
 rect = [13, 32, 17, 33]
 event = { kind = "dialog", line = "throne_still" }

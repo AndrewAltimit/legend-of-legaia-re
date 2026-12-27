@@ -96,24 +96,80 @@ pub fn notice_text(pack: &ExpansionPack, notice: &QuestNotice) -> Option<String>
     })
 }
 
+/// What a notice is about, for the lines that go stale: a later notice about
+/// the same thing takes the place of one the player has not seen yet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ToastSubject {
+    /// Where the party has arrived; out of date once a fight has begun.
+    Place,
+    /// A quest that started.
+    QuestStart(String),
+    /// A quest's progress.
+    QuestStep(String),
+    /// A challenge's fight.
+    Challenge(String),
+}
+
+/// What `n`'s line is about, when a later notice can make it stale.
+pub fn notice_subject(n: &QuestNotice) -> Option<ToastSubject> {
+    match n {
+        QuestNotice::Started { quest, .. } => Some(ToastSubject::QuestStart(quest.clone())),
+        QuestNotice::Updated { quest, .. } => Some(ToastSubject::QuestStep(quest.clone())),
+        QuestNotice::ChallengeArmed { challenge }
+        | QuestNotice::ChallengeCleared { challenge, .. }
+        | QuestNotice::ChallengeFailed { challenge, .. } => {
+            Some(ToastSubject::Challenge(challenge.clone()))
+        }
+        _ => None,
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Toast {
+    text: String,
+    about: Option<ToastSubject>,
+}
+
 /// The toast on screen and the ones waiting behind it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ToastQueue {
-    current: Option<(String, u16)>,
-    waiting: VecDeque<String>,
+    current: Option<(Toast, u16)>,
+    waiting: VecDeque<Toast>,
 }
 
 impl ToastQueue {
     /// Queue `text` behind whatever is showing.
     pub fn push(&mut self, text: String) {
+        self.push_about(text, None);
+    }
+
+    /// [`Self::push`] a line that can go stale: it takes the place of any
+    /// unseen line about the same thing.
+    pub fn push_about(&mut self, text: String, about: Option<ToastSubject>) {
+        if let Some(a) = &about {
+            self.drop_unseen(a);
+        }
+        let toast = Toast { text, about };
         if self.current.is_none() {
-            self.current = Some((text, TOAST_FRAMES));
+            self.current = Some((toast, TOAST_FRAMES));
             return;
         }
         if self.waiting.len() == TOAST_BACKLOG {
             self.waiting.pop_front();
         }
-        self.waiting.push_back(text);
+        self.waiting.push_back(toast);
+    }
+
+    /// Drop the lines about `about` that have not been on screen yet.
+    pub fn drop_unseen(&mut self, about: &ToastSubject) {
+        self.waiting.retain(|t| t.about.as_ref() != Some(about));
+        if self
+            .current
+            .as_ref()
+            .is_some_and(|(t, left)| *left == TOAST_FRAMES && t.about.as_ref() == Some(about))
+        {
+            self.current = self.waiting.pop_front().map(|t| (t, TOAST_FRAMES));
+        }
     }
 
     /// Advance `frames` display frames: the showing toast counts down and the
@@ -130,7 +186,7 @@ impl ToastQueue {
 
     /// The line on screen, if any.
     pub fn current(&self) -> Option<&str> {
-        self.current.as_ref().map(|(t, _)| t.as_str())
+        self.current.as_ref().map(|(t, _)| t.text.as_str())
     }
 
     /// Drop every toast (a pack deactivated, a save loaded).
@@ -219,5 +275,28 @@ objectives = [{ kind = "win_battles", count = 3 }, { kind = "reach_level", level
             q.push(i.to_string());
         }
         assert_eq!(q.waiting.len(), TOAST_BACKLOG);
+    }
+
+    #[test]
+    fn a_line_nobody_saw_gives_way_to_newer_news() {
+        let start = || Some(ToastSubject::QuestStart("q".into()));
+        let mut q = ToastQueue::default();
+        // Never on screen: dropped, and the next line takes its place.
+        q.push_about("The Hall".into(), Some(ToastSubject::Place));
+        q.push_about("Quest started: Q".into(), start());
+        q.drop_unseen(&ToastSubject::Place);
+        assert_eq!(q.current(), Some("Quest started: Q"));
+        // Already being read: it stays until its time is up.
+        q.tick(1);
+        q.drop_unseen(&ToastSubject::QuestStart("q".into()));
+        assert_eq!(q.current(), Some("Quest started: Q"));
+        // One line of progress a quest.
+        let step = || Some(ToastSubject::QuestStep("q".into()));
+        q.push_about("Q: 1/3".into(), step());
+        q.push_about("Q: 2/3".into(), step());
+        q.tick(TOAST_FRAMES);
+        assert_eq!(q.current(), Some("Q: 2/3"));
+        q.tick(TOAST_FRAMES);
+        assert_eq!(q.current(), None);
     }
 }

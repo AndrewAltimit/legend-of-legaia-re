@@ -696,9 +696,9 @@ you."""
 [lines.isles_ferry_active]
 speaker = "Ferrywoman Maro"
 text = """
-Over the dunes, to the north-east.
-Follow the lanterns. They keep
-to the rootlight.
+East along the strand, then over
+the dunes. Follow the lanterns.
+They keep to the rootlight.
 """
 
 [lines.isles_ferry_idle]
@@ -714,9 +714,9 @@ text = """
 Strangers, from the tower! Then
 the old stair is open at last.
 
-Rest at the lodge, then see to
-the Thornwood east: a hive queen
-rules it. The hermit there knows.
+Rest at the lodge. Past it, to the
+east, a hive queen holds the
+Thornwood. The hermit knows her.
 """
 
 [lines.isles_elder_idle]
@@ -878,16 +878,18 @@ night this wood has had in years.
 [lines.isles_hermit_done]
 speaker = "Hermit Ost"
 text = """
-The hum is gone. Do you hear the
-other sound now, under the
-stones? The sea, singing.
+The hum stopped, so I came up to
+look. She is gone!
+
+Do you hear the other sound, under
+the stones? The sea, singing.
 """
 
 [lines.isles_hermit_grotto]
 speaker = "Hermit Ost"
 text = """
-The stair past the gate runs down
-to the grotto. Whatever sings
+The stair behind me runs down to
+the grotto. Whatever sings
 there has waited a long time.
 
 Follow the green light down. The

@@ -217,8 +217,10 @@ level 30) -> **The Warden's Trial** -> **The Ember Stair** -> **The Hanging
 Garden** -> **The Verdant Vault** -> **The Gambler's Rest** -> **The Engine
 Deep** -> **The Sanctum of Echoes** -> **The Hollow Throne** -> **The Last Vigil**
 (reach level 99 and return to the stone) -> **The First Breath** (what
-Ysolde's seal held under the stone all along). Each boss quest has a minimum
-level (50, 60, 70, 80, 88), so the chain paces the climb, and every keeper's
+Ysolde's seal held under the stone all along). Each floor's quest starts by
+itself when the one before it is done, so the Journal always names the next
+goal. The keepers answer from a minimum level (50, 60, 70, 80, 88), which the
+quest lists as an objective, so the chain paces the climb, and every keeper's
 payoff line - and each floor's arrival line - names the level the next one
 asks for, so the player always knows where to go and when.
 

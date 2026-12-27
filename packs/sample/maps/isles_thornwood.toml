@@ -141,16 +141,25 @@ requires = { bosses_unbeaten = ["isles_hive_queen"] }
 # Hermit Ost at his camp, standing by the fire beside his log. The West
 # Voz Forest has no townsfolk, so he is Rim Elm's old man (`town01`
 # placement 37), borrowed with his model and clips. Until the queen falls
-# he warns the party; after, his quest lines do the talking.
+# he warns the party here; once she has, he waits at the head of the grotto
+# stair, so that the news is told where the way goes on.
 [[npcs]]
-id = "isles_hermit"
+id = "isles_hermit_camp"
 label = "Hermit Ost"
 model = { kind = "npc", scene = "town01", index = 37 }
 tile = [74, 37]
 facing = 5
 line = "isles_hermit_hello"
-line_after = "isles_hermit_after"
-after = { bosses = ["isles_hive_queen"] }
+present = { bosses_unbeaten = ["isles_hive_queen"] }
+
+[[npcs]]
+id = "isles_hermit"
+label = "Hermit Ost"
+model = { kind = "npc", scene = "town01", index = 37 }
+tile = [99, 6]
+facing = 4
+line = "isles_hermit_after"
+present = { bosses = ["isles_hive_queen"] }
 
 [[encounters]]
 id = "west_wood"
@@ -162,9 +171,10 @@ id = "east_wood"
 rect = [45, 0, 87, 55]
 table = "isles_thornwood"
 
+# Short of the queen's tree, so that no wandering pack cuts in on her.
 [[encounters]]
 id = "ruin_court"
-rect = [89, 11, 107, 47]
+rect = [89, 17, 107, 47]
 table = "isles_ruins"
 
 # Mushroom Hollow: a sunken glade with a fairy ring of toadstools, giant
@@ -636,6 +646,23 @@ offset = [0, 80, 0]
 scale = 1.6
 animate = [{ kind = "spin", period = 500 }, { kind = "bob", amplitude = 12, period = 200 }]
 light = { color = [120, 200, 255], radius = 640, height = 60, flicker = 0.1, period = 50 }
+
+# Two lit lamp posts at the head of the grotto stair, which the forest's near
+# trees would otherwise leave in the dark.
+[[props]]
+id = "stair_lamp_w"
+mesh = { asset = "models/lamp_post.glb" }
+tile = [96, 3]
+offset = [-40, 0, 0]
+light = { color = [255, 200, 130], radius = 620, height = 120, flicker = 0.25, period = 13 }
+
+[[props]]
+id = "stair_lamp_e"
+mesh = { asset = "models/lamp_post.glb" }
+tile = [100, 3]
+offset = [40, 0, 0]
+rotation = [0.0, 180.0, 0.0]
+light = { color = [255, 200, 130], radius = 620, height = 120, flicker = 0.25, period = 15 }
 
 [[props]]
 id = "gate_torch_w"

@@ -139,8 +139,9 @@ once = true
 [[triggers]]
 id = "inner_hall"
 rect = [15, 16, 17, 16]
-event = { kind = "talk", npc = "sanctum_echo" }
+event = { kind = "dialog", line = "seraph_offer" }
 press = true
+requires = { quests = ["engine_deep"], min_level = 80, bosses_unbeaten = ["azure_seraph"] }
 
 [[triggers]]
 id = "inner_hall_silent"
