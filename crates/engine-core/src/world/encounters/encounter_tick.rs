@@ -24,6 +24,20 @@ pub const INTRO_INIT_AUDIO_TICK: u8 = 2;
 /// handler runs on the frame after the store.
 pub const INTRO_STORE_LEAD_TICKS: u8 = 2;
 
+/// The display's side of the mode-`8` window ([`World::intro_picture`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IntroPicture {
+    /// The frame is drawn as any other.
+    Live,
+    /// Drawn, and the last one that is: the next tick may open the window.
+    Keep,
+    /// The display holds the last frame drawn.
+    Held,
+    /// The style runs. It holds that frame too until it has drawn
+    /// (`BattleIntro::field_held`).
+    Style,
+}
+
 impl World {
     /// Field-step trigger. Engines call this once per "the player walked
     /// one map cell" (typically when the player actor's grid coord moves)
@@ -244,6 +258,42 @@ impl World {
     /// asks this beside it.
     pub fn in_battle_intro(&self) -> bool {
         self.battle.intro.is_some() || self.encounters.intro_load_hold.is_some()
+    }
+
+    /// What the display shows of the field while an encounter opens.
+    ///
+    /// Retail's frame pacer `FUN_80016B6C` puts the page drawn last on screen
+    /// (`PutDispEnv` at `0x80017230`) and then draws this pass's table into
+    /// the other page (`DrawOTag` at `0x80017288`). The pass that stores mode
+    /// `8` is drawn like any other, but the intro's init `FUN_801CE8CC` runs
+    /// before the next flip: it copies the page on screen over the one just
+    /// drawn (`MoveImage` at `0x801CEBC8`, the page picked by the parity word
+    /// `_DAT_8007B74C`) and stores that page for its styles. So the picture
+    /// of the pass before the store stays on screen through the load window,
+    /// and it is what the styles tear apart.
+    ///
+    /// With the field's smooth bodies on, the display runs between game
+    /// frames and the field is drawn on.
+    ///
+    // REF: FUN_80016B6C, FUN_801CE8CC
+    pub fn intro_picture(&self) -> IntroPicture {
+        use legaia_engine_battle::encounter::EncounterPhase;
+        let session = self.encounters.session.as_ref();
+        if self.toggles.smooth_actors
+            || !self.clock.game_tick_live
+            || !matches!(
+                session.map(|s| s.phase()),
+                Some(EncounterPhase::Transition { .. })
+            )
+        {
+            IntroPicture::Live
+        } else if self.battle.intro.is_some() {
+            IntroPicture::Style
+        } else if self.encounters.intro_load_hold.is_some() {
+            IntroPicture::Held
+        } else {
+            IntroPicture::Keep
+        }
     }
 
     /// Whether the cue ring drains under the field's voice limit: retail's

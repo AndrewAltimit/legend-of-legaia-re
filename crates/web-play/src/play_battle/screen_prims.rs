@@ -372,6 +372,26 @@ impl LegaiaRuntime {
             .unwrap_or(false)
     }
 
+    /// What the display shows of the field while an encounter opens
+    /// (`World::intro_picture`): `0` the frame as drawn, `1` drawn and kept
+    /// for the transition to sample, `2` the kept frame, held until the
+    /// style has drawn. The page draws nothing on a `2`.
+    pub fn play_intro_picture(&self) -> u8 {
+        use legaia_engine_core::world::IntroPicture;
+        let Some(host) = self.scene_host.host() else {
+            return 0;
+        };
+        match host.world.intro_picture() {
+            IntroPicture::Live => 0,
+            IntroPicture::Keep => 1,
+            IntroPicture::Held => 2,
+            IntroPicture::Style => match &self.battle_intro {
+                Some(i) if !i.field_held() => 0,
+                _ => 2,
+            },
+        }
+    }
+
     /// Whether a field-VM `43 12` copy is waiting on the drawn frame
     /// (`World::framebuffer_grab_pending` - the ending vignettes' photo
     /// grab). The page answers like the transition capture: read back its

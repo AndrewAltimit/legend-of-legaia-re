@@ -8,6 +8,7 @@ use super::redraw_overlay::OverlayDraws;
 use super::redraw_prep::FramePrep;
 use super::redraw_present::{self, present_target};
 use super::redraw_stage::FrameView;
+use legaia_engine_core::world::IntroPicture;
 
 impl PlayWindowApp {
     /// The render block: stage the renderer, upload and pose the frame's
@@ -534,7 +535,15 @@ impl PlayWindowApp {
         // not what the player was looking at. So the screen layers are
         // composed once without them, and that target is the one read back.
         // Capturing the bare `Scene` here dropped every composited layer.
-        let capture_frame = battle_intro.as_ref().is_some_and(|i| i.needs_capture());
+        let intro_picture = self.session.host.world.intro_picture();
+        // The frame the display holds is the last of the lead's; an encounter
+        // with no lead holds the window's first.
+        let keep = match intro_picture {
+            IntroPicture::Keep => true,
+            IntroPicture::Held => self.intro_held.is_none(),
+            _ => false,
+        };
+        let capture_frame = keep || battle_intro.as_ref().is_some_and(|i| i.needs_capture());
         let capture_layers = capture_frame.then(|| {
             self.build_screen_prims(
                 Vec::new(),
@@ -572,15 +581,38 @@ impl PlayWindowApp {
             super::redraw_gpu_cost::price_screen_prims(c, &screen_prims);
             super::redraw_gpu_cost::price_screen_prims(c, &light_prims);
         }
-        let capture_target = capture_layers
+        let capture_target = || {
+            capture_layers
+                .as_ref()
+                .map(|(over, under)| present_target(&scene, over, under))
+                .unwrap_or(RenderTarget::Scene(&scene))
+        };
+        if keep {
+            match r.capture_view_rgba(capture_target()) {
+                Ok(held) => self.intro_held = Some(held),
+                Err(e) => log::error!("play-window: intro frame: {e:#}"),
+            }
+        }
+        // Decided ahead of the styles' own capture: the frame that takes it is
+        // still the field's until the style has drawn.
+        let hold_picture = !keep
+            && self.intro_held.is_some()
+            && self.may_hold_frame()
+            && match intro_picture {
+                IntroPicture::Held => true,
+                IntroPicture::Style => battle_intro.as_ref().is_none_or(|i| i.field_held()),
+                _ => false,
+            };
+        let held_page = battle_intro
             .as_ref()
-            .map(|(over, under)| present_target(&scene, over, under))
-            .unwrap_or(RenderTarget::Scene(&scene));
+            .filter(|i| i.needs_capture())
+            .and_then(|_| self.intro_held.clone());
         if let Some(v) = Self::capture_battle_intro_frame(
             battle_intro.as_mut(),
             r,
-            capture_target,
+            capture_target(),
             self.cpu_vram_base.as_ref(),
+            held_page,
         ) {
             // Keep the captured page GPU-resident for the whole
             // transition: the capture is a one-shot, but every
@@ -664,7 +696,11 @@ impl PlayWindowApp {
         if std::mem::take(&mut self.control.shot_asked) {
             *self.control.shot.borrow_mut() = Some(r.capture_rgba_settled(&|| target(&scene)));
         }
-        self.present_frame(r, &scene, &screen_prims, &light_prims);
+        if hold_picture {
+            self.hold_presented_frame();
+        } else {
+            self.present_frame(r, &scene, &screen_prims, &light_prims);
+        }
         if let Some(c) = gpu_cost {
             self.note_battle_gpu_cost(c);
         }

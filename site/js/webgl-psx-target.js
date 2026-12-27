@@ -142,6 +142,14 @@ void main() {
       return true;
     }
 
+    /* End a frame that drew nothing: the canvas is bound again and keeps what it
+     * last showed. */
+    drop() {
+      if (!this.live) return;
+      this.live = false;
+      this.bindReal(this.gl.FRAMEBUFFER, null);
+    }
+
     /* Copy the frame to the canvas, with the GL state the frame left put back;
      * `scanout15` reads it out as the 15-bit framebuffer (the FS above). */
     present(scanout15) {

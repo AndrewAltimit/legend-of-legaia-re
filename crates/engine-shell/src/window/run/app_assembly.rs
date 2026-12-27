@@ -146,6 +146,7 @@ impl PlayWindowApp {
             last_frame_field_view: None,
             frame_cutscene_view: None,
             battle_intro_vram: None,
+            intro_held: None,
             battle_vram_generation: None,
             battle_faces: Vec::new(),
             battle_face_tables: Default::default(),

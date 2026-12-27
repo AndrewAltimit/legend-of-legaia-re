@@ -225,6 +225,7 @@ mod expansion_podium;
 mod expansion_quests;
 pub mod expansion_stage;
 pub use encounters::FieldBossStager;
+pub use encounters::IntroPicture;
 mod field_carriers;
 mod field_frame_tail;
 pub use field_frame_tail::{EFFECT_SCENE_GRAPH_STEP, NpcClipRetarget, WorldFrameTail};

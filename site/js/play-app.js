@@ -1269,10 +1269,11 @@ void main() {
            * off under SSAO, bloom and the spatial post chain, which the window
            * keys on their options, and under a frame the volumetric fog drew
            * over. */
-          this._psxTarget.present(!this.ssao && !this.bloom && !this._fogDrew && !this._postFxWords(this.rt));
+          if (this._pictureHeld) this._psxTarget.drop();
+          else this._psxTarget.present(!this.ssao && !this.bloom && !this._fogDrew && !this._postFxWords(this.rt));
         }
-        /* The display filter, last, over the finished picture. */
-        this._drawDisplayFilter(skipDraw);
+        /* The display filter, last, over the finished picture; a held one has it. */
+        if (!this._pictureHeld) this._drawDisplayFilter(skipDraw);
         return r;
       };
       /* Every scene mesh carries its primitives' corners for retail's

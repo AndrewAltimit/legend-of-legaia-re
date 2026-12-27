@@ -895,6 +895,10 @@ pub(super) struct PlayWindowApp {
     /// frame (and the shatter's shade page), not just the capture frame's.
     /// Dropped with `battle_intro`.
     pub(super) battle_intro_vram: Option<legaia_engine_render::UploadedVram>,
+    /// The field's last frame before an encounter's load window, which the
+    /// display holds and the styles sample (`World::intro_picture`): the
+    /// readback, and how many times the display's width it covers.
+    pub(super) intro_held: Option<(legaia_engine_render::CaptureImage, f32)>,
     /// Lazily-cached monster stat archive (PROT 867) bytes, decoded once and
     /// reused for every battle so each transition doesn't re-decompress 16 MB.
     pub(super) monster_archive: Option<std::sync::Arc<Vec<u8>>>,

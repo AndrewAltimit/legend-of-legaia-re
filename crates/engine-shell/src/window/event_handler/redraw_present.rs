@@ -641,6 +641,38 @@ impl PlayWindowApp {
         }
     }
 
+    /// Whether a frame may go undrawn: a capture run draws every frame it is
+    /// asked for, a film records a held one as held.
+    pub(super) fn may_hold_frame(&self) -> bool {
+        #[cfg(feature = "oracles")]
+        if self.film_window.is_some() {
+            return true;
+        }
+        self.screenshot.as_ref().is_none_or(|sc| sc.path.is_none())
+    }
+
+    /// A frame the display holds what it last showed for: nothing is drawn
+    /// (`World::intro_picture`).
+    pub(super) fn hold_presented_frame(&self) {
+        #[cfg(feature = "oracles")]
+        {
+            self.record_audio_wav();
+            if let (Some(film), Some((img, _))) = (self.film_window.as_ref(), &self.intro_held) {
+                let mut film = film.borrow_mut();
+                if film.wants_frame() {
+                    film.hold(img.width, img.height);
+                }
+                if film.done() {
+                    crate::window::exit_process(0);
+                }
+            }
+            self.record_cast_voices();
+        }
+        self.record_sfx_log();
+        // No present paces this frame.
+        std::thread::sleep(std::time::Duration::from_millis(4));
+    }
+
     /// The single-shot screenshot harness (phase gate, capture, exit) or
     /// the present. [`Self::arm_frame_persist`] has run for this frame.
     pub(super) fn present_frame(

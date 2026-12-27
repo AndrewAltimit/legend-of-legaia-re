@@ -134,6 +134,10 @@
        * draws what it would have. The 2D overlay and the transition readback's
        * declaration follow what the page would otherwise show. */
       const presenting = !skipDraw;
+      /* An encounter's load window: the display keeps an earlier frame (held),
+       * or this frame is kept for the transition to sample. */
+      let introHeld = false, introKeep = false;
+      this._pictureHeld = false;
       if (this._movieCovers()) skipDraw = true;
       /* Ahead of the tick, not after the draw: the engine leaves the transition
        * layer off the arming frame only for a host that will read it back (a VR
@@ -281,6 +285,19 @@
        * mode draws, and let the field branch below re-stage it. Battle and
        * VR first-person never fade (battle frames its own subjects; in
        * first-person the eye IS the player, nothing can sit between). */
+      /* An encounter's load window under retail's pacing: the display holds the
+       * field's last frame until the transition's style has drawn. Nothing is
+       * drawn, so the canvas keeps what it last showed. A VR session draws
+       * every frame. */
+      const introPicture = (presenting && typeof rt.play_intro_picture === 'function')
+        ? rt.play_intro_picture() : 0;
+      introHeld = introPicture === 2 && !!this._introKept;
+      introKeep = introPicture === 1 || (introPicture === 2 && !this._introKept);
+      if (introPicture === 0 && !(typeof rt.play_intro_wants_capture === 'function'
+          && rt.play_intro_wants_capture())) {
+        this._introKept = null;
+      }
+      if (introHeld) { skipDraw = true; this._pictureHeld = true; }
       this.renderer.clearOcclusionFocus();
       /* The renderer's sticky per-frame state, staged ahead of EVERY draw
        * branch (see `_stageFrameState`). */
@@ -947,9 +964,9 @@
       /* The retail pause menu / dialog reading box overlay: engine-driven,
        * blitted onto the 2D overlay canvas over the GL view. Skipped while VR
        * presents. */
-      if (presenting) this._drawOverlay();
+      if (presenting && !introHeld) this._drawOverlay();
       /* ... and the screen primitives that cover it. */
-      this._drawScreenPrimsOver(presenting);
+      if (!introHeld) this._drawScreenPrimsOver(presenting);
 
       /* Field-to-battle transition capture: every intro style textures its
        * geometry with the field frame the player was just looking at, so on
@@ -965,9 +982,18 @@
        * the next frame's strips sample the capture, not stale texels.
        * One-shot per transition; the curtain's per-frame intermediate
        * afterwards rides the ordinary field_vram_take_dirty re-upload.
-       * The page declares the readback at the top of every frame. */
-      if (!skipDraw && typeof rt.play_intro_wants_capture === 'function' &&
-          rt.play_intro_wants_capture()) {
+       * The page declares the readback at the top of every frame.
+       * Under retail's pacing the frame is an earlier one, kept as it was
+       * drawn (`introKeep`, `World::intro_picture`). */
+      const introWants = typeof rt.play_intro_wants_capture === 'function' &&
+          rt.play_intro_wants_capture();
+      if (introWants && presenting && this._introKept) {
+        const k = this._introKept;
+        try {
+          rt.play_intro_land_capture(k.buf, k.w, k.h);
+          this.renderer.uploadVram(rt.field_vram_bytes());
+        } catch (e) { /* presentation-only; keep playing without the capture */ }
+      } else if (!skipDraw && (introWants || introKeep)) {
         try {
           const gl = this.renderer.gl;
           /* The text layer is part of the frame the player sees - a
@@ -988,8 +1014,11 @@
           const cw = gl.drawingBufferWidth, ch = gl.drawingBufferHeight;
           const buf = new Uint8Array(cw * ch * 4);
           gl.readPixels(0, 0, cw, ch, gl.RGBA, gl.UNSIGNED_BYTE, buf);
-          rt.play_intro_land_capture(buf, cw, ch);
-          this.renderer.uploadVram(rt.field_vram_bytes());
+          if (introKeep) this._introKept = { buf, w: cw, h: ch };
+          if (introWants) {
+            rt.play_intro_land_capture(buf, cw, ch);
+            this.renderer.uploadVram(rt.field_vram_bytes());
+          }
         } catch (e) { /* presentation-only; keep playing without the capture */ }
       }
       /* A field-VM `43 12` copy that reads the display framebuffer (the
