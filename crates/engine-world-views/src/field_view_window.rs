@@ -755,6 +755,56 @@ pub fn npc_near_rejected(world: &World, vantage: bool, slot: u8, spawn: (i16, i1
     vantage && world.field_npc_near_rejected(slot, spawn)
 }
 
+/// The ground between the walk region and an eye that stands further back than
+/// retail's ([`legaia_engine_scene::ground_apron::NearGround`]), which both play
+/// hosts add to the crop on a clean frame. None at retail's framing, whose
+/// picture ends inside the region, and none in a scripted shot, whose region
+/// may be there to hide the rest.
+pub fn near_ground(
+    world: &World,
+    camera: &Camera,
+    debug_camera: bool,
+    ground: &legaia_scene_formats::field_objects::WalkHeightfield,
+) -> Option<legaia_engine_scene::ground_apron::NearGround> {
+    if ground.aprons.is_empty()
+        || scripted_shot(world)
+        || crop_framing(world, camera, debug_camera) == CropFraming::Retail
+    {
+        return None;
+    }
+    let view = crate::camera_view::field_follow_view(camera, world)?;
+    let cell = [view.focus[0], view.focus[2]].map(|v| (v / 128.0).floor() as i32);
+    legaia_engine_scene::ground_apron::NearGround::at(ground, cell, sides_toward_eye(&view))
+}
+
+/// Which ways from the focus come nearer the eye: low `x`, low `z`, high `x`,
+/// high `z`. A way across the picture is none of them.
+fn sides_toward_eye(view: &legaia_engine_camera::psx_camera::FieldCameraView) -> [bool; 4] {
+    const STEP: f32 = 1024.0;
+    let depth = |dx: f32, dz: f32| {
+        let [x, y, z] = view.focus;
+        view.eye_space([x + dx, y, z + dz])[2]
+    };
+    let here = depth(0.0, 0.0);
+    [(-STEP, 0.0), (0.0, -STEP), (STEP, 0.0), (0.0, STEP)]
+        .map(|(dx, dz)| here - depth(dx, dz) > STEP * 0.25)
+}
+
+/// The clear colour of a clean frame that shows more than retail's picture
+/// round Rim Elm's Genesis Tree pit
+/// ([`legaia_engine_scene::pit_surround`]): black. `None` for every other
+/// frame, which keeps its own.
+pub fn pit_clear(world: &World, camera: &Camera, widen: f32) -> Option<[f32; 4]> {
+    let more = widen > 1.0 || camera.blended_distance_scale() > 1.0;
+    (more
+        && world.draw_mode() == SceneMode::Field
+        && legaia_engine_scene::pit_surround::looks_into_pit(
+            &world.active_scene_label,
+            &camera.globals,
+        ))
+    .then_some([0.0, 0.0, 0.0, 1.0])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1240,5 +1290,24 @@ mod tests {
             .expect("an overworld rectangle");
         assert_eq!(c.window_in[3], 32);
         assert!(c.window_in[0] < -18 && c.window_in[1] < -12 && c.window_in[2] > 18);
+    }
+
+    /// The sides toward the eye turn with the camera: `uru2`'s looks north, so
+    /// its south side is near and neither of the others across the picture is.
+    #[test]
+    fn the_near_sides_turn_with_the_camera() {
+        let view = |yaw: f32| legaia_engine_camera::psx_camera::FieldCameraView {
+            focus: [4864.0, 0.0, 1408.0],
+            pitch: 0.46,
+            yaw,
+            roll: 0.0,
+            h: 512.0,
+            tr_eye: [0.0, 0.0, 3000.0],
+        };
+        let near = |yaw| sides_toward_eye(&view(yaw));
+        assert_eq!(near(0.0), [false, true, false, false]);
+        assert_eq!(near(std::f32::consts::PI), [false, false, false, true]);
+        let quarter = near(std::f32::consts::FRAC_PI_2);
+        assert!(!quarter[1] && !quarter[3] && quarter[0] != quarter[2]);
     }
 }

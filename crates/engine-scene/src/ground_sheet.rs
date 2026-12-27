@@ -9,7 +9,9 @@
 //! behind everything else on the frame, so they fill clear colour and nothing
 //! more. Water is the exception, being drawn over that colour: a map with a
 //! flat translucent sheet beside its ground (Rim Elm's sea) has the copies end
-//! at its edge, the last of them sloping down to it. Both play hosts draw them on a clean field frame wider than 4:3.
+//! at its edge, the last of them sloping down to it. A backdrop that stands
+//! upright behind open ground, one flat panel like `suimon`'s mountains, runs on
+//! past its two ends the same way. Both play hosts draw them on a clean field frame wider than 4:3.
 
 use std::collections::{HashSet, VecDeque};
 
@@ -25,6 +27,10 @@ const LEAST_SIDE: f32 = 512.0;
 const LEVEL: f32 = 1.0;
 /// How far, in cells, a sheet lies from the ground it borders.
 const BORDER: i32 = 8;
+/// The least width and height of an upright panel that is a backdrop and no
+/// piece of a set.
+const PANEL_WIDTH: f32 = 3000.0;
+const PANEL_HEIGHT: f32 = 512.0;
 /// How far past the authored sheet the copies reach.
 const REACH: f32 = 8192.0;
 
@@ -77,6 +83,43 @@ struct Sheet {
 
 /// Where water begins: `(coordinate, height)`.
 type Shore = (f32, f32);
+
+/// One flat upright panel behind a piece of ground, as `suimon`'s mountains.
+#[derive(Debug, Clone, PartialEq)]
+struct Panel {
+    draw: usize,
+    /// World extent.
+    min: [f32; 3],
+    max: [f32; 3],
+    /// The axis it runs along: `0` for `x`, `2` for `z`.
+    along: usize,
+    /// The extent of the ground it stands behind, `[x, z]`.
+    ground: [[f32; 2]; 2],
+}
+
+impl Panel {
+    /// The copies past its two ends, each a mirror of the one before.
+    fn copies(&self) -> impl Iterator<Item = SheetCopy> + '_ {
+        let (lo, hi) = (self.min[self.along], self.max[self.along]);
+        let n = (REACH / (hi - lo)).ceil() as i32;
+        (-n..=n).filter(|&i| i != 0).map(move |i| {
+            let by = (hi - lo) * i as f32;
+            let k = self.along / 2;
+            let (mut scale, mut offset) = ([1.0; 2], [0.0; 2]);
+            (scale[k], offset[k]) = if i % 2 != 0 {
+                (-1.0, lo + hi + by)
+            } else {
+                (1.0, by)
+            };
+            SheetCopy {
+                draw: self.draw,
+                scale,
+                offset,
+                tilt: [0.0; 3],
+            }
+        })
+    }
+}
 
 /// One step of a sheet's copies along an axis: the interval it fills, whether
 /// it is mirrored, and the height its far end slopes to.
@@ -170,6 +213,7 @@ impl Sheet {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct GroundSheets {
     sheets: Vec<Sheet>,
+    panels: Vec<Panel>,
 }
 
 impl GroundSheets {
@@ -184,13 +228,29 @@ impl GroundSheets {
         ground: &WalkHeightfield,
     ) -> Self {
         let mut grid = None;
+        let mut panels = Vec::new();
         let mut sheets: Vec<Sheet> = draws
             .into_iter()
             .filter_map(|(draw, tmd, model)| {
                 let rtmd = res.tmds.get(tmd)?;
                 // The vertices alone settle nearly every mesh.
-                let points = rtmd.tmd.objects.iter().flat_map(|o| &o.vertices);
-                extent(points.map(|v| [f32::from(v.x), f32::from(v.y), f32::from(v.z)]))?;
+                let points = || {
+                    let all = rtmd.tmd.objects.iter().flat_map(|o| &o.vertices);
+                    all.map(|v| [f32::from(v.x), f32::from(v.y), f32::from(v.z)])
+                };
+                let placed = points().map(|p| model.transform_point3(p.into()).to_array());
+                if let Some((min, max, along)) = upright(placed) {
+                    let grid = grid.get_or_insert_with(|| pieces(ground));
+                    panels.extend(behind(min, max, grid).map(|ground| Panel {
+                        draw,
+                        min,
+                        max,
+                        along,
+                        ground,
+                    }));
+                    return None;
+                }
+                extent(points())?;
                 let mesh = rtmd.build_filtered_vram_mesh_lit_vertices(&res.vram).0;
                 let grid = grid.get_or_insert_with(|| pieces(ground));
                 sheet(draw, model, &mesh.positions, &mesh.indices, grid)
@@ -208,11 +268,11 @@ impl GroundSheets {
                 sheets.iter_mut().for_each(|s| s.end_at(lo, hi));
             }
         }
-        Self { sheets }
+        Self { sheets, panels }
     }
 
     pub fn is_empty(&self) -> bool {
-        self.sheets.is_empty()
+        self.sheets.is_empty() && self.panels.is_empty()
     }
 
     /// The copies a wide frame draws behind the scene, those in
@@ -222,9 +282,16 @@ impl GroundSheets {
     /// elsewhere on the map keeps its authored surround.
     pub fn copies(&self, focus: [f32; 2], clip: &Mat4) -> Vec<SheetCopy> {
         let mut out = Vec::new();
+        let beside = |g: &[[f32; 2]; 2]| {
+            let off = |k: usize| (g[0][k] - focus[k]).max(focus[k] - g[1][k]);
+            off(0).max(off(1)) <= BORDER as f32 * CELL
+        };
+        for p in self.panels.iter().filter(|p| beside(&p.ground)) {
+            let seen = |c: &SheetCopy| in_picture_box(&(*clip * c.turn()), p.min, p.max);
+            out.extend(p.copies().filter(seen));
+        }
         for s in &self.sheets {
-            let off = |k: usize| (s.ground[0][k] - focus[k]).max(focus[k] - s.ground[1][k]);
-            if off(0).max(off(1)) > BORDER as f32 * CELL {
+            if !beside(&s.ground) {
                 continue;
             }
             let along = s.steps(1);
@@ -243,12 +310,17 @@ impl GroundSheets {
 
 /// Whether any of the sheet, drawn through `clip`, may be in the picture.
 fn in_picture(clip: &Mat4, s: &Sheet) -> bool {
-    let corner = |k: usize| {
-        let x = if k & 1 == 0 { s.min[0] } else { s.max[0] };
-        let z = if k & 2 == 0 { s.min[1] } else { s.max[1] };
-        *clip * Vec3::new(x, s.y, z).extend(1.0)
+    let [lo, hi] = [s.min, s.max].map(|[x, z]| [x, s.y, z]);
+    in_picture_box(clip, lo, hi)
+}
+
+/// Whether any of the box `lo..hi`, drawn through `clip`, may be.
+fn in_picture_box(clip: &Mat4, lo: [f32; 3], hi: [f32; 3]) -> bool {
+    let corner = |i: usize| {
+        let at = |k: usize| if i >> k & 1 == 0 { lo[k] } else { hi[k] };
+        *clip * Vec3::new(at(0), at(1), at(2)).extend(1.0)
     };
-    let c: [glam::Vec4; 4] = std::array::from_fn(corner);
+    let c: [glam::Vec4; 8] = std::array::from_fn(corner);
     !(c.iter().all(|c| c.w <= 0.0)
         || c.iter().all(|c| c.x > c.w)
         || c.iter().all(|c| c.x < -c.w)
@@ -268,6 +340,48 @@ fn extent(points: impl IntoIterator<Item = [f32; 3]>) -> Option<([f32; 3], [f32;
         });
     (hi[1] - lo[1] <= LEVEL && hi[0] - lo[0] >= LEAST_SIDE && hi[2] - lo[2] >= LEAST_SIDE)
         .then_some((lo, hi))
+}
+
+/// The box of `points` and the axis they run along when they are one upright
+/// panel ([`PANEL_WIDTH`], [`PANEL_HEIGHT`]).
+fn upright(points: impl IntoIterator<Item = [f32; 3]>) -> Option<([f32; 3], [f32; 3], usize)> {
+    let (mut lo, mut hi) = ([f32::MAX; 3], [f32::MIN; 3]);
+    for p in points {
+        for k in 0..3 {
+            lo[k] = lo[k].min(p[k]);
+            hi[k] = hi[k].max(p[k]);
+        }
+    }
+    let span = |k: usize| hi[k] - lo[k];
+    let along = if span(0) >= span(2) { 0 } else { 2 };
+    (span(2 - along) <= LEVEL && span(along) >= PANEL_WIDTH && span(1) >= PANEL_HEIGHT)
+        .then_some((lo, hi, along))
+}
+
+/// The extent of the piece of ground the panel `lo..hi` stands at the edge of,
+/// `[x, z]`: every cell of it on the panel's one side.
+fn behind(lo: [f32; 3], hi: [f32; 3], grid: &[HashSet<Cell>]) -> Option<[[f32; 2]; 2]> {
+    let k = usize::from(hi[2] - lo[2] <= LEVEL);
+    let at = lo[2 * k];
+    grid.iter()
+        .filter(|p| p.len() >= crate::ground_apron::OPEN_CELLS)
+        .map(edges)
+        .find(|g| {
+            let gap = (at - g[1][k]).max(g[0][k] - at);
+            let across = lo[2 - 2 * k] < g[1][1 - k] && hi[2 - 2 * k] > g[0][1 - k];
+            across && (0.0..=BORDER as f32 * CELL).contains(&gap)
+        })
+}
+
+/// The world extent of a piece of the floor grid, `[x, z]`.
+fn edges(piece: &HashSet<Cell>) -> [[f32; 2]; 2] {
+    let edge = |f: fn(&Cell) -> i32| {
+        let lo = piece.iter().map(f).min().unwrap_or(0);
+        let hi = piece.iter().map(f).max().unwrap_or(0);
+        [lo as f32 * CELL, (hi + 1) as f32 * CELL]
+    };
+    let (x, z) = (edge(|c| c.0), edge(|c| c.1));
+    [[x[0], z[0]], [x[1], z[1]]]
 }
 
 /// The sheet a mesh drawn at `model` is, if it is one: flat, a whole
@@ -310,18 +424,12 @@ fn sheet(
     if near == 0 || near > BORDER {
         return None;
     }
-    let edge = |f: fn(&Cell) -> i32| {
-        let lo = piece.iter().map(f).min().unwrap_or(0);
-        let hi = piece.iter().map(f).max().unwrap_or(0);
-        [lo as f32 * CELL, (hi + 1) as f32 * CELL]
-    };
-    let (x, z) = (edge(|c| c.0), edge(|c| c.1));
     Some(Sheet {
         draw,
         min: [lo[0], lo[2]],
         max: [hi[0], hi[2]],
         y: lo[1],
-        ground: [[x[0], z[0]], [x[1], z[1]]],
+        ground: edges(piece),
         shore: [[None; 2]; 2],
     })
 }
@@ -409,7 +517,10 @@ mod tests {
         let (p, i) = quad(512.0, 1792.0);
         let s = sheet(3, at(1600.0, 0.0, 0.0), &p, &i, &town()).expect("a sheet");
         let (size, y) = ([512.0, 1792.0], s.y);
-        let sheets = GroundSheets { sheets: vec![s] };
+        let sheets = GroundSheets {
+            sheets: vec![s],
+            ..Default::default()
+        };
         let eye = Vec3::new(1000.0, 3000.0, -1500.0);
         let clip = glam::camera::rh::proj::directx::perspective(0.6, 1.78, 4.0, 1.0e6)
             * glam::camera::rh::view::look_at_mat4(eye, Vec3::new(1200.0, 0.0, 600.0), Vec3::Y);
@@ -460,5 +571,44 @@ mod tests {
         assert!(sheets.copies([8000.0, 8000.0], &clip).is_empty(), "a room");
         let panned = sheets.copies([1280.0 + 1000.0, 600.0], &clip);
         assert_eq!(panned, copies, "a pan over the wall");
+    }
+
+    /// A backdrop behind open ground runs on past both ends, and one that stands
+    /// among a room's few cells or in the middle of the ground does not.
+    #[test]
+    fn an_upright_panel_runs_on_past_its_ends() {
+        let wall = |z: f32| ([1536.0, -1104.0, z], [6016.0, -208.0, z]);
+        let field = |n: i32| (12..12 + n).flat_map(|x| (80..108).map(move |z| (x, z)));
+        let open: Vec<HashSet<Cell>> = vec![field(30).collect()];
+        let room: Vec<HashSet<Cell>> = vec![field(3).collect()];
+        let (lo, hi) = wall(14016.0);
+        assert_eq!(upright([lo, hi]), Some((lo, hi, 0)));
+        assert_eq!(upright([lo, [3000.0, -208.0, 14016.0]]), None, "too short");
+        let ground = behind(lo, hi, &open).expect("open ground before it");
+        assert_eq!(behind(lo, hi, &room), None);
+        let (mid, high) = wall(12000.0);
+        assert_eq!(behind(mid, high, &open), None, "inside the ground");
+        let panel = Panel {
+            draw: 4,
+            min: lo,
+            max: hi,
+            along: 0,
+            ground,
+        };
+        let copies: Vec<SheetCopy> = panel.copies().collect();
+        assert_eq!(copies.len(), 4);
+        // The copy past each end starts where the panel stops, mirrored.
+        for c in &copies {
+            let x = |v: f32| c.turn().transform_point3(Vec3::new(v, 0.0, 14016.0)).x;
+            let (a, b) = (x(lo[0]), x(hi[0]));
+            assert_eq!((a - b).abs(), 4480.0);
+            assert!(a.min(b) >= hi[0] || a.max(b) <= lo[0]);
+            assert_eq!(c.reflected(), a > b);
+        }
+        assert!(
+            copies
+                .iter()
+                .any(|c| c.reflected() && c.turn().transform_point3(Vec3::from(hi)).x == hi[0])
+        );
     }
 }

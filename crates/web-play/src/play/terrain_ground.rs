@@ -258,7 +258,30 @@ impl LegaiaRuntime {
         let crop = self
             .ground_view_cells_now(debug_camera)
             .map_or(floor, |c| (c.stamp().rotate_left(1) ^ floor).max(1));
-        legaia_engine_scene::ground_apron::stamp(crop, self.ground_apron_now())
+        legaia_engine_scene::ground_apron::NearGround::stamp(
+            self.near_ground_now(debug_camera),
+            legaia_engine_scene::ground_apron::stamp(crop, self.ground_apron_now()),
+        )
+    }
+
+    /// The ground the walk region leaves out before a camera further back than
+    /// retail's (`field_view_window::near_ground`, the native window's
+    /// `sync_ground_crop`): none in PSX mode or while no crop applies.
+    fn near_ground_now(
+        &self,
+        debug_camera: bool,
+    ) -> Option<legaia_engine_scene::ground_apron::NearGround> {
+        let hf = self.field.as_ref()?.ground.as_ref()?;
+        if self.page_toggles.psx_render {
+            return None;
+        }
+        self.floor_view_cells_now(debug_camera)?;
+        legaia_engine_world_views::field_view_window::near_ground(
+            &self.scene_host.host()?.world,
+            self.scene_host.camera(),
+            debug_camera,
+            hf,
+        )
     }
 
     /// The continuation of open ground this frame draws
@@ -323,6 +346,9 @@ impl LegaiaRuntime {
                 a,
                 cells.as_ref(),
             ));
+        }
+        if let (Some(n), Some(c)) = (self.near_ground_now(debug_camera), cells.as_ref()) {
+            out.extend(n.indices(hf, c));
         }
         out
     }

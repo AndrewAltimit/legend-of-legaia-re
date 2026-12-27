@@ -611,6 +611,17 @@ impl PlayWindowApp {
         // fallback navy, a colour neither retail nor the page draws.
         let stage_battle =
             self.session.host.world.mode == SceneMode::Battle && self.battle_stage_mesh.is_some();
+        // The dark round Rim Elm's tree pit, on a view that sees past its skirt.
+        if !self.retail_session()
+            && !(self.win.renderer.as_ref()).is_some_and(|r| r.psx_mode())
+            && let Some(dark) = legaia_engine_world_views::field_view_window::pit_clear(
+                &self.session.host.world,
+                &self.session.camera,
+                self.view_widen(),
+            )
+        {
+            return Some(dark);
+        }
         Some(legaia_engine_screens::field_frame::frame_clear_color(
             &self.session.host.world,
             self.boot_ui.is_active() && !game_over_hold,

@@ -269,8 +269,15 @@ pub(crate) fn create_pipeline(
     device: &wgpu::Device,
     desc: &wgpu::RenderPipelineDescriptor<'_>,
 ) -> wgpu::RenderPipeline {
+    let t = Instant::now();
     let _driver = driver_lock();
-    device.create_render_pipeline(desc)
+    let p = device.create_render_pipeline(desc);
+    log::debug!(
+        "pipeline {}: {:.1} ms on first use",
+        desc.label.unwrap_or("?"),
+        t.elapsed().as_secs_f64() * 1e3
+    );
+    p
 }
 
 /// A render pipeline built on first use ([`Deref`]) or by a warm-up thread.

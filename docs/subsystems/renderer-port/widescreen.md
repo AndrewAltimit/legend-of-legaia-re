@@ -415,10 +415,32 @@ mirrored about its last cell and level with it:
 Some scenes are left as authored. `son`'s gaps show its dark blue clear colour between
 the rocks and read as sky; the caves of `retona` and `deene` are surrounded by near
 black and read as darkness; `balden`'s street ends in a small black corner under a black
-clear colour. In `uru` and `uru2` the cells along the south edge of the grid have clear
-texels, so the grass ends a few steps south of where the party enters, and the *Far* camera
-shows that edge at the bottom of the picture. A row laid from those cells is as empty as
-they are.
+clear colour.
+
+**Ground before the camera.** Retail draws no ground outside the walk region, and its
+picture ends before the region does. The *Far* camera sees past it: `uru2`'s grass goes on
+for some rows south of the region its entrance stands in, and the picture ended there in a
+black strip. `field_view_window::near_ground` adds the piece's own cells past the sides of
+the region that face the camera, up to 24 cells out. It needs a camera further back than
+retail's or turned from it, not a wide view, and never applies to a scripted shot, to PSX
+mode or to a session pinned to the original game.
+
+Where the grid itself ends just beyond, as it does a few steps south of the entrances of
+`uru` and `uru2`, the ground carries on past its first row. Both clear to black, so both are
+named as open ground beside `concend`.
+
+**A backdrop that ends.** `suimon`'s mountains are one flat upright panel `4480` units wide,
+behind the meadow on either side of the castle gate, and a wide view reaches past its right
+end. `ground_sheet` repeats such a panel past both ends, every other copy mirrored, in the
+far layer its ground sheets use. A panel counts when it is at least `3000` units wide and
+`512` high and stands within eight cells of the edge of an open piece of ground. No other
+field scene's terrain has one.
+
+**The dark round the tree pit.** Rim Elm's Genesis Tree pit is a set of its own on the
+town's map, with a skirt of black faces round its wall. A wide or pulled-back view sees past
+the skirt to the clear colour, which is the town's blue sky. While the camera looks down
+into the pit the frame clears to black (`engine-scene::pit_surround`). A shot that has the
+sky in it keeps the sky's colour.
 
 Some rooms end just past the old edge as well (`balden2`, `bylon`, `dolk2`, `nilboa2`,
 `rayman`, `retock`, `rugi`, `koin4`, `kor4`). Their authored geometry stops there, so

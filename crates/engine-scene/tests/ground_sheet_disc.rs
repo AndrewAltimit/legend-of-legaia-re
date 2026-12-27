@@ -147,6 +147,9 @@ fn only_open_ground_past_the_map_is_repeated() {
         // ground leaves inside its own bounds: outdoors, all of them.
         let (town, more): (_, &[(i32, i32)]) = match name.as_str() {
             "bubu1" => ((38, 26), &[(39, 40)]),
+            // The meadows before and behind the castle gate, under the panel
+            // of mountains each ends at.
+            "suimon" => ((17, 69), &[(59, 57)]),
             "bubu2" => ((38, 26), &[(39, 40), (41, 40), (69, 58), (90, 37)]),
             _ => ((12, 46), &[(14, 0)]),
         };
@@ -156,7 +159,9 @@ fn only_open_ground_past_the_map_is_repeated() {
     }
     assert_eq!(
         found,
-        ["town01", "town0b", "town0c", "town0d", "bubu1", "bubu2"],
-        "the grass past Rim Elm's east wall and behind the river town, and no room"
+        [
+            "town01", "town0b", "town0c", "suimon", "town0d", "bubu1", "bubu2"
+        ],
+        "the grass past Rim Elm's east wall and behind the river town, suimon's mountains, and no room"
     );
 }
