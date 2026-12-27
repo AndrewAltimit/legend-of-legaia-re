@@ -545,3 +545,45 @@ fn the_menu_words_are_the_discs_own() {
         assert_ne!(save.get(usa), usa, "{usa:?} is not the disc's own line");
     }
 }
+
+/// Every scene that sells something on the USA disc sells the same items on
+/// this one. The shop's name follows the item list, and a translated one may be
+/// longer than any USA name and carry accents.
+#[test]
+fn every_shop_has_the_usa_stock() {
+    use legaia_scene_formats::shop_stock;
+    let Some((vfs, _)) = pal() else { return };
+    let Some(usa) = disc("LEGAIA_DISC_BIN") else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    let stock = |vfs: &DiscVfs| -> Vec<(usize, Vec<Vec<u8>>)> {
+        let scus = vfs.read(USA_EXECUTABLE).expect("the executable");
+        let mut sold = [false; 256];
+        for (id, s) in sold.iter_mut().enumerate() {
+            *s = item_names::item_price(&scus, id as u8).is_some_and(|p| p > 0);
+        }
+        entries(vfs)
+            .iter()
+            .enumerate()
+            .filter_map(|(i, bytes)| {
+                let shops = shop_stock::locate(bytes, Some(&sold))?;
+                let lists = shops
+                    .records
+                    .iter()
+                    .map(|r| r.id_offsets.iter().map(|&o| shops.decoded[o]).collect())
+                    .collect();
+                Some((i, lists))
+            })
+            .collect()
+    };
+    let (ours, theirs) = (
+        stock(&vfs),
+        stock(&DiscVfs::open(&usa).expect("open the USA image")),
+    );
+    assert!(theirs.len() > 10, "the USA disc has {} shops", theirs.len());
+    for (own, usa) in ours.iter().zip(&theirs) {
+        assert_eq!(own, usa);
+    }
+    assert_eq!(ours.len(), theirs.len());
+}

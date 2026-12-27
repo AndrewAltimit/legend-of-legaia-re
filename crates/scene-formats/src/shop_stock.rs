@@ -103,6 +103,10 @@ impl ShopRecord {
     }
 }
 
+/// Longest shop name accepted. The USA names stop at 18 bytes; translated ones
+/// run past that, and a rejected name leaves the merchant without a shop.
+const MAX_SHOP_NAME: usize = 32;
+
 /// A scene MAN located + decompressed from a PROT entry, with its shop records.
 #[derive(Debug, Clone)]
 pub struct LocatedShops {
@@ -225,7 +229,8 @@ pub fn parse_record(man: &[u8], op_abs: usize, valid: Option<&[bool; 256]>) -> O
     })
 }
 
-/// Read a shop name string at `start`: glyph bytes (2..=18 of them), the first a
+/// Read a shop name string at `start`: glyph bytes (two to
+/// [`MAX_SHOP_NAME`] of them), the first a
 /// letter, terminated by `0x00`. A PAL build's accented letter comes back as
 /// the `char` of its font byte. `None` if it isn't shop-name-shaped
 /// (this is the key rejector for non-shop `0x49` sub-0 payloads).
@@ -237,19 +242,18 @@ fn read_name(man: &[u8], start: usize) -> Option<String> {
         if b == 0 {
             break;
         }
-        if !matches!(b, 0x20..=0x7E | 0x80..=0xBF | 0xD0..=0xFE) {
+        // A name is words: with the accent cells allowed, bytecode that runs
+        // into a `!` or a `?` would otherwise pass for one.
+        if !matches!(b, 0x20..=0x7E | 0x80..=0x9A | 0xA0..=0xA4) || matches!(b, b'!' | b'?') {
             return None;
         }
         s.push(char::from(b));
         i += 1;
-        if i - start > 18 {
+        if i - start > MAX_SHOP_NAME {
             return None;
         }
     }
-    let first_alpha = s
-        .chars()
-        .next()
-        .is_some_and(|c| c.is_ascii_alphabetic() || !c.is_ascii());
+    let first_alpha = s.chars().next().is_some_and(|c| c.is_ascii_alphabetic());
     (i - start >= 2 && first_alpha).then_some(s)
 }
 
@@ -271,6 +275,15 @@ mod tests {
             site.id_offsets.iter().map(|&o| man[o]).collect::<Vec<_>>(),
             vec![0x22, 0x34, 0x59]
         );
+    }
+
+    /// A translated name is longer and may carry an accent cell.
+    #[test]
+    fn a_long_accented_name_is_a_shop() {
+        let mut man = vec![0x49, 0x00, 0x00, 0x01, 0x22];
+        man.extend_from_slice(b"Magasin de l'\x82toile du port\0");
+        let site = parse_record(&man, 0, None).expect("a shop record");
+        assert_eq!(site.name.chars().count(), 27);
     }
 
     /// `sellable_count` counts the leading priced run and stops at the first
