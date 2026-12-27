@@ -1457,7 +1457,7 @@ impl PondSession {
     }
 
     /// The catch HUD off the words as they stand.
-    fn live_catch_hud(&self) -> PondCatchHud {
+    pub(super) fn live_catch_hud(&self) -> PondCatchHud {
         PondCatchHud {
             visible: Self::catch_hud_drawn(self.tick_entry),
             record: self.line_record,
@@ -1465,7 +1465,15 @@ impl PondSession {
             line_extent: self.lure_actor.map_or(0, |l| l.y_fixed),
             depth: self.depth,
             tension: self.gauge.tension(),
-            gauges_visible: self.phase == PondPhase::Hooked,
+            // The break arm (`0x801D3C0C..0x801D3C64`) leaves the hooked word
+            // set; state `10` clears it on the way back to the shore, so the
+            // gauges stay up under the `LINE BREAK!` pair. A line that runs
+            // off screen can also break with no fish on.
+            gauges_visible: match self.phase {
+                PondPhase::Hooked => true,
+                PondPhase::Snapped => self.fight_species.is_some(),
+                _ => false,
+            },
         }
     }
 

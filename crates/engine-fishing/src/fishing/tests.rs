@@ -1471,6 +1471,25 @@ fn a_broken_line_returns_to_the_shore_when_its_banner_ends() {
     assert_eq!(p.take_events(), vec![PondEvent::Recast]);
 }
 
+/// The break arm leaves the hooked word set (`0x801D3C0C..0x801D3C64`), so
+/// the gauges stand under the `LINE BREAK!` pair and go with it. A line that
+/// broke with no fish on never had any.
+#[test]
+fn the_gauges_stand_until_the_break_banner_ends() {
+    let mut p = pond();
+    p.phase = PondPhase::Snapped;
+    p.break_banner = 1;
+    assert!(!p.live_catch_hud().gauges_visible, "no fish on");
+    p.fight_species = Some(0);
+    for frame in 1..BANNER_FRAMES {
+        assert!(p.live_catch_hud().gauges_visible, "frame {frame}");
+        p.tick(PondInput::default(), 1, CAST_POWER_STEP);
+    }
+    p.tick(PondInput::default(), 1, CAST_POWER_STEP);
+    assert_eq!(p.phase(), PondPhase::Idle);
+    assert!(!p.live_catch_hud().gauges_visible);
+}
+
 /// State `0x1E` clears the catch-HUD word `DAT_801D9058` (`sw zero` at
 /// `0x801CFD44`), so the catch HUD goes with the catch. The landing frame
 /// still draws it: the lure tick lands the fish after the driver's tail drew
