@@ -155,6 +155,14 @@ these rows. Its states come from the harvester's `LEGAIA_PARTY_ARTS`, each membe
 direction swings against one monster family, and from `LEGAIA_APPROACH`, an attack saved two
 vsyncs into its walk-in.
 
+Fifteen attack clips have no film and no formation row either: Cort's `180` and `183` to `186`,
+Rogue's `168`, Comm's `78` and Evil Bat's `140` and `176` to `178`. No random encounter seats those
+monsters, so a film needs a forced formation.
+
+A Seru cast changes its side effect with its level.
+[`film-sets/seru-level.txt`](../../scripts/ci/film-sets/seru-level.txt) films the tiers, the Seru
+named by the most formation rows first.
+
 The enemy-attack rows are filled by
 [`autorun_battle_harvest.lua`](../../scripts/pcsx-redux/autorun_battle_harvest.lua)
 ([catalogue](pcsx-redux-automation/catalogue-battle.md#battle-flow-camera-ui-and-animation)):

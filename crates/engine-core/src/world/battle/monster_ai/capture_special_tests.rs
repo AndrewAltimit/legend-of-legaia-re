@@ -102,6 +102,28 @@ fn a_shielded_cort_does_not_react_to_a_hit() {
     assert_eq!(world.battle_current_anim(3), 4, "the knockdown");
 }
 
+/// The shield's break writes Cort's reaction bytes, and a summon's hit stages
+/// `+0x1F1` off them. The reaction channel alone keeps it: left on the action
+/// channel too, the second commit dropped his get-up and its cue.
+#[test]
+fn a_summons_hit_on_a_broken_shield_stages_one_knockdown() {
+    use legaia_engine_battle::spells::{SpellElement, SpellOutcome};
+    let mut world = cort_under_shield(0xB4, 25_000);
+    seat_cort_reactions(&mut world);
+    world.tick_mystic_shield();
+    assert_eq!(world.actors[3].battle.params[0x1F1 - 0x1DF], 4);
+    world.casting.module_fold_knocks_down = true;
+    world.fold_spell_outcome(SpellOutcome::Damage {
+        target: 3,
+        amount: 100,
+        element: SpellElement::Neutral,
+        weakness: false,
+    });
+    assert_eq!(world.actors[3].battle.hp, 24_900);
+    assert_eq!(world.actors[3].battle.queued_anim, 0);
+    assert_eq!(world.actors[3].battle_reaction_entry, Some(4));
+}
+
 /// Cort's Mystic Shield holds until he is worn to half HP
 /// (`FUN_8004CE2C`, `0x8004D5CC..0x8004D5D4`), then the pass restores
 /// the reaction run arm 4 blanked and clears the shield word.

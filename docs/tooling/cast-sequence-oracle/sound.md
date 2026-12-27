@@ -250,6 +250,15 @@ Rule these out first:
   `0x80047B54`): its monster-death arm writes the cue to ring slot `ctx[+0x09]` with its own
   cursor, once (behind `+0x1DC` bit 3, which the arm raises). The engine's death arm does the same
   (`World::finish_battle_reaction`).
+- **Cort's get-up.** The break of his Mystic Shield writes the reaction bytes `+0x1EF..+0x1F2`
+  (`0x8004D5E0..0x8004D658`), and a summon's hit stages his knockdown off them. The port plays the
+  knockdown on its reaction channel. Staged on the action channel as well, a second commit dropped
+  the get-up behind it, and with it the cue his get-up sounds `90` vsyncs in
+  (`World::fold_spell_outcome`).
+- **A second action.** A film that runs past its first action holds the row that begins the next one
+  (state `0x5A` on retail's side). The recorder writes that row for the port too. Without it the
+  scorer has no point to pair the second action's cues on, which was the whole of the misses on the
+  monster-death films.
 - **A reacting seat.** A slot-B module reads `+0x1D9` to skip a seat already reacting; a hit
   reaction never shows on the action channel, so a port that reads that channel strikes the same
   seat every pass (PROT 0904's sweep).
