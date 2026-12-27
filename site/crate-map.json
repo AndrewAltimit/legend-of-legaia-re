@@ -4479,6 +4479,7 @@
     "sprite_arm",
     "ssao",
     "streak_pass",
+    "system_patch",
     "temporal_aa",
     "ui_tint",
     "vram_capture",
