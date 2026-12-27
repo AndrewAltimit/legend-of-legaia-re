@@ -61,30 +61,30 @@ run on the randomizer disc their menu state was saved on, whose arts table is sh
 
 | Film | Class | Console | Table alone | Mednafen | Cues | Yaw |
 |---|---|---:|---:|---:|---:|---:|
-| `party_battle_noa_string_pre` | party strike | `.895` | `.937` | `.909` | `+1` | `6` |
-| `party_battle_vahn_string_pre` | party strike, battle end | `.893` | `.893` | `.852` | `-1` | `3` |
-| `party_battle_vahn_hyper_elbow_pre` | art, voiced | `.569` | `.538` | `.835` | `+1` | `256` |
-| `evil_medallion_rage_battle` | five-strike string | `.936` | `.902` | `.936` | `-1` | `4` |
+| `party_battle_noa_string_pre` | party strike | `.760` | `.825` | `.771` | `+1` | `5` |
+| `party_battle_vahn_string_pre` | party strike, battle end | `.875` | `.875` | `.811` | `0` | `3` |
+| `party_battle_vahn_hyper_elbow_pre` | art, voiced | `.636` | `.614` | `.818` | `+4` | `265` |
+| `evil_medallion_rage_battle` | five-strike string | `.945` | `.942` | `.945` | `-1` | `11` |
 | `player_steal_skeleton_pre` | string, voiced | `.719` | `.719` | `1.000` | `0` | `5` |
-| `party_battle_vahn_healing_leaf_pre` | item, voiced | `.087` | `.372` | `.990` | - | `25` |
-| `zora_glare_petrify_pre` | enemy cast, voiced | `.941` | `.941` | `.936` | - | `0` |
+| `party_battle_vahn_healing_leaf_pre` | item, voiced | `.058` | `.368` | `.987` | - | `40` |
+| `zora_glare_petrify_pre` | enemy cast, voiced | `.978` | `.978` | `.991` | `-1` | `0` |
 | `theeder_summon_mid_cast` | Seru summon | `.915` | `.915` | `.915` | `0` | `0` |
-| `nighto_summon_mid_cast` | Seru summon | `.896` | `.896` | `.896` | - | `0` |
-| `party_battle_gobu_gobu_strike_pre` | enemy strike, full party | `1.000` | `1.000` | `.808` | `0` | `21` |
+| `nighto_summon_mid_cast` | Seru summon | `.927` | `.927` | `.927` | - | `0` |
+| `party_battle_gobu_gobu_strike_pre` | enemy strike, full party | `1.000` | `1.000` | `.810` | `0` | `21` |
 | `tetsu_spar_tetsu_attack_pre` | enemy strike, lone member | `.990` | `.990` | `.990` | `+2` | `0` |
 | `tetsu_spar_vahn_string_pre` | string, then Tetsu's | `.993` | `.993` | `.993` | `+1` | `0` |
 | `overworld_vahn_string_pre` | string, lone member | `1.000` | `1.000` | `1.000` | `0` | `0` |
 | `party_battle_gala_string_pre` | party strike | `.729` | `.729` | `.463` | `0` | `1` |
 | `overworld_gobu_gobu_strike_pre` | enemy strike, then Vahn's | `.969` | `.969` | `.969` | `+8` | `0` |
-| `noa_levelup_fight_pre` | battle end with a level-up | `.773` | `.474` | `.773` | `+2` | `7` |
+| `noa_levelup_fight_pre` | battle end with a level-up | `.751` | `.480` | `.751` | `+2.5` | `7` |
 | `party_battle_noa_spirit_pre` | Spirit, voiced | `.308` | `.337` | `.935` | - | `4` |
-| `battle_gimard_tail_fire_a` | enemy cast | `.973` | `.973` | `.973` | - | `0` |
-| `gizam_summon_mid_cast` | Seru summon | `.962` | `.965` | `.962` | - | `2` |
-| `orb_summon_mid_cast` | Seru summon | `.964` | `.952` | `.964` | - | `0` |
-| `swordie_summon_mid_cast` | Seru summon | `.619` | `.599` | `.786` | - | `0` |
-| `vera_summon_mid_cast` | Seru summon | `.905` | `.922` | `.905` | - | `0` |
+| `battle_gimard_tail_fire_a` | enemy cast | `.974` | `.974` | `.974` | - | `0` |
+| `gizam_summon_mid_cast` | Seru summon | `.962` | `.962` | `.962` | - | `0` |
+| `orb_summon_mid_cast` | Seru summon | `.964` | `.964` | `.964` | - | `0` |
+| `swordie_summon_mid_cast` | Seru summon | `.619` | `.619` | `.471` | - | `0` |
+| `vera_summon_mid_cast` | Seru summon | `.905` | `.905` | `.905` | - | `0` |
 | `viguro_summon_mid_cast` | Seru summon | `.956` | `.956` | `.956` | - | `0` |
-| `zenoir_summon_mid_cast` | Seru summon | `.898` | `.856` | `.989` | - | `0` |
+| `zenoir_summon_mid_cast` | Seru summon | `.898` | `.898` | `.868` | - | `0` |
 
 `noa_levelup_fight_pre` opens inside a Done band on another `rand()` word than the recording, so its
 hits are its own and its score moves with any change of a pass count. Gala's string rolls retail's
@@ -103,37 +103,49 @@ or party, and no second recording of a cast holds it to that.
 
 | Film | Console, one step | Console, rows | Mednafen, one step | Mednafen, rows |
 |---|---:|---:|---:|---:|
-| `aluru_summon_mid_cast` | `.664` | `.727` | `.664` | `.981` |
-| `barra_summon_mid_cast` | `.671` | `.900` | `.671` | `.990` |
-| `cort_guilty_cross_mid_cast` | `.714` | `.928` | `.945` | `.945` |
-| `cort_mystic_circle_mid_cast` | `.833` | `.420` | `.846` | `.846` |
-| `cort_mystic_shield_mid_cast` | `.858` | `.903` | `.858` | `.972` |
-| `freed_summon_mid_cast` | `.663` | `.839` | `.663` | `.893` |
-| `gilium_summon_mid_cast` | `.710` | `.855` | `.710` | `.861` |
+| `aluru_summon_mid_cast` | `.664` | `.849` | `.664` | `.889` |
+| `barra_summon_mid_cast` | `.671` | `.937` | `.671` | `.921` |
+| `cort_guilty_cross_mid_cast` | `.714` | `.831` | `.945` | `.906` |
+| `cort_mystic_circle_mid_cast` | `.833` | `.363` | `.846` | `.895` |
+| `cort_mystic_shield_mid_cast` | `.858` | `.481` | `.858` | `.930` |
+| `freed_summon_mid_cast` | `.663` | `.853` | `.663` | `.890` |
+| `gilium_summon_mid_cast` | `.710` | `.863` | `.710` | `.858` |
 | `gizam_summon_mid_cast` | `.965` | `.962` | `.965` | `.962` |
-| `gola_gola_summon_mid_cast` | `.418` | `.739` | `.418` | `.781` |
-| `horn_summon_mid_cast` | `.465` | `.977` | `.465` | `.983` |
-| `iota_summon_mid_cast` | `.732` | `.946` | `.732` | `.984` |
-| `jedo_summon_mid_cast` | `.753` | `.834` | `.753` | `.919` |
-| `juggernaut_summon_mid_cast` | `.774` | `.860` | `.774` | `.978` |
+| `gola_gola_summon_mid_cast` | `.418` | `.687` | `.418` | `.644` |
+| `horn_summon_mid_cast` | `.465` | `.977` | `.465` | `.982` |
+| `iota_summon_mid_cast` | `.732` | `.946` | `.732` | `.908` |
+| `jedo_summon_mid_cast` | `.753` | `.834` | `.753` | `.908` |
+| `juggernaut_summon_mid_cast` | `.774` | `.895` | `.774` | `.962` |
 | `mule_summon_mid_cast` | `.576` | `.688` | `.576` | `.834` |
-| `mushura_summon_mid_cast` | `.651` | `.535` | `.651` | `.954` |
-| `nova_summon_mid_cast` | `.618` | `.894` | `.618` | `.985` |
+| `mushura_summon_mid_cast` | `.651` | `.621` | `.651` | `.905` |
+| `nova_summon_mid_cast` | `.618` | `.892` | `.618` | `.970` |
 | `orb_summon_mid_cast` | `.952` | `.964` | `.952` | `.964` |
-| `palma_summon_mid_cast` | `.628` | `.814` | `.628` | `.893` |
-| `puera_summon_mid_cast` | `.648` | `.735` | `.648` | `.948` |
+| `palma_summon_mid_cast` | `.628` | `.826` | `.628` | `.755` |
+| `puera_summon_mid_cast` | `.648` | `.774` | `.648` | `.746` |
 | `slippery_summon_mid_cast` | `.852` | `.862` | `.852` | `.908` |
-| `swordie_summon_mid_cast` | `.599` | `.619` | `.695` | `.786` |
+| `swordie_summon_mid_cast` | `.599` | `.619` | `.695` | `.471` |
 | `vera_summon_mid_cast` | `.922` | `.905` | `.922` | `.905` |
-| `zenoir_summon_mid_cast` | `.856` | `.898` | `.875` | `.989` |
-| `zeto_big_wave_mid_cast` | `.749` | `.633` | `.749` | `.956` |
-| `zeto_call_wave_mid_cast` | `.788` | `.838` | `.788` | `.809` |
-| Mean | `.722` | `.811` | `.737` | `.921` |
+| `zenoir_summon_mid_cast` | `.856` | `.898` | `.875` | `.868` |
+| `zeto_big_wave_mid_cast` | `.749` | `.610` | `.749` | `.975` |
+| `zeto_call_wave_mid_cast` | `.788` | `.840` | `.788` | `.854` |
+| Mean | `.722` | `.799` | `.737` | `.872` |
 
 The recordings hold Mednafen's steps, so the console columns also carry the difference between the
 two machines. Mystic Circle's arm `4`, Big Wave's arms `7` and `8` and Mushura's arms `4` and `5`
 stand on a threshold. A console's smaller poll share puts many of their passes under it, and their
 console score falls while their Mednafen score holds or rises. No recording from hardware settles which step a console runs.
+
+An arm's own work is a floor under its recorded step (`WorldToggles::battle_arm_step_floor`), and
+under a module's voice line the floor is raised by the share the CD polls take. Mednafen's rows were
+read off frames that already held the polls, so on that timing the floor counts them twice. Swordie,
+Puera, Palma and Zenoir then run some frames a step too long and lose `.12` to `.32` of their steps.
+With the polls left out of the floor on Mednafen timing those four score `.786`, `.948`, `.893` and
+`.989`, but Gola Gola's cast then ends `46` vsyncs off the recording's length and its last cues `36`
+vsyncs early. The floor keeps the polls until a frame's length and its step are priced apart. The
+choice does not reach console timing, the one a player gets.
+
+The two "one step" columns were measured before the present frame prices, and
+`player_steal_skeleton_pre` in the table above has not been measured since.
 
 ### Length of the wait ahead of an action
 
