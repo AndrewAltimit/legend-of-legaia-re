@@ -344,7 +344,7 @@ impl IntroPart {
             // byte offset the style bodies' links are keyed on.
             let otz = (pc.iter().map(|c| c.1).sum::<i32>() >> 8) << 2;
             let xy = std::array::from_fn(|c| (pc[c].0.x as i16, pc[c].0.y as i16));
-            if legaia_engine_camera::psx_camera::fixed_point() {
+            if legaia_render_kernels::battle_intro::patch_is_captured() {
                 let word = |c: usize| {
                     let [r, g, b, ..] = colour.cue(p.rgb[c]);
                     u32::from_be_bytes([0, r, g, b])

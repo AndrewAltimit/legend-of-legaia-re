@@ -189,6 +189,13 @@ pub struct BattleIntro {
     pub(super) view_extra: i16,
 }
 
+/// Whether the captured page holds the grey patch the rays sample
+/// ([`crate::system_patch`]): under the GTE's fixed-point placement, where the
+/// packets draw as retail's do. Elsewhere they draw as flat quads.
+pub fn patch_is_captured() -> bool {
+    legaia_engine_camera::psx_camera::fixed_point()
+}
+
 impl BattleIntro {
     /// Arm the emitter for `style`.
     ///
@@ -533,7 +540,7 @@ impl BattleIntro {
         for rect in capture_rects_for(style) {
             blit(rgba, width, height, page, *rect, opts);
         }
-        if legaia_engine_camera::psx_camera::fixed_point() {
+        if patch_is_captured() {
             let r = crate::vram_capture::FIELD_CAPTURE_UNDRAWN;
             let zeros = vec![0u8; usize::from(r.w) * usize::from(r.h) * 2];
             page.write_block(r.x, r.y, r.w, r.h, &zeros);
