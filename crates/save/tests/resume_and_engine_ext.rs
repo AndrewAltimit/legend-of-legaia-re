@@ -192,6 +192,22 @@ fn resume_writes_the_retail_scene_and_location_fields_nul_padded() {
     assert_eq!(&block[after..after + 0x10], &pristine[after..after + 0x10]);
 }
 
+/// A European disc's place name keeps its accent cells in the port's own file
+/// and on a card, one byte a `char`.
+#[test]
+fn an_accented_location_survives_both_formats() {
+    let resume = SaveResume {
+        scene: "map01".into(),
+        location: "K\u{94}nigreich".into(),
+    };
+    let bytes = a_save().write_with_resume(&resume);
+    assert_eq!(SaveFile::parse_with_resume(&bytes).unwrap().1, resume);
+    let mut block = retail_shaped_block();
+    resume.write_into_retail_sc_block(&mut block).unwrap();
+    assert_eq!(block[RETAIL_LOCATION_NAME_OFFSET + 1], 0x94);
+    assert_eq!(SaveResume::from_retail_sc_block(&block), resume);
+}
+
 /// A free block's leftover bytes are not a name: the reader stops at the
 /// first non-printable byte, so a never-composed field reads as empty.
 #[test]
