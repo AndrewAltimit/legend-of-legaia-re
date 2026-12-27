@@ -1361,7 +1361,7 @@ pub fn fog_half_corners(
 /// by `S`) turns into `H * extent / w` pixels. The bool is what the routine
 /// returns (`1` = keep the particle), the quad is present only when it drew.
 ///
-/// PORT: FUN_8003F86C
+/// REF: FUN_8003F86C ([`emit_half_counted`] is the port)
 pub fn emit_half(
     view: &FogView,
     p: [i32; 3],
@@ -1395,6 +1395,8 @@ pub fn emit_half_in_view(
 /// [`emit_half_in_view`] with the cycles `FUN_8003F86C`'s path takes on
 /// PCSX-Redux's interpreter scale (`2` an instruction and `1` a data access),
 /// each block of the listing counted once.
+///
+/// PORT: FUN_8003F86C
 #[allow(clippy::too_many_arguments)]
 pub fn emit_half_counted(
     view: &FogView,
