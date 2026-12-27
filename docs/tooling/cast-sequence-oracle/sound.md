@@ -118,6 +118,9 @@ word ahead of the draw the selector is at fault, and with another word the film'
 ran on another step. The five films that still miss a take (Biron Rage, Guillotine, Rushing Crush,
 Swan Driver and Power Slash) are of the second kind: the words ahead of the shout are not retail's,
 because a battle frame draws a word and the port ran another number of frames up to there.
+On the default frame prices the port runs some passes a vsync shorter than retail's. All five
+pick retail's take with `LEGAIA_BATTLE_GROUNDED_FRAME_COST=1`, which prices those passes as retail
+does, and their baseline rows hold that score.
 
 <a id="voices-of-items-and-seru"></a>
 
