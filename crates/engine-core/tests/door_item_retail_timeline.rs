@@ -267,3 +267,22 @@ fn the_door_of_wind_lifts_the_player_from_its_first_pass() {
         );
     }
 }
+
+/// The engaged bit the menu raised stays up to the scene change: a Cross
+/// pressed under the art talked to whoever stood by.
+#[test]
+fn the_player_stays_engaged_until_the_door_item_leaves_the_scene() {
+    let mut w = cave_world();
+    assert!(!w.script_context_engages_player());
+    w.menu.pending_escape = true;
+    let mut ticks = 0;
+    loop {
+        field_tick(&mut w);
+        if row(&w) == Row::Arriving || row(&w) == Row::None {
+            break;
+        }
+        assert!(w.script_context_engages_player(), "{:?}", row(&w));
+        ticks += 1;
+        assert!(ticks < 600, "the art never left");
+    }
+}

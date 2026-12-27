@@ -874,7 +874,13 @@ impl World {
         // An expansion-pack cutscene holds the player the same way, from
         // its first frame to its last (`CutsceneRuntime::locks_player`;
         // never with no pack).
+        // A Door item's session keeps the bit its menu raised: the handler
+        // chain drops it once the control block's `+0x3E` is clear
+        // (`0x801F1648..0x801F16A4`), which the plain close's phase 5 does
+        // (`0x801ED520`) and the two travel arts' phases never do.
+        // REF: FUN_801F159C, FUN_801ED308 (`0x801ED530..0x801ED578`)
         self.expansion.cutscene.locks_player()
+            || self.pause_session_active()
             || self.scene_transition_hold.is_some()
             || self.pending_named_scene_transition.is_some()
             || self.pending_scene_transition.is_some()
@@ -901,6 +907,7 @@ impl World {
     /// REF: FUN_801DA51C (`0x801DA794`), FUN_80039B7C (`0x80039DB8`)
     pub fn engaged_bit_holds_system_pass(&self) -> bool {
         self.expansion.cutscene.locks_player()
+            || self.pause_session_active()
             || self.scene_transition_hold.is_some()
             || self.pending_named_scene_transition.is_some()
             || self.pending_scene_transition.is_some()
