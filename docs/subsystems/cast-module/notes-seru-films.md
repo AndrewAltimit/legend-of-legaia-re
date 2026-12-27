@@ -137,17 +137,16 @@ The seated films hold no missing element. What differed was a few pixels a frame
 | `s9C`, `noaru_songi_genocidal_cannon` | Pixels along thin rays, and one bright or dark pixel at a sliver's end | The comparison's rasteriser: [a colour stepped below zero](../renderer-port/native-target.md#a-colour-stepped-below-zero) |
 | `map01_party_gala_2143_vs_43_37`, `s86` | One pixel of an opaque quad missing | The recording's VRAM: [the intro's capture in a party page](../../tooling/cast-sequence-oracle/engine-seeds.md#the-capture-left-in-the-party-pages) |
 | `noaru_songi_genocidal_cannon` | A ray's tip under a ring it should cover | [The order arm 2 seats its records in](notes-enemy-casts-late.md#seat-order) |
+| `noaru_songi_genocidal_cannon`, `noaru_songi_pre_genocidal_cannon__B3` | Up to 118 pixels among the furthest glints | The cast wash's strips link in the far bucket, between the packets of entries `4094` and `4095` |
 
-The first two and the last are corrected in the port. The others are the comparison's and the recording's own, and no player sees them. Grade `disassembly` + `capture`.
+The first two and the last two are corrected in the port. The others are the comparison's and the recording's own, and no player sees them. Grade `disassembly` + `capture`.
 
-`s86`, `s94`, `s99`, `s9C`, `sA0`, `geremi_kabuki_rat_steal` and `map03_scale_lizard_earthquake` are identical to retail on every compared frame. The last two needed an untextured face to [carry the mode of the packet before it](../renderer-port/psx-rendering.md#untextured-half-of-a-battle-body). What is left is one or two drawn frames a film, each held for several vsyncs, none corrected:
+`s86`, `s94`, `s99`, `s9C`, `sA0`, both Genocidal Cannon films, `geremi_kabuki_rat_steal` and `map03_scale_lizard_earthquake` are identical to retail on every compared frame. The last two needed an untextured face to [carry the mode of the packet before it](../renderer-port/psx-rendering.md#untextured-half-of-a-battle-body). What is left is one or two drawn frames a film, each held for several vsyncs, none corrected:
 
 | Film | Compared frames | Largest difference |
 |---|---:|---|
 | `s95` | 2 of 1184 | 288 pixels, one colour step |
 | `s9F` | 4 of 1425 | 4 pixels |
-| `noaru_songi_genocidal_cannon` | 5 of 1203 | 118 pixels |
-| `noaru_songi_pre_genocidal_cannon__B3` | 6 of 1234 | 118 pixels |
 | `jou_noa_triple_lizard_open` | 4 of 503 | 5 pixels, on the edge of a weapon trail's bands |
 
 Their causes are undetermined, but for the last: those bands draw as screen primitives and do not follow the emulator's walk. Grade `capture`.
