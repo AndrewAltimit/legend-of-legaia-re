@@ -427,15 +427,15 @@ def main() -> int:
     forced_all: dict[str, dict] = {}
     for i, root in enumerate(a.dirs):
         films, refused = load(root, corrected=bool(a.engine_env))
-        sets = [(root.name, films)]
+        named = [(root.name, films)]
         if i < len(a.forced):
             forced, refused_f = load(a.forced[i])
             both = films.keys() & forced.keys()
-            sets = [(f"{root.name} (free)", {f: films[f] for f in both}),
-                    (f"{a.forced[i].name} (forced)", {f: forced[f] for f in both})]
+            named = [(f"{root.name} (free)", {f: films[f] for f in both}),
+                     (f"{a.forced[i].name} (forced)", {f: forced[f] for f in both})]
             forced_all.update(forced)
             refused |= {f"{f} (forced)": w for f, w in refused_f.items()}
-        for name, s in sets:
+        for name, s in named:
             m = summary(s)
             print(f"[film-strict] {name}: {m['films']} films, {m['pairs']} pairs: exact {m['exact']:.4f} (median "
                   f"{m['median_exact']:.4f}), step {m['step']:.4f} (median {m['median_step']:.4f}), within "
