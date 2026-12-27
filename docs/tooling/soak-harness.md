@@ -60,7 +60,8 @@ A round-trip run is a pseudo-scene `<scene>+rt`. Every `ROUND_TRIP_EVERY`
 frames, on a frame a player could save on (free field roam: no menu, timeline,
 dialogue, name entry, shop or FMV), it takes `save_full`, resumes that file
 through `resume_save` as a Load does, and takes `save_full` again. The two saves
-must be equal field for field. The run also starts with one save on the card, so
+must be equal field for field, except for the system flags the scene's own
+records write as the load lands (`man_census::landing_flag_writes`). The run also starts with one save on the card, so
 the pause menu's Load row - open in every scene, where Save is per-scene - has a
 file to resume, and random menu browsing can go through the whole load.
 

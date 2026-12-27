@@ -40,6 +40,20 @@ fn as_loaded(sf: &legaia_save::SaveFile) -> legaia_save::SaveFile {
     out
 }
 
+/// `sf` without the system flags in `own`
+/// (`man_census::landing_flag_writes`), which the scene's own records write
+/// as a load lands in it.
+pub(super) fn landed(mut sf: legaia_save::SaveFile, own: &[u16]) -> legaia_save::SaveFile {
+    // The flag bank's place in the story-flag window.
+    const BANK: usize = 0x158;
+    for f in own {
+        if let Some(b) = (sf.ext.story_flag_bits).get_mut(BANK + usize::from(f >> 3)) {
+            *b &= !(0x80 >> (f & 7));
+        }
+    }
+    sf
+}
+
 /// The first field two saves disagree on, named, with a short detail.
 pub(super) fn save_diff(
     a: &legaia_save::SaveFile,
