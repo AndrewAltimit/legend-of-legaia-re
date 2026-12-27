@@ -192,6 +192,31 @@ fn a_poke_of_the_clip_already_playing_rewinds_it() {
     assert!(cursor < 24, "rewound, got {cursor}");
 }
 
+/// The player arm of op `4C 51` unlatches the bound id as well
+/// (`0x801E1964`), so a seat on the clip already playing plays it from the
+/// start.
+#[test]
+fn a_player_seat_on_the_clip_already_playing_rewinds_it() {
+    let mut w = world_with_bank();
+    w.clock.game_tick_live = true;
+    let anim = w.locomotion.player_anim.as_mut().unwrap();
+    anim.seat_bank_clip(1, 40, false);
+    let mut ctx = FieldCtx {
+        flags: legaia_engine_field::field_player_clip::PARTY_BANK_FLAG,
+        ..FieldCtx::default()
+    };
+    let mut host = FieldHostImpl { world: &mut w };
+    let _ = vm::field::step(
+        &mut host,
+        &mut ctx,
+        &[0x4C, 0x51, 0x18, 0x3B, 0x83, 0x02],
+        0,
+    );
+    let (_, id, cursor, _) = w.locomotion.player_anim.as_ref().unwrap().playing_clip();
+    assert_eq!(id, 1);
+    assert!(cursor < 40, "rewound, got {cursor}");
+}
+
 #[test]
 fn a_running_warp_tears_down_the_text_balloon() {
     let mut w = world_with_anim();
