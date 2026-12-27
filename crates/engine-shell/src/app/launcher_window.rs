@@ -969,6 +969,8 @@ struct LauncherApp {
     font: legaia_font::Font,
     /// Whether [`Self::font`] is the disc's own (vs the built-in one).
     disc_font: bool,
+    /// Rows a line is lifted for the font ([`launcher::capital_drop`]).
+    row_lift: i32,
     atlas: Option<UploadedFontAtlas>,
     /// Atlas rows from a glyph to its shadowless copy (`0` when the whole
     /// atlas is shadowless).
@@ -1151,6 +1153,7 @@ impl LauncherApp {
             win: EngineWindow::new(),
             font: legaia_font::Font::placeholder(),
             disc_font: false,
+            row_lift: 0,
             atlas: None,
             plain_dy: 0,
             solid: (0, 0, 1, 1),
@@ -1292,6 +1295,7 @@ impl LauncherApp {
             && let Some(offer) = app.found_disc.as_ref().or(app.recent_offer.as_ref())
             && let Some(font) = launcher::disc_font(&offer.bin)
         {
+            app.row_lift = launcher::capital_drop(&font);
             app.font = font;
             app.disc_font = true;
             app.solid = legaia_engine_ui::font_solid_src(&app.font).unwrap_or((0, 0, 1, 1));
@@ -1362,6 +1366,7 @@ impl LauncherApp {
     fn set_disc(&mut self, disc: Option<DiscInfo>) {
         let font = disc.as_ref().and_then(|d| launcher::disc_font(&d.bin));
         self.disc_font = font.is_some();
+        self.row_lift = font.as_ref().map_or(0, launcher::capital_drop);
         self.font = font.unwrap_or_else(legaia_font::Font::placeholder);
         self.solid = legaia_engine_ui::font_solid_src(&self.font).unwrap_or((0, 0, 1, 1));
         self.disc = disc;
@@ -5082,6 +5087,7 @@ impl LauncherApp {
             solid: self.solid,
             condense: !self.disc_font,
             plain_dy: self.plain_dy,
+            row_lift: self.row_lift,
             stage,
             draws: Vec::new(),
             list_mark: 0,
@@ -6511,6 +6517,8 @@ struct Canvas<'a> {
     /// Atlas rows from a glyph to its shadowless copy, which text on an
     /// accent fill ([`Role::OnAccent`]) is drawn from.
     plain_dy: u32,
+    /// Rows a line is lifted for the font ([`launcher::capital_drop`]).
+    row_lift: i32,
     stage: Stage,
     draws: Vec<TextDraw>,
     /// Where the list being drawn starts in [`Self::draws`]: a focused
@@ -6615,7 +6623,10 @@ impl Canvas<'_> {
         let layout = self.font.layout_ascii(&Self::clean(text));
         for d in legaia_engine_ui::text_draws_for(&layout, (0, 0), self.palette.get(color).to_f32())
         {
-            let (gx, gy) = (x + self.pitch(d.dst.0) * k, y + d.dst.1 * k);
+            let (gx, gy) = (
+                x + self.pitch(d.dst.0) * k,
+                y + (d.dst.1 - self.row_lift) * k,
+            );
             let (gw, gh) = (d.dst.2 as i32 * k, d.dst.3 as i32 * k);
             let src_dy = if color == Role::OnAccent {
                 self.plain_dy
@@ -7878,6 +7889,7 @@ mod tests {
             solid: (0, 0, 1, 1),
             condense: true,
             plain_dy: 0,
+            row_lift: 0,
             stage: BASE_STAGE,
             draws: Vec::new(),
             list_mark: 0,

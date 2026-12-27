@@ -3831,6 +3831,24 @@ impl OptionRow {
     }
 }
 
+/// Rows the capitals of `font` start below those of the USA page, whose first
+/// ink row is the cell's third. The PAL page's letters sit a row lower, and
+/// the launcher's rows are cut for the USA one's.
+pub fn capital_drop(font: &legaia_font::Font) -> i32 {
+    const USA_CAPITAL_ROW: u32 = 2;
+    let Some((ax, ay)) = legaia_font::Font::glyph_origin(b'H') else {
+        return 0;
+    };
+    let rgba = font.atlas_rgba_without_shadow();
+    let stride = font.atlas_dimensions().0;
+    let inked = |row: &u32| {
+        (0..legaia_font::GLYPH_W)
+            .any(|x| rgba[(((ay + row) * stride + ax + x) * 4 + 3) as usize] != 0)
+    };
+    let first = (0..legaia_font::GLYPH_H).find(inked);
+    first.map_or(0, |row| row as i32 - USA_CAPITAL_ROW as i32)
+}
+
 /// The retail dialog font of the disc at `bin`, so the launcher can letter
 /// its screen the way the game does: the font TIM inside `PROT.DAT` and the
 /// advance table in the boot executable (the same two reads a `--disc` boot
@@ -5874,6 +5892,7 @@ mod tests {
             return;
         }
         let font = disc_font(&disc).expect("the retail dialog font builds from the disc");
+        assert_eq!(capital_drop(&font), 0);
         // Proportional: an 'i' is narrower than an 'M'.
         assert!(font.advance_of(b'i') < font.advance_of(b'M'));
         eprintln!("[ran] dialog font from {}", disc.display());
@@ -5942,6 +5961,7 @@ mod tests {
         assert!(info.version().is_pal());
         assert!(info.version().support_note().contains(&info.executable));
         let font = disc_font(&disc).expect("the PAL dialog font builds from the disc");
+        assert_eq!(capital_drop(&font), 1);
         assert!(font.advance_of(b'i') < font.advance_of(b'M'));
         // e-acute: a cell the USA width table leaves empty.
         assert!(font.advance_of(0x82) > 1);
