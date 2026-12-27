@@ -417,6 +417,8 @@ impl LegaiaRuntime {
     /// `play-window --expansion <pack> --map <id>`. Returns the state JSON
     /// [`Self::enter_field`] returns.
     pub fn enter_expansion_map(&mut self, map_id: &str, spawn: &str) -> Result<String, JsValue> {
+        // As `enter_field`: the map list is up beside an open pause menu.
+        self.play_menu_close();
         self.enter_expansion_map_core(map_id, spawn)
             .map_err(|e| JsValue::from_str(&e))
     }

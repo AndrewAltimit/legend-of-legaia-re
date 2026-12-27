@@ -2177,6 +2177,12 @@ div.play-vis-head { cursor: default; }
         saveMsg('This ironman run is over: its party has fallen.', true);
         bootNewGameTitle();
       },
+      unkept: (when) => {
+        saveMsg('This browser has no room for a copy of the running game, or blocks storing one. '
+          + (when ? `The copy it still has is from ${new Date(when).toLocaleTimeString([], { timeStyle: 'short' })}. ` : '')
+          + 'Export a save to a file before you close the tab.', true);
+        if (window.__playShowNotice) window.__playShowNotice('The browser cannot keep a copy of this game');
+      },
     });
 
   /* Back to title, in the expansion panel and in the row under the picture.
@@ -5936,6 +5942,12 @@ div.play-vis-head { cursor: default; }
     if (noteEl.textContent !== about) noteEl.textContent = about;
   }
   setInterval(syncRunValues, 500);
+  /* The rates the page's address names, until the player picks another, and
+   * the engine they were set on. */
+  const linkRates = new Map(['exp-rate', 'gold-rate'].filter((k) => ownPage.has(k)).map((k) => [k, ownPage.get(k)]));
+  let linkRatesOn = null;
+  expRateEl.addEventListener('change', () => linkRates.delete('exp-rate'));
+  document.getElementById('play-gold-rate').addEventListener('change', () => linkRates.delete('gold-rate'));
   /* The gameplay tweaks start on the engine's defaults
    * (GameplayTweaks::default, the window's too): read them back from the
    * fresh runtime before the first write, so no box hardcodes a default. */
@@ -5946,10 +5958,13 @@ div.play-vis-head { cursor: default; }
     /* `?exp-rate=2` / `?gold-rate=1.5x`: a rate for this visit only (the
      * native `--exp-rate` / `--gold-rate`), never remembered. Its selector
      * shows it, with an option of its own when the rate is not on the list;
-     * picking another rate there drops it. */
-    const q = new URLSearchParams(location.search);
+     * picking another rate there drops it (`linkRates`). Set once an engine:
+     * a second read of the boxes (*Look and feel*) finds the rates as they
+     * stand. */
+    const fresh = linkRatesOn !== window.__playRuntime;
+    linkRatesOn = window.__playRuntime;
     for (const [key, el] of [['exp-rate', expRateEl], ['gold-rate', document.getElementById('play-gold-rate')]]) {
-      if (!q.has(key) || !rtCall('set_rate_session', key, q.get(key))) continue;
+      if (!fresh || !linkRates.has(key) || !rtCall('set_rate_session', key, linkRates.get(key))) continue;
       const v = String(rtCall(key === 'exp-rate' ? 'exp_rate_permille' : 'gold_rate_permille'));
       if (![...el.options].some((o) => o.value === v)) {
         el.append(new Option(`${(Number(v) / 1000).toString()}x (link)`, v));

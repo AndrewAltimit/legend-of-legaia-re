@@ -52,6 +52,10 @@
        * be a page key table the pad bindings cannot see. */
       const isFullscreenKey = (e) => e.code === 'F11';
       const onKey = (e, down) => {
+        /* A release counts wherever the focus is: a key held out of the pad
+         * (`holdPad`) and let go in the chat line would else stay out of it,
+         * and the next press of that key do nothing. */
+        if (!down) this.padStale.delete(e.code);
         if (!this.canvas.matches(':focus-within') && document.activeElement !== this.canvas) return;
         if (isFullscreenKey(e) && typeof window.__playToggleFullscreen === 'function') return;
         /* Key Config (Select on the pause menu's Options screen) needs the
@@ -92,7 +96,7 @@
          * not in the native window, whose menu edges are `pad & !prev_pad`
          * and never repeat. */
         if (down) { this.held.add(e.code); if (!e.repeat) this.pulse.add(e.code); }
-        else { this.held.delete(e.code); this.padStale.delete(e.code); }
+        else this.held.delete(e.code);
         this._repack();
       };
       this._onDown = (e) => onKey(e, true);

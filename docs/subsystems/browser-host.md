@@ -296,6 +296,11 @@ frame (bloom, fog, ambient occlusion, the transition capture) reads one drawn
 earlier in the same frame. The sync with the
 engine still runs each frame, and the 2D overlay is still drawn.
 
+The pause menu and the shop screens black out the whole picture, so under them the frame
+also skips its GL draws (`play_screen_covers_scene`), as the native window skips its 3D
+pass. A frame with screen primitives over the text layer (a wipe, a fade) composes in the
+GL canvas and is drawn whole.
+
 ## The report button (`play-report.js`)
 
 *Copy report* beside the disc picker puts on the clipboard what a bug report needs:
@@ -512,7 +517,8 @@ Start (Enter) opens the real retail field menu, drawn from the same wgpu-free
 stand-in**. The site is just a different framebuffer over the same menu.
 
 `LegaiaRuntime::play_menu_*` owns the state + navigation and serves two draw
-lists (`play_menu_draws_json`):
+lists (`play_menu_draws_json`; each frame the page asks `play_menu_draws_stamp`, and
+fetches the lists only when the stamp has moved):
 
 - **Window chrome** - the gold 9-slice + navy filigree as sprite quads off the
   disc's menu-UI atlas (`save_menu_atlas::build_atlas` over PROT 0899 + the
@@ -1878,6 +1884,9 @@ playing, and a copy goes on in one tab only. A page served over plain `http`
 from another machine has no Web Locks: its title offers a running tab's copy
 too. Each copy names the tab that wrote it, and a tab that finds its own taken
 over stores its game under a new id, so both games stay.
+
+When the browser refuses to store a copy (its storage is full or blocked), the
+last stored one stays, and the page says so once, under the picture and over it.
 
 When an ironman run's party falls, the engine names the run
 (`play_fallen_run`) and the page deletes every stored copy and the set-aside
